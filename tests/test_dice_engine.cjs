@@ -1,0 +1,229 @@
+"use strict";
+const assert=require("node:assert/strict"),E=require("../apps/games/dice-engine.js");
+const sizes={4:3,6:4,8:3,10:4,12:5,20:3};
+for(const sides of E.types){
+ const m=E.meshes[sides];assert.equal(m.faces.length,sides);
+ assert.deepEqual(Object.keys(m.tops).map(Number),Array.from({length:sides},(_,i)=>i+1));
+ for(const f of m.faces){assert.equal(f.vertices.length,sizes[sides]);assert.ok(E.dot(f.n,f.center)>0);}
+ for(const f of m.faces){
+  const expected=sides===4?f.ids.reduce((a,id)=>a+id+1,0):f.value;
+  assert.equal(f.pips.length,expected);
+  for(const pip of f.pips){
+   assert.ok(pip.radius>0);
+   assert.ok(Math.abs(E.dot(E.sub(pip.p,f.center),f.n))<1e-8);
+   for(let i=0;i<f.vertices.length;i++){
+    const a=f.vertices[i],b=f.vertices[(i+1)%f.vertices.length],inside=E.unit(E.cross(f.n,E.sub(b,a)));
+    assert.ok(E.dot(E.sub(pip.p,a),inside)>=pip.radius-1e-8,"Pip fits face");
+   }
+  }
+  for(let i=0;i<f.pips.length;i++)for(let j=i+1;j<f.pips.length;j++){
+   const a=f.pips[i],b=f.pips[j];assert.ok(Math.hypot(...E.sub(a.p,b.p))>=a.radius+b.radius-1e-8,"Non-overlapping pips");
+  }
+ }
+ assert.ok(m.edges.every(e=>e.faces.length===2));
+ for(let n=1;n<=sides;n++){
+  const q=E.settled(sides,n,.3),top=sides===4?m.vertices[n-1]:m.faces.find(f=>f.value===n).n;
+  assert.ok(E.dot(E.rotate(q,top),[0,1,0])>1-1e-8,"Selected outcome is up");
+ }
+ let seq=[4294967296-4294967296%sides,sides-1];
+ if(4294967296%sides===0)seq.shift();
+ assert.equal(E.uniform(sides,()=>seq.shift()),sides);
+}
+require("../apps/games/vendor/cannon-es.js");
+const C=globalThis.PeaCannon;let seed=1234567;
+const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+for(const sides of E.types){
+ let valid=false;
+ for(let attempt=0;attempt<3&&!valid;attempt++){
+  const p=E.createWorld(C,7,7,[{sides,x:0,z:0}],rand),b=p.bodies[0];
+  assert.ok(b.shapes[0] instanceof C.ConvexPolyhedron);
+  assert.equal(b.shapes[0].faces.length,sides);
+  let state;
+  for(let i=0;i<2162;i++){state=E.advance(C,p,[{sides}],rand);if(state!=="moving")break;}valid=state==="settled";
+  if(valid){const d=E.readBody(b);assert.ok(Math.abs(d.y-E.height(sides,d.q))<.03);assert.ok(E.result(sides,d.q)>=1&&E.result(sides,d.q)<=sides);}
+ }
+ assert.ok(valid,"Settled d"+sides);
+}
+// Test actual convex contacts with no floor interaction during the collision.
+const p=E.createWorld(C,12,12,[{sides:6,x:-1.5,z:0},{sides:6,x:1.5,z:0}],rand);
+p.world.gravity.set(0,0,0);
+const [a,b]=p.bodies;
+for(const d of [a,b]){d.position.y=3;d.quaternion.set(0,0,0,1);d.angularVelocity.set(0,0,0);d.velocity.set(0,0,0);d.linearDamping=0;}
+a.velocity.set(6,0,0);let collided=false;b.addEventListener("collide",e=>{if(e.body===a)collided=true;});
+for(let i=0;i<90;i++)p.world.step(1/120);
+assert.ok(collided&&b.velocity.x>0,"Convex body momentum transfer");
+const w=E.createWorld(C,6,6,[{sides:6,x:1.7,z:0}],rand),d=w.bodies[0];w.world.gravity.set(0,0,0);d.position.y=3;d.velocity.set(7,0,0);d.angularVelocity.set(0,0,0);
+for(let i=0;i<40;i++)w.world.step(1/120);
+assert.ok(d.velocity.x<0&&d.position.x<3,"Rigid wall bounce");
+const weakSeed=seed;
+const weak=E.createWorld(C,7,7,[{sides:6,x:0,z:0}],rand,1.8).bodies[0];
+seed=weakSeed;
+const strong=E.createWorld(C,7,7,[{sides:6,x:0,z:0}],rand,4.5).bodies[0];
+assert.ok(strong.velocity.length()>weak.velocity.length()*2);
+assert.ok(strong.angularVelocity.length()>weak.angularVelocity.length()*2);
+assert.equal(E.launchScale(100),1.7);
+console.log("PASS: six convex meshes and face pips, all top outcomes, actual 3D gravity/contacts, momentum transfer, wall bounce and acceleration-dependent launch");
+
+const coin=E.meshes[2];
+assert.equal(coin.vertices.length,48);assert.equal(coin.faces.length,26);
+assert.ok(coin.faces.every(f=>E.dot(f.n,f.center)>0));
+assert.ok(coin.edges.every(e=>e.faces.length===2));
+assert.equal(E.result(2,E.settled(2,1,0)),1);
+assert.equal(E.result(2,E.settled(2,2,0)),2);
+assert.equal(E.result(2,E.axis([1,0,0],Math.PI/2)),null);
+const coinResults=new Set();
+for(const force of [1.8,2.6,4.5]){
+ let success=0;
+ for(let trial=0;trial<8;trial++){
+  const p=E.createWorld(C,6,6,[{sides:2,x:0,z:0}],rand,force),b=p.bodies[0];
+  assert.ok(b.shapes[0] instanceof C.ConvexPolyhedron);
+  let state;
+  for(let i=0;i<2162;i++){state=E.advance(C,p,[{sides:2}],rand);if(state!=="moving")break;}
+  if(state==="settled"){const v=E.result(2,E.readBody(b).q);assert.ok(v===1||v===2);assert.ok(b.position.y<.16);coinResults.add(v);success++;}
+ }
+ assert.ok(success>=2,"Coin settles for force "+force);
+}
+assert.deepEqual([...coinResults].sort(),[1,2]);
+const coinSeed=seed;
+const weakCoin=E.createWorld(C,6,6,[{sides:2,x:0,z:0}],rand,1.8).bodies[0];seed=coinSeed;
+const strongCoin=E.createWorld(C,6,6,[{sides:2,x:0,z:0}],rand,4.5).bodies[0];
+assert.ok(strongCoin.velocity.y>weakCoin.velocity.y*2);
+assert.ok(strongCoin.angularVelocity.length()>weakCoin.angularVelocity.length()*2);
+console.log("PASS: cylindrical coin convex geometry, heads and tails, invalid edge, simulated weak and strong flips");
+
+// In-place correction must never teleport or rotate the die instantly.
+const nudged=E.createWorld(C,6,6,[{sides:6,x:0,z:0}],rand).bodies[0];
+const previous=E.readBody(nudged);
+E.nudge(C,nudged,6,6,rand);
+assert.deepEqual(E.readBody(nudged),previous);
+assert.ok(nudged.velocity.length()>0);
+let completed=0;
+seed=1234567;
+for(const [width,depth] of [[6,6],[6,9],[13,5.75]])for(const types of [[6,6,6,6],[4,8,12,20],[10,10,10,10]]){
+ for(let trial=0;trial<8;trial++){
+  const l=E.layout(types.length,width,depth),items=types.map((s,i)=>({sides:s,x:l.points[i].x-width/2,z:l.points[i].y-depth/2}));
+  const p=E.createWorld(C,width,depth,items,rand,[1.8,2.6,4.5][trial%3]),original=p.bodies.slice();
+  let state;
+  for(let i=0;i<2162;i++){state=E.advance(C,p,items,rand);if(state!=="moving")break;}
+  assert.deepEqual(p.bodies.map(b=>b.id),original.map(b=>b.id),"No replaced bodies");
+  if(state==="settled"){completed++;assert.ok(p.bodies.every((b,i)=>E.isResting(b,items[i].sides)));}
+ }
+}
+assert.ok(completed>=68,"At least 68 of 72 representative throws settle; observed "+completed);
+console.log("PASS: "+completed+"/72 four-dice stress throws settled without replacing any bodies; correction impulse preserves pose");
+
+const directionSeed=seed;
+const item={sides:6,x:.1,z:-.2,y:E.height(6,E.settled(6,1,0)),q:E.settled(6,1,0)};
+const east=E.createWorld(C,6,6,[item],rand,2.6,{x:1,z:0,lift:.35}).bodies[0];
+seed=directionSeed;
+const west=E.createWorld(C,6,6,[item],rand,2.6,{x:-1,z:0,lift:.35}).bodies[0];
+assert.ok(east.velocity.x>0&&west.velocity.x<0&&Math.abs(east.velocity.x+west.velocity.x)<1e-8);
+assert.equal(east.velocity.z,0);
+assert.deepEqual(E.readBody(east).q,item.q);
+assert.equal(east.position.x,item.x);
+seed=directionSeed;
+const north=E.createWorld(C,6,6,[item],rand,4.5,{x:0,z:-1,lift:.35}).bodies[0];
+assert.ok(north.velocity.z<0&&Math.abs(north.velocity.z)>east.velocity.x);
+assert.ok(east.angularVelocity.z<0&&west.angularVelocity.z>0);
+console.log("PASS: opposite launch vectors, force-dependent velocity and spin, existing body pose");
+
+// Gravity-like cap attraction is symmetric and never edits the pose.
+seed=1234567;
+for(const [x,z] of [[0,0],[1.6,0],[1.6,1.6]])for(const angle of [Math.PI/2-.15,Math.PI/2,Math.PI/2+.15]){
+ const q=E.axis([0,0,1],angle),item={sides:2,x,z,q,y:E.height(2,q)},p=E.createWorld(C,6,6,[item],rand),b=p.bodies[0];
+ b.position.set(x,item.y+.001,z);b.quaternion.set(q[1],q[2],q[3],q[0]);b.velocity.setZero();b.angularVelocity.setZero();
+ const pose=E.readBody(b);assert.ok(E.settleCoin(C,b,6,6,rand));assert.deepEqual(E.readBody(b),pose);
+ let state;for(let i=0;i<2162;i++){state=E.advance(C,p,[item],rand);if(state!=="moving")break;}
+ assert.equal(state,"settled");assert.ok(p.elapsed<4);assert.ok(b.position.y<.16);
+}
+for(const v of [1,2]){
+ const q=E.settled(2,v,0),p=E.createWorld(C,6,6,[{sides:2,x:0,z:0}],rand),b=p.bodies[0];
+ b.position.set(0,.12,0);b.quaternion.set(q[1],q[2],q[3],q[0]);b.velocity.setZero();b.angularVelocity.setZero();
+ assert.equal(E.settleCoin(C,b,6,6,rand),false);
+ b.position.y=3;assert.equal(E.settleCoin(C,b,6,6,rand),false);
+}
+let coinSettled=0;
+seed=1234567;
+for(let i=0;i<36;i++){
+ const q=E.settled(2,i%2+1,0),item={sides:2,x:0,z:0,q,y:.12},p=E.createWorld(C,6,6,[item],rand,[1.8,2.6,4.5][i%3],{x:Math.cos(i),z:Math.sin(i),lift:.35});
+ let state;for(let j=0;j<2162;j++){state=E.advance(C,p,[item],rand);if(state!=="moving")break;}
+ if(state==="settled")coinSettled++;
+}
+assert.ok(coinSettled>=34,"Directional flips settle: "+coinSettled);
+console.log("PASS: nine rim/wall/corner landings, both flat faces undisturbed, "+coinSettled+"/36 directional flips settled");
+
+// Directional launches have a higher horizontal gain, independent of
+// the measured gesture strength. Stress both modes at three strengths.
+let directionalSettled=0,wallHits=0,pairHits=0;
+seed=1234567;
+for(const [width,depth] of [[6,6],[6,9],[13,5.75]])for(const types of [[6,6,6,6],[4,8,12,20],[10,10,10,10],[2]]){
+ for(let i=0;i<8;i++){
+  const l=E.layout(types.length,width,depth),items=types.map((s,j)=>{const q=E.settled(s,1,0);return {sides:s,x:l.points[j].x-width/2,z:l.points[j].y-depth/2,y:E.height(s,q),q};});
+  const force=[1.8,2.6,4.5][i%3],direction={x:Math.cos(i),z:Math.sin(i),lift:.35};
+  const p=E.createWorld(C,width,depth,items,rand,force,direction);
+  for(const b of p.bodies){
+   const speed=Math.hypot(b.velocity.x,b.velocity.z);
+   assert.ok(speed>=4.5*E.launchScale(force)*(types[0]===2?.65:1)*2.3-1e-8);
+   assert.ok(speed<=7.5*E.launchScale(force)*(types[0]===2?.65:1)*2.3+1e-8);
+   b.addEventListener("collide",e=>{if(e.body.mass===0&&Math.abs(e.body.position.x)+Math.abs(e.body.position.z)>0)wallHits++;if(e.body.mass>0)pairHits++;});
+  }
+  let state;for(let j=0;j<2162;j++){state=E.advance(C,p,items,rand);if(state!=="moving")break;}
+  if(state==="settled")directionalSettled++;
+ }
+}
+assert.ok(directionalSettled>=92);
+assert.ok(wallHits>0&&pairHits>0);
+console.log("PASS: boosted horizontal launch, "+directionalSettled+"/96 directional throws settled; wall and body collisions observed");
+
+// Each supplied answer is reachable once in the 20-value mapping.
+const expectedBallAnswers=[
+ "It is certain","It is decidedly so","Without a doubt","Yes definitely","You may rely on it",
+ "As I see it, yes","Most likely","Outlook good","Yes","Signs point to yes",
+ "Reply hazy, try again","Ask again later","Better not tell you now","Cannot predict now","Concentrate and ask again",
+ "Don't count on it","My reply is no","My sources say no","Outlook not so good","Very doubtful"
+];
+assert.deepEqual(E.ballAnswers,expectedBallAnswers);
+for(let i=0;i<20;i++)assert.equal(E.ballAnswer(()=>i),expectedBallAnswers[i]);
+let samples=[4294967295,19];
+assert.equal(E.ballAnswer(()=>samples.shift()),"Very doubtful");
+assert.equal(samples.length,0);
+assert.ok(E.ballLines.every(line=>line.every(v=>Math.abs(Math.hypot(...v)-E.ballRadius)<1e-8)));
+let ballSettled=0;
+seed=1234567;
+for(const force of [1.8,2.6,4.5])for(let i=0;i<12;i++){
+ const item={sides:0,x:0,z:0,q:[1,0,0,0],y:E.ballRadius},p=E.createWorld(C,6,6,[item],rand,force,{x:Math.cos(i),z:Math.sin(i),lift:.35});
+ assert.ok(p.bodies[0].shapes[0] instanceof C.Sphere);
+ assert.ok(p.bodies[0].velocity.x*Math.cos(i)+p.bodies[0].velocity.z*Math.sin(i)>0);
+ let state;for(let j=0;j<2162;j++){state=E.advance(C,p,[item],rand);if(state!=="moving")break;}
+ if(state==="settled")ballSettled++;
+}
+assert.equal(ballSettled,36);
+console.log("PASS: all 20 exact answers, unbiased uint32 selection, spherical geometry and 36/36 directional ball throws");
+
+// Continuous input must preserve object identity and pose, bound speed,
+// and prevent a terminal state while impulses keep arriving.
+for(const sides of [0,2,6]){
+ const q=E.settled(sides,1,0),item={sides,x:0,z:0,q,y:E.height(sides,q)},p=E.createWorld(C,6,6,[item],rand,2.6,{x:1,z:0,lift:.35}),b=p.bodies[0];
+ for(let i=0;i<30;i++){
+  const pose=E.readBody(b);
+  E.energize(C,p,[item],rand,4.5,{x:Math.cos(i),z:Math.sin(i),lift:.35});
+  assert.equal(p.bodies[0],b);
+  assert.deepEqual(E.readBody(b),pose);
+  assert.ok(Math.hypot(b.velocity.x,b.velocity.z)<=30+1e-8);
+  assert.ok(b.angularVelocity.length()<=55+1e-8);
+  assert.equal(p.elapsed,0);
+  for(let j=0;j<24;j++){assert.equal(E.advance(C,p,[item],rand),"moving");assert.ok(Number.isFinite(b.position.y),"Finite continuous physics");}
+ }
+ let state;for(let i=0;i<2162;i++){state=E.advance(C,p,[item],rand);if(state!=="moving")break;}
+ assert.equal(state,"settled","Continuous "+sides+" settles after input stops");
+}
+const airborneItem={sides:2,x:0,z:0,q:E.settled(2,1,0),y:.12};
+const airborne=E.createWorld(C,6,6,[airborneItem],rand),airborneBody=airborne.bodies[0];
+airborneBody.position.y=4;airborneBody.velocity.y=-2;
+E.energize(C,airborne,[airborneItem],rand,4.5,{x:1,z:0,lift:1});
+assert.equal(airborneBody.velocity.y,-2,"No extra lift in mid-air");
+const phrase="It is certain";
+assert.equal(E.scrambleText(phrase,phrase.length,()=>0),phrase);
+assert.equal(E.scrambleText(phrase,0,()=>0),"00 00 0000000");
+assert.equal(E.scrambleText(phrase,5,()=>0),"It is 0000000");
+console.log("PASS: sustained impulses on all three modes without replacing bodies, settle after release, and progressive glyph locking");

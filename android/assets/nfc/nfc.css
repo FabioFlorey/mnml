@@ -1,0 +1,22 @@
+.nfc-nav{--nav-columns:4}
+.nfc-read-stage{display:grid;place-items:center;width:100%;height:clamp(130px,28dvh,240px);border:1px dashed var(--site-border);background:var(--site-bg);color:var(--site-muted)}
+#read-start.nfc-read-stage{border:1px dashed var(--site-border)}
+#read-start.nfc-read-stage>.fa-icon{width:42px;height:42px}
+#read-start.nfc-read-stage:disabled{opacity:1;color:var(--site-accent);border-color:var(--site-accent)}
+#tag-info{resize:vertical;min-height:12rem;overflow-wrap:anywhere;white-space:pre-wrap}
+#ndef-text{resize:vertical;min-height:6rem}
+
+.nfc-option{display:flex;align-items:center;gap:.65rem;min-height:44px;font:.82rem/1.4 var(--content-font);color:var(--site-fg)}
+.nfc-option input{width:22px;height:22px;accent-color:var(--site-accent);flex:none}
+
+.nfc-record{border:1px solid var(--site-border);padding:.6rem;margin:.5rem 0;min-width:0;overflow-wrap:anywhere}
+.nfc-record-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.nfc-record-heading strong{min-width:0;overflow-wrap:anywhere;font-size:.87rem}
+.nfc-record-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.84rem;margin:.4rem 0}
+.nfc-record-actions{display:flex;flex-wrap:wrap;gap:.25rem;justify-content:flex-end}
+.nfc-record-actions button{min-width:44px;min-height:44px}
+.nfc-record details{color:var(--site-muted);font-size:.82rem;margin-top:.4rem}
+.nfc-record summary,#read-records>details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.nfc-hex{width:100%;min-height:90px;resize:vertical;font:inherit;background:var(--site-bg);color:var(--site-fg);border:1px solid var(--site-border)}
+
+.nfc-scan-help{color:var(--site-muted);font-size:.82rem;margin:.25rem 0}.nfc-scan-help summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.nfc-scan-help p{margin:0 0 .65rem;overflow-wrap:anywhere}

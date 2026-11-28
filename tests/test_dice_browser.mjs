@@ -1,0 +1,306 @@
+// Test Dice in an isolated offline-capable browser.
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {spawn} from "node:child_process";
+import assert from "node:assert/strict";
+const dir=await fs.mkdtemp(path.join(os.tmpdir(),"pea-dice-"));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const server=spawn("python3",["-u","-c","import server; http=server.ThreadingHTTPServer(('127.0.0.1',0),server.Handler); port=http.server_port; server.HOSTS={f'127.0.0.1:{port}'}; print(port,flush=True); http.serve_forever()"],{stdio:["ignore","pipe","ignore"]});
+let browser,ws;
+try{
+ const port=await Promise.race([new Promise((resolve,reject)=>{server.stdout.once("data",data=>resolve(Number(data.toString().trim())));server.once("error",reject);server.once("exit",()=>reject(Error("Test server exited")));}),sleep(8000).then(()=>{throw Error("Server startup timeout");})]);
+ const origin="http://127.0.0.1:"+port;
+ browser=spawn(process.env.CHROMIUM||"chromium",["--headless","--disable-gpu","--remote-debugging-port=0","--user-data-dir="+dir+"/profile","about:blank"],{stdio:"ignore"});
+ let debug;
+ for(let i=0;i<100;i++){try{debug=(await fs.readFile(dir+"/profile/DevToolsActivePort","utf8")).split("\n")[0];break;}catch{await sleep(100);}}
+ assert.ok(debug,"Browser did not start");
+ const pages=await(await fetch("http://127.0.0.1:"+debug+"/json/list")).json();
+ ws=new WebSocket(pages.find(x=>x.type==="page").webSocketDebuggerUrl);
+ await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+ let seq=0;const pending=new Map(),errors=[],outside=[];
+ ws.onmessage=e=>{const x=JSON.parse(e.data);if(pending.has(x.id)){pending.get(x.id)(x);pending.delete(x.id);}else if(x.method==="Runtime.exceptionThrown")errors.push(x.params.exceptionDetails.exception?.description||x.params.exceptionDetails.text);else if(x.method==="Network.requestWillBeSent"&&/^https?:/.test(x.params.request.url)&&!x.params.request.url.startsWith(origin+"/"))outside.push(x.params.request.url);};
+ const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error("CDP timeout "+method));},20000);pending.set(id,x=>{clearTimeout(timer);if(x.error)reject(Error(x.error.message));else resolve(x.result);});ws.send(JSON.stringify({id,method,params}));});
+ const ev=async expression=>{const r=await send("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
+ await send("Runtime.enable");await send("Network.enable");await send("Page.enable");
+ await send("Page.addScriptToEvaluateOnNewDocument",{source:`
+ window.shakeCalls=[];window.tiltCalls=[];
+ window.PeaNative={diceShakeAvailable:()=>true,setDiceShake:(enabled,token)=>shakeCalls.push({enabled,token}),setDiceTilt:(enabled,token)=>tiltCalls.push({enabled,token})};
+ // Test fixture only: seeded random initial conditions.
+ window.seed=1234567;
+ Object.defineProperty(crypto,"getRandomValues",{value:a=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;a[0]=seed;return a;}});
+ // Seed migration from the old 12-dice limit on first load.
+ if(!localStorage.getItem('pea-dice-v1'))localStorage.setItem('pea-dice-v1',JSON.stringify({count:12,shake:true,shapes:[6,6,6,6,20]}));
+ `});
+ const until=async(expr,msg)=>{for(let i=0;i<650;i++){if(await ev(expr))return;await sleep(35);}throw Error(msg);};
+ await send("Emulation.setDeviceMetricsOverride",{width:393,height:873,deviceScaleFactor:2.75,mobile:true});
+ await send("Page.navigate",{url:origin+"/games/"});
+ await until("!!document.querySelector('a[href=\"/games/tetris/\"] .icon-only')&&!!document.querySelector('a[href=\"/games/dice/\"] .icon-only')","Game icons initialized");
+ assert.equal(await ev("getComputedStyle(document.querySelector('a[href=\"/games/dice/\"] .icon-only')).color===getComputedStyle(document.querySelector('a[href=\"/games/tetris/\"] .icon-only')).color"),true);
+ assert.equal(await ev("document.querySelector('#game-library a').getAttribute('href')"),"/games/dice/");
+ assert.equal(await ev("document.querySelector('#game-library a .app-name').textContent.trim()"),"Chance");
+ await ev("document.querySelector('a[href=\"/games/dice/\"]').click()");
+ await until("typeof peaDiceShake==='function' && shakeCalls.length>0","Dice startup");
+ assert.equal(await ev("document.title"),"Chance");
+ assert.equal(await ev("document.querySelector('#dice-mode-label').textContent"),"Dice");
+ assert.equal(await ev("document.querySelector('#dice-count').options.length"),4);
+ assert.equal(await ev("document.querySelector('#dice-count').value"),'4');
+ assert.equal(await ev("JSON.parse(localStorage.getItem('pea-dice-v1')).shapes.length"),4);
+ await ev("document.querySelector('#dice-count').value='1';document.querySelector('#dice-count').dispatchEvent(new Event('change'))");
+ assert.equal(await ev("shakeCalls.at(-1).enabled"),true);
+ assert.equal(await ev("document.querySelector('#dice-total').textContent"),"–");
+ assert.equal(await ev("getComputedStyle(document.querySelector('.dice-stage')).borderTopWidth"),"0px");
+ assert.equal(await ev("getComputedStyle(document.querySelector('.dice-stage')).backgroundColor"),"rgba(0, 0, 0, 0)");
+ assert.equal(await ev("document.querySelector('#dice-board').getContext('2d').getImageData(0,0,1,1).data[3]"),0);
+ const transparent=await ev("(()=>{const c=document.querySelector('#dice-board'),a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<a.length;i+=4)if(!a[i])n++;return n/(a.length/4);})()");
+ assert.ok(transparent>.95,"Wireframe leaves almost all canvas pixels transparent");
+ assert.equal(await ev("tiltCalls.at(-1).enabled"),true);
+ const original=await ev("document.querySelector('#dice-board').toDataURL()");
+ await ev("peaDiceTilt(tiltCalls.at(-1).token,30,-25)");
+ assert.ok(await ev("document.querySelector('#dice-board').toDataURL()")!==original,"Orientation changes projection");
+ await ev("peaDiceTilt(tiltCalls.at(-1).token,0,0)");
+ assert.ok(await ev("document.querySelector('#dice-board').toDataURL()")===original,"Camera returns to initial projection");
+ // Inspect draw operations without changing the renderer: only pip paths
+ // may be filled; no face fill, shadow ellipse, or background rectangle.
+ await ev(`window.drawStats={fills:0,pips:0,rects:0,ellipses:0,accentPips:0};{
+ const ctx=document.querySelector('#dice-board').getContext('2d');
+ for(const name of ['clearRect','fillRect','ellipse','arc','fill']){
+  const old=ctx[name].bind(ctx);ctx[name]=(...args)=>{
+   if(name==='clearRect')drawStats.accentPips=0;if(name==='fillRect')drawStats.rects++;if(name==='ellipse')drawStats.ellipses++;
+   if(name==='arc'){drawStats.pips++;if(ctx.fillStyle===getComputedStyle(document.documentElement).getPropertyValue('--site-accent').trim().toLowerCase())drawStats.accentPips++;}
+   if(name==='fill')drawStats.fills++;return old(...args);
+  };
+ }
+ const create=PeaDice.createWorld;window.forces=[];PeaDice.createWorld=(...a)=>{forces.push(a[5]);return create(...a);};
+ }`);
+ const before=await ev("document.querySelector('#dice-board').toDataURL()");
+ await ev("document.querySelector('#dice-roll').click()");
+ assert.equal(await ev("document.querySelector('#dice-total').textContent"),"…");
+ assert.equal(await ev("document.querySelector('#dice-count').disabled"),true);
+ await sleep(400);
+ assert.deepEqual(errors,[]);
+ assert.ok(await ev("document.querySelector('#dice-board').toDataURL()")!==before,"Canvas updates while rolling");
+ await until("/^[1-6]$/.test(document.querySelector('#dice-total').textContent)","Single physically settled die");
+ const stats=await ev("drawStats");
+ assert.equal(stats.rects,0);assert.equal(stats.ellipses,0);assert.ok(stats.pips>0);
+ assert.equal(stats.accentPips,Number(await ev("document.querySelector('#dice-total').textContent")),"Exactly the result pips use accent");
+ assert.equal(await ev("forces[0]"),2.6);
+ // Swipe actual touch input across the canvas, then inspect the physical
+ // initial direction via the injected world factory.
+ await ev(`window.launches=[];{const create=PeaDice.createWorld;PeaDice.createWorld=(...a)=>{const world=create(...a);launches.push({force:a[5],direction:a[6],velocity:world.bodies[0].velocity.toArray()});return world;};}`);
+ const box=await ev("document.querySelector('#dice-board').getBoundingClientRect().toJSON()");
+ const p0={x:box.x+box.width*.25,y:box.y+box.height*.25},p1={x:box.x+box.width*.75,y:p0.y};
+ await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[p0]});
+ await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+ assert.equal(await ev("launches.length"),0,"Tap does not throw");
+ await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[p0]});
+ await sleep(50);await send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[p1]});
+ await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+ await until("launches.length===1","Swipe launches");
+ assert.ok(await ev("launches[0].velocity[0]>0 && launches[0].direction.x>.9"));
+ await ev("peaDiceBackground();peaDiceForeground()");
+ await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[p1]});
+ await sleep(350);await send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[p0]});
+ await sleep(120);await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+ await until("launches.length===2","Reverse swipe launches");
+ assert.ok(await ev("launches[1].velocity[0]<0 && launches[1].force<launches[0].force"));
+ await ev("peaDiceBackground();peaDiceForeground();peaDiceShake(shakeCalls.at(-1).token,3.8,0,-1,.1)");
+ assert.ok(await ev("launches[2].velocity[2]<0 && launches[2].force===3.8"));
+ await ev("peaDiceBackground();peaDiceForeground()");
+
+ await ev("document.querySelector('#dice-count').value='3';document.querySelector('#dice-count').dispatchEvent(new Event('change'));seed=1234567;");
+ await ev("peaDiceShake(shakeCalls.at(-1).token,2.6)");
+ assert.equal(await ev("forces.at(-1)"),2.6);
+ await until("!document.querySelector('#dice-roll').disabled","Shake roll completion");
+ assert.ok(await ev("Number(document.querySelector('#dice-total').textContent)>=3&&Number(document.querySelector('#dice-total').textContent)<=18"));
+ assert.equal(await ev("getComputedStyle(document.querySelector('.dice-hit')).webkitTapHighlightColor"),"rgba(0, 0, 0, 0)");
+ assert.equal(await ev("getComputedStyle(document.querySelector('.dice-hit')).userSelect"),"none");
+ // Long press the actual first die using touch input, then choose a D20.
+ const pt=await ev("(()=>{const r=document.querySelector('.dice-hit').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");
+ await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[pt]});
+ await sleep(600);
+ await until("document.querySelector('#dice-shape-dialog').open","Long press selects die");
+ await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+ assert.equal(await ev("document.querySelectorAll('#dice-shape-options button').length"),6);
+ await ev("document.querySelector('[data-sides=\"20\"]').click()");
+ assert.match(await ev("document.querySelector('.dice-hit').getAttribute('aria-label')"),/D20/);
+ assert.equal(await ev("JSON.parse(localStorage.getItem('pea-dice-v1')).shapes[0]"),20);
+ // Keyboard-accessible per-die selection, then restore D6 for earlier tests.
+ await ev("document.querySelectorAll('.dice-hit')[1].click()");
+ await until("document.querySelector('#dice-shape-dialog').open","Keyboard selection");
+ await ev("document.querySelector('[data-sides=\"4\"]').click()");
+ await until("!document.querySelector('#dice-shape-dialog').open","Shape selector closed");
+ assert.match(await ev("document.querySelectorAll('.dice-hit')[1].getAttribute('aria-label')"),/D4/);
+ await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+ const beforeMixed=await ev("forces.length");
+ await ev("seed=1234567;document.querySelector('#dice-roll').click()");
+ await until("!document.querySelector('#dice-roll').disabled","Mixed physics roll");
+ assert.equal(await ev("forces.length"),beforeMixed+1,"One physical world per roll, no respawning");
+ const values=(await ev("document.querySelector('#dice-values').textContent")).split(" + ").map(Number);
+ assert.equal(values.length,3);
+ assert.ok(values.every((v,i)=>v>=1&&v<=[20,4,6][i]));
+ assert.equal(Number(await ev("document.querySelector('#dice-total').textContent")),values.reduce((a,b)=>a+b,0));
+ await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"no-preference"}]});
+ await ev("document.querySelectorAll('.dice-hit')[0].click();document.querySelector('[data-sides=\"6\"]').click();document.querySelectorAll('.dice-hit')[1].click();document.querySelector('[data-sides=\"6\"]').click()");
+ await ev("document.querySelector('#dice-shake').click()");
+ assert.equal(await ev("shakeCalls.at(-1).enabled"),false);
+ assert.equal(await ev("tiltCalls.at(-1).enabled"),true);
+ const finished=await ev("document.querySelector('#dice-board').toDataURL()");
+ await ev("peaDiceShake(shakeCalls.at(-1).token-1)");
+ assert.equal(await ev("document.querySelector('#dice-board').toDataURL()"),finished);
+ await ev("document.querySelector('#dice-shake').click();peaDiceShake(shakeCalls.at(-1).token,4.2)");
+ assert.equal(await ev("forces.at(-1)"),4.2);
+ await ev("peaDiceBackground()");
+ assert.equal(await ev("tiltCalls.at(-1).enabled"),false);
+ assert.equal(await ev("shakeCalls.at(-1).enabled"),false);
+ await ev("peaDiceForeground()");
+ assert.equal(await ev("tiltCalls.at(-1).enabled"),true);
+ assert.equal(await ev("shakeCalls.at(-1).enabled"),true);
+ for(const [w,h] of [[320,480],[873,393],[1280,900]]){
+  await send("Emulation.setDeviceMetricsOverride",{width:w,height:h,deviceScaleFactor:1,mobile:w<600});
+  await ev("document.querySelector('#dice-count').value='4';document.querySelector('#dice-count').dispatchEvent(new Event('change'))");
+  await sleep(100);
+  assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  const rect=await ev("document.querySelector('#dice-board').getBoundingClientRect().toJSON()");
+  assert.ok(rect.width>0&&rect.height>100&&rect.bottom<=h+1,JSON.stringify(rect));
+  const img=await ev("document.querySelector('#dice-board').toDataURL()");
+  await ev("PeaAppearance.select('light')");
+  await sleep(50);
+  assert.notEqual(await ev("document.querySelector('#dice-board').toDataURL()"),img);
+  await ev("PeaAppearance.select('dark')");
+ }
+ await ev("peaDiceShakeUnavailable(shakeCalls.at(-1).token)");
+ assert.equal(await ev("document.querySelector('#dice-shake').disabled"),true);
+ assert.match(await ev("document.querySelector('#dice-status').textContent"),/unavailable/);
+ await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+ await ev("seed=1234567;document.querySelector('#dice-roll').click()");
+ await until("!document.querySelector('#dice-roll').disabled","Reduced motion roll");
+ assert.ok(await ev("Number(document.querySelector('#dice-total').textContent)>=4&&Number(document.querySelector('#dice-total').textContent)<=24"));
+ await ev("document.querySelectorAll('.dice-hit')[0].click();document.querySelector('[data-sides=\"12\"]').click()");
+ await send("Page.reload");
+ await until("typeof peaDiceShake==='function'&&document.querySelector('#dice-count').value==='4'","Count preference persists");
+ assert.equal(await ev("document.querySelector('#dice-shake').checked"),true);
+ assert.match(await ev("document.querySelector('.dice-hit').getAttribute('aria-label')"),/D12/);
+ // Tetris-style mode switch and saved dice configuration.
+ await ev("document.querySelector('#dice-mode-prev').click()");
+ assert.equal(await ev("document.querySelector('#dice-mode-label').textContent"),"Coin");
+ assert.equal(await ev("document.querySelector('#dice-mode-count').textContent"),"1 / 3");
+ assert.equal(await ev("document.querySelector('#dice-count-row').hidden"),true);
+ assert.equal(await ev("document.querySelector('#dice-roll').textContent.trim()"),"Flip coin");
+ assert.equal(await ev("document.querySelectorAll('.dice-hit').length"),0);
+ assert.equal(await ev("document.querySelector('#dice-total-label').textContent"),"Result");
+ assert.equal(await ev("document.querySelector('#dice-board').getContext('2d').getImageData(0,0,1,1).data[3]"),0);
+ await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+ await ev("seed=1234567;document.querySelector('#dice-roll').click()");
+ await until("!document.querySelector('#dice-roll').disabled","Coin tap completion");
+ assert.ok(["Heads","Tails"].includes(await ev("document.querySelector('#dice-total').textContent")));
+ await ev("seed=763521;peaDiceShake(shakeCalls.at(-1).token,4.2)");
+ await until("!document.querySelector('#dice-roll').disabled","Coin shake completion");
+ assert.ok(["Heads","Tails"].includes(await ev("document.querySelector('#dice-total').textContent")));
+ const coinImage=await ev("document.querySelector('#dice-board').toDataURL()");
+ await ev("peaDiceTilt(tiltCalls.at(-1).token,25,-25)");
+ assert.ok(await ev("document.querySelector('#dice-board').toDataURL()")!==coinImage,"Coin responds to tilt");
+ await ev("document.querySelector('#dice-mode-open').click()");
+ assert.equal(await ev("document.querySelector('#dice-mode-dialog').open"),true);
+ await ev("document.querySelector('[data-mode=\"dice\"]').click()");
+ assert.equal(await ev("document.querySelector('#dice-count-row').hidden"),false);
+ assert.equal(await ev("document.querySelector('#dice-count').value"),"4");
+ assert.match(await ev("document.querySelector('.dice-hit').getAttribute('aria-label')"),/D12/);
+ await ev("document.querySelector('#dice-mode-prev').click()");
+ await send("Page.reload");
+ await until("typeof peaDiceShake==='function'&&document.querySelector('#dice-mode-label').textContent==='Coin'","Coin mode persists");
+ assert.equal(await ev("document.querySelector('#dice-count-row').hidden"),true);
+ await ev("document.querySelector('#dice-mode-next').click()");
+ assert.equal(await ev("document.querySelector('#dice-mode-label').textContent"),"Dice");
+ assert.match(await ev("document.querySelector('.dice-hit').getAttribute('aria-label')"),/D12/);
+ // 8 Ball is third in the selector and retains the other modes' settings.
+ await ev("document.querySelector('#dice-mode-next').click()");
+ assert.equal(await ev("document.querySelector('#dice-mode-label').textContent"),"8 Ball");
+ assert.equal(await ev("document.querySelector('#dice-mode-count').textContent"),"3 / 3");
+ assert.equal(await ev("document.querySelector('#dice-count-row').hidden"),true);
+ assert.equal(await ev("document.querySelectorAll('.dice-hit').length"),0);
+ assert.equal(await ev("document.querySelector('#dice-total-label').textContent"),"Answer");
+ assert.equal(await ev("document.querySelector('#dice-board').getContext('2d').getImageData(0,0,1,1).data[3]"),0);
+ await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+ await ev("seed=1234567;peaDiceShake(shakeCalls.at(-1).token,3.8,1,0,.2)");
+ await until("!document.querySelector('#dice-roll').disabled","8 Ball shake completes");
+ assert.equal(await ev("PeaDice.ballAnswers.includes(document.querySelector('#dice-total').textContent)"),true);
+ const ballImage=await ev("document.querySelector('#dice-board').toDataURL()");
+ await ev("peaDiceTilt(tiltCalls.at(-1).token,30,-25)");
+ assert.ok(await ev("document.querySelector('#dice-board').toDataURL()")!==ballImage,"8 Ball tilt");
+ const ballBox=await ev("document.querySelector('#dice-board').getBoundingClientRect().toJSON()");
+ const ballStart={x:ballBox.x+ballBox.width*.25,y:ballBox.y+ballBox.height*.35};
+ const ballEnd={x:ballBox.x+ballBox.width*.75,y:ballStart.y};
+ await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[ballStart]});
+ await sleep(50);await send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[ballEnd]});
+ await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+ await until("document.querySelector('#dice-roll').disabled","8 Ball swipe starts");
+ await until("!document.querySelector('#dice-roll').disabled","8 Ball swipe completes");
+ assert.equal(await ev("PeaDice.ballAnswers.includes(document.querySelector('#dice-total').textContent)"),true);
+ for(const [w,h] of [[320,480],[873,393],[1280,900]]){
+  await send("Emulation.setDeviceMetricsOverride",{width:w,height:h,deviceScaleFactor:1,mobile:w<600});
+  await sleep(100);
+  assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  const rect=await ev("document.querySelector('#dice-board').getBoundingClientRect().toJSON()");
+  assert.ok(rect.width>0&&rect.height>100&&rect.bottom<=h+1,JSON.stringify(rect));
+ }
+ await send("Page.reload");
+ await until("typeof peaDiceShake==='function'&&document.querySelector('#dice-mode-label').textContent==='8 Ball'","8 Ball persists");
+ assert.equal(await ev("document.querySelector('#dice-total').textContent"),"–");
+ await ev("document.querySelector('#dice-mode-next').click()");
+ assert.equal(await ev("document.querySelector('#dice-mode-label').textContent"),"Coin");
+ await ev("document.querySelector('#dice-mode-next').click()");
+ assert.equal(await ev("document.querySelector('#dice-mode-label').textContent"),"Dice");
+ assert.match(await ev("document.querySelector('.dice-hit').getAttribute('aria-label')"),/D12/);
+ // Hold each mode in motion with repeated real-time native pulses.
+ await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"no-preference"}]});
+ await ev(`window.worlds=0;window.pulses=0;{const create=PeaDice.createWorld,energize=PeaDice.energize;
+ PeaDice.createWorld=(...a)=>{worlds++;return create(...a);};PeaDice.energize=(...a)=>{pulses++;return energize(...a);};}`);
+ for(const mode of ["dice","coin","ball"]){
+  await ev("document.querySelector('#dice-mode-open').click();document.querySelector('[data-mode="+mode+"]').click()");
+  const w0=await ev("worlds"),p0=await ev("pulses");
+  await ev("peaDiceShake(shakeCalls.at(-1).token,3.8,1,0,.2)");
+  for(let i=0;i<6;i++){
+   await sleep(220);
+   await ev("peaDiceShake(shakeCalls.at(-1).token,3.8,"+(i%2?1:-1)+",0,.2)");
+   assert.equal(await ev("document.querySelector('#dice-roll').disabled"),true);
+  }
+  assert.equal(await ev("worlds"),w0+1);assert.equal(await ev("pulses"),p0+6);
+  if(mode==="ball"){
+   assert.equal(await ev("document.querySelector('.dice-result').getAttribute('aria-busy')"),"true");
+   assert.equal(await ev("PeaDice.ballAnswers.includes(document.querySelector('#dice-total').textContent)"),false);
+  }
+  await until("!document.querySelector('#dice-roll').disabled","Continuous "+mode+" settles after stopping");
+  if(mode==="ball"){
+   await until("PeaDice.ballAnswers.includes(document.querySelector('#dice-total').textContent)","Scrambled answer composes");
+   const oldAnswer=await ev("document.querySelector('#dice-total').textContent");
+   await sleep(100);assert.equal(await ev("document.querySelector('#dice-total').textContent"),oldAnswer);
+   await ev("peaDiceShake(shakeCalls.at(-1).token,3.8,-1,0,.2)");
+   await sleep(400);
+   assert.equal(await ev("PeaDice.ballAnswers.includes(document.querySelector('#dice-total').textContent)"),false);
+   assert.equal(await ev("document.querySelector('.dice-result').getAttribute('aria-busy')"),"true");
+   await ev("peaDiceBackground()");
+   assert.equal(await ev("document.querySelector('#dice-total').textContent"),"–");
+   assert.equal(await ev("document.querySelector('.dice-result').hasAttribute('aria-busy')"),false);
+   await ev("peaDiceForeground()");
+  }
+ }
+ await ev("document.querySelector('#dice-mode-open').click();document.querySelector('[data-mode=\"ball\"]').click()");
+ const liveBox=await ev("document.querySelector('#dice-board').getBoundingClientRect().toJSON()");
+ const left={x:liveBox.x+liveBox.width*.25,y:liveBox.y+liveBox.height*.30},right={x:liveBox.x+liveBox.width*.75,y:left.y};
+ const worldBefore=await ev("worlds"),pulseBefore=await ev("pulses");
+ await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[left]});
+ await sleep(180);await send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[right]});
+ await sleep(180);await send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[left]});
+ await sleep(180);await send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[right]});
+ await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+ assert.equal(await ev("worlds"),worldBefore+1);
+ assert.ok(await ev("pulses")>=pulseBefore+2,"Continuous drag adds impulses");
+ await ev("peaDiceBackground();peaDiceForeground()");
+ assert.deepEqual(errors,[]);
+ assert.deepEqual(outside,[]);
+ console.log("PASS: transparent wireframe, result pips, tilt and variable launch force; physical roll and four-dice migration, multi-dice totals, sensor lifecycle, themes, responsive layout, reduced motion and local preferences");
+}finally{
+ ws?.close();for(const p of [browser,server])if(p){p.kill();await new Promise(r=>{if(p.exitCode!==null||p.signalCode!==null)r();else p.once("exit",r);});}
+ await fs.rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});
+}

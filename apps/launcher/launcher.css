@@ -1,0 +1,6 @@
+header .actions{display:flex;align-items:center;gap:.2rem}
+#install-button{display:inline-grid;place-items:center;color:var(--site-muted);background:transparent;border:0;width:44px;min-height:44px;padding:0}
+#install-button:hover,#install-button:focus-visible{color:var(--site-accent)}
+#install-button svg{display:block}
+#install-help{font:.85rem/1.5 "Syne Mono",monospace;color:var(--site-muted);margin:0 0 .7rem;max-width:28rem}
+@media(display-mode:standalone),(display-mode:fullscreen),(display-mode:minimal-ui){#install,#install-help{display:none!important}}

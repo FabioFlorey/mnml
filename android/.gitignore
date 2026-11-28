@@ -1,0 +1,7 @@
+build/
+*.apk
+*.jks
+local.properties
+.gradle/
+native-libs/
+native-models/

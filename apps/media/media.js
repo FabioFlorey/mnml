@@ -1,0 +1,360 @@
+"use strict";
+const MediaImports={},MediaUnsaved={};
+(()=>{
+ const views=[...document.querySelectorAll(".media-views a")];
+ const panels=[...document.querySelectorAll(".media-panel")];
+ function show(){
+  const selected=views.find(a=>a.hash===location.hash)||views[0];
+  for(const a of views){
+   if(a===selected)a.setAttribute("aria-current","page");
+   else a.removeAttribute("aria-current");
+  }
+  for(const panel of panels){
+   panel.hidden="#"+panel.id!==selected.hash;
+   if(panel.hidden)for(const player of panel.querySelectorAll("video,audio"))player.pause();
+  }
+ }
+ window.addEventListener("hashchange",show);
+ show();
+ function setup(kind){
+  const picker=document.getElementById(kind+"-file");
+  const open=document.getElementById("open-"+kind);
+  const replace=document.getElementById("replace-"+kind);
+  const tools=document.getElementById(kind+"-tools");
+  const close=document.getElementById("close-"+kind);
+  let preview=document.getElementById(kind+"-preview");
+  const status=document.getElementById(kind+"-status");
+  const actions=document.getElementById("image-actions");
+  let objectURL=null,request=null,epoch=0;
+  const rawPattern=/\.(dng|cr2|cr3|crw|nef|nrw|arw|srf|sr2|raf|rw2|orf|pef|raw|rwl|3fr|fff|iiq|mos|mrw|erf|dcr|kdc|x3f)$/i;
+  function release(){
+   epoch++;request?.abort();request=null;replace.disabled=open.disabled=false;
+   const previous=objectURL;
+   objectURL=null;
+   preview.removeAttribute("src");
+   delete preview.dataset.filename;
+   if(previous)URL.revokeObjectURL(previous);
+   crop.clear();
+   preview.hidden=close.hidden=status.hidden=tools.hidden=actions.hidden=true;
+   open.hidden=false;
+   picker.value="";status.textContent="";
+   document.getElementById("crop-save").disabled=true;
+  }
+  function message(text){status.textContent=text;status.hidden=!text;AppUI.report(status,text.endsWith("…")?"":text);}
+  open.addEventListener("click",()=>MediaSources.open(kind));
+  replace.addEventListener("click",()=>{if(AppUI.discard(crop.unsaved()))MediaSources.open(kind);});
+  close.addEventListener("click",()=>{if(AppUI.discard(crop.unsaved()))release();});
+  async function importFile(file,owned=false){
+   if(!file||request)return false;
+   const raw=rawPattern.test(file.name)||/^image\/x-(?:adobe-dng|canon-cr[23]|nikon-nef|sony-arw|fuji-raf|panasonic-rw2|olympus-orf|pentax-pef|raw)$/.test(file.type);
+   if(!raw&&file.type&&!file.type.startsWith(kind+"/")){message("Unsupported "+kind+".");return false;}
+   if(!file.size||file.size>MediaPrefs.importBytes){message("Image exceeds "+MediaPrefs.importMiB+" MiB import limit or is empty.");return false;}
+   const token=++epoch;
+   let candidateURL=null;
+   open.hidden=true;close.hidden=actions.hidden=false;message(raw?"Developing RAW locally…":"Opening image…");
+   const controller=new AbortController();request=controller;replace.disabled=open.disabled=true;
+   try{
+    if(raw||!owned){
+     const bytes=await file.arrayBuffer();if(token!==epoch)return false;
+     if(bytes.byteLength!==file.size)throw Error("Incomplete image file.");
+     if(raw){
+      const response=await fetch("/api/media/edit?kind=image&op=raw",{method:"POST",body:bytes,headers:{"Content-Type":"application/octet-stream","X-Local-Media":"1"},signal:controller.signal,cache:"no-store"});
+      if(!response.ok){const error=await response.json().catch(()=>({}));throw Error(error.error||"RAW development failed.");}
+      const blob=await response.blob();if(token!==epoch)return false;
+      if(!blob.size||blob.type!=="image/png")throw Error("Invalid RAW output.");
+      file=new File([blob],file.name.replace(/\.[^.]+$/,"")+".png",{type:"image/png"});
+     }else file=new File([bytes],file.name,{type:file.type});
+    }
+    candidateURL=URL.createObjectURL(file);
+    const candidate=new Image();
+    candidate.src=candidateURL;
+    try{await candidate.decode();}catch{throw Error("Unable to open this image.");}
+    if(token!==epoch)return false;
+    const w=candidate.naturalWidth,h=candidate.naturalHeight;
+    if(!w||!h||w>16384||h>16384||w*h>64000000)throw Error("Image exceeds the supported dimensions.");
+    candidate.id=preview.id;candidate.alt=preview.alt;candidate.hidden=true;candidate.dataset.filename=file.name;
+    preview.replaceWith(candidate);preview=candidate;
+    if(objectURL)URL.revokeObjectURL(objectURL);
+    objectURL=candidateURL;candidateURL=null;
+    close.hidden=tools.hidden=actions.hidden=false;
+    crop.start(candidate);document.getElementById("crop-save").disabled=false;
+    return true;
+   }catch(error){
+    if(token===epoch){
+     if(!objectURL){open.hidden=false;close.hidden=actions.hidden=true;}
+     message(error.message||"Unable to open image.");
+    }
+    return false;
+   }finally{
+    if(candidateURL)URL.revokeObjectURL(candidateURL);
+    if(token===epoch){request=null;replace.disabled=open.disabled=false;}
+   }
+  }
+  picker.addEventListener("change",async()=>{const file=picker.files[0];if(file){await importFile(file);picker.value="";}});
+  MediaImports[kind]=importFile;MediaUnsaved[kind]=()=>crop.unsaved()||!!request;
+  window.addEventListener("pagehide",()=>release());
+ }
+ const crop=(()=>{
+  const canvas=document.getElementById("crop-preview"),ctx=canvas.getContext("2d");
+  const $=id=>document.getElementById(id);
+  const save=$("crop-save"),undo=$("image-undo"),redo=$("image-redo");
+  const ratios=[...document.querySelectorAll("[data-ratio]")];
+  let mode="crop",r=0,name="image",past=[],future=[];
+  const width=im=>im.naturalWidth||im.width,height=im=>im.naturalHeight||im.height;
+  const status=document.getElementById("image-status");
+  let image=null,box=null,drag=null,generation=0,exported=null;
+  let zoom=1,cx=0,cy=0,pan=false,pinch=null;
+  const fingers=new Map(),stage=canvas.parentElement;
+  const zoomInput=$("zoom-level");
+  function view(){
+   const W=width(image),H=height(image),cw=canvas.width,ch=canvas.height;
+   const scale=Math.min(cw/W,ch/H)*zoom;
+   const halfW=cw/(2*scale),halfH=ch/(2*scale);
+   cx=halfW>=W/2?W/2:clamp(cx,halfW,W-halfW);
+   cy=halfH>=H/2?H/2:clamp(cy,halfH,H-halfH);
+   return {scale,x:cw/2-cx*scale,y:ch/2-cy*scale};
+  }
+  function local(e){
+   const b=canvas.getBoundingClientRect();
+   return {x:(e.clientX-b.left)*canvas.width/b.width,y:(e.clientY-b.top)*canvas.height/b.height};
+  }
+  function sourcePoint(p){
+   const v=view();return {x:(p.x-v.x)/v.scale,y:(p.y-v.y)/v.scale};
+  }
+  function updateZoom(){
+   zoomInput.value=String(zoom);$("zoom-value").textContent=zoom.toFixed(1).replace(/\.0$/,"")+"×";
+  }
+  function resetView(){
+   zoom=1;cx=image?width(image)/2:0;cy=image?height(image)/2:0;pan=false;pinch=null;fingers.clear();drag=null;
+   $("zoom-pan").setAttribute("aria-pressed","false");updateZoom();
+  }
+  function sizeCanvas(){
+   const b=stage.getBoundingClientRect();
+   if(!b.width||!b.height)return false;
+   const d=Math.min(window.devicePixelRatio||1,1280/Math.max(b.width,b.height));
+   const w=Math.max(1,Math.round(b.width*d)),h=Math.max(1,Math.round(b.height*d));
+   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+   return true;
+  }
+  function midpoint(a,b){return {x:(a.x+b.x)/2,y:(a.y+b.y)/2};}
+  function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const aspect=()=>r;
+  function choose(value){
+   const [w,h]=value.split("/").map(Number);r=value==="free"?0:w/h;
+   $("ratio-w").value=$("ratio-h").value="";
+   $("custom-ratio").hidden=value!=="free";
+   for(const button of ratios)button.setAttribute("aria-pressed",String(button.dataset.ratio===value));
+  }
+  function rect(){
+   const x=clamp(Math.round(box.x),0,width(image)-1),y=clamp(Math.round(box.y),0,height(image)-1);
+   return {x,y,w:clamp(Math.round(box.x+box.w)-x,1,width(image)-x),h:clamp(Math.round(box.y+box.h)-y,1,height(image)-y)};
+  }
+  function cropPending(){
+   if(!image||!box||mode!=="crop")return false;
+   const b=rect();return b.x!==0||b.y!==0||b.w!==width(image)||b.h!==height(image);
+  }
+  function pending(){return cropPending()||colors.pending();}
+  function history(){undo.disabled=!past.length&&!pending();redo.disabled=!future.length||pending();}
+  function setMode(next){
+   mode=next;drag=null;pinch=null;fingers.clear();canvas.dataset.mode=next;
+   for(const tool of ["crop","rotate","adjust","filters"]){
+    $(tool+"-options").hidden=next!==tool;
+    $("tool-"+tool).setAttribute("aria-pressed",String(next===tool));
+   }
+   colors.setMode(next);
+  }
+  function refresh(){
+   resetView();colors.reset();
+   if(mode==="filters")colors.thumbnails();
+   choose("free");fit();
+  }
+  function surface(w,h){
+   if(w>16384||h>16384||w*h>64000000)throw Error("Image too large");
+   const out=document.createElement("canvas");out.width=w;out.height=h;return out;
+  }
+  function remember(next){
+   past.push(image);future=[];image=next;generation++;
+   while(past.length>6||past.reduce((sum,im)=>sum+(im.tagName==="CANVAS"?width(im)*height(im)*4:0),0)>96*1024*1024)past.shift();
+   refresh();
+  }
+  function commitCrop(){
+   if(!cropPending())return true;
+   const {x,y,w,h}=rect();
+   try{const out=surface(w,h);out.getContext("2d").drawImage(image,x,y,w,h,0,0,w,h);remember(out);return true;}
+   catch{status.textContent="Unable to apply crop.";return false;}
+  }
+  function commitColor(){
+   if(!image||!colors.pending())return true;
+   try{remember(colors.apply(surface(width(image),height(image))));return true;}
+   catch{status.textContent="Unable to apply color edit.";return false;}
+  }
+  function commitEdits(){return commitCrop()&&commitColor();}
+  function switchTool(next){
+   if(!image||next===mode||!commitEdits())return;
+   setMode(next);choose("free");fit();
+  }
+  function transform(degrees,fx=1,fy=1){
+   if(!image||!Number.isFinite(degrees)||!commitEdits())return;
+   if(degrees%360===0&&fx===1&&fy===1)return;
+   const rad=degrees*Math.PI/180,w=width(image),h=height(image);
+   const clean=v=>Math.abs(v)<1e-10?0:Math.abs(Math.abs(v)-1)<1e-10?Math.sign(v):v;
+   const c=clean(Math.cos(rad)),s=clean(Math.sin(rad));
+   try{
+    const out=surface(Math.max(1,Math.ceil(Math.abs(c)*w+Math.abs(s)*h)),Math.max(1,Math.ceil(Math.abs(s)*w+Math.abs(c)*h))),g=out.getContext("2d");
+    g.translate(out.width/2,out.height/2);g.transform(c,s,-s,c,0,0);g.scale(fx,fy);g.drawImage(image,-w/2,-h/2);remember(out);
+   }catch{status.textContent="Unable to transform image.";}
+  }
+  function travel(from,to){
+   if(!image||!from.length)return;to.push(image);image=from.pop();generation++;refresh();
+  }
+  function draw(){
+   if(!image||!box)return;
+   if(!sizeCanvas())return;
+   const v=view(),sx=v.scale,sy=v.scale;
+   const x=v.x+box.x*sx,y=v.y+box.y*sy,w=box.w*sx,h=box.h*sy;
+   const iw=width(image)*sx,ih=height(image)*sy;
+   const unit=canvas.width/Math.max(1,canvas.getBoundingClientRect().width);
+   ctx.clearRect(0,0,canvas.width,canvas.height);
+   ctx.drawImage(colors.preview(image),v.x,v.y,iw,ih);
+   history();if(mode!=="crop"){status.textContent=width(image)+" × "+height(image)+" px";status.hidden=false;return;}
+   ctx.fillStyle="rgba(0,0,0,.58)";
+   ctx.fillRect(v.x,v.y,iw,y-v.y);ctx.fillRect(v.x,y,x-v.x,h);
+   ctx.fillRect(x+w,y,v.x+iw-x-w,h);ctx.fillRect(v.x,y+h,iw,v.y+ih-y-h);
+   ctx.strokeStyle="#fff";ctx.lineWidth=1.5*unit;ctx.strokeRect(x,y,w,h);
+   ctx.beginPath();
+   for(const t of [1/3,2/3]){
+    ctx.moveTo(x+w*t,y);ctx.lineTo(x+w*t,y+h);
+    ctx.moveTo(x,y+h*t);ctx.lineTo(x+w,y+h*t);
+   }
+   ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=unit;ctx.stroke();
+   ctx.fillStyle="#fff";
+   const r=5*unit;
+   for(const cx of [x,x+w])for(const cy of [y,y+h])ctx.fillRect(cx-r,cy-r,2*r,2*r);
+   const selected=rect();status.textContent=selected.w+" × "+selected.h+" px";
+   status.hidden=false;
+  }
+  function fit(){
+   if(!image)return;
+   const W=width(image),H=height(image),a=aspect();
+   const w=a?Math.min(W,H*a):W,h=a?w/a:H;
+   box={x:(W-w)/2,y:(H-h)/2,w,h};draw();
+  }
+  function start(source){
+   image=source;exported=new WeakRef(source);name=source.dataset.filename||"image";generation++;past=[];future=[];setMode("crop");canvas.hidden=false;refresh();
+  }
+  function clear(){
+   image=exported=box=drag=null;past=[];future=[];name="image";generation++;canvas.hidden=true;canvas.width=canvas.height=1;resetView();
+   colors.reset();$("rotate-angle").value="0";setMode("crop");choose("free");history();
+  }
+  function point(e){
+   const p=sourcePoint(local(e));
+   return {x:clamp(p.x,0,width(image)),y:clamp(p.y,0,height(image))};
+  }
+  canvas.addEventListener("pointerdown",e=>{
+   if(mode!=="crop"||!image||e.button!==0)return;
+   const pos=local(e);fingers.set(e.pointerId,pos);canvas.setPointerCapture(e.pointerId);e.preventDefault();
+   if(fingers.size===2){
+    const [a,b]=fingers.values(),mid=midpoint(a,b);
+    pinch={distance:Math.max(1,distance(a,b)),zoom,anchor:sourcePoint(mid)};drag=null;return;
+   }
+   if(fingers.size!==1||pinch)return;
+   if(pan){drag={id:e.pointerId,pan:true,pos,cx,cy};return;}
+   const p=point(e),r=canvas.getBoundingClientRect(),b={...box},scale=view().scale;
+   const tx=24*canvas.width/r.width/scale,ty=24*canvas.height/r.height/scale;
+   let corner=null,nearest=Infinity;
+   for(const sx of [-1,1])for(const sy of [-1,1]){
+    const x=sx<0?b.x:b.x+b.w,y=sy<0?b.y:b.y+b.h;
+    const d=((p.x-x)/tx)**2+((p.y-y)/ty)**2;
+    if(d<=1&&d<nearest){corner={sx,sy,x:sx<0?b.x+b.w:b.x,y:sy<0?b.y+b.h:b.y};nearest=d;}
+   }
+   if(!corner&&(p.x<b.x||p.x>b.x+b.w||p.y<b.y||p.y>b.y+b.h))return;
+   drag={id:e.pointerId,p,b,corner};
+  });
+  canvas.addEventListener("pointermove",e=>{
+   if(!image||!fingers.has(e.pointerId))return;
+   const pos=local(e);fingers.set(e.pointerId,pos);
+   if(pinch&&fingers.size>=2){
+    const [a,b]=fingers.values(),mid=midpoint(a,b);
+    zoom=clamp(pinch.zoom*distance(a,b)/pinch.distance,1,8);
+    const scale=Math.min(canvas.width/width(image),canvas.height/height(image))*zoom;
+    cx=pinch.anchor.x-(mid.x-canvas.width/2)/scale;cy=pinch.anchor.y-(mid.y-canvas.height/2)/scale;
+    updateZoom();draw();return;
+   }
+   if(!drag||drag.id!==e.pointerId)return;
+   if(drag.pan){const scale=view().scale;cx=drag.cx-(pos.x-drag.pos.x)/scale;cy=drag.cy-(pos.y-drag.pos.y)/scale;draw();return;}
+   const p=point(e),{b,corner}=drag,W=width(image),H=height(image);
+   if(!corner){
+    box={...b,x:clamp(b.x+p.x-drag.p.x,0,W-b.w),y:clamp(b.y+p.y-drag.p.y,0,H-b.h)};
+   }else{
+    const {sx,sy,x,y}=corner,a=aspect();
+    const maxW=sx>0?W-x:x,maxH=sy>0?H-y:y;
+    let w=clamp(b.w+sx*(p.x-drag.p.x),Math.min(1,maxW),maxW);
+    let h=clamp(b.h+sy*(p.y-drag.p.y),Math.min(1,maxH),maxH);
+    if(a){
+     const limit=Math.min(maxW,maxH*a);
+     w=clamp((w+h*a)/2,Math.min(1,a,limit),limit);h=w/a;
+    }
+    box={x:sx>0?x:x-w,y:sy>0?y:y-h,w,h};
+   }
+   draw();
+  });
+  function end(e){fingers.delete(e.pointerId);if(fingers.size<2)pinch=null;if(drag?.id===e.pointerId)drag=null;}
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,end);
+  canvas.addEventListener("keydown",e=>{
+   if(mode!=="crop"||!box||!image)return;
+   const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+   if(!delta)return;e.preventDefault();
+   const step=e.shiftKey?10:1;
+   box.x=clamp(box.x+delta[0]*step,0,width(image)-box.w);
+   box.y=clamp(box.y+delta[1]*step,0,height(image)-box.h);draw();
+  });
+  zoomInput.addEventListener("input",()=>{if(image){zoom=Number(zoomInput.value);updateZoom();draw();}});
+  $("zoom-reset").addEventListener("click",()=>{if(image){resetView();draw();}});
+  $("zoom-pan").addEventListener("click",()=>{pan=!pan;$("zoom-pan").setAttribute("aria-pressed",String(pan));});
+  new ResizeObserver(()=>{if(image&&!canvas.closest("[hidden]"))draw();}).observe(stage);
+  for(const button of ratios)button.addEventListener("click",()=>{drag=null;choose(button.dataset.ratio);fit();});
+  $("ratio-set").addEventListener("click",()=>{
+   const w=$("ratio-w").valueAsNumber,h=$("ratio-h").valueAsNumber;
+   if(Number.isFinite(w)&&Number.isFinite(h)&&w>=1&&h>=1&&w<=10000&&h<=10000){r=w/h;drag=null;fit();}
+  });
+  $("crop-apply").addEventListener("click",commitCrop);
+  $("tool-crop").addEventListener("click",()=>switchTool("crop"));
+  $("tool-rotate").addEventListener("click",()=>switchTool("rotate"));
+  $("tool-adjust").addEventListener("click",()=>switchTool("adjust"));
+  $("tool-filters").addEventListener("click",()=>switchTool("filters"));
+  $("rotate-left").addEventListener("click",()=>transform(-90));
+  $("rotate-right").addEventListener("click",()=>transform(90));
+  $("mirror-h").addEventListener("click",()=>transform(0,-1,1));
+  $("mirror-v").addEventListener("click",()=>transform(0,1,-1));
+  $("rotate-apply").addEventListener("click",()=>{
+   const angle=$("rotate-angle").valueAsNumber;
+   if(Number.isFinite(angle)&&angle>=-360&&angle<=360){transform(angle);$("rotate-angle").value="0";}
+  });
+  const colors=MediaColors.create(()=>image,draw,commitColor);
+  undo.addEventListener("click",()=>{
+   if(colors.pending()){colors.reset();if(mode==="filters")colors.thumbnails();draw();}
+   else if(cropPending()){choose("free");fit();}else travel(past,future);
+  });
+  redo.addEventListener("click",()=>{if(!pending())travel(future,past);});
+  window.addEventListener("resize",()=>{if(image&&!canvas.closest("[hidden]"))draw();});
+  window.addEventListener("hashchange",()=>{if(image&&!canvas.closest("[hidden]"))draw();});
+  save.addEventListener("click",()=>{
+   if(!image||!commitEdits())return;
+   const token=generation,source=image,filename=name;
+   try{
+    const out=source.tagName==="CANVAS"?source:surface(width(source),height(source));
+    if(out!==source)out.getContext("2d").drawImage(source,0,0);
+    out.toBlob(async blob=>{
+     if(out!==source)out.width=out.height=1;
+     if(token!==generation)return;
+     if(!blob){status.textContent="Unable to export image.";return;}
+     try{if(await AppUI.download(blob,filename.replace(/\.[^.]+$/,"")+"-edited.png")&&token===generation)exported=new WeakRef(source);}catch(error){status.textContent=error.message;}
+    },"image/png");
+   }catch{status.textContent="Unable to export image.";}
+  });
+  return {start,clear,unsaved:()=>!!image&&(image!==exported?.deref()||pending())};
+ })();
+ setup("image");
+ document.querySelector('header a[href="/"]')?.addEventListener("click",e=>{if(!AppUI.discard(Object.values(MediaUnsaved).some(check=>check())))e.preventDefault();});
+})();

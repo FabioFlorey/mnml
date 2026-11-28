@@ -1,0 +1,36 @@
+"use strict";
+// Original interpretations of film stocks and photographic grading styles.
+// Curves: five equally spaced input points. HSL: center, hue shift, sat %, lightness %.
+const MediaPresets=[
+ ["original","Original",{},"All","Unfiltered current image"],
+ ["portra400","Portra 400",{contrast:-6,saturation:-8,warmth:12,curve:[8,64,134,202,249],redCurve:[0,65,132,195,255],blueCurve:[5,65,125,185,246],hsl:[[35,-3,-12,6],[110,-12,-25,6]],grain:12},"Film","Soft warm portrait negative"],
+ ["portra800","Portra 800",{contrast:10,saturation:-5,warmth:18,shadows:12,curve:[7,58,132,202,251],shadowGrade:[-4,2,7],hsl:[[35,0,-12,4],[210,-6,-12,0]],grain:26},"Film","Warm low-light negative"],
+ ["pro400h","Pro 400H",{contrast:-12,saturation:-15,warmth:-8,tint:-5,curve:[12,76,145,207,250],hsl:[[120,15,-18,8],[35,0,-10,8]],highlightGrade:[4,5,0],grain:10},"Film","Soft pastel greens"],
+ ["gold200","Gold 200",{contrast:12,warmth:24,saturation:9,curve:[7,56,132,207,251],hsl:[[45,-8,18,0],[210,-10,-14,0]],highlightGrade:[8,3,-7],grain:20},"Film","Golden nostalgic color"],
+ ["ektar100","Ektar 100",{contrast:15,vibrance:28,saturation:10,curve:[0,49,128,211,255],hsl:[[0,-3,15,0],[205,-5,18,-4]],grain:5},"Film","Rich fine-grain color"],
+ ["superia400","Superia 400",{contrast:10,saturation:7,tint:-10,curve:[6,57,131,207,250],hsl:[[100,-10,16,-3],[200,-10,8,2]],shadowGrade:[-4,7,3],grain:24},"Film","Consumer film greens"],
+ ["velvia50","Velvia 50",{contrast:23,vibrance:35,saturation:20,curve:[0,45,128,217,255],hsl:[[120,-4,20,-7],[220,5,22,-9]],grain:4},"Film","Bold slide-film color"],
+ ["film01","Film 01",{contrast:5,saturation:-20,warmth:16,curve:[14,65,133,204,245],shadowGrade:[5,0,-5],grain:24},"Film","Faded analog print"],
+ ["film02","Film 02",{contrast:15,saturation:-23,warmth:-12,tint:12,curve:[9,56,132,201,245],shadowGrade:[-4,1,7],grain:19},"Film","Cool analog print"],
+ ["bloom","Bloom",{brightness:10,contrast:-12,saturation:-10,warmth:8,tint:10,curve:[12,78,145,214,252],hsl:[[30,0,-12,8]]},"Portrait","Light and airy pastel"],
+ ["soft-skin","Soft Skin",{contrast:-10,highlights:-15,shadows:10,warmth:8,hsl:[[25,-2,-18,8],[350,2,-14,4]],curve:[6,71,140,200,249]},"Portrait","Gentle natural skin"],
+ ["warm-portrait","Warm Portrait",{warmth:15,contrast:4,vibrance:9,hsl:[[30,-3,-10,6]],highlightGrade:[7,2,-3],curve:[4,62,136,208,252]},"Portrait","Warm portrait light"],
+ ["editorial","Editorial",{contrast:9,saturation:-9,highlights:-12,shadows:8,hsl:[[30,0,-8,3],[120,-8,-24,0]],curve:[5,60,136,202,253]},"Portrait","Clean editorial color"],
+ ["daylight","Daylight",{brightness:5,vibrance:24,contrast:8,highlights:-12,hsl:[[210,-5,12,1],[100,-8,12,2]],curve:[0,59,133,207,253]},"Landscape","Fresh vibrant daylight"],
+ ["chrome","Chrome",{contrast:24,vibrance:30,saturation:15,curve:[0,43,130,220,255],hsl:[[215,4,20,-5],[100,-4,18,-3]]},"Landscape","Punchy saturated color"],
+ ["moss","Moss",{contrast:8,saturation:-15,warmth:9,tint:-15,hsl:[[105,-20,-12,-8],[40,5,6,2]],shadowGrade:[3,7,-4],curve:[7,59,130,202,250]},"Landscape","Earthy greens and browns"],
+ ["coast","Coast",{warmth:-20,tint:-7,vibrance:17,contrast:8,shadows:12,hsl:[[200,-12,14,5]],highlightGrade:[-4,3,6]},"Landscape","Cool coastal light"],
+ ["amber","Amber",{warmth:20,saturation:-8,contrast:12,curve:[12,61,130,205,247],shadowGrade:[6,1,-7],grain:22,vignette:12},"Street","Warm vintage street"],
+ ["urban","Urban",{contrast:18,saturation:-24,curve:[6,48,127,209,249],shadowGrade:[-5,0,9],hsl:[[35,-4,5,0],[110,0,-30,-3]],grain:18},"Street","Muted urban contrast"],
+ ["nordic","Nordic",{contrast:-3,saturation:-22,warmth:-13,curve:[8,72,137,202,250],hsl:[[210,-7,-13,4],[40,0,-8,3]]},"Street","Cool minimalist color"],
+ ["street-color","Street Color",{contrast:15,vibrance:20,highlights:-15,curve:[2,52,129,211,250],hsl:[[35,-3,12,1],[210,-5,9,-2]],grain:14},"Street","Punchy documentary color"],
+ ["teal-orange","Teal & Orange",{contrast:12,saturation:-10,curve:[5,53,132,207,251],shadowGrade:[-16,9,13],midGrade:[3,0,-4],highlightGrade:[12,4,-10],hsl:[[30,-5,13,2],[195,-12,15,-2]],vignette:12},"Cinematic","Teal shadows, warm light"],
+ ["cinema-fade","Cinema Fade",{contrast:4,saturation:-23,curve:[18,72,132,197,239],shadowGrade:[-6,5,7],highlightGrade:[7,2,-5],grain:17,vignette:8},"Cinematic","Soft lifted cinema blacks"],
+ ["dusk","Dusk",{brightness:-6,contrast:12,saturation:-22,warmth:-13,tint:14,curve:[5,48,125,204,246],shadowGrade:[-4,-3,11],vignette:18},"Cinematic","Moody blue-hour color"],
+ ["golden-hour","Golden Hour",{warmth:21,contrast:6,highlights:-15,curve:[8,61,137,207,248],highlightGrade:[12,5,-11],hsl:[[40,-6,12,4]],vignette:10},"Cinematic","Warm glowing highlights"],
+ ["trix400","Tri-X 400",{saturation:-100,curve:[0,42,128,218,255],contrast:8,monoMix:[.30,.59,.11],grain:32,vignette:8},"Monochrome","High-contrast classic B&W"],
+ ["hp5","HP5 Plus",{saturation:-100,curve:[5,61,134,205,250],monoMix:[.26,.60,.14],grain:25},"Monochrome","Balanced documentary B&W"],
+ ["delta3200","Delta 3200",{saturation:-100,curve:[12,56,125,198,245],monoMix:[.25,.65,.10],grain:65,vignette:16},"Monochrome","Moody coarse-grain B&W"],
+ ["noir","Noir",{saturation:-100,contrast:20,curve:[0,40,120,215,255],vignette:20},"Monochrome","Deep dramatic blacks"],
+ ["silver","Silver",{saturation:-100,contrast:-8,curve:[14,78,148,212,250],grain:8},"Monochrome","Soft luminous monochrome"]
+];

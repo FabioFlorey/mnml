@@ -1,2 +1,46 @@
 # mnml
-A minimal Android app for my device
+
+A minimal Android app for my device.
+
+mnml is a local-first Android app suite with a compact, monochrome-friendly interface, an embedded Python runtime and private local storage. The standalone APK does not require Termux.
+
+## Apps
+
+- Phone Monitor — battery, memory, storage, CPU, connectivity and live Android sensors; hold a reading for an explanation.
+- RSS — folder-based reading and subscription management, unread filtering, bookmarks and local rules.
+- Notes — local block editor, reminders, audio recording and offline transcription.
+- Media Editor — local media tools.
+- QR & Barcode — scanning, generation and saved cards.
+- NFC — supported tag inspection, NDEF writing and read-only NDEF emulation.
+- Games — Tetris projections and Chance (coins, dice and Magic 8 Ball).
+- Settings — shared appearance and app preferences.
+
+## Current development snapshot
+
+Version **0.65**. ARM64, Android 10 (API 29) or later; the bundled native speech engine requires compatible CPU instructions. Network access is used for explicitly requested online features and enabled RSS refreshes. There is no analytics or cloud account requirement.
+
+## Build from source
+
+See [Android build instructions](android/README.md) for SDK, NDK, Python, Gradle, native dependencies and model requirements. The build scripts use locally prepared, checksum-pinned dependency archives. For a fresh development signing key, create the expected local keystore (do not reuse or distribute another developer’s key):
+
+```sh
+mkdir -p ~/.local/share/pea-android-signing
+keytool -genkeypair -keystore ~/.local/share/pea-android-signing/preview.jks \
+  -alias pea-preview -keyalg RSA -keysize 2048 -validity 10000 \
+  -storepass android -keypass android -dname "CN=mnml development"
+```
+
+These are development-only signing defaults. A differently signed build cannot update an existing installation signed with another key.
+
+With the required local inputs in place:
+
+```sh
+android/build-native.sh all
+android/build-android.sh
+```
+
+The APK is written to `android/build/PEA-android.apk`. Generated binaries, model files, signing keys and personal data are not included in this repository. A fresh clone is not a self-contained offline build environment.
+
+The former Termux/PWA documentation is retained for reference in [docs/legacy-pwa.md](docs/legacy-pwa.md). The Android guide is authoritative for the current APK.
+
+Third-party notices are kept alongside the corresponding assets. No new project-wide license is assigned by this snapshot.

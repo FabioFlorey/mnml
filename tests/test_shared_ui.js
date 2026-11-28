@@ -1,0 +1,12 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const context=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname,"../shared/ui.js"),"utf8")+"\nglobalThis.ui=AppUI;",context);
+const ui=context.ui;
+assert.equal(ui.formatTime(236),"3:56.000");
+assert.equal(ui.formatTime(3600),"60:00.000");
+assert.equal(ui.parseTime("1:23.456"),83.456);
+assert.equal(ui.parseTime("1:00:00"),3600);
+assert.ok(Number.isNaN(ui.parseTime("1:60")));
+assert.ok(ui.nearingLimit(6*1024*1024,1024*1024,8*1024*1024));
+assert.ok(!ui.nearingLimit(1024,1024,8*1024*1024));
+console.log("PASS: common timestamp conversion and recording headroom");

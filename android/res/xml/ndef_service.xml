@@ -1,0 +1,1 @@
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android" android:description="@string/ndef_service" android:requireDeviceUnlock="true" android:requireDeviceScreenOn="true"/>

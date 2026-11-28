@@ -1,0 +1,56 @@
+#dice-game{display:flex;flex-direction:column;gap:.45rem;max-width:48rem}
+#dice-game .topline{margin:0}
+.dice-count{display:flex;align-items:center;gap:.55rem;color:var(--site-muted);font:.85rem "Pixelify Sans",monospace}
+.dice-count select{min-height:44px;min-width:64px;background:var(--site-bg);color:var(--site-fg);border:1px solid var(--site-border);font:inherit;padding:.35rem}
+.dice-stage{border:0;background:transparent;height:clamp(210px,54dvh,520px);display:grid;place-items:stretch;min-width:0;overflow:hidden}
+#dice-board{width:100%;height:100%;min-height:0;display:block;touch-action:none}
+.dice-result{display:flex;align-items:baseline;gap:.65rem;min-height:52px;flex-wrap:wrap;font:.85rem "Pixelify Sans",monospace;color:var(--site-muted)}
+#dice-total{color:var(--site-accent);font:1.75rem "Press Start 2P",monospace;line-height:1.5}
+#dice-values{margin-left:auto;max-width:100%;overflow-wrap:anywhere;text-align:right;color:var(--site-fg)}
+.dice-controls{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+#dice-roll{flex:1;min-width:126px;min-height:44px;color:var(--site-muted)}
+.dice-shake{min-height:44px;display:flex;align-items:center;gap:.45rem;font:.8rem "Syne Mono",monospace}
+.dice-shake input{width:22px;height:22px;accent-color:var(--site-accent)}
+@media(orientation:landscape) and (max-height:520px){
+ #dice-game{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,28%);grid-template-rows:auto auto 1fr auto;column-gap:.8rem}
+ #dice-game .topline{grid-column:1/-1}
+ .dice-stage{grid-column:1;grid-row:2/5;height:clamp(150px,calc(100dvh - 130px),360px)}
+ .dice-result{grid-column:2;align-content:start;flex-direction:column;gap:.2rem}
+ #dice-values{margin-left:0;text-align:left}
+ .dice-controls{grid-column:2;align-content:start}
+ #dice-status{grid-column:2;margin:0}
+}
+
+.dice-stage{position:relative}
+#dice-targets{position:absolute;inset:0;pointer-events:none}
+#dice-targets .dice-hit{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;background:transparent;border:0;border-radius:50%;min-height:0;padding:0;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#dice-targets .dice-hit:disabled{pointer-events:none}
+#dice-shape-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+#dice-shape-options button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.3rem;min-height:70px;overflow-wrap:anywhere}
+#dice-shape-options button strong{font:1rem "Press Start 2P",monospace}
+#dice-shape-options button span{font-size:.76rem}
+#dice-shape-options button[aria-pressed=true]{border-color:var(--site-accent);color:var(--site-accent)}
+
+#dice-roll:hover,#dice-roll:focus-visible{color:var(--site-accent)}
+
+#dice-mode-carousel{display:flex;align-items:center;min-width:0;flex:1;touch-action:pan-y;user-select:none}
+#dice-mode-carousel>button{border:0;padding:0;min-width:36px;color:var(--site-muted)}
+#dice-mode-open{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;line-height:1.15;white-space:normal}
+#dice-mode-label{font:.86rem/1.2 "Pixelify Sans",monospace;color:var(--site-accent);text-align:center}
+#dice-mode-count{font:.65rem "Syne Mono",monospace;color:var(--site-muted)}
+#dice-mode-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+#dice-mode-options button{min-height:64px;font:.86rem "Pixelify Sans",monospace}
+#dice-mode-options button[aria-pressed=true]{border-color:var(--site-accent);color:var(--site-accent)}
+#dice-count-row[hidden]{display:none}
+
+.dice-stage{touch-action:none;user-select:none;-webkit-user-select:none}
+/* A keyboard-accessible fallback, not the primary touch control. */
+#dice-roll:not(:focus-visible){position:absolute;width:1px;height:1px;min-width:0;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Invisible hit targets must not show Android/WebView's tap overlay. */
+.dice-stage,.dice-stage *{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#dice-targets .dice-hit:active,#dice-targets .dice-hit:focus:not(:focus-visible){background:transparent;outline:0;box-shadow:none}
+
+#dice-mode-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ball-mode #dice-total{font:1.35rem/1.35 "Pixelify Sans",monospace;overflow-wrap:anywhere;max-width:100%}
+.ball-mode .dice-result{min-height:60px}

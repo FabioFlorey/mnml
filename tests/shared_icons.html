@@ -1,0 +1,22 @@
+<!doctype html><html data-theme="dark"><head><meta charset="utf-8"><meta name="theme-color" content="#111111"><title>Shared icon regression</title><link rel="stylesheet" href="../shared/base.css"></head><body>
+<button id="theme" data-fa="sun" data-fa-label="Switch to light theme">LIGHT</button>
+<a id="reader" href="#" data-fa="rss" data-fa-label="Reader">Reader<span id="count" data-icon-count>12</span></a>
+<button id="menu" data-fa="folder" data-fa-text>Folders</button>
+<pre id="result">RUNNING</pre>
+<script src="../shared/icons.js"></script>
+<script>localStorage.setItem("phone-monitor-theme","dark");</script>
+<script src="../shared/theme.js"></script>
+<script>
+try{
+ const theme=document.getElementById("theme"),result=document.getElementById("result"),reader=document.getElementById("reader");
+ function check(ok,msg){if(!ok)throw Error(msg);}
+ check(theme.querySelector(".fa-sun")&&theme.textContent==="","dark theme action");
+ theme.click();check(document.documentElement.dataset.theme==="light"&&theme.querySelector(".fa-moon")&&theme.getAttribute("aria-label")==="Switch to dark theme","light theme action");
+ check(localStorage.getItem("phone-monitor-theme")==="light","theme persisted");
+ theme.click();check(document.documentElement.dataset.theme==="dark"&&theme.querySelector(".fa-sun"),"switch back");
+ check(reader.querySelector(".fa-rss")&&document.getElementById("count").textContent==="12","counter preserved");
+ check(document.getElementById("menu").textContent==="Folders","complex label preserved");
+ check([...document.querySelectorAll("svg")].every(n=>n.getAttribute("aria-hidden")==="true"),"decorative SVG accessibility");
+ result.textContent="PASS: shared icons, theme toggle, persistent preference, labels and counters";
+}catch(e){document.getElementById("result").textContent="FAIL: "+e.message;}
+</script></body></html>

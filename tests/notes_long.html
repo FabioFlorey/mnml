@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Long recording regression</title>
+<link rel="stylesheet" href="../shared/base.css"><link rel="stylesheet" href="../apps/notes/notes.css">
+<pre id="result">RUNNING</pre>
+<script src="../shared/icons.js"></script><script src="../shared/ui.js"></script><script src="../apps/notes/offline.js"></script><script src="../apps/notes/audio.js"></script>
+<script>
+(async()=>{
+ const result=document.querySelector("#result"),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ const ok=(v,m)=>{if(!v)throw Error(m);};
+ const until=async(fn,m)=>{for(let i=0;i<200;i++){if(await fn())return;await sleep(20);}throw Error(m);};
+ let recorder,offset=0,saved,awake=[],requests=0;
+ const actual=performance.now.bind(performance);Object.defineProperty(performance,"now",{value:()=>actual()+offset});
+ window.PeaNative={setNotesAwake:(kind,on)=>awake.push([kind,on])};window.confirm=()=>true;
+ Object.defineProperty(navigator,"mediaDevices",{value:{getUserMedia:async()=>{requests++;return {getTracks:()=>[{stop(){}}]};}}});
+ window.MediaRecorder=class{
+  static isTypeSupported(){return true;}
+  constructor(){recorder=this;this.state="inactive";}
+  start(ms){ok(ms===5000,"not using bounded 5-second chunks");this.state="recording";}
+  stop(){this.state="inactive";this.ondataavailable({data:new Blob(["last chunk"],{type:"audio/webm"})});this.onstop();}
+  send(blob){this.ondataavailable({data:blob});}
+ };
+ const noteId=crypto.randomUUID(),options={noteId,hasAsset:async()=>false};
+ const dialog=()=>document.querySelector(".audio-dialog"),button=name=>dialog().querySelector('[aria-label="'+name+'"]');
+ const open=()=>NotesAudio.open(async(blob,duration,text,id)=>{saved={blob,duration,text,id};},options);
+ try{
+  // Ignore old configured one-second and one-MiB limits in native mode.
+  localStorage.setItem("notes-record-seconds","1");localStorage.setItem("notes-record-mib","1");
+  open();await until(()=>!button("Record").disabled,"recovery check");
+  button("Record").click();await until(()=>recorder?.state==="recording","record startup");
+  const piece=new Blob([new Uint8Array(1024*1024)],{type:"audio/webm"});
+  for(let i=1;i<=10;i++){
+   offset=i*720000;
+   recorder.send(piece);
+   await until(async()=>(await NotesLocal.recordingEntries()).some(x=>x.note===noteId&&x.parts===i),"chunk not durably stored");
+  }
+  await sleep(250);ok(recorder.state==="recording","duration limit stopped recording");
+  // Unexpected page loss retains committed chunks and does not start the mic.
+  window.dispatchEvent(new Event("pagehide"));
+  await until(()=>!dialog(),"pagehide did not release dialog");
+  open();await until(()=>dialog()?.querySelector(".audio-status").textContent==="Recovered unsaved recording","spool recovery");
+  ok(requests===1,"recovery opened microphone");
+  button("Save recording").click();await until(()=>!dialog(),"save recovered audio");
+  ok(saved.blob.size===10*1024*1024,"long audio size incorrect");
+  ok(saved.duration>=7200000,"duration truncated");
+  ok(typeof saved.id==="string","stable recording ID missing");
+  await until(async()=>!(await NotesLocal.recordingEntries()).some(x=>x.note===noteId),"saved spool not removed");
+  ok(awake.some(x=>x[0]==="recording"&&x[1])&&awake.some(x=>x[0]==="recording"&&!x[1]),"keep awake lifecycle");
+  open();await until(()=>!button("Record").disabled,"second recovery check");
+  button("Record").click();await until(()=>recorder.state==="recording","second recording");
+  recorder.send(piece);await until(async()=>(await NotesLocal.recordingEntries()).some(x=>x.note===noteId&&x.parts===1),"second chunk");
+  button("Cancel").click();await until(()=>!dialog(),"cancel dialog");
+  await until(async()=>!(await NotesLocal.recordingEntries()).some(x=>x.note===noteId),"cancelled spool not removed");
+  result.textContent="PASS: simulated two-hour capture, 10 MiB disk-backed spool, recovery, save, cancellation and screen lifecycle";
+ }catch(e){result.textContent="FAIL: "+e.stack;}
+})();
+</script>

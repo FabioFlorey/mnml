@@ -1,0 +1,29 @@
+#tetris-game{width:100%;max-width:48rem;padding:.15rem .4rem .3rem;display:flex;flex-direction:column;min-height:0}
+#tetris-game .topline{margin:0;min-height:44px;gap:.2rem}
+#projection-carousel{display:flex;align-items:center;min-width:0;flex:1;touch-action:pan-y;user-select:none}
+#projection-carousel>button{border:0;padding:0;min-width:32px;color:var(--site-muted)}
+#projection-carousel>button.icon-only{min-width:36px}
+#projection-open{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;line-height:1.15;overflow-wrap:anywhere;white-space:normal}
+#projection-label{font:.86rem/1.2 "Pixelify Sans",monospace;color:var(--site-accent);text-align:center}
+#projection-count{font:.65rem "Syne Mono",monospace;color:var(--site-muted)}
+#projection-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
+.projection-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-width:0;padding:.3rem;min-height:104px;font:.72rem/1.15 "Pixelify Sans",monospace;overflow-wrap:anywhere}
+.projection-card[aria-pressed=true]{border-color:var(--site-accent);color:var(--site-accent)}
+.projection-card canvas{width:100%;height:78px;object-fit:contain;display:block}
+#projection-dialog{--dialog-width:32rem}
+.tetris-actions{display:flex;gap:.2rem}
+.tetris-layout{display:flex;flex-direction:column;flex:1;min-height:0;align-items:center;gap:.25rem}
+.tetris-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) repeat(2,minmax(42px,1fr));gap:.15rem;width:100%;font-size:.65rem;color:var(--site-muted);font-variant-numeric:tabular-nums}
+.tetris-stats>div{border-bottom:1px solid var(--site-border);padding:.05rem .2rem;background:var(--site-bg);min-width:0}
+.tetris-stats strong{display:block;color:var(--site-fg);font-size:clamp(.72rem,3.8vw,1.05rem);line-height:1.15;overflow-wrap:anywhere}
+.tetris-stats canvas{display:block;width:100%;height:28px;object-fit:contain}
+.tetris-board-wrap{position:relative;display:grid;place-items:center;flex:1;min-height:0;width:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#tetris-board{display:block;width:auto;height:auto;max-width:100%;max-height:100%;border:0;background:var(--site-bg);touch-action:none;user-select:none;-webkit-user-select:none}
+#tetris-overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1rem;background:color-mix(in srgb,var(--site-bg) 92%,transparent)}
+#tetris-overlay h2{text-align:center;color:var(--site-accent)}
+#tetris-overlay[data-state=paused]{background:transparent;pointer-events:none;gap:.45rem}
+#tetris-overlay[data-state=paused] h2,#tetris-overlay[data-state=paused] button{background:var(--site-bg);pointer-events:auto;padding:.45rem .8rem}
+#tetris-overlay[data-state=paused] h2{border:1px solid var(--site-border)}
+body:has(#tetris-game){height:100dvh;min-height:0;overflow:hidden}
+body:has(#tetris-game) #game-settings{min-width:44px;padding:0;border:0;color:var(--site-muted)}
+@media(orientation:landscape) and (max-height:550px){.tetris-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,160px);grid-template-rows:minmax(0,1fr);align-items:stretch;width:100%}.tetris-board-wrap{grid-column:1;grid-row:1}.tetris-stats{grid-column:2;grid-row:1;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}}

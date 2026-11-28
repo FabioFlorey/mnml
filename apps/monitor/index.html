@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="/shared/icons/icon-192.png">
+<link rel="stylesheet" href="/shared/base.css">
+<link rel="stylesheet" href="/monitor/monitor.css">
+<script src="/shared/icons.js" defer></script>
+<script src="/shared/ui.js" defer></script>
+<script src="/shared/theme.js" defer></script>
+<script src="/monitor/monitor.js" defer></script>
+<title>Phone Monitor</title>
+</head>
+<body>
+<header><a class="brand" href="/" aria-label="Back to apps">monitor<span class="cursor">_</span></a><div class="actions"><button id="theme" aria-label="Switch theme" type="button" data-fa="sun" data-fa-label="Switch to light theme">LIGHT</button></div></header>
+<main>
+<nav class="quicknav app-nav" data-columns="7" aria-label="Sections"><a href="#battery-section" data-fa="battery-half" data-fa-label="Battery">01 BAT</a><a href="#memory-section" data-fa="memory" data-fa-label="Memory">02 RAM</a><a href="#storage-section" data-fa="hard-drive" data-fa-label="Storage">03 STO</a><a href="#cpu-section" data-fa="microchip" data-fa-label="CPU">04 CPU</a><a href="#network-section" data-fa="network-wired" data-fa-label="Connection">05 NET</a><a href="#system-section" data-fa="mobile-screen" data-fa-label="System">06 SYS</a><a href="#sensors-section" data-fa="layer-group" data-fa-label="Sensors">07 SEN</a></nav>
+<div class="topline"><h1 id="device-model">Phone Monitor</h1><span id="state" role="status">Connecting…</span></div>
+<div class="subline"><span id="device-summary"></span></div>
+
+<div class="overview" id="overview" hidden>
+<div><span>BATTERY</span><strong id="battery">—</strong><progress id="battery-bar" max="100" aria-label="Battery level"></progress></div>
+<div><span>RAM USED</span><strong id="memory">—</strong><progress id="memory-bar" max="100" aria-label="RAM used"></progress></div>
+<div><span>DISK USED</span><strong id="storage">—</strong><progress id="storage-bar" max="100" aria-label="Disk used"></progress></div>
+</div>
+<section id="battery-section" hidden><div class="section-title"><span>01</span><h2>Battery</h2><span id="battery-status" class="end"></span></div><dl id="battery-details"></dl></section>
+<section id="memory-section" hidden><div class="section-title"><span>02</span><h2>Memory</h2></div><dl id="memory-details"></dl><svg id="ram-chart" class="history-chart" viewBox="0 0 320 112" role="img" aria-label="RAM usage history"></svg></section>
+<section id="storage-section" hidden><div class="section-title"><span>03</span><h2>Storage</h2></div><dl id="storage-details"></dl></section>
+<section id="cpu-section" hidden><div class="section-title"><span>04</span><h2>CPU</h2></div><div id="cpu-clusters"></div><dl id="cpu-details"></dl><svg id="cpu-chart" class="history-chart" viewBox="0 0 320 112" role="img" aria-label="CPU cluster frequency history"></svg><div id="cpu-legend" class="history-legend"></div></section>
+<section id="network-section" hidden><div class="section-title"><span>05</span><h2>Connection</h2><span class="end" id="transport"></span></div><div id="signal" class="signal" hidden><div><span>Wi-Fi signal</span><strong id="rssi"></strong></div></div><dl id="network-details"></dl><div id="ping-monitor"><div class="section-title subheading"><h3>Internet latency</h3><button id="ping-toggle" class="end" type="button" data-fa="pause" data-fa-label="Pause ping">PAUSE</button></div><div class="ping-target"><span id="ping-target"></span><span id="ping-state" role="status">Connecting…</span></div><div id="ping-live" class="ping-live"></div><svg id="ping-chart" viewBox="0 0 320 112" role="img" aria-label="Recent ping round-trip times" class="history-chart"></svg><dl id="ping-details"></dl></div><div id="connection-events" hidden><div class="section-title subheading"><h3>Connection changes</h3><button id="clear-history" class="end" type="button" data-fa="trash-can" data-fa-label="Clear connection history">CLEAR HISTORY</button></div><dl id="connection-history"></dl></div></section>
+<section id="system-section" hidden><div class="section-title"><span>06</span><h2>System</h2></div><dl id="system-details"></dl></section>
+<section id="sensors-section"><div class="section-title"><span>07</span><h2>Sensors</h2><button id="sensors-toggle" class="end" type="button" data-fa="pause" data-fa-label="Pause sensors">Pause</button></div><div class="sensor-status"><span id="sensor-status" role="status">Connecting…</span><button id="sensor-permission" type="button" data-fa="gear" data-fa-label="Allow step readings" hidden>Allow step readings</button></div><dl id="sensor-details"></dl></section>
+<dialog id="monitor-help" aria-labelledby="help-title"><div class="app-dialog-head"><h2 id="help-title"></h2><button id="help-close" type="button" data-fa="xmark" data-fa-label="Close explanation">Close</button></div><p id="help-value"></p><div id="help-body"></div></dialog>
+</main>
+</body>
+</html>

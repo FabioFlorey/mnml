@@ -1,0 +1,84 @@
+"use strict";
+const PeaAppearance=(()=>{
+ const root=document.documentElement,button=document.getElementById("theme"),base=["light","dark","monochrome"],icons={light:"sun",dark:"moon",monochrome:"monochrome",custom:"gear"};
+ const KEY="pea-appearance-v1",THEME="phone-monitor-theme",MAX_IMAGE=700000;
+ const apps=["launcher","settings","monitor","rss","notes","media","codes","nfc","games"];
+ const defaults={light:{background:"#f5f5f5",accent:"#0a67c3"},dark:{background:"#111111",accent:"#ff5ca8"},monochrome:{background:"#000000",accent:"#ffffff"}};
+ const hex=s=>typeof s==="string"&&/^#[a-f0-9]{6}$/i.test(s);
+ const validImage=s=>typeof s==="string"&&s.length<=MAX_IMAGE&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(s);
+ const rgb=s=>s.slice(1).match(/../g).map(x=>parseInt(x,16));
+ const mix=(a,b,t)=>"#"+rgb(a).map((v,i)=>Math.round(v+(rgb(b)[i]-v)*t).toString(16).padStart(2,"0")).join("");
+ function luminance(s){return rgb(s).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);}
+ function contrast(a,b){const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
+ const valid=p=>hex(p?.background)&&hex(p?.accent)&&contrast(p.background,p.accent)>=4.5;
+ const copy=p=>({background:p.background,accent:p.accent});
+ function normalize(raw,previous){
+  const out={version:2,custom:null,wallpaper:"",opacity:15,apps:[...apps]};
+  if(valid(raw?.custom))out.custom=copy(raw.custom);
+  const old=raw?.version===2?raw.legacyPalettes:raw?.palettes;
+  const legacy={};
+  for(const name of ["light","dark"])if(valid(old?.[name]))legacy[name]=copy(old[name]);
+  if(Object.keys(legacy).length)out.legacyPalettes=legacy;
+  if(raw?.version!==2&&!out.custom){const p=legacy[previous]||legacy.dark||legacy.light;if(p)out.custom=copy(p);}
+  if(validImage(raw?.wallpaper))out.wallpaper=raw.wallpaper;
+  if(Number.isInteger(raw?.opacity)&&raw.opacity>=5&&raw.opacity<=30)out.opacity=raw.opacity;
+  if(Array.isArray(raw?.apps))out.apps=apps.filter(id=>raw.apps.includes(id));
+  else if(raw?.scope==="launcher")out.apps=["launcher","settings"];
+  if(out.wallpaper&&!out.custom)out.custom=copy(defaults[previous]||defaults.dark);
+  return out;
+ }
+ function storedTheme(){try{return localStorage.getItem(THEME)||"dark";}catch{return "dark";}}
+ function load(previous){
+  try{
+   const raw=JSON.parse(localStorage.getItem(KEY)||"{}"),out=normalize(raw,previous);
+   if(raw.version!==2&&out.custom)try{localStorage.setItem(KEY,JSON.stringify(out));}catch{}
+   return out;
+  }catch{return normalize(null,previous);}
+ }
+ let active=storedTheme(),data=load(active);
+ const themes=()=>data.custom?[...base,"custom"]:[...base];
+ function palette(name=active){return {...(name==="custom"?data.custom||defaults.dark:defaults[name]||defaults.dark)};}
+ function apply(){
+  if(!themes().includes(active))active="dark";
+  root.dataset.theme=active;
+  const p=palette(),custom=active==="custom",enabled=custom&&!!data.wallpaper&&data.apps.includes(location.pathname.split("/")[1]||"launcher");
+  const vars=["--site-bg","--site-fg","--site-muted","--site-border","--site-accent","color-scheme","--pea-wallpaper","--pea-wallpaper-opacity"];
+  for(const name of vars)root.style.removeProperty(name);
+  if(custom){
+   const fg=contrast(p.background,"#ffffff")>=contrast(p.background,"#000000")?"#ffffff":"#000000";
+   let muted=mix(p.background,fg,.65);
+   for(let i=0;i<24&&contrast(p.background,muted)<4.5;i++)muted=mix(muted,fg,.2);
+   if(contrast(p.background,muted)<4.5)muted=fg;
+   for(const [name,value] of Object.entries({"--site-bg":p.background,"--site-fg":fg,"--site-muted":muted,"--site-border":mix(p.background,fg,.22),"--site-accent":p.accent,"color-scheme":fg==="#000000"?"light":"dark"}))root.style.setProperty(name,value);
+  }
+  // Keep the content surfaces opaque and the wallpaper behind them. Limit its
+  // opacity for legibility; monochrome remains unconditionally pure black.
+  root.toggleAttribute("data-wallpaper",enabled);
+  if(enabled){
+   root.style.setProperty("--pea-wallpaper",'url("'+data.wallpaper+'")');
+   root.style.setProperty("--pea-wallpaper-opacity",String(data.opacity/100));
+  }
+  const cycle=themes(),next=cycle[(cycle.indexOf(active)+1)%cycle.length];
+  if(button)AppIcons.set(button,icons[next],"Switch to "+next+" theme");
+  const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=p.background;
+  window.PeaNative?.setTheme?.(active,p.background,luminance(p.background)>.179);
+  window.dispatchEvent(new CustomEvent("pea-appearance"));
+ }
+ function select(t){active=themes().includes(t)?t:"dark";try{localStorage.setItem(THEME,active);}catch{}apply();}
+ function update(patch,activate=false){
+  const next=normalize({...data,...patch},active);
+  localStorage.setItem(KEY,JSON.stringify(next));data=next;if(activate)select("custom");else apply();
+ }
+ function savePalette(background,accent){
+  if(!hex(background)||!hex(accent))throw Error("Choose valid colors.");
+  if(contrast(background,accent)<4.5)throw Error("Choose an accent with at least 4.5:1 contrast against the background.");
+  update({custom:{background,accent}},true);
+ }
+ function reset(){localStorage.removeItem(KEY);data=normalize(null,"dark");select("dark");}
+ function saveWallpaper(image,opacity,selection){if(image!==""&&!validImage(image))throw Error("Invalid wallpaper.");if(!Number.isInteger(opacity)||opacity<5||opacity>30||!Array.isArray(selection))throw Error("Invalid wallpaper options.");update({wallpaper:image,opacity,apps:selection,custom:data.custom||(image?palette():null)},!!image);}
+ apply();
+ button?.addEventListener("click",()=>{const cycle=themes();select(cycle[(cycle.indexOf(active)+1)%cycle.length]);});
+ window.addEventListener("storage",e=>{if(e.key===KEY||e.key===THEME||e.key===null){active=storedTheme();data=load(active);apply();}});
+ if(!window.PeaNative&&"serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+ return {themes,apps:[...apps],select,palette,savePalette,reset,saveWallpaper,contrast,settings:()=>JSON.parse(JSON.stringify(data)),current:()=>active};
+})();

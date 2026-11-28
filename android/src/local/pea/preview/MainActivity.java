@@ -1,0 +1,617 @@
+package local.pea.preview;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.nfc.NdefMessage;
+import android.nfc.NdefRecord;
+import android.nfc.NfcAdapter;
+import android.nfc.Tag;
+import android.nfc.cardemulation.CardEmulation;
+import android.nfc.tech.*;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.webkit.*;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+import android.util.Base64;
+import org.json.JSONObject;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+public final class MainActivity extends Activity {
+    private static final String ORIGIN="http://127.0.0.1:18764";
+    private static String sessionToken;
+    private static synchronized String startRuntime(android.content.Context context){
+        if(sessionToken!=null)return sessionToken;
+        EmbeddedRuntime.prepare(context);
+        byte[] random=new byte[32];new java.security.SecureRandom().nextBytes(random);
+        String token=hex(random);
+        Python.getInstance().getModule("pea_runtime").callAttr("start",context.getFilesDir().getAbsolutePath(),context.getApplicationInfo().nativeLibraryDir,token);
+        sessionToken=token;return token;
+    }
+    private static final int PICK_IMAGE=11, SAVE_IMAGE=12, CAMERA=13;
+    private volatile String currentPath="";
+    private String currentTheme="dark";
+    private boolean backPending;
+    private android.window.OnBackInvokedCallback backCallback;
+    private String pendingPath;
+    private final Handler ui=new Handler(Looper.getMainLooper());
+    private WebView web;
+    private NfcAdapter adapter;
+    private CardEmulation hce;
+    private ComponentName service;
+    private volatile boolean resumed,reading;
+    private boolean emulating;
+    private int notesAwake;
+    private volatile long epoch;
+    private ValueCallback<Uri[]> chooser;
+    private PermissionRequest pendingCamera;
+    private byte[] pendingPng;
+    private NativeExport export;
+    private NativeCapture capture;
+    private TetrisTilt tetrisTilt;
+    private DiceShake diceShake;
+    private MonitorSensors monitorSensors;
+    private volatile String armedCapture="";
+    private volatile long captureUntil,captureBytes;
+    private volatile int captureSeconds;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        AndroidSystem.initialize(this);
+        export=new NativeExport(this);
+        capture=new NativeCapture(this);
+        tetrisTilt=new TetrisTilt(this);
+        diceShake=new DiceShake(this);
+        monitorSensors=new MonitorSensors(this);
+        pendingPath=intentPath(getIntent());
+        getWindow().setStatusBarColor(Color.BLACK);
+        getWindow().setNavigationBarColor(Color.BLACK);
+        FrameLayout root=new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        web=new WebView(this);
+        web.clearCache(true); // HTTP cache only; never clear Notes, cards, or preferences.
+        web.setSaveEnabled(false);
+        web.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        root.addView(web,new FrameLayout.LayoutParams(-1,-1));
+        root.setOnApplyWindowInsetsListener((view,insets)->{
+            if(android.os.Build.VERSION.SDK_INT>=30) {
+                android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+                view.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+                return WindowInsets.CONSUMED;
+            }
+            return insets;
+        });
+        if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
+        setContentView(root);
+        root.requestApplyInsets();
+        if(android.os.Build.VERSION.SDK_INT>=33){backCallback=this::navigateBack;getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,backCallback);}
+        adapter=NfcAdapter.getDefaultAdapter(this);
+        service=new ComponentName(this,NdefService.class);
+        if(adapter!=null && getPackageManager().hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)) {
+            try { hce=CardEmulation.getInstance(adapter); hce.removeAidsForService(service,CardEmulation.CATEGORY_OTHER); }
+            catch(RuntimeException ignored){hce=null;}
+        }
+
+        WebView.setWebContentsDebuggingEnabled(false);
+        WebSettings settings=web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(true); // scoped content URIs from the system image picker
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setBlockNetworkLoads(false);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        settings.setSupportMultipleWindows(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
+        web.addJavascriptInterface(new Bridge(),"PeaNative");
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if(request.isForMainFrame()&&page(request.getUrl()))return false;
+                Uri uri=request.getUrl();
+                if(request.isForMainFrame()&&request.hasGesture()&&!trusted(uri)&&
+                        ("https".equals(uri.getScheme())||"http".equals(uri.getScheme()))&&uri.getHost()!=null&&uri.getUserInfo()==null){
+                    dialogBuilder()
+                        .setMessage("Open this link in your browser?\n"+uri)
+                        .setNegativeButton("Cancel",null)
+                        .setPositiveButton("Open",(dialog,which)->{
+                            try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}
+                            catch(RuntimeException e){Toast.makeText(MainActivity.this,"Browser unavailable",Toast.LENGTH_SHORT).show();}
+                        }).show();
+                }
+                return true;
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return trusted(request.getUrl())?null:blocked(403,"Forbidden");
+            }
+            @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon) {
+                tetrisTilt.stop();
+                diceShake.stop();
+                monitorSensors.stop();
+                clearNotesAwake();
+                currentPath=page(Uri.parse(url))?Uri.parse(url).getPath():"";
+                AndroidSystem.setNotesRecording(resumed&&"/notes/edit/".equals(currentPath));
+                stop(false);
+                if(pendingCamera!=null){pendingCamera.deny();pendingCamera=null;}
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onJsPrompt(WebView view,String url,String message,String value,JsPromptResult result){return jsPrompt(url,message,value,result);}
+            @Override public boolean onJsConfirm(WebView view,String url,String message,JsResult result){return jsConfirm(url,message,result);}
+            @Override public boolean onJsAlert(WebView view,String url,String message,JsResult result){if(!trusted(Uri.parse(url))){result.cancel();return true;}dialogBuilder().setMessage(message).setPositiveButton("OK",(d,w)->result.confirm()).setOnCancelListener(d->result.confirm()).show();return true;}
+            @Override public boolean onJsBeforeUnload(WebView view,String url,String message,JsResult result){return jsConfirm(url,"Leave this screen? Unsaved changes may be lost.",result);}
+            @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> cb,FileChooserParams params) {
+                if(!validPage()){cb.onReceiveValue(null);return true;}
+                String armed=armedCapture;armedCapture="";
+                if(onPage("/media/")&&android.os.SystemClock.elapsedRealtime()<=captureUntil&&("image".equals(armed)||"video".equals(armed))){
+                    String[] types=params.getAcceptTypes();boolean match=false;for(String group:types)for(String type:group.split(","))if(type.trim().startsWith(armed+"/"))match=true;
+                    if(match){capture.start("video".equals(armed),captureBytes,captureSeconds,cb);return true;}
+                }
+                if(chooser!=null)chooser.onReceiveValue(null);
+                chooser=cb;
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+                java.util.List<String> types=new ArrayList<>();
+                for(String group:params.getAcceptTypes())for(String type:group.split(",")){
+                    type=type.trim();if(type.matches("[a-zA-Z0-9.+-]+/[a-zA-Z0-9.*+-]+"))types.add(type);
+                }
+                if(types.size()==1)i.setType(types.get(0));else if(!types.isEmpty())i.putExtra(Intent.EXTRA_MIME_TYPES,types.toArray(new String[0]));
+                try {startActivityForResult(i,PICK_IMAGE);} catch(RuntimeException e){chooser=null;cb.onReceiveValue(null);}
+                return true;
+            }
+            @Override public void onPermissionRequest(PermissionRequest request) {
+                if(!resumed||!trusted(request.getOrigin())||!capturePage()) {request.deny();return;}
+                List<String> needed=new ArrayList<>();
+                for(String resource:request.getResources()){
+                    String permission;
+                    if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)&&!onPage("/notes/edit/"))permission=Manifest.permission.CAMERA;
+                    else if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)&&!onPage("/codes/"))permission=Manifest.permission.RECORD_AUDIO;
+                    else {request.deny();return;}
+                    if(checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED&&!needed.contains(permission))needed.add(permission);
+                }
+                if(needed.isEmpty())request.grant(request.getResources());
+                else {if(pendingCamera!=null)pendingCamera.deny();pendingCamera=request;requestPermissions(needed.toArray(new String[0]),CAMERA);}
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest request) {
+                if(pendingCamera==request)pendingCamera=null;
+            }
+        });
+        new Thread(()->{
+            try {
+                String token=startRuntime(getApplicationContext());
+                runOnUiThread(()->{if(isDestroyed())return;CookieManager.getInstance().setCookie(ORIGIN,"pea_session="+token+"; Path=/; HttpOnly; SameSite=Strict",ok->{if(ok&&!isDestroyed())openInitial();else showStartupError();});});
+            }catch(Throwable failure){android.util.Log.e("PEA","Embedded runtime failed to start",failure);runOnUiThread(this::showStartupError);}
+        },"pea-startup").start();
+    }
+    private static boolean trusted(Uri uri) {
+        return uri!=null&&"http".equals(uri.getScheme())&&"127.0.0.1".equals(uri.getHost())&&uri.getPort()==18764&&uri.getUserInfo()==null;
+    }
+    private static boolean page(Uri uri) {
+        if(!trusted(uri))return false;
+        String p=uri.getPath();
+        return Arrays.asList("/","/settings/","/games/","/games/tetris/","/games/projections/","/games/dice/","/codes/","/nfc/","/media/","/monitor/","/notes/","/notes/edit/","/notes/search/","/notes/folders/","/notes/settings/","/notes/reminders/","/rss/","/rss/article/","/rss/category/","/rss/settings/","/rss/manage/","/rss/search/","/rss/bookmarks/","/rss/history/").contains(p);
+    }
+    private boolean onPage(String p) {
+        if(web==null||web.getUrl()==null)return false;
+        Uri uri=Uri.parse(web.getUrl());
+        return trusted(uri)&&p.equals(uri.getPath());
+    }
+    private static WebResourceResponse blocked(int status,String text) {
+        return new WebResourceResponse("text/plain","UTF-8",status,text,Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(new byte[0]));
+    }
+    private void openNotificationSettings(){try{startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));}catch(RuntimeException ignored){}}
+    private boolean rssReaderPage(){return ("/rss/".equals(currentPath)||"/rss/category/".equals(currentPath))&&(onPage("/rss/")||onPage("/rss/category/"));}
+    private boolean notesReminderPage(){return onPage("/notes/reminders/")||onPage("/notes/edit/");}
+    private void refreshReminderSchedule(){new Thread(()->{try{EmbeddedRuntime.prepare(getApplicationContext()).callAttr("deliver_reminders");}catch(Throwable e){android.util.Log.w("PEA","Reminder reschedule failed",e);}},"pea-reminders").start();}
+    private boolean capturePage(){return onPage("/codes/")||onPage("/media/")||onPage("/notes/edit/");}
+    private boolean validPage(){return web!=null&&web.getUrl()!=null&&page(Uri.parse(web.getUrl()));}
+    private void openInitial(){String path=pendingPath;pendingPath=null;web.loadUrl(ORIGIN+(path==null?"/":path));}
+    private void showStartupError(){if(!isDestroyed()){android.widget.TextView message=new android.widget.TextView(this);message.setText("mnml could not start its local runtime. Existing data is unchanged.");message.setTextColor(Color.WHITE);message.setPadding(24,48,24,24);setContentView(message);}}
+    private static String intentPath(Intent i){
+        Uri uri=i==null?null:i.getData();if(uri==null)return null;
+        if("pea-note".equals(uri.getScheme())){
+            try{return "/notes/edit/?id="+java.util.UUID.fromString(uri.getSchemeSpecificPart()).toString();}catch(Exception e){return null;}
+        }
+        if("pea-rss".equals(uri.getScheme())){
+            String[] parts=uri.getSchemeSpecificPart().split(":",-1);
+            if(parts.length==2&&parts[0].matches("[1-9][0-9]{0,18}")&&parts[1].matches("[0-9a-f]{64}"))
+                try{long id=Long.parseLong(parts[0]);return "/rss/article/?id="+id+"&alert="+parts[1];}catch(NumberFormatException ignored){}
+        }
+        return null;
+    }
+    @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);String path=intentPath(i);if(path!=null){if(sessionToken!=null&&validPage())web.loadUrl(ORIGIN+path);else pendingPath=path;}}
+    private void refreshRssAlerts(){new Thread(()->{try{EmbeddedRuntime.prepare(getApplicationContext()).callAttr("deliver_rss_alerts");}catch(Throwable e){android.util.Log.w("PEA","RSS alerts unavailable",e);}},"pea-rss-alerts").start();}
+    @Override public void onRequestPermissionsResult(int code,String[] perms,int[] results) {
+        super.onRequestPermissionsResult(code,perms,results);
+        if(code==NativeCapture.PERMISSION){capture.permission(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED&&onPage("/media/"));return;}
+        if(code==18){if(onPage("/monitor/"))web.evaluateJavascript("window.peaMonitorForeground&&window.peaMonitorForeground()",null);return;}
+        if(code==15){if(onPage("/rss/settings/"))web.evaluateJavascript("window.peaRssNotificationPermission&&window.peaRssNotificationPermission()",null);refreshRssAlerts();}
+        if(code==14&&notesReminderPage()){web.evaluateJavascript("window.peaNotificationPermission&&window.peaNotificationPermission("+AndroidSystem.notificationsAllowed()+")",null);refreshReminderSchedule();}
+        if(code==CAMERA&&pendingCamera!=null){
+            PermissionRequest request=pendingCamera;pendingCamera=null;
+            boolean granted=results.length>0;for(int result:results)granted&=result==PackageManager.PERMISSION_GRANTED;
+            if(granted&&capturePage()&&trusted(request.getOrigin()))request.grant(request.getResources());
+            else request.deny();
+        }
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if(request==NativeCapture.REQUEST){capture.result(result,data);return;}
+        Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
+        if(uri!=null&&!"content".equals(uri.getScheme()))uri=null;
+        if(request==PICK_IMAGE&&chooser!=null){
+            ValueCallback<Uri[]> cb=chooser;chooser=null;cb.onReceiveValue(uri==null?null:new Uri[]{uri});
+        } else if(request==NativeExport.REQUEST) {export.complete(uri);}
+        else if(request==SAVE_IMAGE) {
+            byte[] png=pendingPng;pendingPng=null;
+            if(uri!=null&&png!=null){
+                try(OutputStream out=getContentResolver().openOutputStream(uri,"w")){
+                    if(out==null)throw new IOException();out.write(png);
+                    Toast.makeText(this,"PNG saved",Toast.LENGTH_SHORT).show();
+                }catch(IOException|RuntimeException e){Toast.makeText(this,"Unable to save PNG",Toast.LENGTH_SHORT).show();}
+            }
+        }
+    }
+    private boolean tetrisPath(){return "/games/tetris/".equals(currentPath)||"/games/projections/".equals(currentPath);}
+    private boolean tetrisPage(){return tetrisPath()&&(onPage("/games/tetris/")||onPage("/games/projections/"));}
+    private void clearNotesAwake(){
+        notesAwake=0;
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+    private final class Bridge {
+        @JavascriptInterface public void setNotesAwake(String kind,boolean enabled){runOnUiThread(()->{
+            int bit="recording".equals(kind)?1:"transcription".equals(kind)?2:0;
+            if(bit==0||!"/notes/edit/".equals(currentPath))return;
+            if(enabled&&resumed&&onPage("/notes/edit/"))notesAwake|=bit;
+            else notesAwake&=~bit;
+            if(notesAwake!=0)getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else clearNotesAwake();
+        });}
+        @JavascriptInterface public void setMonitorSensors(boolean enabled,int token){runOnUiThread(()->{
+            if(monitorSensors==null||!"/monitor/".equals(currentPath))return;
+            monitorSensors.stop();
+            if(!enabled||!resumed||!onPage("/monitor/"))return;
+            monitorSensors.start(json->{
+                if(!resumed||!onPage("/monitor/")){monitorSensors.stop();return;}
+                web.evaluateJavascript("window.peaMonitorSensors&&window.peaMonitorSensors("+token+","+json+")",null);
+            });
+        });}
+        @JavascriptInterface public boolean monitorActivityAllowed(){return "/monitor/".equals(currentPath)&&checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)==PackageManager.PERMISSION_GRANTED;}
+        @JavascriptInterface public void requestMonitorActivity(){runOnUiThread(()->{
+            if(!resumed||!onPage("/monitor/")||checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)==PackageManager.PERMISSION_GRANTED)return;
+            boolean asked=getPreferences(MODE_PRIVATE).getBoolean("monitorActivityRequested",false);
+            if(asked&&!shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION)){
+                try{startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}catch(RuntimeException ignored){}
+            }else{
+                getPreferences(MODE_PRIVATE).edit().putBoolean("monitorActivityRequested",true).apply();
+                requestPermissions(new String[]{Manifest.permission.ACTIVITY_RECOGNITION},18);
+            }
+        });}
+        @JavascriptInterface public boolean diceShakeAvailable(){return "/games/dice/".equals(currentPath)&&diceShake!=null&&diceShake.available();}
+        @JavascriptInterface public void setDiceShake(boolean enabled,int token){runOnUiThread(()->{
+            if(diceShake==null||!"/games/dice/".equals(currentPath))return;
+            diceShake.stop();
+            if(!enabled||!resumed||!onPage("/games/dice/"))return;
+            boolean ok=diceShake.start((strength,x,y,z)->{
+                if(!resumed||!onPage("/games/dice/")){diceShake.stop();return;}
+                web.evaluateJavascript("window.peaDiceShake&&window.peaDiceShake("+token+","+strength+","+x+","+y+","+z+")",null);
+            });
+            if(!ok&&onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceShakeUnavailable&&window.peaDiceShakeUnavailable("+token+")",null);
+        });}
+        @JavascriptInterface public void setRssShake(boolean enabled,int token){runOnUiThread(()->{
+            if(diceShake==null||!rssReaderPage())return;
+            diceShake.stop();
+            if(!enabled||!resumed)return;
+            diceShake.start((strength,x,y,z)->{
+                if(!resumed||!rssReaderPage()){diceShake.stop();return;}
+                web.evaluateJavascript("window.peaRssShake&&window.peaRssShake("+token+","+strength+")",null);
+            });
+        });}
+        @JavascriptInterface public void setDiceTilt(boolean enabled,int token){runOnUiThread(()->{
+            if(tetrisTilt==null||!"/games/dice/".equals(currentPath))return;
+            tetrisTilt.stop();
+            if(!enabled||!resumed||!onPage("/games/dice/"))return;
+            tetrisTilt.start((roll,pitch)->{
+                if(!resumed||!onPage("/games/dice/")){tetrisTilt.stop();return;}
+                web.evaluateJavascript("window.peaDiceTilt&&window.peaDiceTilt("+token+","+roll+","+pitch+")",null);
+            });
+        });}
+        @JavascriptInterface public boolean tetrisTiltAvailable(){return tetrisPath()&&tetrisTilt!=null&&tetrisTilt.available();}
+        @JavascriptInterface public void setTetrisTilt(boolean enabled,int token){runOnUiThread(()->{
+            if(tetrisTilt==null)return;
+            tetrisTilt.stop();
+            if(!enabled||!resumed||!tetrisPage())return;
+            boolean ok=tetrisTilt.start((roll,pitch)->{
+                if(!resumed||!tetrisPage()){tetrisTilt.stop();return;}
+                web.evaluateJavascript("window.peaTetrisTilt&&window.peaTetrisTilt("+token+","+roll+","+pitch+")",null);
+            });
+            if(!ok&&tetrisPage())web.evaluateJavascript("window.peaTetrisTiltUnavailable&&window.peaTetrisTiltUnavailable("+token+")",null);
+        });}
+        @JavascriptInterface public boolean armMediaCapture(String kind,long bytes,int seconds){if(!"/media/".equals(currentPath)||(!"image".equals(kind)&&!"video".equals(kind)))return false;captureBytes=bytes;captureSeconds=seconds;captureUntil=android.os.SystemClock.elapsedRealtime()+5000;armedCapture=kind;return true;}
+        @JavascriptInterface public void releaseMediaCapture(String name){runOnUiThread(()->{if(capture!=null&&CaptureProvider.validName(name))capture.release(name);});}
+        @JavascriptInterface public void setTheme(String theme,String background,boolean light){runOnUiThread(()->{if(!validPage())return;currentTheme=light?"light":"dark";int color;try{color=Color.parseColor(background);}catch(RuntimeException e){color=Color.BLACK;}web.setBackgroundColor(color);android.view.View root=(android.view.View)web.getParent();if(root!=null)root.setBackgroundColor(color);if(android.os.Build.VERSION.SDK_INT>=30){android.view.WindowInsetsController controller=getWindow().getInsetsController();if(controller==null)return;int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;controller.setSystemBarsAppearance(light?mask:0,mask);}}); }
+        @JavascriptInterface public String beginExport(String name,String mime,long size){return validExportPage()?export.begin(name,mime,size):"";}
+        @JavascriptInterface public boolean appendExport(String token,String chunk){return validExportPage()&&export.append(token,chunk);}
+        @JavascriptInterface public boolean finishExport(String token){return validExportPage()&&export.finish(token);}
+        @JavascriptInterface public void cancelExport(String token){export.cancel(token);}
+        @JavascriptInterface public boolean notificationsReady(){return AndroidSystem.notificationsAllowed();}
+        @JavascriptInterface public boolean rssNotificationsReady(){return AndroidSystem.rssNotificationsAllowed();}
+        @JavascriptInterface public void requestRssNotifications(){runOnUiThread(()->{
+            if(!resumed||!onPage("/rss/settings/"))return;
+            if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+                boolean asked=getPreferences(MODE_PRIVATE).getBoolean("rssNotificationsRequested",false);
+                if(asked&&!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))openNotificationSettings();
+                else{getPreferences(MODE_PRIVATE).edit().putBoolean("rssNotificationsRequested",true).apply();requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},15);}
+            }else if(!AndroidSystem.rssNotificationsAllowed())openNotificationSettings();
+            else refreshRssAlerts();
+        });}
+        @JavascriptInterface public boolean exactAlarmsReady(){return AndroidSystem.exactAlarmsAllowed();}
+        @JavascriptInterface public void requestExactAlarms(){runOnUiThread(()->{if(resumed&&notesReminderPage()&&android.os.Build.VERSION.SDK_INT>=31&&!AndroidSystem.exactAlarmsAllowed())try{startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));}catch(RuntimeException ignored){}});}
+        @JavascriptInterface public void requestNotifications(){runOnUiThread(()->{
+            if(!resumed||!notesReminderPage())return;
+            if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},14);
+            }else if(!AndroidSystem.notificationsAllowed())openNotificationSettings();
+            else refreshReminderSchedule();
+        });}
+        @JavascriptInterface public void notificationSettings(){runOnUiThread(()->{if(resumed&&notesReminderPage())openNotificationSettings();});}
+        @JavascriptInterface public void readNfc(boolean continuous,boolean identifyOnly){runOnUiThread(()->{if(resumed&&onPage("/nfc/"))startRead(continuous,identifyOnly);});}
+        @JavascriptInterface public void writeNfc(String format,String text,String title,boolean replace,boolean initialize){runOnUiThread(()->{
+            if(resumed&&onPage("/nfc/"))startWrite(format,text,title,replace,initialize);
+        });}
+        @JavascriptInterface public String ndefDescribe(String data){return "/nfc/".equals(currentPath)?NdefWorkspace.response(()->NdefWorkspace.describe(NdefWorkspace.decode(data))):NdefWorkspace.error("NFC screen unavailable.");}
+        @JavascriptInterface public String ndefEncode(String format,String text,String title){return "/nfc/".equals(currentPath)?NdefWorkspace.response(()->NdefWorkspace.describe(new NdefMessage(NdefFormats.encodeForWrite(format,text,title)))):NdefWorkspace.error("NFC screen unavailable.");}
+        @JavascriptInterface public String ndefCombine(String records){return "/nfc/".equals(currentPath)?NdefWorkspace.response(()->NdefWorkspace.combine(records)):NdefWorkspace.error("NFC screen unavailable.");}
+        @JavascriptInterface public void writeNdef(String data,boolean replace,boolean initialize){runOnUiThread(()->{
+            if(!resumed||!onPage("/nfc/"))return;
+            try{startWriteMessage(NdefWorkspace.decode(data),replace,initialize);}
+            catch(Exception e){stop(false);event("idle","Invalid NDEF message.");}
+        });}
+        @JavascriptInterface public void emulateNdef(String data){runOnUiThread(()->{
+            if(!resumed||!onPage("/nfc/"))return;
+            try{startEmulateMessage(NdefWorkspace.decode(data).toByteArray());}
+            catch(Exception e){stop(false);event("idle","Invalid NDEF message.");}
+        });}
+        @JavascriptInterface public void stopNfc(){runOnUiThread(()->{if(onPage("/nfc/"))stop(true);});}
+        @JavascriptInterface public void emulateNfc(String format,String text,String title){runOnUiThread(()->{if(resumed&&onPage("/nfc/"))startEmulate(format,text,title);});}
+        @JavascriptInterface public void savePng(String encoded,String name){
+            runOnUiThread(()->{
+                if(!resumed||!onPage("/codes/")||pendingPng!=null||encoded==null||encoded.length()>12*1024*1024)return;
+                try{
+                    byte[] bytes=Base64.decode(encoded,Base64.DEFAULT);
+                    if(bytes.length<8||bytes[0]!=(byte)0x89||bytes[1]!=0x50||bytes[2]!=0x4e||bytes[3]!=0x47)return;
+                    pendingPng=bytes;
+                    Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/png").addCategory(Intent.CATEGORY_OPENABLE)
+                            .putExtra(Intent.EXTRA_TITLE,name!=null&&name.matches("[a-z0-9]+\\.png")?name:"code.png");
+                    startActivityForResult(i,SAVE_IMAGE);
+                }catch(RuntimeException e){pendingPng=null;Toast.makeText(MainActivity.this,"Unable to save PNG",Toast.LENGTH_SHORT).show();}
+            });
+        }
+    }
+    private boolean validExportPage(){return !currentPath.isEmpty();}
+    void exportResult(String token,boolean success,String message){runOnUiThread(()->{if(web!=null)web.evaluateJavascript("window.peaDownloadComplete&&window.peaDownloadComplete("+JSONObject.quote(token)+","+success+","+JSONObject.quote(message)+")",null);});}
+    void chooseExport(Intent intent){startActivityForResult(intent,NativeExport.REQUEST);}
+    private void event(String state,String message){
+        if(onPage("/nfc/"))web.evaluateJavascript("window.peaNfcEvent&&window.peaNfcEvent("+JSONObject.quote(state)+","+JSONObject.quote(message)+")",null);
+    }
+    private boolean ready(){
+        if(adapter==null){event("idle","NFC is not available on this device.");return false;}
+        if(!adapter.isEnabled()){event("idle","Enable NFC in Android settings.");return false;}
+        return true;
+    }
+    private void stop(boolean report){
+        epoch++;
+        NdefService.disarm();
+        if(reading&&adapter!=null)try{adapter.disableReaderMode(this);}catch(RuntimeException ignored){}
+        if(emulating&&hce!=null){
+            try{hce.unsetPreferredService(this);}catch(RuntimeException ignored){}
+            try{hce.removeAidsForService(service,CardEmulation.CATEGORY_OTHER);}catch(RuntimeException ignored){}
+        }
+        if(reading||emulating)getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        reading=emulating=false;
+        if(report)event("idle","Stopped.");
+    }
+    private void startRead(boolean continuous,boolean identifyOnly){
+        stop(false);
+        if(!ready())return;
+        final long token=epoch;
+        try{
+            reading=true;
+            adapter.enableReaderMode(this,tag->{
+                if(!activeWrite(token))return;
+                String data=inspect(tag,identifyOnly,()->activeWrite(token));
+                runOnUiThread(()->{
+                    if(token!=epoch||!resumed||!reading||!onPage("/nfc/"))return;
+                    if(!continuous)stop(false);event(continuous?"scan":"result",data);
+                });
+            },NfcAdapter.FLAG_READER_NFC_A|NfcAdapter.FLAG_READER_NFC_B|NfcAdapter.FLAG_READER_NFC_F|NfcAdapter.FLAG_READER_NFC_V|NfcAdapter.FLAG_READER_NFC_BARCODE|(identifyOnly?NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK:0),null);
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            event("reading",identifyOnly?"Identifying chip. Hold the bracelet against the NFC antenna.":"Reading NFC. Hold the tag still until detected.");
+        }catch(RuntimeException e){stop(false);event("idle","Unable to start NFC reader.");}
+    }
+    private boolean activeWrite(long token){
+        return token==epoch&&resumed&&reading&&"/nfc/".equals(currentPath);
+    }
+    private void startWrite(String format,String text,String title,boolean replace,boolean initialize){
+        try{startWriteMessage(new NdefMessage(NdefFormats.encodeForWrite(format,text,title)),replace,initialize);}
+        catch(Exception e){stop(false);event("idle",e instanceof IllegalArgumentException&&e.getMessage()!=null?e.getMessage():"Invalid NDEF message.");}
+    }
+    private void startWriteMessage(final NdefMessage message,boolean replace,boolean initialize){
+        stop(false);
+        if(!ready())return;
+        try{
+            final long token=epoch;
+            final java.util.concurrent.atomic.AtomicBoolean claimed=new java.util.concurrent.atomic.AtomicBoolean();
+            reading=true;
+            adapter.enableReaderMode(this,tag->{
+                if(!activeWrite(token)||!claimed.compareAndSet(false,true))return;
+                String result=NdefWriter.write(tag,message,replace,initialize,()->activeWrite(token));
+                runOnUiThread(()->{
+                    if(!activeWrite(token)||!onPage("/nfc/"))return;
+                    stop(false);event("idle",result);
+                });
+            },NfcAdapter.FLAG_READER_NFC_A|NfcAdapter.FLAG_READER_NFC_B|NfcAdapter.FLAG_READER_NFC_F|NfcAdapter.FLAG_READER_NFC_V,null);
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            event("writing","Hold a writable tag near the phone until writing finishes.");
+        }catch(IllegalArgumentException e){stop(false);event("idle",e.getMessage()==null?"Invalid NDEF content.":e.getMessage());}
+        catch(Exception e){stop(false);event("idle","Unable to start NFC writer.");}
+    }
+    private void startEmulate(String format,String text,String title){
+        try{startEmulateMessage(NdefFormats.encode(format,text,title));}
+        catch(Exception e){stop(false);event("idle",e instanceof IllegalArgumentException&&e.getMessage()!=null?e.getMessage():"Invalid NDEF message.");}
+    }
+    private void startEmulateMessage(byte[] ndef){
+        stop(false);
+        if(!ready())return;
+        if(hce==null){event("idle","Card emulation is not supported on this device.");return;}
+        try{
+            if(ndef.length>2048)throw new IllegalArgumentException("NDEF exceeds 2048 bytes");
+            emulating=true;
+            if(!hce.registerAidsForService(service,CardEmulation.CATEGORY_OTHER,Collections.singletonList(Type4.AID))||
+                    !hce.setPreferredService(this,service))throw new IllegalStateException();
+            NdefService.arm(ndef);
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            event("emulating","Ready. Hold near an NDEF reader.");
+        }catch(IllegalArgumentException e){stop(false);event("idle",e.getMessage()==null?"Invalid NDEF content.":e.getMessage());}
+        catch(RuntimeException e){stop(false);event("idle","Unable to start card emulation.");}
+    }
+    private static String hex(byte[] data){
+        if(data==null)return "";
+        StringBuilder b=new StringBuilder();int n=Math.min(data.length,512);
+        final char[] chars="0123456789ABCDEF".toCharArray();
+        for(int i=0;i<n;i++){int x=data[i]&255;b.append(chars[x>>>4]).append(chars[x&15]);}
+        if(data.length>n)b.append("… (").append(data.length).append(" bytes)");
+        return b.toString();
+    }
+    private static String inspect(Tag tag,boolean identifyOnly,java.util.function.BooleanSupplier active){
+        NdefMessage message=null;
+        String kind="NFC tag";
+        StringBuilder b=new StringBuilder("Identifier (hex): ").append(hex(tag.getId())).append('\n').append(NfcIdentity.identifierDetails(tag.getId()));
+        for(String tech:tag.getTechList())b.append("Technology: ").append(tech.substring(tech.lastIndexOf('.')+1)).append('\n');
+        try{
+            NfcA a=NfcA.get(tag);
+            if(a!=null)b.append("ATQA: ").append(hex(a.getAtqa())).append("\nSAK: ").append(Integer.toHexString(a.getSak()&255)).append('\n');
+            NfcB nb=NfcB.get(tag);
+            if(nb!=null)b.append("Application data: ").append(hex(nb.getApplicationData())).append("\nProtocol info: ").append(hex(nb.getProtocolInfo())).append('\n');
+            NfcF f=NfcF.get(tag);
+            if(f!=null)b.append("System code: ").append(hex(f.getSystemCode())).append("\nManufacturer: ").append(hex(f.getManufacturer())).append('\n');
+            NfcV v=NfcV.get(tag);
+            if(v!=null)b.append("DSFID: ").append(Integer.toHexString(v.getDsfId()&255)).append('\n');
+            IsoDep iso=IsoDep.get(tag);
+            if(iso!=null)b.append("Historical bytes: ").append(hex(iso.getHistoricalBytes())).append("\nHigher-layer response: ").append(hex(iso.getHiLayerResponse())).append('\n');
+            NfcBarcode barcode=NfcBarcode.get(tag);
+            if(barcode!=null)b.append("NFC barcode: ").append(hex(barcode.getBarcode())).append("\nBarcode type: ").append(barcode.getType()).append("\n");
+            MifareClassic classic=MifareClassic.get(tag);
+            if(classic!=null)b.append("MIFARE Classic capacity: ").append(classic.getSize()).append(" bytes\nSectors: ").append(classic.getSectorCount()).append("\n");
+            MifareUltralight ultra=MifareUltralight.get(tag);
+            if(ultra!=null)b.append("MIFARE Ultralight type: ").append(ultra.getType()).append("\n");
+            Ndef n=Ndef.get(tag);
+            kind=a!=null?NfcIdentity.typeA(a.getSak(),iso!=null,classic!=null,ultra!=null):v!=null?"NFC-V (ISO 15693)":f!=null?"NFC-F (FeliCa-compatible)":iso!=null?"ISO-DEP (NFC-B)":nb!=null?"NFC-B":barcode!=null?"NFC barcode":"NFC tag";
+            b.append("\nDetected chip: ").append(kind).append('\n');
+            if(classic==null&&a!=null&&kind.contains("MIFARE Classic"))
+                b.append("Classic sector interface not exposed by this scan/device.\n");
+            if(identifyOnly){
+                b.append("NDEF: Not checked (chip identification mode).\nUse the normal scan to read an NDEF message.");
+                return snapshot(tag,kind,b.toString(),null);
+            }
+            if(n==null){
+                b.append(NdefFormatable.get(tag)!=null?"NDEF: Not formatted":"NDEF: Not detected");
+            }else{
+                b.append("NDEF type: ").append(n.getType()).append("\nCapacity: ").append(n.getMaxSize()).append(" bytes\nWritable: ").append(n.isWritable()?"yes":"no").append('\n');
+                try{
+                    message=n.getCachedNdefMessage();
+                    if(message==null){try{n.connect();message=n.getNdefMessage();}finally{n.close();}}
+                    if(message==null)b.append("Empty NDEF message.\n");
+                    else b.append("Message: ").append(message.toByteArray().length).append(" bytes\n");
+                }catch(Exception e){b.append("NDEF message could not be read.\n");}
+            }
+            if(active.getAsBoolean()){
+                if(a!=null&&iso==null&&classic==null&&(ultra!=null||(a.getSak()&255)==0)){
+                    int end=ultra==null?0:ultra.getType()==MifareUltralight.TYPE_ULTRALIGHT?16:ultra.getType()==MifareUltralight.TYPE_ULTRALIGHT_C?40:0;
+                    try{
+                        a.connect();a.setTimeout(750);
+                        b.append(NfcPublicMemory.type2(a::transceive,active,end));
+                    }catch(Exception e){b.append("\nType 2 memory connection unavailable.\n");}
+                    finally{try{a.close();}catch(Exception ignored){}}
+                }else if(v!=null){
+                    try{
+                        v.connect();
+                        b.append(NfcPublicMemory.vicinity(v::transceive,active,tag.getId()));
+                    }catch(Exception e){b.append("\nISO 15693 memory connection unavailable.\n");}
+                    finally{try{v.close();}catch(Exception ignored){}}
+                }else if(n==null||message==null){
+                    b.append("\nNo standard unauthenticated memory reader is available for this chip type.\n");
+                }
+            }
+        }catch(SecurityException e){b.append("\nTag data unavailable. Scan again.");}
+        catch(Exception e){b.append("\nUnable to read tag data.");}
+        return snapshot(tag,kind,b.toString(),message);
+    }
+    private static String snapshot(Tag tag,String kind,String info,NdefMessage message){
+        return NdefWorkspace.response(()->{
+            JSONObject out=new JSONObject().put("uid",hex(tag.getId())).put("kind",kind).put("info",info);
+            if(message!=null){
+                try{out.put("message",NdefWorkspace.describe(message));}
+                catch(Exception e){out.put("info",info+"\nNDEF exceeds workspace capacity or could not be decoded.");}
+            }
+            return out;
+        });
+    }
+    @Override protected void onResume(){super.onResume();resumed=true;AndroidSystem.setActive(true);AndroidSystem.setNotesRecording("/notes/edit/".equals(currentPath));if(web!=null){web.onResume();if(onPage("/monitor/"))web.evaluateJavascript("window.peaMonitorForeground&&window.peaMonitorForeground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceForeground&&window.peaDiceForeground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssForeground&&window.peaRssForeground()",null);if(notesReminderPage())web.evaluateJavascript("window.peaReminderCapabilities&&window.peaReminderCapabilities()",null);if(onPage("/rss/settings/"))web.evaluateJavascript("window.peaRssNotificationPermission&&window.peaRssNotificationPermission()",null);}if(sessionToken!=null)new Thread(()->{try{EmbeddedRuntime.reschedule(getApplicationContext());}catch(Throwable e){android.util.Log.w("PEA","Reschedule failed",e);}},"pea-reschedule").start();}
+    @Override protected void onPause(){resumed=false;clearNotesAwake();AndroidSystem.setNotesRecording(false);AndroidSystem.setActive(false);if(tetrisTilt!=null)tetrisTilt.stop();if(diceShake!=null)diceShake.stop();if(monitorSensors!=null)monitorSensors.stop();if(onPage("/monitor/"))web.evaluateJavascript("window.peaMonitorBackground&&window.peaMonitorBackground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceBackground&&window.peaDiceBackground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssBackground&&window.peaRssBackground()",null);if(tetrisPage())web.evaluateJavascript("window.peaTetrisBackground&&window.peaTetrisBackground()",null);stop(false);event("suspended","");if(web!=null)web.onPause();super.onPause();}
+    private android.app.AlertDialog.Builder dialogBuilder(){
+        return new android.app.AlertDialog.Builder(this,"light".equals(currentTheme)?android.R.style.Theme_Material_Light_Dialog_Alert:android.R.style.Theme_Material_Dialog_Alert);
+    }
+    private boolean jsConfirm(String url,String message,JsResult result){
+        if(!trusted(Uri.parse(url))){result.cancel();return true;}
+        dialogBuilder().setTitle("Confirm").setMessage(message).setNegativeButton("Cancel",(d,w)->result.cancel()).setPositiveButton("OK",(d,w)->result.confirm()).setOnCancelListener(d->result.cancel()).show();
+        return true;
+    }
+    private boolean jsPrompt(String url,String message,String value,JsPromptResult result){
+        if(!trusted(Uri.parse(url))){result.cancel();return true;}
+        android.app.AlertDialog.Builder builder=dialogBuilder();
+        android.widget.EditText input=new android.widget.EditText(builder.getContext());
+        input.setText(value==null?"":value);input.setSelectAllOnFocus(true);input.setSingleLine(false);
+        FrameLayout content=new FrameLayout(builder.getContext());
+        int inset=(int)(24*getResources().getDisplayMetrics().density);content.setPadding(inset,0,inset,0);content.addView(input,new FrameLayout.LayoutParams(-1,-2));
+        android.app.AlertDialog dialog=builder.setTitle(message).setView(content)
+          .setNegativeButton("Cancel",(d,w)->result.cancel()).setPositiveButton("OK",(d,w)->result.confirm(input.getText().toString())).setOnCancelListener(d->result.cancel()).create();
+        input.requestFocus();dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);dialog.show();return true;
+    }
+    private void navigateBack(){
+        if(web==null||backPending)return;
+        if(!validPage()){moveTaskToBack(true);return;}
+        backPending=true;
+        web.evaluateJavascript("window.peaBack ? window.peaBack() : false",value->{
+            backPending=false;
+            if("false".equals(value)&&onPage("/"))moveTaskToBack(true);
+            else if("false".equals(value)&&validPage())web.loadUrl(ORIGIN+"/");
+        });
+    }
+    @Override public void onBackPressed(){navigateBack();}
+    @Override protected void onDestroy(){
+        if(android.os.Build.VERSION.SDK_INT>=33&&backCallback!=null)getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+        stop(false);
+        if(chooser!=null){chooser.onReceiveValue(null);chooser=null;}
+        if(pendingCamera!=null){pendingCamera.deny();pendingCamera=null;}
+        AndroidSystem.setNotesRecording(false);
+        if(tetrisTilt!=null)tetrisTilt.stop();
+        if(diceShake!=null)diceShake.stop();
+        if(monitorSensors!=null)monitorSensors.stop();
+        if(capture!=null)capture.destroy();
+        pendingPng=null;if(export!=null)export.destroy();ui.removeCallbacksAndMessages(null);
+        if(web!=null){web.removeJavascriptInterface("PeaNative");web.clearCache(true);web.destroy();web=null;}
+        super.onDestroy();
+    }
+}

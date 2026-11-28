@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="/shared/icons/icon-192.png">
+<link rel="stylesheet" href="/shared/base.css">
+<link rel="stylesheet" href="/notes/notes.css">
+<script src="/shared/icons.js" defer></script>
+<script src="/shared/ui.js" defer></script>
+<script src="/shared/theme.js" defer></script>
+<script src="/notes/offline.js" defer></script>
+<script src="/notes/notes.js" defer></script>
+<title>Notes</title>
+</head><body data-view="settings">
+<header class="compact-header"><a class="brand" href="/" aria-label="Back to apps">notes<span class="cursor">_</span></a><div class="header-actions"><button id="theme" type="button" aria-label="Switch theme" data-fa="sun" data-fa-label="Switch to light theme">LIGHT</button></div></header><main><nav id="note-scope" class="notes-quicknav app-nav" data-columns="7" aria-label="Notes views"><a href="/notes/" data-note-view="all" data-fa="list" data-fa-label="All notes">All notes<span class="scope-count" data-icon-count id="scope-all"></span></a><a href="/notes/?scope=pinned" data-note-view="pinned" data-fa="thumbtack" data-fa-label="Pinned notes">Pinned notes<span class="scope-count" data-icon-count id="scope-pinned"></span></a><a href="/notes/?scope=unfiled" data-note-view="unfiled" data-fa="file-lines" data-fa-label="Unfiled notes">Unfiled notes<span class="scope-count" data-icon-count id="scope-unfiled"></span></a><a href="/notes/folders/" data-note-view="folders" data-fa="folder" data-fa-label="Folders">Folders</a><a href="/notes/search/" data-note-view="search" data-fa="magnifying-glass" data-fa-label="Search">Search</a><a href="/notes/reminders/" data-note-view="reminders" data-fa="bell" data-fa-label="Reminders">Reminders</a><a href="/notes/settings/" data-note-view="settings" data-fa="gear" data-fa-label="Settings">Settings</a></nav>
+<div class="topline"><h1>Settings</h1><span id="status" role="status"></span></div>
+
+<section class="settings-group"><h2>Editor</h2><label class="settings-row">Text size<select id="font-size"><option value="small">Small</option><option value="normal">Normal</option><option value="large">Large</option><option value="xlarge">Extra large</option></select></label>
+</section><section class="settings-group" id="recording-settings"><h2>Recording</h2><label class="settings-row">Recording duration (s)<input id="notes-record-seconds" type="number" min="1" max="86400" step="1" inputmode="numeric" required></label>
+<label class="settings-row">Recording size (MiB)<input id="notes-record-mib" type="number" min="1" max="8" step="1" inputmode="numeric" required></label>
+</section></main></body></html>
