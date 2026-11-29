@@ -338,7 +338,7 @@ const TetrisProjections=(()=>{
 
     function select(key){
       keyIndex=Math.max(0,KEYS.indexOf(key));const mode=PROJECTIONS[KEYS[keyIndex]].mode;
-      if(mode==="cylinder3d"){canvas.width=440;canvas.height=840;viewCenter=5;viewPitch=0;}else if(mode==="hemisphere3d"){canvas.width=680;canvas.height=570;viewCenter=5;viewPitch=0;}else if(mode==="flower3d"){canvas.width=570;canvas.height=860;viewCenter=5;viewPitch=0;}else if(mode==="polar")computePolarGeometry();else if(mode==="custom")computeCustomGeometry();else{canvas.width=RECT_W;canvas.height=KEYS[keyIndex]==="classic"?600:RECT_H;computeCylindricalGeometry();}
+      if(mode==="cylinder3d"){canvas.width=440;canvas.height=840;viewCenter=5;viewPitch=0;}else if(mode==="hemisphere3d"){canvas.width=680;canvas.height=570;viewCenter=5;viewPitch=0;}else if(mode==="flower3d"){canvas.width=570;canvas.height=860;viewCenter=5;viewPitch=0;}else if(mode==="polar")computePolarGeometry();else if(mode==="custom")computeCustomGeometry();else{canvas.width=RECT_W;canvas.height=RECT_H;computeCylindricalGeometry();}
     }
     function point(x,y){
       const p=PROJECTIONS[KEYS[keyIndex]];

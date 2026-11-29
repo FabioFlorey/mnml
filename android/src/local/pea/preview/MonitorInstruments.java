@@ -54,7 +54,7 @@ final class MonitorInstruments {
         stop();callback=cb;
         if(!allowed(kind)){cb.update(status("Permission required"));return;}
         if("gps".equals(kind))startGps();
-        else if("sound".equals(kind)||"spectrum".equals(kind)){sound=new SoundSession(generation,"spectrum".equals(kind));audioExecutor.execute(sound);}
+        else if("sound".equals(kind)||"spectrum".equals(kind)||"voice".equals(kind)||"room".equals(kind)){sound=new SoundSession(generation,kind);audioExecutor.execute(sound);}
     }
     private void startGps(){
         if(locations==null){callback.update(status("GPS unavailable"));return;}
@@ -97,7 +97,7 @@ final class MonitorInstruments {
             if(l!=null){
                 long age=Math.max(0,(SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos())/1000000);
                 put(o,"state",age>10000?"Stale fix":"Fix");put(o,"ageMs",age);put(o,"sampleMs",l.getElapsedRealtimeNanos()/1e6);
-                put(o,"latitude",l.getLatitude());put(o,"longitude",l.getLongitude());
+                put(o,"captured",l.getTime());put(o,"latitude",l.getLatitude());put(o,"longitude",l.getLongitude());
                 if(l.hasAccuracy())put(o,"accuracy",l.getAccuracy());
                 if(l.hasAltitude())put(o,"altitude",l.getAltitude());
                 if(l.hasVerticalAccuracy())put(o,"verticalAccuracy",l.getVerticalAccuracyMeters());
@@ -109,11 +109,14 @@ final class MonitorInstruments {
             cb.update(o);if(callback==cb)ui.postDelayed(this,1000);
         }
     };
+    private static JSONArray array(double[] values){JSONArray a=new JSONArray();for(double v:values)a.put(Double.isFinite(v)?v:JSONObject.NULL);return a;}
+    void finishAcoustic(){if(sound!=null&&sound.acoustic!=null)sound.finishRequested=true;}
     private final class SoundSession implements Runnable {
-        final int token;final boolean spectrum;
+        final int token;final boolean spectrum;final String kind;final AcousticMeasurements.Session acoustic;
+        volatile boolean finishRequested;
         volatile boolean cancelled;
         private AudioRecord record;
-        SoundSession(int token,boolean spectrum){this.token=token;this.spectrum=spectrum;}
+        SoundSession(int token,String kind){this.token=token;this.kind=kind;this.spectrum="spectrum".equals(kind);this.acoustic="voice".equals(kind)?new AcousticMeasurements.Voice():"room".equals(kind)?new AcousticMeasurements.Room():null;}
         synchronized void cancel(){cancelled=true;if(record!=null)try{record.stop();}catch(RuntimeException ignored){}}
         void emit(JSONObject value){if(!cancelled)ui.post(()->{if(!cancelled&&generation==token&&sound==this&&callback!=null){if(value.has("sampleMs"))put(value,"ageMs",Math.max(0,SystemClock.elapsedRealtimeNanos()/1e6-value.optDouble("sampleMs")));callback.update(value);}});}
         @Override public void run(){
@@ -134,6 +137,20 @@ final class MonitorInstruments {
                     int n=r.read(buffer,0,buffer.length,AudioRecord.READ_BLOCKING);
                     if(n<0){if(!cancelled)emit(status("Microphone interrupted"));break;}
                     if(n==0){Thread.sleep(20);continue;}
+                    if(acoustic!=null){
+                        AcousticMeasurements.Update update=acoustic.feed(buffer,n);
+                        Arrays.fill(buffer,(short)0);
+                        if(finishRequested&&(update==null||!update.done))update=acoustic.finish();
+                        if(update!=null){
+                            JSONObject o=status(update.state);
+                            put(o,"done",update.done);put(o,"source",raw?"Unprocessed":"Microphone");put(o,"accepted",update.accepted);
+                            put(o,"duration",Double.isFinite(update.duration)?update.duration:null);put(o,"pitch",Double.isFinite(update.pitch)?update.pitch:null);
+                            put(o,"low",Double.isFinite(update.low)?update.low:null);put(o,"high",Double.isFinite(update.high)?update.high:null);
+                            if(update.times!=null){put(o,"times",array(update.times));put(o,"trace",array(update.trace));if(update.trace2!=null)put(o,"trace2",array(update.trace2));}
+                            emit(o);if(update.done)break;
+                        }
+                        continue;
+                    }
                     for(int i=0;i<n;i++){double v=buffer[i]/32768.0;sum+=v*v;peak=Math.max(peak,Math.abs(v));if(Math.abs((int)buffer[i])>=32760)clipped=true;}
                     if(fft!=null)for(int i=0;i<n;i++){fft[fftAt]=buffer[i];fftAt=(fftAt+1)%fft.length;fftCount=Math.min(fft.length,fftCount+1);}
                     count+=n;Arrays.fill(buffer,(short)0);
@@ -155,7 +172,7 @@ final class MonitorInstruments {
             }catch(SecurityException ex){emit(status("Permission required"));}
             catch(Exception ex){if(!cancelled)emit(status("Microphone unavailable"));}
             finally{
-                Arrays.fill(buffer,(short)0);if(fft!=null)Arrays.fill(fft,(short)0);
+                Arrays.fill(buffer,(short)0);if(fft!=null)Arrays.fill(fft,(short)0);if(acoustic!=null)acoustic.clear();
                 synchronized(this){if(r!=null){try{r.stop();}catch(RuntimeException ignored){}try{r.release();}catch(RuntimeException ignored){}}record=null;}
             }
         }

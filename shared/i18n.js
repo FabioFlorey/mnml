@@ -1272,4 +1272,124 @@ PeaLanguage.add(`
 Details|Dettagli
 Resume measurement|Riprendi misura
 `);
+PeaLanguage.add(`
+Spinner|Ruota
+Spin wheel|Gira ruota
+Wheel sectors|Settori ruota
+Slots|Settori
+Fewer slots|Meno settori
+More slots|Più settori
+Shake to spin|Scuoti per girare
+Wheel spinning|Ruota in movimento
+Ready to spin|Pronta a girare
+Spinning…|In rotazione…
+Tap, swipe or shake to spin.|Tocca, scorri o scuoti per girare.
+Tap or swipe to spin.|Tocca o scorri per girare.
+Spin interrupted. Spin again.|Rotazione interrotta. Gira di nuovo.
+`);
+PeaLanguage.add(`
+Points|Punti
+Save here|Salva qui
+Guide|Guida
+Unnamed point|Punto senza nome
+Point unavailable|Punto non disponibile
+Link point|Collega punto
+No points|Nessun punto
+Edit point|Modifica punto
+Edit folder|Modifica cartella
+Delete this point?|Eliminare questo punto?
+Delete folder? Points become unfiled.|Eliminare la cartella? I punti resteranno senza cartella.
+Location fix expired|Posizione scaduta
+Android location unavailable|Posizione Android non disponibile
+Estimated accuracy|Precisione stimata
+Nearby|Nelle vicinanze
+Within estimated location uncertainty|Entro l’incertezza stimata della posizione
+Straight-line distance|Distanza in linea d’aria
+Heading unavailable|Direzione non disponibile
+Tap Start to measure|Tocca Avvia per misurare
+Stop recording first|Prima termina la registrazione
+Includes Notes and Points.|Include Note e Punti.
+`);
+PeaLanguage.add(`
+Compare|Confronta
+Clear reference|Cancella riferimento
+Use the same edge, pointing the same way.|Usa lo stesso bordo, orientato nello stesso verso.
+Hold steady|Tieni fermo
+Aligned|Allineato
+`);
+PeaLanguage.add(`
+Experimental measurements|Misure sperimentali
+Saved measurements|Misure salvate
+Room Decay|Riverbero
+Pulse|Battito
+Breathing Tempo|Ritmo respiratorio
+Voice Hold|Tenuta vocale
+Optical pulse rate|Frequenza del battito ottico
+Respiratory motion · 60 s|Movimento respiratorio · 60 s
+Voiced duration · pitch|Durata della voce · frequenza
+Place the phone and clap three times from the same position, only when ready.|Posiziona il telefono e batti le mani tre volte dallo stesso punto, solo quando è pronto.
+Lightly cover the rear camera with a fingertip. Remove it if the phone becomes warm.|Copri delicatamente la fotocamera posteriore con un dito. Rimuovilo se il telefono si scalda.
+Prop up the phone and frame your upper torso with textured background visible on both sides.|Appoggia il telefono e inquadra il busto lasciando visibile lo sfondo ai lati.
+Wait for the prompt, then sustain a comfortable vowel at a steady distance.|Attendi il segnale, poi pronuncia una vocale a lungo senza sforzo, a distanza costante.
+Experimental · not validated|Sperimentale · non validato
+Experimental estimate · not clinically or acoustically validated.|Stima sperimentale, non validata clinicamente o acusticamente.
+Torso framing preview|Anteprima inquadratura del busto
+Progress|Avanzamento
+Preparing measurement|Preparazione misura
+Preparing camera|Preparazione fotocamera
+Measuring ambient noise|Misurazione rumore ambientale
+Ready for clap|Pronto per il battito di mani
+Measuring decay|Misurazione decadimento
+Clap accepted|Battito accettato
+Clap rejected · repeat|Battito scartato · ripeti
+Insufficient decay · repeat|Decadimento insufficiente · ripeti
+Insufficient accepted claps|Battiti accettati insufficienti
+Ready for voice|Pronto per la voce
+Sustain vowel|Mantieni la vocale
+Insufficient voiced signal|Segnale vocale insufficiente
+Measurement complete|Misura completata
+Let exposure settle|Attendi la stabilizzazione dell’esposizione
+Cover lens|Copri l’obiettivo
+Hold still|Resta fermo
+Measuring pulse|Misurazione battito
+Insufficient optical signal|Segnale ottico insufficiente
+Frame upper torso|Inquadra il busto
+Frame torso and background|Inquadra il busto e lo sfondo
+Measuring breathing|Misurazione respiro
+Repeat capture|Ripeti acquisizione
+Rear camera with torch required|Serve una fotocamera posteriore con torcia
+Front camera unavailable|Fotocamera anteriore non disponibile
+Low-resolution camera unavailable|Fotocamera a bassa risoluzione non disponibile
+Camera interrupted|Fotocamera interrotta
+Android measurement unavailable|Misura Android non disponibile
+Measurement unavailable|Misura non disponibile
+Energy decay · dB|Decadimento energetico · dB
+Pitch deviation · cents|Deviazione frequenza · cent
+Optical pulse waveform|Forma d’onda del battito
+Respiratory motion · detected cycles|Movimento respiratorio · cicli rilevati
+Accepted claps|Battiti accettati
+Decay curve|Curva di decadimento
+Last accepted clap|Ultimo battito accettato
+Voiced duration|Durata della voce
+Median pitch|Frequenza mediana
+Accepted cycles|Cicli accettati
+midrange|frequenze medie
+breaths/min|respiri/min
+Finish|Termina
+Include derived trace|Includi traccia derivata
+Saved measurement|Misura salvata
+No saved measurements|Nessuna misura salvata
+Delete saved measurement?|Eliminare la misura salvata?
+experimental|sperimentale
+unprocessed_reported|ingresso dichiarato non elaborato
+microphone_processed|microfono con possibile elaborazione
+motion_sensor|sensore movimento
+image_motion_only|solo movimento immagine
+three_claps|tre battiti
+yin|YIN
+regional_agreement|concordanza regionale
+optical_flow|flusso ottico
+Includes Notes, Points and saved measurements.|Include Note, Punti e misure salvate.
+Restore replaces Notes and, if included, Points and saved measurements. Export your current backup first.|Il ripristino sostituisce Note e, se inclusi, Punti e misure salvate. Esporta prima il backup corrente.
+`);
 PeaLanguage.applyStatic();

@@ -22,7 +22,11 @@ PUBLIC = {url: ROOT / file for url,file in {'/': 'apps/launcher/index.html', '/l
 PUBLIC.update({url:ROOT/file for url,file in {
     "/shared/i18n.js":"shared/i18n.js",
     "/instruments/":"apps/instruments/index.html",
+    "/points/":"apps/points/index.html",
+    "/points/points.js":"apps/points/points.js",
+    "/points/points.css":"apps/points/points.css",
     "/instruments/instruments.js":"apps/instruments/instruments.js",
+    "/instruments/measurements.js":"apps/instruments/measurements.js",
     "/shared/reading.js":"shared/reading.js",
     "/games/":"apps/games/index.html",
     "/notes/live-worklet.js":"apps/notes/live-worklet.js",
@@ -130,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
                     if not chunk:raise ValueError("Incomplete backup")
                     file.write(chunk);length-=len(chunk)
                 if app=="Notes":
-                    with archive_file.read(file,notes.features.BACKUP_FORMAT,notes.features.BACKUP_TABLES,reminders=True,optional_tables=(notes.features.AUDIO_TABLE,)) as data:
+                    with archive_file.read(file,notes.features.BACKUP_FORMAT,notes.features.BACKUP_TABLES,reminders=True,optional_tables=notes.features.OPTIONAL_TABLES) as data:
                         result=notes.action("restore_backup",{"confirm":True,"backup":data})
                 else:
                     with archive_file.read(file,rss.advanced.BACKUP_FORMAT,rss.advanced.TABLES) as data:

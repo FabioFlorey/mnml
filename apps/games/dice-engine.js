@@ -152,6 +152,18 @@
  }
  function ballAnswer(randomUint){return ballAnswers[uniform(ballAnswers.length,randomUint)-1];}
  function settled(sides,value,yaw){return sides===0?axis([0,1,0],yaw):qmul(axis([0,1,0],yaw),meshes[sides].tops[value]);}
+ // The fixed pointer is at twelve o'clock. Sectors are centered on
+ // multiples of 2π/n, numbered clockwise starting at 1.
+ function wheelNormalize(a){return ((a%TAU)+TAU)%TAU;}
+ function wheelResult(angle,n){return Math.floor((wheelNormalize(-angle)+Math.PI/n)/(TAU/n))%n+1;}
+ function wheelTarget(angle,n,randomUint,sign=1,force=2.6){
+  if(!Number.isInteger(n)||n<2||n>12)throw new RangeError("Invalid wheel size");
+  const value=uniform(n,randomUint),step=TAU/n,offset=(randomUint()/4294967296-.5)*step*.8;
+  const end=-(value-1)*step+offset,dir=sign<0?-1:1;
+  const turns=Math.max(3,Math.min(7,Math.round(2+force)));
+  const distance=wheelNormalize(dir*(end-angle))+turns*TAU;
+  return {value,angle:angle+dir*distance,duration:1800+turns*330};
+ }
  function uniform(sides,random){const limit=4294967296-4294967296%sides;let n;do{n=random();}while(n>=limit);return n%sides+1;}
  function layout(count,w,h){
   let columns=1,best=0;for(let n=1;n<=count;n++){const rows=Math.ceil(count/n),size=Math.min(w/n,h/rows);if(size>best){best=size;columns=n;}}
@@ -209,11 +221,11 @@
     const spin=(coin?16:12)*power*SPIN_GAIN;
     b.angularVelocity.set(dz*spin+(random()-.5)*3*power,(random()-.5)*5*power,-dx*spin+(random()-.5)*3*power);
     if(coin&&horizontal<.1){const a=random()*TAU;b.angularVelocity.x=Math.cos(a)*spin;b.angularVelocity.z=Math.sin(a)*spin;}
-    // Start from the rendered resting pose, not a random teleport.
-    if(Array.isArray(d.q)&&d.q.length===4&&d.q.every(Number.isFinite)){
-     b.quaternion.set(d.q[1],d.q[2],d.q[3],d.q[0]);
-     b.position.set(d.x,Math.max(height(d.sides,d.q)+.025,d.y||0),d.z);
-    }
+   }
+   // Any launch with a visible pose must preserve it, including button input.
+   if(Array.isArray(d.q)&&d.q.length===4&&d.q.every(Number.isFinite)){
+    b.quaternion.set(d.q[1],d.q[2],d.q[3],d.q[0]);
+    b.position.set(d.x,Number.isFinite(d.y)?d.y:height(d.sides,d.q),d.z);
    }
    world.addBody(b);return b;
   });
@@ -311,5 +323,5 @@
   return simulation.elapsed>=18?"unsettled":"moving";
  }
  function readBody(body){const q=body.quaternion;return {x:body.position.x,y:body.position.y,z:body.position.z,q:[q.w,q.x,q.y,q.z]};}
- return {types,meshes,ballRadius,ballLines,ballWindow,ballSurface,windowWidth,ballTextLayout,ballAnswers,ballAnswer,scrambleText,energize,add,sub,mul,dot,cross,unit,qmul,axis,rotate,slerp,settled,uniform,layout,height,result,createWorld,readBody,isResting,launchScale,nudge,settleCoin,advance};
+ return {wheelNormalize,wheelResult,wheelTarget,types,meshes,ballRadius,ballLines,ballWindow,ballSurface,windowWidth,ballTextLayout,ballAnswers,ballAnswer,scrambleText,energize,add,sub,mul,dot,cross,unit,qmul,axis,rotate,slerp,settled,uniform,layout,height,result,createWorld,readBody,isResting,launchScale,nudge,settleCoin,advance};
 });

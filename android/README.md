@@ -785,3 +785,72 @@ Orientation, Spectrum and GPS keep their task-specific visuals. Italian
 measurement-specific labels, cardinal directions and decimal separators
 are independent of Notes document terminology. Extended sensor help may
 still contain English.
+
+## Classic Tetris and Chance spinner (v0.84)
+Classic renders the complete 10 × 40 board with square cells. Other
+projections and the engine are unchanged; fitting the full square-cell
+board makes Classic narrower, especially on short landscape screens.
+Button, swipe and shake throws use the displayed resting position and
+orientation. The button supplies a random impulse rather than replacing
+the visible pose; the 8 Ball uses its displayed reveal orientation.
+Chance adds Spinner, a transparent numbered wheel with 2–12 equal
+sectors, a fixed pointer, unbiased random outcomes and eased rotation.
+Tap, swipe, shake or the keyboard fallback spin the wheel; repeated
+input during a spin is ignored. Sector count and mode are preferences.
+No rigid-body world or tilt subscription is used for the wheel.
+Reduced motion reveals immediately; backgrounding cancels unfinished
+spins and releases the canvas. No outcome history is stored.
+
+## Measurement sessions and relative charts (v0.85)
+Pause and foreground return keep the open measurement session in memory,
+including altitude/magnetic references, accumulated activity steps,
+calibration and recent traces. Resume requires explicit action, starts
+a fresh native listener generation and leaves a gap in history.
+Derivative and microphone calibration input windows restart; the actual
+calibration offset is retained and applied only for the same input type.
+Activity accumulates observed counter increases within active intervals.
+The first reading after Resume establishes a new counter baseline, so
+steps while paused are not reconstructed or counted. Azzera explicitly
+resets supported session measurements; Back ends the session. No history
+is written to disk. The 20-second chart windows still expire normally.
+Altimeter uses an elevation-change trace with a zero reference instead
+of a range-changing gauge. Raw pressure shows absolute hPa and a separate
+relative chart, initially ±0.5 hPa, with a resettable opening reference.
+Activity uses horizontal/vertical stair steps, not diagonal interpolation.
+Rotation leads with inclination from horizontal; angles and quaternion
+components are in Details. Italian sensor descriptions, measurement help,
+labels, graph values and decimal calibration inputs are localized; native
+identifiers and vendor text remain unchanged. Sound is digital dBFS unless
+an applicable reference calibration enables an approximate SPL estimate.
+
+## Points and experimental measurements (v0.86)
+
+Points stores named waypoints, capture accuracy and time, and folders in
+private SQLite. Stable UUIDs link from Notes; rename/move does not change
+the reference. Save here collects a fresh GPS fix. Guide owns GPS and
+magnetic heading together, uses Android distance/bearing and local
+declination, and suppresses the arrow when heading is unreliable or the
+destination is within estimated location uncertainty. Guidance is straight
+line only, not a route or an arrival guarantee. Opening a linked point
+keeps the Notes editor open. Notes backup now includes Points and saved
+derived measurements. Older backups without these tables leave them
+untouched; older app versions cannot read the extended archive.
+
+Level Compare captures a signed slope from a stable gravity sample window
+along a fixed phone edge, rejects rotation when a gyro is available, and
+preserves the reference through pause/resume and reopening Level in the
+same Instruments page. Its 0.2-degree alignment tolerance is provisional,
+not measured repeatability.
+
+Four additional foreground capture tools are explicitly experimental:
+Room Decay (three accepted claps, 500 Hz and 1 kHz band T20 estimates),
+Voice Hold (voiced duration and YIN pitch), Pulse (rear camera with torch
+and regional periodicity agreement), and Breathing Tempo (60-second
+front-camera capture with background-compensated block matching).
+Unusable signals may be rejected. Raw audio and camera frames are not
+saved. Derived results and optional traces are saved only on request.
+Leaving capture stops the native session; late callbacks are ignored.
+Synthetic estimator and mocked browser tests pass, but handset
+accuracy, torch behavior, camera compatibility, acoustic input processing,
+repeatability and agreement with reference instruments have not been
+verified. Pulse and breathing are not medical or diagnostic tools.

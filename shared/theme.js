@@ -2,7 +2,7 @@
 const PeaAppearance=(()=>{
  const root=document.documentElement,button=document.getElementById("theme"),base=["light","dark","monochrome"],icons={light:"sun",dark:"moon",monochrome:"monochrome",custom:"gear"};
  const KEY="pea-appearance-v1",THEME="phone-monitor-theme",MAX_IMAGE=700000;
- const apps=["launcher","settings","monitor","instruments","rss","notes","media","codes","nfc","games"];
+ const apps=["launcher","settings","monitor","instruments","points","rss","notes","media","codes","nfc","games"];
  const defaults={light:{background:"#f5f5f5",accent:"#0a67c3"},dark:{background:"#111111",accent:"#ff5ca8"},monochrome:{background:"#000000",accent:"#ffffff"}};
  const hex=s=>typeof s==="string"&&/^#[a-f0-9]{6}$/i.test(s);
  const validImage=s=>typeof s==="string"&&s.length<=MAX_IMAGE&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(s);

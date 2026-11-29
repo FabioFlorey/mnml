@@ -8,6 +8,8 @@ paths.barcode=[24,24,"M1 3h2v18H1zm4 0h1v18H5zm3 0h3v18H8zm5 0h1v18h-1zm3 0h2v18
 // Distinct action symbols: scan frame, near-field radio, local save.
 // Shared compass identity, used by the launcher, tab and tool row.
 paths.compass=[24,24,"M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 2a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm5.8 3.2-3.1 8.5-8.5 3.1 3.1-8.5zm-6.9 5.2-1.6 4.3 4.3-1.6z"];
+paths["heart-pulse"]=[24,24,"M12 22S1 15 1 7a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 8-11 15-11 15zm0-2.6C15.2 17 21 11.8 21 7a4 4 0 0 0-7.5-2L12 7l-1.5-2A4 4 0 0 0 3 7c0 4.8 5.8 10 9 12.4zM4 11h4l2-4 3 8 2-4h5v2h-4l-3 6-3-7-1 1H4z"];
+paths["location-dot"]=[24,24,"M12 1C6.5 1 3 5.2 3 10c0 6 9 13 9 13s9-7 9-13c0-4.8-3.5-9-9-9zm0 2c4.2 0 7 3.2 7 7 0 4.1-5.3 9.1-7 10.5C10.3 19.1 5 14.1 5 10c0-3.8 2.8-7 7-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"];
 paths.scan=[24,24,"M1 1h7v2H3v5H1zm15 0h7v7h-2V3h-5zM1 16h2v5h5v2H1zm20 0h2v7h-7v-2h5zM5 11h14v2H5z"];
 paths.nfc=[24,24,"M3 4h3v16H3zm5 2a8.5 8.5 0 0 1 0 12l-1.5-1.5a6.4 6.4 0 0 0 0-9zM12 3a12.7 12.7 0 0 1 0 18l-1.5-1.5a10.6 10.6 0 0 0 0-15zM16 0a17 17 0 0 1 0 24l-1.5-1.5a14.9 14.9 0 0 0 0-21z"];
 paths.save=[24,24,"M3 1h14l6 6v14a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zm2 2v7h12V3zm10 1h-3v5h3zm-9 9v8h12v-8z"];

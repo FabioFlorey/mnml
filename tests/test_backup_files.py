@@ -68,13 +68,13 @@ class BackupFiles(unittest.TestCase):
                 with patch.object(backup,"MAX_BYTES",size):
                     file.seek(0)
                     with module.db() as c:export(c,file)
-                    with backup.read(file,fmt,tables,is_notes) as data:
+                    with backup.read(file,fmt,tables,is_notes,optional_tables=features.OPTIONAL_TABLES if is_notes else ()) as data:
                         if is_notes:
                             notes.action("restore_backup",{"confirm":True,"backup":data})
                             self.assertEqual(notes.action("get",{"id":note["id"]})["title"],"Ünicode")
                         else:self.assertEqual(rss.action("restore",data)["feeds"],1)
                 with patch.object(backup,"MAX_BYTES",size-1):
-                    with self.assertRaises(ValueError),backup.read(file,fmt,tables,is_notes):pass
+                    with self.assertRaises(ValueError),backup.read(file,fmt,tables,is_notes,optional_tables=features.OPTIONAL_TABLES if is_notes else ()):pass
                     file.seek(0)
                     with self.assertRaises(ValueError),module.db() as c:export(c,file)
 
@@ -86,7 +86,7 @@ class BackupFiles(unittest.TestCase):
         data["tables"]["note_tags"]=[{"wrong":"columns"}]
         with tempfile.TemporaryFile() as file:
             file.write(json.dumps(data,ensure_ascii=True,indent=2).encode())
-            with backup.read(file,features.BACKUP_FORMAT,features.BACKUP_TABLES,True) as content:
+            with backup.read(file,features.BACKUP_FORMAT,features.BACKUP_TABLES,True,optional_tables=features.OPTIONAL_TABLES) as content:
                 with self.assertRaises(ValueError):
                     notes.action("restore_backup",{"confirm":True,"backup":content})
         self.assertEqual(notes.action("get",{"id":nid})["title"],"Keep me")

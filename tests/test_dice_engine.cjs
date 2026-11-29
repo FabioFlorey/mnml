@@ -239,3 +239,24 @@ console.log("PASS: sustained impulses on all three modes without replacing bodie
  }
  console.log("PASS: spherical triangle boundary and complete fitted answers");
 }
+
+// Both launch paths retain position and orientation exactly, including the
+// rendered 8-ball pose. Uniform wheel outcomes agree with the pointer.
+for(const sides of [0,2,...E.types]){
+ const q=E.settled(sides,1,.43),item={sides,q,x:.24,z:-.33,y:E.height(sides,q)};
+ for(const direction of [null,{x:.6,z:.8,lift:.35}]){
+  const sim=E.createWorld(C,7,7,[item],rand,2.6,direction),body=E.readBody(sim.bodies[0]);
+  assert.deepEqual(body.q,item.q);assert.equal(body.x,item.x);assert.equal(body.z,item.z);assert.equal(body.y,item.y);
+ }
+}
+for(let n=2;n<=12;n++){
+ for(let i=0;i<n;i++)for(const sign of [-1,1])for(const offset of [0,2147483648,4294967295]){
+  let j=0;const start=1.234,plan=E.wheelTarget(start,n,()=>j++===0?i:offset,sign,2.6);
+  assert.equal(plan.value,i+1);assert.equal(E.wheelResult(plan.angle,n),i+1);
+  assert.equal(E.wheelResult(E.wheelNormalize(plan.angle),n),i+1);
+  assert.ok(sign*(plan.angle-start)>2*Math.PI*2);
+ }
+ let draws=0;const limit=4294967296-4294967296%n;
+ if(limit<4294967296)assert.equal(E.wheelTarget(0,n,()=>[4294967295,0,0][draws++]).value,1);
+}
+console.log("PASS: button and directional launches preserve displayed pose; all wheel sector counts, directions, endpoint offsets and unbiased rejection");

@@ -467,7 +467,7 @@ function dataActions(){
  $("restore-backup").onclick=()=>$("restore-file").click();
  $("restore-file").onchange=async e=>{const f=e.target.files[0];if(!f||working)return;busy(true);try{
   if((await NotesLocal.all("drafts")).length||(await NotesLocal.recordingEntries()).some(x=>x.parts))throw Error("Resolve recovery drafts and unsaved recordings before restoring");
-  if(!await AppUI.ask("Replace all notes, folders, images and history with this backup? Export your current backup first.",null,{title:"Restore backup",confirmLabel:"Restore"}))return;
+  if(!await AppUI.ask("Restore replaces Notes and, if included, Points and saved measurements. Export your current backup first.",null,{title:"Restore backup",confirmLabel:"Restore"}))return;
   busy(true);report("Restoring…");const result=await LocalBackup.restore("Notes",f);
   await NotesLocal.clear("cache");await syncAudio();await loadState();
   report(result.notes+" "+tr("notes restored"));

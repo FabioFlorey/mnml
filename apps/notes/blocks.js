@@ -1,12 +1,12 @@
 "use strict";
 const NoteBlocks=(()=>{
- const types=[["text","Text"],["h1","Heading 1"],["h2","Heading 2"],["h3","Heading 3"],["bullet","Bullet list"],["number","Numbered list"],["task","Checklist"],["quote","Quote"],["code","Code"],["divider","Divider"],["toggle","Toggle"],["table","Table"],["image","Image"],["video","Video"],["audio","Audio note"],["page","Subpage"],["web","Web link"],["reminder","Reminder"]];
+ const types=[["text","Text"],["h1","Heading 1"],["h2","Heading 2"],["h3","Heading 3"],["bullet","Bullet list"],["number","Numbered list"],["task","Checklist"],["quote","Quote"],["code","Code"],["divider","Divider"],["toggle","Toggle"],["table","Table"],["image","Image"],["video","Video"],["audio","Audio note"],["page","Subpage"],["web","Web link"],["point","Link point"],["reminder","Reminder"]];
  let root,active=null,menu,drag=null,selection=null,context=null;
- const make=(type="text",text="",extra={})=>({type,...(type==="code"?{text}:["divider","table","image","video","page","link","web","reminder","audio"].includes(type)?{}:{runs:text?[{text,marks:[]}]:[]}),...extra});
+ const make=(type="text",text="",extra={})=>({type,...(type==="code"?{text}:["divider","table","image","video","page","link","web","reminder","audio","point"].includes(type)?{}:{runs:text?[{text,marks:[]}]:[]}),...extra});
  const plain=b=>b.runs?.map(r=>r.text).join("")||b.text||"";
  function blocks(){return structuredClone([...root.children].map(r=>r.block));}
  function element(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
- const blockIcons={"Text":"file-lines","Heading 1":"heading","Heading 2":"heading","Heading 3":"heading","Bullet list":"list-ul","Numbered list":"list-ol","Checklist":"square-check","Quote":"quote-left","Code":"code","Divider":"minus","Toggle":"chevron-down","Table":"table","Image":"image","Video":"video","Audio note":"microphone","Subpage":"file-circle-plus","Web link":"link","Reminder":"bell","Delete block":"trash-can","Move down":"arrow-down","Move up":"arrow-up","Close":"xmark","Rename audio":"pen","+ Row":"plus","+ Column":"plus"};
+ const blockIcons={"Text":"file-lines","Heading 1":"heading","Heading 2":"heading","Heading 3":"heading","Bullet list":"list-ul","Numbered list":"list-ol","Checklist":"square-check","Quote":"quote-left","Code":"code","Divider":"minus","Toggle":"chevron-down","Table":"table","Image":"image","Video":"video","Audio note":"microphone","Subpage":"file-circle-plus","Web link":"link","Reminder":"bell","Link point":"location-dot","Delete block":"trash-can","Move down":"arrow-down","Move up":"arrow-up","Close":"xmark","Rename audio":"pen","+ Row":"plus","+ Column":"plus"};
  function button(text,fn,title){const b=element("button",tr(text));b.type="button";b.title=tr(title||text);b.onclick=fn;if(blockIcons[text])AppIcons.set(b,blockIcons[text],title||text,true);return b;}
  function selectRow(row){if(active&&active!==row)active.classList.remove("block-active");active=row;row?.classList.add("block-active");}
  function focus(row){selectRow(row);const target=row?.querySelector("[contenteditable]");if(target)target.focus();}
@@ -210,6 +210,7 @@ const NoteBlocks=(()=>{
   if(type==="toggle")b.content="";
   if(type==="image"||type==="video"){const url=prompt(tr(type==="image"?"Image URL (or leave empty to attach a file)":"Video or YouTube URL"));if(!url){if(type==="image"){active=row;context.file();}return;}const x=NotesMedia.classify(url,type==="image");if(!x||type==="video"&&!["video","youtube"].includes(x.kind))return;b.url=x.url;if(type==="image"){b.alt="";b.size="full";}else b.label="";}
   if(type==="web"){const url=prompt(tr("Web URL"));if(!url)return;const item=NotesMedia.classify(url);if(!item)return;b.url=item.url;b.label="";}
+  if(type==="point"){if(typeof PointLibrary!=="undefined")PointLibrary.choose(id=>{if(row.parentElement!==root)return;const n=render({type:"point",point_id:id});row.replaceWith(n);selectRow(n);sync();});return;}
   if(type==="page"){context.child(row);return;}
   const n=render(b);row.replaceWith(n);if(type==="toggle")n.openToggle(true);sync();focus(n);
  }
@@ -282,6 +283,11 @@ const NoteBlocks=(()=>{
    if(a){const img=element("img");img.alt=b.alt||"Image";img.src="data:"+a.mime+";base64,"+a.data;image.append(img);}else if(b.url)NotesMedia.render(image,b.url,b.alt,true);else image.append(element("span","Image unavailable"));
    content.append(image);
   }else if(b.type==="video"||b.type==="web")NotesMedia.render(content,b.url,b.label||"");
+  else if(b.type==="point"){
+   const a=element("button",tr("Point unavailable"),"block-page");a.type="button";a.disabled=true;
+   if(typeof PointLibrary!=="undefined"){PointLibrary.label(b.point_id,a);a.onclick=()=>PointLibrary.guide(b.point_id);}
+   content.append(a);
+  }
   else if(b.type==="page"||b.type==="link"){const a=element("a",b.text||"Untitled page","block-page");a.prepend(AppIcons.svg("file-lines"),document.createTextNode(" "));a.href="/notes/edit/?id="+encodeURIComponent(b.id);content.append(a);}
   else {if(b.type==="task"){const check=element("input");check.type="checkbox";check.checked=!!b.checked;check.onchange=()=>{b.checked=check.checked;sync();};content.append(check);}else if(b.type==="bullet"||b.type==="number")content.append(element("span",b.type==="bullet"?"•":(1)+".","block-marker"));content.append(edit(row,b.type==="code"?b.text:b.runs,b.type==="code"));}
   return row;

@@ -11,7 +11,7 @@
 <script src="/shared/ui.js" defer></script>
 <script src="/shared/theme.js" defer></script>
 <script src="/shared/reading.js" defer></script>
-<script src="/instruments/instruments.js" defer></script>
+<script src="/instruments/instruments.js" defer></script><script src="/instruments/measurements.js" defer></script>
 <title>Instruments</title>
 </head>
 <body>
@@ -20,13 +20,14 @@
 <nav id="instrument-nav" class="quicknav app-nav" data-columns="2" aria-label="Sections"><a href="#instruments-section" data-fa="compass" data-fa-label="Instruments" data-fa-text="true" aria-current="page">Instruments</a><a href="#sensors-section" data-fa="layer-group" data-fa-label="Sensors" data-fa-text="true">Sensors</a></nav>
 <section id="sensors-section" hidden><div class="section-title"><h2>Sensors</h2></div><div class="sensor-status"><span id="sensor-status" role="status">Connecting…</span><button id="sensor-permission" type="button" data-fa="gear" data-fa-label="Allow step readings" hidden>Allow step readings</button></div><div id="sensor-details"></div></section>
 <section id="instruments-section">
-<div id="instrument-menu"><div id="instrument-list"></div></div>
+<div id="instrument-menu"><div id="instrument-list"></div><div class="section-title"><h2>Experimental measurements</h2><button id="measurement-saved" class="end" type="button" data-fa="save" data-fa-label="Saved measurements">Saved measurements</button></div><div id="measurement-list"></div></div>
 <div id="instrument-view" hidden>
-<div class="section-title"><button id="instrument-back" type="button" data-fa="arrow-left" data-fa-label="All instruments">Back</button><h2 id="instrument-title"></h2><button id="instrument-zero" class="end" type="button" data-fa="rotate-left" data-fa-label="Set reference" hidden>Zero</button><button id="instrument-toggle" type="button" data-fa="play" data-fa-label="Start">Start</button></div>
-<div id="instrument-headline" class="sensor-headline"></div>
+<div class="section-title"><button id="instrument-back" type="button" data-fa="arrow-left" data-fa-label="All instruments">Back</button><h2 id="instrument-title"></h2><button id="instrument-zero" class="end" type="button" data-fa="rotate-left" data-fa-label="Zero" hidden>Zero</button><button id="instrument-toggle" type="button" data-fa="play" data-fa-label="Start">Start</button></div>
+<div id="level-compare-actions" class="action-group" hidden><button id="level-compare" type="button" aria-pressed="false">Compare</button><button id="level-reference" type="button" hidden>Set reference</button><button id="level-clear" type="button" hidden>Clear reference</button></div><p id="level-placement" class="sensor-meta" hidden>Use the same edge, pointing the same way.</p>
+<div id="instrument-headline" class="sensor-headline"></div><div id="instrument-primary-label" class="sensor-meta"></div>
 <svg id="instrument-graphic" viewBox="0 0 320 210" role="img" aria-label="Instrument visualization" hidden></svg>
 <div id="instrument-status" class="sensor-meta" role="status"></div>
-<div id="instrument-graphs-primary"></div><div id="instrument-primary-label" class="sensor-meta"></div>
+<div id="instrument-graphs-primary"></div>
 <button id="instrument-calibrate" type="button" data-fa="gear" data-fa-label="Calibrate sound level" hidden>Calibrate</button>
 <details id="instrument-details" class="measurement-details"><summary>Details</summary><dl id="instrument-readings"></dl><div id="instrument-graphs"></div><dl id="instrument-secondary"></dl><p id="instrument-note" class="sensor-meta"></p></details>
 </div></section>
@@ -34,7 +35,7 @@
 <div class="app-dialog-head"><h2 id="sensor-title"></h2><button id="sensor-inspector-permission" type="button" data-fa="gear" data-fa-label="Allow physical activity" hidden>Permission</button><button id="sensor-freeze" type="button" data-fa="pause" data-fa-label="Pause sensors">Pause</button><button id="sensor-close" type="button" data-fa="xmark" data-fa-label="Close sensor">Close</button></div>
 <div id="sensor-headline" class="sensor-headline"></div><p id="sensor-device" class="sensor-meta"></p>
 
-<div id="sensor-scope" hidden><div class="section-title subheading"><h3>20 s</h3><span id="sensor-scale" class="end"></span></div><svg id="sensor-chart" viewBox="0 0 320 144" role="img" aria-label="Recent sensor samples"></svg><div id="sensor-legend" class="history-legend"></div></div>
+<div id="sensor-scope" hidden><div class="section-title subheading"><h3>20 s</h3><span id="sensor-scale" class="end"></span><button id="sensor-zero" type="button" data-fa="rotate-left" data-fa-label="Zero" hidden>Zero</button></div><p id="sensor-baseline" class="sensor-meta"></p><svg id="sensor-chart" viewBox="0 0 320 144" role="img" aria-label="Recent sensor samples"></svg><div id="sensor-legend" class="history-legend"></div></div>
 <details id="sensor-diagnostics" class="measurement-details"><summary>Details</summary><dl id="sensor-components"></dl><dl id="sensor-specs"></dl><div id="sensor-description"></div></details>
 </dialog>
 <dialog id="monitor-help" aria-labelledby="help-title"><div class="app-dialog-head"><h2 id="help-title"></h2><button id="help-close" type="button" data-fa="xmark" data-fa-label="Close explanation">Close</button></div><p id="help-value"></p><div id="help-body"></div></dialog>

@@ -34,11 +34,11 @@ class LongNotes(unittest.TestCase):
         self.assertNotEqual(clone["assets"][0]["id"],aid)
         with tempfile.TemporaryFile() as f:
             with notes.db() as c:notes.features.backup(c,f)
-            with backup.read(f,notes.features.BACKUP_FORMAT,notes.features.BACKUP_TABLES,reminders=True,optional_tables=(notes.features.AUDIO_TABLE,)) as d:
+            with backup.read(f,notes.features.BACKUP_FORMAT,notes.features.BACKUP_TABLES,reminders=True,optional_tables=notes.features.OPTIONAL_TABLES) as d:
                 notes.action("restore_backup",{"confirm":True,"backup":d})
             self.assertEqual(notes.action("get",{"id":nid})["assets"],result["assets"])
             notes.action("delete_audio",{"id":nid,"asset":aid})
-            with backup.read(f,notes.features.BACKUP_FORMAT,notes.features.BACKUP_TABLES,reminders=True,optional_tables=(notes.features.AUDIO_TABLE,)) as d:
+            with backup.read(f,notes.features.BACKUP_FORMAT,notes.features.BACKUP_TABLES,reminders=True,optional_tables=notes.features.OPTIONAL_TABLES) as d:
                 notes.action("restore_backup",{"confirm":True,"backup":d})
         with notes.db() as c:
             self.assertFalse(c.execute("SELECT 1 FROM note_audio_chunks WHERE asset_id=?",(aid,)).fetchone())

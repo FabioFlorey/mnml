@@ -2,6 +2,8 @@
 import pathlib
 import json
 from . import features, reminders, transcription
+from apps.points import backend as points
+from apps.instruments import results as measurements
 import sqlite3
 import time
 import uuid
@@ -13,7 +15,7 @@ AUDIO_JOBS={}
 AUDIO_JOBS_LOCK=threading.Lock()
 
 DB=pathlib.Path(__file__).resolve().parents[2]/"data"/"notes.sqlite3"
-SCHEMA_VERSION=2
+SCHEMA_VERSION=3
 SCHEMA_LOCK=threading.Lock()
 
 @contextmanager
@@ -34,6 +36,8 @@ def db():
         CREATE INDEX IF NOT EXISTS notes_order ON notes(pinned,updated);
         """)
                     features.schema(c)
+                    points.schema(c)
+                    measurements.schema(c)
                     c.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                     c.commit()
         with c:yield c
@@ -91,6 +95,10 @@ def save_recording(d,aid,file):
         return save_note(c,d,(features.uid(aid),file))
 
 def action(name,d,check_active=None):
+    if name.startswith("measurement_"):
+        with db() as c:return measurements.action(c,name,d)
+    if name=="points_list" or name.startswith("point_"):
+        with db() as c:return points.action(c,name,d)
     if name=="transcribe":
         nid, aid = field(d,"id",64), field(d,"asset",64)
         cancel=threading.Event()

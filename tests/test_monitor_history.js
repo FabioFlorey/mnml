@@ -149,3 +149,15 @@ assert.deepEqual(stableBounds(expanded,[-10,10],[.01]),expanded);
 assert.deepEqual(rawBounds({type:"android.sensor.accelerometer",range:1000}),[-20,20]);
 `,instrumentContext);
 console.log("PASS: native sample timestamps, repeated publication identity, physical scale floors and expand-only scales");
+
+vm.runInContext(`
+assert.equal(referenceNumber("72,5"),72.5);
+assert.equal(referenceNumber("72.5"),72.5);
+for(const value of ["","72,5.1","1e2","0x40","Infinity","72 5"])assert.equal(referenceNumber(value),null);
+assert.equal(rotationInclination({type:"android.sensor.rotation_vector",values:[0,0,0,1]}),0);
+assert.ok(Math.abs(rotationInclination({type:"android.sensor.rotation_vector",values:[Math.SQRT1_2,0,0,Math.SQRT1_2]})-90)<1e-8);
+assert.deepEqual(rawBounds({type:"android.sensor.pressure"}),[-.5,.5]);
+assert.deepEqual(rawBounds({type:"android.sensor.rotation_vector"}),[0,90]);
+assert.equal(Object.keys(sensorDescriptionsIT).length,Object.keys(sensorTypes).length);
+`,instrumentContext);
+console.log("PASS: decimal parsing, rotation inclination, pressure scale and full standard-sensor Italian descriptions");

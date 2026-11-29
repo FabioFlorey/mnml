@@ -3,13 +3,15 @@ import base64, binascii, io, re, time, uuid, json
 from urllib.parse import urlsplit
 import warnings
 from . import reminders
+from apps.points import backend as points
+from apps.instruments import results as measurements
 from shared import backup as archive_file
 
 MAX_IMAGE=8*1024*1024
 MAX_NOTE_IMAGES=24*1024*1024
 AUDIO_CHUNK=1024*1024
 MAX_NOTE_TEXT=8*1024*1024
-TYPES={"text","h1","h2","h3","bullet","number","task","quote","code","divider","toggle","table","image","video","page","link","web","reminder","audio"}
+TYPES={"text","h1","h2","h3","bullet","number","task","quote","code","divider","toggle","table","image","video","page","link","web","reminder","audio","point"}
 MARKS={"bold","italic","strike","code"}
 def text(v,n=512*1024):
     if not isinstance(v,str) or len(v.encode())>n:raise ValueError("Invalid text")
@@ -42,6 +44,8 @@ def validate_blocks(v):
                 x["alt"]=text(b.get("alt",""),1024);x["size"]=b.get("size","full")
                 if x["size"] not in ("small","medium","full"):raise ValueError("Invalid size")
             else:x["label"]=text(b.get("label",""),1024)
+        elif t=="point":
+            x["point_id"]=uid(b["point_id"])
         elif t in ("page","link"):
             x["id"]=uid(b["id"]);x["text"]=text(b.get("text",""),1024)
         elif t=="table":
@@ -274,6 +278,7 @@ BACKUP_FORMAT="local-notes-blocks"
 BACKUP_TABLES=("folders","notes","note_tags","note_history","note_templates","note_assets")
 AUDIO_TABLE="note_audio_chunks"
 ALL_BACKUP_TABLES=BACKUP_TABLES+(AUDIO_TABLE,)
+OPTIONAL_TABLES=(AUDIO_TABLE,)+points.TABLES+(measurements.TABLE,)
 
 def backup_row(row):
     data=dict(row)
@@ -283,7 +288,7 @@ def backup_row(row):
 
 def backup(c,file=None):
     archive_file.snapshot(c)
-    names=ALL_BACKUP_TABLES if c.execute("SELECT 1 FROM note_audio_chunks LIMIT 1").fetchone() else BACKUP_TABLES
+    names=(ALL_BACKUP_TABLES if c.execute("SELECT 1 FROM note_audio_chunks LIMIT 1").fetchone() else BACKUP_TABLES)+points.TABLES+(measurements.TABLE,)
     if file is not None:
         return archive_file.write(file,c,BACKUP_FORMAT,names,backup_row,reminders=True)
     tables={t:[backup_row(r) for r in c.execute("SELECT * FROM "+t)] for t in names}
@@ -292,8 +297,8 @@ def backup(c,file=None):
 def restore(c,d):
     if d.get("format")!="local-notes-blocks" or d.get("version")!=1:raise ValueError("Unsupported backup format")
     tables=d.get("tables")
-    if not isinstance(tables,dict) or set(tables) not in (set(BACKUP_TABLES),set(ALL_BACKUP_TABLES)):raise ValueError("Incomplete backup")
-    names=ALL_BACKUP_TABLES if AUDIO_TABLE in tables else BACKUP_TABLES
+    if not isinstance(tables,dict) or not set(BACKUP_TABLES)<=set(tables)<=set(BACKUP_TABLES)|set(OPTIONAL_TABLES) or any(t in tables for t in points.TABLES) and not all(t in tables for t in points.TABLES):raise ValueError("Incomplete backup")
+    names=(ALL_BACKUP_TABLES if AUDIO_TABLE in tables else BACKUP_TABLES)+tuple(t for t in points.TABLES+(measurements.TABLE,) if t in tables)
     previous={r["id"]:r["revision"] for r in c.execute("SELECT id,revision FROM notes")}
     previous.update(c.execute("SELECT id,revision FROM deleted_notes"))
     erased={r[0] for r in c.execute("SELECT id FROM deleted_audio")}
@@ -305,6 +310,8 @@ def restore(c,d):
         for row in archive_file.rows(rows):
             if not isinstance(row,dict) or set(row)!=set(cols) :raise ValueError("Invalid backup row")
             row=dict(row)
+            if t in points.TABLES:row=points.validate_row(t,row)
+            if t==measurements.TABLE:row=measurements.validate_row(row)
             if "blocks" in row:row["blocks"]=encode(without_audio(validate_blocks(row["blocks"]),erased))
             if t=="note_assets":
                 if row["id"] in erased and row["mime"]=="audio/webm":continue

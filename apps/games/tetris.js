@@ -32,7 +32,7 @@
  };
  window.peaTetrisTiltUnavailable=token=>{if(token===tiltToken){tiltActive=false;tiltAvailable=false;tiltRoll=tiltPitch=0;$("game-tilt-row").hidden=true;draw();}};
  window.peaTetrisBackground=()=>{if(mode==="running")state("paused");else syncTilt();};
- function fit(){const w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;const scale=Math.min(w/board.width,h/board.height);board.style.width=Math.max(1,Math.floor(board.width*scale))+"px";board.style.height=Math.max(1,Math.floor(board.height*scale))+"px";}
+ function fit(){const w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;const scale=Math.min(w/board.width,h/board.height);board.style.width=Math.max(1,board.width*scale)+"px";board.style.height=Math.max(1,board.height*scale)+"px";}
  new ResizeObserver(fit).observe(wrap);
  function configureBoard(){
   projection.select(selected);

@@ -31,6 +31,9 @@ try{
  for(const [width,height] of [[320,480],[393,740],[412,915],[740,393],[1280,900]]){
   await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<600});
   assert.equal(await ev("document.documentElement.scrollWidth <= innerWidth"),true,"Horizontal overflow "+width);
+  await sleep(70);
+  assert.equal(await ev(`(()=>{const r=document.getElementById("tetris-board").getBoundingClientRect();return r.height>0&&r.bottom<=innerHeight+1&&Math.abs(r.width/10-r.height/40)<.03})()`),true,"Square cells and full visible board "+width);
+
  }
  await send("Emulation.setDeviceMetricsOverride",{width:393,height:740,deviceScaleFactor:1,mobile:true});
  console.log(await ev("("+ (async function(){
@@ -101,6 +104,8 @@ try{
   await new Promise(r=>setTimeout(r,100));
   const rect=$("tetris-board").getBoundingClientRect();
   assert(rect.height>=innerHeight*.74&&rect.bottom<=innerHeight+1,"Classic board not using available space "+JSON.stringify(rect.toJSON()));
+  assert($("tetris-board").width===300&&$("tetris-board").height===1200,"Square internal cells");
+  assert(Math.abs(rect.width/10-rect.height/40)<.02,"Square rendered cells");
   return "PASS: larger classic board, settings Apply/Cancel";
  }).toString()+")()"));
 

@@ -42,6 +42,49 @@ const sensorTypes={
  heading:["Heading","°","Heading Error","Heading and estimated heading accuracy in degrees.","Direction estimation.","Heading wraps around 360°; smaller estimated error is better. Direction itself has no good/bad value."],
  dynamic_sensor_meta:["Dynamic sensor metadata","","","Framework metadata about dynamic sensor availability.","Identifies sensor connections and disconnections.","Not a physical measurement; some devices do not expose event data to ordinary apps."]
 };
+const sensorDescriptionsIT={
+ accelerometer:["Accelerazione, inclusa la gravità, lungo i tre assi naturali del telefono.","Rilevamento di movimento e orientamento.","A riposo il modulo è circa 9,81 m/s²; i singoli assi dipendono dall'orientamento. Il movimento modifica i valori. Un telefono fermo normalmente non indica zero su tutti e tre gli assi."],
+ magnetic_field:["Campo magnetico calibrato lungo i tre assi del dispositivo.","Bussola e orientamento.","Il campo terrestre ha un modulo di circa 25–65 µT lontano da metalli e magneti. Le interferenze locali possono aumentare i valori o alterare la direzione."],
+ orientation:["Angoli di orientamento Android meno recenti: azimut, beccheggio e rollio.","Descrive l'assetto del dispositivo; le app moderne usano generalmente vettori di rotazione.","Gli angoli dipendono dalla posizione. L'azimut si ripete ogni 360°; non esiste una direzione preferibile."],
+ gyroscope:["Velocità angolare attorno ai tre assi naturali del dispositivo.","Misura la rapidità di rotazione del telefono.","Vicino a zero a riposo; valori positivi e negativi durante il movimento sono normali. Uno scostamento persistente a riposo può dipendere dal sensore."],
+ light:["Illuminamento sul sensore di luce del telefono, in lux.","Luminosità automatica dello schermo e rilevamento della luce ambiente.","Quasi zero al buio, circa 100–500 lx al chiuso e migliaia all'aperto. Dipende da posizione del sensore e illuminazione, non dallo stato del dispositivo."],
+ pressure:["Pressione atmosferica ambiente, in ettopascal.","Variazioni di quota e misure meteorologiche.","Circa 1013 hPa è la pressione standard al livello del mare; quota e meteo causano variazioni normali. Un solo valore non è una previsione meteorologica."],
+ temperature:["Temperatura del dispositivo fornita dal sensore Android meno recente.","Indica una temperatura dipendente dal dispositivo.","Confrontare condizioni simili; potrebbe non essere la temperatura della batteria o dell'ambiente."],
+ proximity:["Distanza da un oggetto vicino oppure lettura binaria vicino/lontano in centimetri.","Spegne lo schermo quando il telefono è vicino al viso durante le chiamate.","Molti telefoni indicano solo un valore vicino e il massimo del sensore per lontano; non è un distanziometro di precisione."],
+ gravity:["Vettore di gravità stimato rispetto agli assi del dispositivo.","Separa l'orientamento dal movimento.","A riposo è tipico un modulo vicino a 9,81 m/s²; le componenti variano con l'inclinazione."],
+ linear_acceleration:["Accelerazione stimata dopo aver sottratto la gravità.","Rileva il movimento indipendentemente dall'orientamento.","Vicino a zero da fermo; varia con il movimento. Piccoli scostamenti residui e rumore sono normali."],
+ rotation_vector:["Orientamento codificato in componenti di un quaternione; l'ultima componente opzionale stima l'incertezza della direzione in radianti.","Combina dati di movimento e magnetici per l'orientamento.","Le componenti del quaternione sono normalmente tra −1 e 1; con quattro componenti la somma dei quadrati è circa uno. Un errore di direzione minore indica maggiore certezza; −1 significa non disponibile."],
+ relative_humidity:["Umidità relativa dell'aria circostante.","Monitoraggio ambientale.","L'intervallo fisico ordinario è 0–100%. Dipende dall'ambiente, non dallo stato del telefono."],
+ ambient_temperature:["Temperatura dell'aria misurata da un sensore dedicato.","Monitoraggio ambientale.","Dipende dall'ambiente e dal riscaldamento del sensore. Non è necessariamente la temperatura della batteria."],
+ magnetic_field_uncalibrated:["Campo magnetico prima della correzione della polarizzazione magnetica, con le stime degli scostamenti.","Calibrazione e diagnosi di interferenze magnetiche.","Confrontare con il campo calibrato. Scostamenti e magneti locali possono modificare i valori; non esiste un valore ideale universale per asse."],
+ game_rotation_vector:["Quaternione di orientamento senza correzione rispetto al nord magnetico.","Orientamento relativo fluido per i giochi.","Le componenti sono normalmente tra −1 e 1. La direzione di riferimento può derivare nel tempo."],
+ gyroscope_uncalibrated:["Velocità angolare senza compensazione della deriva, seguita dalle stime degli scostamenti.","Mostra rotazione grezza e stime di calibrazione.","A riposo è vicino allo scostamento del sensore; la rotazione modifica gli assi. Un certo scostamento è normale."],
+ significant_motion:["Evento singolo che indica un movimento sufficiente a cambiare posizione.","Rilevamento del movimento a basso consumo.","Non esiste un intervallo numerico di qualità. L'ultimo evento resta fino al successivo; nessun evento a riposo è normale."],
+ step_detector:["Evento emesso quando viene rilevato un passo.","Monitoraggio dell'attività.","Ogni passo rilevato indica normalmente 1. Nessun evento da fermo è normale."],
+ step_counter:["Passi cumulativi dall'avvio riportati mentre il sensore è attivo.","Conteggio dell'attività di camminata.","Normalmente aumenta con i passi; non è necessariamente il totale giornaliero. Non esiste un conteggio universalmente buono o cattivo."],
+ geomagnetic_rotation_vector:["Quaternione di orientamento ricavato soprattutto da accelerometro e magnetometro; errore di direzione opzionale in radianti.","Orientamento a minor consumo.","Le componenti sono normalmente tra −1 e 1. Le interferenze magnetiche possono ridurre la precisione della direzione."],
+ heart_rate:["Frequenza cardiaca fornita da un sensore Android dedicato.","Monitoraggio di attività fisica o benessere.","Dipende dalla persona e dall'attività; il sensore del telefono non fornisce una diagnosi. Non interpretare misure inaffidabili o senza contatto."],
+ tilt_detector:["Evento che indica una variazione significativa dell'inclinazione del dispositivo.","Rilevamento di gesti e orientamento.","È un evento, non un angolo continuo o un indicatore di salute."],
+ wake_gesture:["Evento singolo destinato a risvegliare il dispositivo.","Risveglio tramite gesto.","L'attesa senza un gesto è normale; non è una misura continua."],
+ glance_gesture:["Evento che indica un gesto simile a uno sguardo.","Visualizzazione sensibile al contesto.","Solo eventi; nessun intervallo numerico di qualità universale."],
+ pick_up_gesture:["Evento singolo che indica che il telefono è stato sollevato.","Attivazione al sollevamento e rilevamento del contesto.","Nessun evento quando non viene toccato è normale."],
+ wrist_tilt_gesture:["Evento che indica un gesto di inclinazione del polso.","Attivazione dello schermo di un dispositivo indossabile.","Nessun angolo continuo o intervallo di qualità."],
+ device_orientation:["Stato discreto relativo all'orientamento naturale del telefono.","Decisioni sulla rotazione dello schermo.","Tipicamente 0–3 per i quattro orientamenti; è normale che lo stato cambi ruotando."],
+ pose_6dof:["Stima di posizione e orientamento con componenti definite dal produttore o dal sistema.","Tracciamento del movimento nello spazio tridimensionale.","Nessun vettore ideale universale; la posizione dipende dal sistema di riferimento."],
+ stationary_detect:["Evento che indica che il dispositivo è diventato stazionario.","Rilevamento del contesto a basso consumo.","Nessun evento durante il movimento è normale."],
+ motion_detect:["Evento che indica movimento.","Rilevamento del contesto a basso consumo.","Nessun valore continuo; l'attesa da fermo è normale."],
+ heart_beat:["Evento di battito cardiaco con confidenza riportata dal sensore.","Rilevamento di battiti, non frequenza cardiaca continua.","La confidenza dipende dal sensore; non è una valutazione medica."],
+ low_latency_offbody_detect:["Indica se un dispositivo indossabile è rilevato sul corpo o fuori dal corpo.","Gestione del contesto e del consumo.","Lo stato dipende dall'uso del dispositivo indossabile."],
+ accelerometer_uncalibrated:["Accelerazione inclusa la gravità prima della correzione degli scostamenti, seguita dalle stime degli scostamenti.","Calibrazione e diagnosi del movimento.","A riposo il modulo corretto dovrebbe essere vicino alla gravità; assi grezzi e scostamenti dipendono da orientamento e calibrazione."],
+ hinge_angle:["Angolo della cerniera di un dispositivo pieghevole.","Adatta l'interfaccia alla posizione aperta o chiusa.","Dipende dalla cerniera e dal campo supportato; né aperto né chiuso è intrinsecamente negativo."],
+ head_tracker:["Orientamento della testa e velocità angolare da un sensore compatibile.","Tracciamento dell'orientamento per audio spaziale.","Dipende dal riferimento e dal movimento; nessun angolo preferibile universale."],
+ accelerometer_limited_axes:["Accelerazione sugli assi supportati, con indicatori degli assi disponibili.","Rilevamento del movimento su dispositivi privi di tutti e tre gli assi.","Solo gli assi supportati sono significativi; nessun valore preferibile universale."],
+ gyroscope_limited_axes:["Velocità angolare sugli assi supportati, con indicatori degli assi disponibili.","Rilevamento del movimento su dispositivi privi di tutti e tre gli assi.","Vicino a zero a riposo sugli assi supportati; gli indicatori descrivono le capacità."],
+ accelerometer_limited_axes_uncalibrated:["Accelerazione non calibrata, scostamenti e informazioni sugli assi supportati.","Calibrazione del movimento su hardware ad assi limitati.","Solo gli assi supportati sono significativi; nessun valore preferibile universale."],
+ gyroscope_limited_axes_uncalibrated:["Velocità angolare non calibrata, scostamenti e informazioni sugli assi supportati.","Calibrazione della rotazione su hardware ad assi limitati.","Solo gli assi supportati sono significativi; nessun valore preferibile universale."],
+ heading:["Direzione e precisione stimata della direzione in gradi.","Stima della direzione.","La direzione si ripete ogni 360°; un errore stimato minore è preferibile. La direzione non ha un valore buono o cattivo."],
+ dynamic_sensor_meta:["Metadati del sistema sulla disponibilità dei sensori dinamici.","Identifica connessioni e disconnessioni dei sensori.","Non è una misura fisica; alcuni dispositivi non espongono eventi alle app ordinarie."]
+};
 const italianMeasurement=()=>typeof PeaLanguage!=="undefined"&&PeaLanguage.current()==="it";
 const measurementLabels={
  "Right":"a destra","Left":"a sinistra","Forward tilt direction":"in avanti","Backward":"indietro","GNSS sky plot: horizon outside, zenith at centre":"Mappa del cielo GNSS: orizzonte esterno, zenit al centro","Relative barometric altitude":"Quota barometrica relativa","Digital microphone amplitude, dBFS":"Ampiezza digitale microfono, dBFS","Magnetic field direction relative to phone axes":"Direzione del campo magnetico rispetto agli assi del telefono","Sensor":"Sensore","Relative yaw":"Imbardata relativa","Azimuth":"Azimut","Error":"Errore","Yaw":"Imbardata","Light":"Luce","Reading":"Misurazione","In use":"In uso","GPS position":"Posizione GPS","Lateral tilt":"Inclinazione laterale","Microphone":"Microfono","Heading":"Direzione","Magnetic":"Nord magnetico","Magnetic heading":"Direzione magnetica","Gravity + magnetometer":"Gravità + magnetometro",
@@ -53,6 +96,8 @@ const measurementLabels={
  "Peak G-force":"Picco forza G","Peak linear acceleration":"Picco accelerazione lineare","Peak rotation speed":"Picco velocità di rotazione","Acceleration axes":"Assi accelerazione","Vibration RMS":"RMS vibrazione","Vibration peak":"Picco vibrazione","Sample rate":"Frequenza di campionamento",
  "Air temperature":"Temperatura dell’aria","Position":"Posizione","Position uncertainty":"Incertezza di posizione","Horizontal":"Orizzontale","Vertical":"Verticale","Vertical accuracy":"Precisione verticale","GPS altitude":"Quota GPS","Ellipsoid height":"Altezza ellissoidica","Visible":"Visibili","Used":"Usati","Sound amplitude":"Ampiezza sonora","Strongest bin":"Componente più intensa","Unprocessed":"Non elaborato",
  "Waiting for satellite fix":"In attesa della posizione satellitare","Stale fix":"Posizione non aggiornata","Enable device location":"Attiva la posizione del dispositivo","GPS unavailable":"GPS non disponibile","Microphone unavailable":"Microfono non disponibile","Microphone interrupted":"Microfono interrotto","No signal or muted":"Nessun segnale o microfono silenziato","Waiting for event":"In attesa di un evento","Android sensor access unavailable":"Accesso ai sensori Android non disponibile","Unavailable / waiting":"Non disponibile / in attesa","Event-driven":"Su evento","No":"No","recent 20 seconds":"Ultimi 20 secondi","Resume measurement":"Riprendi misura","Stopped · resume to measure":"Fermo · riprendi per misurare","Primary reading":"Misura principale","Details":"Dettagli",
+ "Session steps count observed increases while measuring. Paused intervals are excluded. Android reports a cumulative counter, not a daily total.":"Conta gli aumenti osservati durante la misura, escludendo le pause. Android fornisce un contatore cumulativo, non il totale giornaliero.","Value":"Valore","Calibration":"Calibrazione","Input changed; recalibrate":"Ingresso cambiato; ricalibra","Sound level":"Livello sonoro","Slope difference":"Differenza di inclinazione","Reference slope":"Inclinazione di riferimento","Current slope":"Inclinazione attuale","Relative level bubble":"Bolla della livella a confronto","Aligned":"Allineato","Higher":"più alto","Lower":"più basso","Hold steady":"Tieni fermo","Microphone level":"Livello del microfono","Pressure change":"Variazione di pressione","Pressure change since opening":"Variazione di pressione dal riferimento","Reference":"Riferimento","Field direction · phone axes":"Direzione del campo · assi del telefono","(est.)":"(stima)","Manufacturer":"Produttore","Max range":"Campo massimo","Wake-up sensor":"Sensore di risveglio","Reported accuracy":"Precisione indicata","Unknown":"Sconosciuto","Unavailable":"Non disponibile","Recent sensor samples":"Campioni recenti del sensore","Steps":"Passi","Session steps":"Passi della sessione","Total":"Totale","Peak":"Picco","Calibrate sound level":"Calibra livello sonoro",
+ "Acceleration":"Accelerazione","Rotation rate":"Velocità di rotazione","Air pressure":"Pressione atmosferica","Rotation vector":"Vettore di rotazione","Game rotation vector":"Vettore di rotazione relativo","Geomagnetic rotation vector":"Vettore di rotazione geomagnetica","Uncalibrated acceleration":"Accelerazione non calibrata","Uncalibrated magnetic field":"Campo magnetico non calibrato","Uncalibrated rotation rate":"Velocità di rotazione non calibrata","Step counter":"Contapassi","Step detector":"Rilevatore di passi","Temperature":"Temperatura","Humidity":"Umidità","Ambient temperature":"Temperatura ambiente","Device orientation":"Orientamento dispositivo","Significant motion":"Movimento significativo","Tilt detector":"Rilevatore di inclinazione","Wake gesture":"Gesto di risveglio","Glance gesture":"Gesto di sguardo","Pick-up gesture":"Gesto di sollevamento","Wrist tilt":"Inclinazione del polso","Six-axis pose":"Posa a sei assi","Stationary detection":"Rilevamento stazionarietà","Motion detection":"Rilevamento movimento","Heartbeat":"Battito cardiaco","Off-body detection":"Rilevamento fuori dal corpo","Hinge angle":"Angolo cerniera","Head tracker":"Tracciamento della testa","Limited-axis acceleration":"Accelerazione ad assi limitati","Limited-axis rotation":"Rotazione ad assi limitati","Limited-axis raw acceleration":"Accelerazione grezza ad assi limitati","Limited-axis raw rotation":"Rotazione grezza ad assi limitati","Dynamic sensor metadata":"Metadati sensori dinamici","Bias-X":"Scostamento X","Bias-Y":"Scostamento Y","Bias-Z":"Scostamento Z",
  "Near":"Vicino","Far":"Lontano","Stale":"Non aggiornato","Last event":"Ultimo evento","Last update":"Ultimo aggiornamento","last sample":"ultimo campione","ago":"fa","steps":"passi","steps/min":"passi/min","count":"numero","Up":"Alto","Ref":"Rif."
 };
 const mText=value=>italianMeasurement()&&Object.hasOwn(measurementLabels,value)?measurementLabels[value]:readingText(value);
@@ -62,6 +107,16 @@ function cardinal(angle,long=false){
  if(italianMeasurement())return (long?["Nord","Nord-est","Est","Sud-est","Sud","Sud-ovest","Ovest","Nord-ovest"]:["N","NE","E","SE","S","SO","O","NO"])[i];
  return (long?["North","Northeast","East","Southeast","South","Southwest","West","Northwest"]:["N","NE","E","SE","S","SW","W","NW"])[i];
 }
+// Inclination is the departure of the display plane from horizontal,
+// independent of heading and of whether the phone is face up or down.
+function rotationInclination(s){
+ const q=quaternion(s);if(!q)return null;
+ return Math.acos(Math.min(1,Math.abs(rotateVector(q,[0,0,1])[2])))*180/Math.PI;
+}
+function referenceNumber(value){
+ const text=String(value??"").trim();
+ return /^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(text)?Number(text.replace(",",".")):null;
+}
 const sensorType=s=>typeof s.type==="string"&&s.type.startsWith("android.sensor.")?sensorTypes[s.type.slice(15)]:null;
 const sensorNumber=v=>finite(v)?Number(v.toPrecision(6)).toString():"—";
 function sensorValue(s){
@@ -69,7 +124,7 @@ function sensorValue(s){
  const type=sensorType(s),unit=type?.[1]||"",labels=type?.[2]?.split(" ")||[];
  return s.values.map((v,i)=>{
   let u=unit;if(labels[i]==="Error"&&s.type!=="android.sensor.heading")u="rad";
-  return (labels[i]?mText(labels[i])+" ":"")+sensorNumber(v)+(u?" "+u:"");
+  return (labels[i]?mText(labels[i])+" ":"")+mNumber(sensorNumber(v))+(u?" "+u:"");
  }).join(" · ")||"Event";
 }
 function sensorAge(s){
@@ -83,8 +138,8 @@ function sensorAge(s){
 const accuracyNames={[-1]:"No contact",0:"Unreliable",1:"Low",2:"Medium",3:"High"};
 function sensorExplanation(s){
  const t=sensorType(s),mode=["Continuous","On change","One-shot","Event-driven"][s.mode]||"Unknown";
- const body=t?t.slice(3):["Android exposes this sensor's values but its manufacturer-specific format is not documented here.","Raw values help inspect whether the sensor reports data. Units and component meanings may be vendor-specific.","No reliable general good/bad range is available. Compare against the manufacturer's documentation rather than interpreting raw values as physical units."];
- const meta=[s.vendor,s.type,mode,finite(s.range)?"Max range: "+sensorNumber(s.range)+(t?.[1]?" "+t[1]:""):"",finite(s.resolution)?"Resolution: "+sensorNumber(s.resolution):"",finite(s.power)?"Nominal sensor power: "+sensorNumber(s.power)+" mA":"",s.wakeUp?"Wake-up sensor":"",accuracyNames[s.accuracy]?"Reported accuracy: "+accuracyNames[s.accuracy]:"",sensorAge(s)].filter(Boolean).join(" · ");
+ const body=italianMeasurement()?(sensorDescriptionsIT[sensorKey(s)]||["Android espone i valori del sensore, ma il formato specifico del produttore non è documentato qui.","I valori grezzi permettono di verificare la ricezione di dati; unità e componenti possono dipendere dal produttore.","Non esiste un intervallo generale affidabile. Consultare la documentazione del produttore prima di interpretare i valori come unità fisiche."]):t?t.slice(3):["Android exposes this sensor's values but its manufacturer-specific format is not documented here.","Raw values help inspect whether the sensor reports data. Units and component meanings may be vendor-specific.","No reliable general good/bad range is available. Compare against the manufacturer's documentation rather than interpreting raw values as physical units."];
+ const meta=[s.vendor,s.type,mText(mode),finite(s.range)?mText("Max range")+": "+mNumber(sensorNumber(s.range))+(t?.[1]?" "+t[1]:""):"",finite(s.resolution)?mText("Resolution")+": "+mNumber(sensorNumber(s.resolution)):"",finite(s.power)?mText("Nominal power")+": "+mNumber(sensorNumber(s.power))+" mA":"",s.wakeUp?mText("Wake-up sensor"):"",accuracyNames[s.accuracy]?mText("Reported accuracy")+": "+mText(accuracyNames[s.accuracy]):"",sensorAge(s)].filter(Boolean).join(" · ");
  return {body,meta};
 }
 const panels=["instruments-section","sensors-section"];
@@ -92,7 +147,7 @@ let panel="instruments-section";
 function selectPanel(id,scroll=true){
  if(!panels.includes(id))id="instruments-section";
  if(panel==="instruments-section"&&id!==panel)closeTool();
- if(panel!==id&&$("sensor-inspector").open){$("sensor-inspector").close();resumeSensor=null;}
+ if(panel!==id){if($("sensor-inspector").open)$("sensor-inspector").close();resumeSensor=null;resumeScope=null;}
  panel=id;
  for(const p of panels)$(p).hidden=p!==id;
  for(const a of document.querySelectorAll(".quicknav a")){
@@ -131,7 +186,7 @@ function sensorSummary(s){
  if(finite(mag))return rounded(mag)+" "+unit;
  if(key==="proximity"&&finite(v)&&finite(s.range))return (v===0?mText("Near")+" · ":v>=s.range?mText("Far")+" · ":"")+rounded(v)+" cm";
  const angles=rotationAngles(s);
- if(angles)return (key==="game_rotation_vector"?"Yaw ":"Az ")+rounded(angles[0],0)+"° · P "+rounded(angles[1],0)+"° · R "+rounded(angles[2],0)+"°";
+ if(angles)return mText("Tilt")+" "+mNumber(rounded(rotationInclination(s),1))+"°";
  if(key==="device_orientation"&&Number.isInteger(v)&&v>=0&&v<=3)return ["0°","90°","180°","270°"][v];
  if(!sensorType(s)&&s.values.length>2)return s.values.slice(0,2).map(sensorNumber).join(" · ")+" · …";
  return s.values.length===1?sensorNumber(v)+(unit?" "+unit:""):sensorValue(s);
@@ -139,12 +194,12 @@ function sensorSummary(s){
 function sensorComponents(s){
  if(!s.values?.length)return [];
  const t=sensorType(s),labels=t?.[2]?.split(" ")||[],unit=t?.[1]||"";
- const rows=s.values.map((v,i)=>[labels[i]||"Value "+(i+1),sensorNumber(v)+(labels[i]==="Error"&&sensorKey(s)!=="heading"?" rad":unit?" "+unit:"")]);
+ const rows=s.values.map((v,i)=>[labels[i]||mText("Value")+" "+(i+1),sensorNumber(v)+(labels[i]==="Error"&&sensorKey(s)!=="heading"?" rad":unit?" "+unit:"")]);
  const mag=magnitude(s);if(finite(mag))rows.unshift(["Magnitude",rounded(mag,3)+" "+unit]);
  const angles=rotationAngles(s);if(angles)rows.unshift(...angles.map((v,i)=>[["Azimuth / relative yaw","Pitch","Roll"][i],rounded(v,1)+"°"]));
  return rows;
 }
-let scopeGap=false,sensorEnabled=true,sensorForeground=true,sensorToken=0,sensorActive=false,sensorRows=new Map(),groupNodes=new Map(),selectedSensor=null,scopeSamples=[],scopeLast=null,resumeSensor=null,scopeBounds=null;
+let scopeGap=false,sensorEnabled=true,sensorForeground=true,sensorToken=0,sensorActive=false,sensorRows=new Map(),groupNodes=new Map(),selectedSensor=null,scopeSamples=[],scopeLast=null,resumeSensor=null,scopeBounds=null,scopeReference=null,scopeLastReading=null,scopeFrozenAt=null,resumeScope=null;
 function groupNode(group){
  let g=groupNodes.get(group);if(g)return g;
  const details=document.createElement("details"),summary=document.createElement("summary"),title=document.createElement("span"),count=document.createElement("small"),list=document.createElement("dl");
@@ -165,18 +220,61 @@ const sensorMetaHelp={
  Pitch:["Tilt around the device's X axis in Android's orientation convention, derived from the rotation vector.","Describes forward/backward tilt.","No preferred value; Euler angles become ambiguous near extreme tilt."],
  Roll:["Tilt around the device's Y axis in Android's orientation convention, derived from the rotation vector.","Describes side-to-side tilt.","No preferred value; Euler angles become ambiguous near extreme tilt."]
 };
+const measurementHelpIT={
+ Type:["Identificatore del tipo di sensore Android; definisce il formato della misura, non un chip specifico.","Distingue i tipi standard da quelli specifici del produttore.","Gli identificatori del produttore non hanno un'interpretazione numerica standard."],
+ Mode:["Modalità di consegna delle misure: continua, su variazione, evento singolo o speciale.","Indica se la lettura si aggiorna continuamente o solo a seguito di cambiamenti.","Un intervallo lungo è normale per sensori su evento o invariati; può indicare dati obsoleti per quelli continui."],
+ Accuracy:["Categoria di affidabilità o calibrazione indicata da Android.","Aiuta a interpretare l'affidabilità delle misure calibrate.","Un valore alto è generalmente preferibile. Una precisione inferiore può dipendere da calibrazione o interferenze; non è un limite numerico garantito."],
+ Range:["Campo massimo dichiarato dal driver, nelle unità note del sensore.","Indica il limite documentato, non la lettura corrente.","Un campo più ampio non è necessariamente migliore; vicino al limite il segnale può saturare."],
+ Resolution:["Minimo incremento dichiarato dal sensore nelle unità note.","Descrive la quantizzazione dei valori.","Un incremento minore dà risoluzione nominale più fine, ma non garantisce precisione."],
+ "Nominal power":["Corrente nominale dichiarata dai metadati Android, in milliampere.","Stima il costo energetico del sensore attivo.","Un consumo minore è in genere preferibile a parità di misura. Non è la corrente totale misurata del telefono."],
+ Samples:["Numero di eventi del sensore ricevuti durante il periodo di raccolta corrente.","Distingue misure ed eventi nuovi dagli aggiornamenti ripetuti.","I sensori continui accumulano normalmente campioni; quelli su evento o invariati possono restare a zero o a un conteggio fisso."],
+ Magnitude:["Lunghezza euclidea delle prime tre componenti: √(X² + Y² + Z²).","Fornisce un modulo indipendente dall'orientamento.","Interpretare secondo il sensore: la gravità è circa 9,81 m/s² a riposo; velocità angolare e accelerazione lineare sono vicine a zero."],
+ "Azimuth / relative yaw":["Angolo orizzontale ricavato dal quaternione Android; riferimento al nord magnetico oppure arbitrario per la rotazione relativa.","Riassume la rotazione attorno all'asse verticale di riferimento.","L'angolo si ripete ogni 360°. La rotazione relativa può derivare; metalli vicini possono alterare il riferimento magnetico."],
+ Pitch:["Inclinazione attorno all'asse X secondo la convenzione Android.","Descrive l'inclinazione avanti e indietro.","Nessun valore preferibile; gli angoli di Eulero diventano ambigui vicino a inclinazioni estreme."],
+ Roll:["Inclinazione attorno all'asse Y secondo la convenzione Android.","Descrive l'inclinazione laterale.","Nessun valore preferibile; gli angoli di Eulero diventano ambigui vicino a inclinazioni estreme."],
+ "Magnetic heading":["Direzione del bordo superiore dello schermo rispetto al nord magnetico, compensata per l'inclinazione.","Usa i sensori Android di rotazione o gravità e campo magnetico.","0–360°. Calibrazione bassa, magneti o acciaio possono alterarla. Con il bordo superiore quasi verticale la direzione è indefinita."],
+ "Field strength":["Modulo del vettore di campo magnetico calibrato in microtesla.","Rileva variazioni del campo magnetico vicino.","Il campo terrestre è spesso circa 25–65 µT. Variazioni ampie possono indicare magneti o materiali ferromagnetici, non un metallo specifico."],
+ "Field change":["Modulo del campo attuale meno il modulo di riferimento.","Evidenzia variazioni da un riferimento locale.","Zero indica modulo invariato, non assenza di metallo. Differenze positive e negative sono significative."],
+ Tilt:["Angolo tra la normale del telefono e la verticale, indipendentemente dalla faccia rivolta in alto.","Misura lo scostamento dal piano orizzontale.","0° è orizzontale; 90° è verticale. Allineamento del sensore e custodia limitano la precisione."],
+ "Pressure altitude":["Quota stimata dalla pressione assumendo l'atmosfera standard al livello del mare.","Fornisce una quota barometrica approssimativa.","Non è una quota rilevata topograficamente; meteo e calibrazione possono spostarla di decine o centinaia di metri."],
+ "Relative altitude":["Variazione di quota ricavata dalla pressione rispetto al riferimento selezionato.","Misura piccoli cambiamenti di quota senza GPS.","Positivo significa più in alto, negativo più in basso. Variazioni di pressione estranee alla quota introducono errori."],
+ "Vertical speed":["Pendenza della quota barometrica nei quattro secondi recenti.","Stima salita o discesa.","Pressione, meteo, correnti d'aria e movimento la influenzano. Serve un numero sufficiente di campioni."],
+ "G-force":["Modulo dell'accelerazione diviso per la gravità standard (9,80665 m/s²). Include la gravità.","Mostra la forza specifica misurata rispetto alla gravità standard.","Circa 1 g a riposo, vicino a 0 in caduta libera; valori maggiori durante il movimento. Non è uno strumento di sicurezza calibrato."],
+ "Linear acceleration":["Modulo del vettore di accelerazione Android senza gravità.","Mostra l'accelerazione dovuta al movimento.","Vicino a zero a riposo. Non integrarlo per ricavare velocità o distanze precise."],
+ "Rotation speed":["Modulo della velocità angolare del giroscopio convertito da rad/s in gradi/s.","Mostra la rapidità di rotazione del dispositivo.","Vicino a zero a riposo. Scostamenti e limiti dipendono dall'hardware."],
+ "RMS level":["Ampiezza digitale efficace del microfono rispetto al fondo scala, in dBFS.","Indica l'intensità relativa del segnale in una breve finestra.","0 dBFS è il fondo scala. Valori inferiori indicano un segnale digitale più debole. Senza calibrazione non è pressione sonora."],
+ "Peak level":["Ampiezza digitale assoluta massima nella finestra di campionamento, in dBFS.","Rileva picchi transitori e saturazione.","Vicino a 0 dBFS può indicare saturazione. Non è una misura di pressione sonora fisica."],
+ "Estimated SPL":["Livello RMS digitale non ponderato più una correzione di riferimento fornita dall'utente.","Stima la pressione sonora in condizioni comparabili di microfono e guadagno.","Precisione non certificata; risposta in frequenza, guadagno e saturazione influiscono. Non usare per decisioni di sicurezza uditiva."],
+ "Horizontal accuracy":["Raggio di incertezza della posizione orizzontale stimato da Android, in metri.","Fornisce contesto per la posizione GPS.","Un valore minore è generalmente preferibile. Non è un limite di errore garantito."],
+ "Vertical accuracy":["Incertezza della quota verticale stimata da Android, in metri.","Fornisce contesto per la quota GNSS.","Un valore minore è generalmente preferibile; la precisione verticale è spesso inferiore a quella orizzontale."],
+ "GPS altitude":["Altezza sopra l'ellissoide WGS84 fornita dal sistema satellitare.","Indica la posizione verticale.","Non necessariamente la quota sul livello del mare. Considerare l'incertezza verticale."],
+ Speed:["Velocità GNSS rispetto al suolo, convertita in km/h.","Mostra la velocità senza integrare il rumore dell'accelerometro.","Nessun valore ideale; a riposo piccole velocità possono dipendere dal rumore di posizione."],
+ Course:["Direzione di movimento GNSS rispetto al nord geografico.","Indica la direzione di spostamento, non quella del telefono.","Significativa durante il movimento; a riposo può essere assente o inaffidabile."],
+ Latitude:["Latitudine angolare della posizione satellitare, in gradi decimali.","Identifica la posizione geografica nord/sud.","Da −90° a +90°; la precisione dipende dalla posizione acquisita."],
+ Longitude:["Longitudine angolare della posizione satellitare, in gradi decimali.","Identifica la posizione geografica est/ovest.","Da −180° a +180°; la precisione dipende dalla posizione acquisita."],
+ Satellites:["Numero di satelliti GNSS visibili ad Android e utilizzati nella soluzione corrente.","Aiuta a interpretare la ricezione satellitare.","Un numero maggiore può aiutare, ma contano anche geometria, qualità del segnale e ostacoli."],
+ "Session steps":["Somma degli aumenti osservati del contapassi durante gli intervalli di misura attivi.","Conta i passi osservati dall'apertura o dall'azzeramento, escludendo le pause.","Non è un totale giornaliero; passi non osservati durante una pausa non vengono ricostruiti."],
+ "Session peak":["Massimo modulo campionato nella sessione corrente.","Riassume il movimento registrato dall'apertura o dall'azzeramento.","Dipende dalla frequenza di campionamento e dal carico; picchi brevi possono sfuggire."],
+ Cadence:["Variazione recente del conteggio dei passi al minuto, stimata su un massimo di dieci secondi.","Mostra il ritmo di camminata o corsa.","Dipende da attività e latenza del contapassi. Non è una valutazione continua dell'andatura."],
+ "Vibration RMS":["Modulo efficace dell'accelerazione senza gravità nel secondo precedente.","Misura il livello complessivo della vibrazione osservata.","Confrontare stessa posizione e banda di frequenza. I sensori del telefono non sono strumenti industriali calibrati."],
+ "Vibration peak":["Massimo modulo di accelerazione senza gravità ricevuto nel secondo precedente.","Mostra picchi transitori della vibrazione.","Eventi brevi tra campioni nativi possono sfuggire."],
+ "Sample rate":["Frequenza effettiva stimata dei campioni nell'ultimo secondo.","Indica la risoluzione temporale della misura.","Frequenze più alte possono risolvere vibrazioni più rapide; filtri e limiti hardware restano rilevanti."],
+ "Spectral peak":["Frequenza della componente più intensa in una breve FFT del microfono con finestra di Hann.","Esplora toni e contenuto in frequenza.","Non necessariamente la fondamentale. Segnale debole, saturazione e risposta del microfono influiscono."],
+ "Peak amplitude":["Ampiezza digitale della componente FFT più intensa rispetto al fondo scala.","Indica l'intensità di una componente spettrale.","Non è pressione sonora; dipende da guadagno e finestratura."]
+};
 function inspectorRows(id,items,s){
  rows(id,items,(div,k,dd)=>{div.firstElementChild.textContent=mText(k);markHelp(div,"sensor",mText(k),()=>dd.textContent,()=>{
   const current=sensorRows.get(selectedSensor)?.s||s,details=sensorExplanation(current);
-  if(sensorMetaHelp[k])return {body:sensorMetaHelp[k]};
-  if(["X","Y","Z"].includes(k)&&vectors.has(sensorKey(current)))return {body:["The "+k+" component along the phone's natural device coordinate axis.",details.body[1],details.body[2]]};
-  if(k.startsWith("Bias-"))return {body:["Estimated calibration bias on the "+k.slice(5)+" axis, reported alongside the uncalibrated measurement.","Helps compare corrected and uncorrected sensor measurements.","Bias depends on hardware and environment; no universal ideal per-axis value."]};
+  if(sensorMetaHelp[k])return {body:italianMeasurement()?measurementHelpIT[k]||sensorMetaHelp[k]:sensorMetaHelp[k]};
+  if(["X","Y","Z"].includes(k)&&vectors.has(sensorKey(current)))return {body:[italianMeasurement()?"Componente "+k+" lungo l’asse naturale del telefono.":"The "+k+" component along the phone's natural device coordinate axis.",details.body[1],details.body[2]]};
+  if(k.startsWith("Bias-"))return {body:italianMeasurement()?["Scostamento di calibrazione stimato sull’asse "+k.slice(5)+".","Aiuta a confrontare misure corrette e non corrette.","Dipende da hardware e ambiente; nessun valore ideale universale per asse."]:["Estimated calibration bias on the "+k.slice(5)+" axis, reported alongside the uncalibrated measurement.","Helps compare corrected and uncorrected sensor measurements.","Bias depends on hardware and environment; no universal ideal per-axis value."]};
   return details;
  });});
 }
 function graphComponents(s){
  if(!sensorType(s)||s.mode>1||["step_counter","device_orientation","proximity","low_latency_offbody_detect"].includes(sensorKey(s)))return [];
- const n=vectors.has(sensorKey(s))?3:rotations.has(sensorKey(s))?Math.min(4,s.values?.length||0):s.values?.length===1?1:0;
+ if(rotations.has(sensorKey(s)))return [{label:"Tilt",value:rotationInclination(s)}];
+ const n=vectors.has(sensorKey(s))?3:s.values?.length===1?1:0;
  const labels=sensorType(s)[2].split(" ");
  return Array.from({length:n},(_,i)=>({label:labels[i]||sensorName(s),value:s.values?.[i]}));
 }
@@ -214,11 +312,11 @@ function stableBounds(previous,base,values){
 }
 function rawBounds(s){
  const key=sensorKey(s);
- if(rotations.has(key))return [-1,1];
+ if(rotations.has(key))return [0,90];
  if(["accelerometer","gravity","linear_acceleration","accelerometer_uncalibrated"].includes(key))return [-20,20];
  if(key.startsWith("magnetic_field"))return [-100,100];
  if(key.startsWith("gyroscope"))return [-10,10];
- if(key==="pressure")return [900,1100];
+ if(key==="pressure")return [-.5,.5];
  if(key==="ambient_temperature")return [-20,60];
  if(key==="relative_humidity")return [0,100];
  if(key==="heading"||key==="orientation")return [-180,360];
@@ -226,40 +324,51 @@ function rawBounds(s){
  return vectors.has(key)?[-10,10]:[0,10];
 }
 function updateScope(s,record){
- const series=graphComponents(s),now=performance.now(),stamp=sampleStamp(s,now);
+ const now=scopeFrozenAt??performance.now(),stamp=record?sampleStamp(s,now):null;
+ const pressure=sensorKey(s)==="pressure",series=graphComponents(s);
+ if(pressure&&series.length){
+  if(record&&stamp&&stamp.age<5000&&finite(series[0].value)&&scopeReference===null)scopeReference=series[0].value;
+  series[0]={label:"Pressure change",value:finite(scopeReference)&&finite(series[0].value)?series[0].value-scopeReference:null};
+ }
  $("sensor-scope").hidden=!series.length;
  if(!series.length){if(record)scopeGap=true;return;}
- if(record&&stamp&&stamp.age<5000&&series.some(x=>finite(x.value))&&scopeLast!==stamp.key){
+ if(record&&stamp&&stamp.age<5000&&series.some(x=>finite(x.value))&&scopeLast!==stamp.key&&(!scopeSamples.length||stamp.t>=scopeSamples.at(-1).t)){
   scopeLast=stamp.key;scopeSamples.push({t:stamp.t,v:series.map(x=>x.value),breakBefore:scopeGap});scopeGap=false;
  }
- if(record&&(!stamp||stamp.age>=5000))scopeGap=true;
+ if(record&&(!stamp||stamp.age>=5000&&s.mode===0))scopeGap=true;
  scopeSamples=scopeSamples.filter(p=>p.t>=now-20000).slice(-80);
  const points=scopeSamples,values=points.flatMap(p=>p.v.filter(finite));
  const [low,high]=scopeBounds=stableBounds(scopeBounds,rawBounds(s),values);
  const X=t=>48+(t-(now-20000))/20000*268,Y=v=>116-(v-low)/(high-low)*104;
  const nodes=[];
  for(const v of [high,(low+high)/2,low]){const y=Y(v);nodes.push(svgNode("line",{x1:48,y1:y,x2:316,y2:y,class:"ping-grid"}),textNode(0,y+3,mNumber(Number(v.toPrecision(3)))));}
+ if(pressure&&low<0&&high>0)nodes.push(svgNode("line",{x1:48,y1:Y(0),x2:316,y2:Y(0),class:"measurement-zero","aria-label":mText("Reference")+": 0"}));
  for(const [x,label,anchor] of [[48,"-20s","start"],[182,"-10s","middle"],[316,"now","end"]])nodes.push(textNode(x,138,mText(label),anchor));
  series.forEach((c,i)=>{
   let prev=null;for(const p of points){if(!finite(p.v[i])){prev=null;continue;}const x=X(p.t),y=Y(p.v[i]);if(prev&&!p.breakBefore&&p.t-prev.t<1500)nodes.push(svgNode("line",{x1:X(prev.t),y1:Y(prev.v[i]),x2:x,y2:y,class:"history-line series-"+i}));nodes.push(svgNode("circle",{cx:x,cy:y,r:1.6,class:"history-dot series-"+i}));prev=p;}
  });
  $("sensor-chart").replaceChildren(...nodes);
- $("sensor-scale").textContent=sensorType(s)?.[1]||"";
+ $("sensor-scale").textContent=pressure?"Δ hPa":rotations.has(sensorKey(s))?"°":sensorType(s)?.[1]||"";
+ $("sensor-chart").setAttribute("aria-label",mText(pressure?"Pressure change since opening":"Recent sensor samples"));
+ $("sensor-baseline").textContent=pressure&&finite(scopeReference)?mText("Reference")+": "+mNumber(rounded(scopeReference,2))+" hPa":"";
+ $("sensor-zero").hidden=!pressure||!sensorEnabled||!finite(scopeReference);
  const legend=$("sensor-legend"),sig=series.map(x=>x.label).join("|");
  if(legend.dataset.sig!==sig){legend.dataset.sig=sig;legend.replaceChildren(...series.map((c,i)=>{const span=document.createElement("span");span.className="legend series-"+i;span.textContent=mText(c.label);return span;}));}
 }
 function updateInspector(s,record=true){
- $("sensor-title").textContent=sensorName(s);$("sensor-headline").textContent=sensorEnabled?mNumber(sensorSummary(s)):"";
+ $("sensor-title").textContent=sensorName(s);$("sensor-headline").textContent=mNumber(sensorSummary(s));
+ if(record&&Array.isArray(s.values)&&s.state==="Reading"&&(s.mode!==0||s.ageMs<5000))scopeLastReading=s;
  $("sensor-device").textContent=!sensorEnabled?mText("Stopped · resume to measure"):sensorAge(s)||mText(s.state||"Waiting");
  inspectorRows("sensor-components",sensorComponents(s).map(([k,v])=>[k,mNumber(v)]),s);
- inspectorRows("sensor-specs",[["Sensor",s.name],["Manufacturer",s.vendor],["Type",s.type],["Mode",mText(["Continuous","On change","One-shot","Event-driven"][s.mode])],["Accuracy",mText(accuracyNames[s.accuracy])],["Range",finite(s.range)?sensorNumber(s.range)+(sensorType(s)?.[1]?" "+sensorType(s)[1]:""):null],["Resolution",finite(s.resolution)?sensorNumber(s.resolution):null],["Nominal power",finite(s.power)?rounded(s.power,3)+" mA":null],["Samples",s.samples]],s);
+ inspectorRows("sensor-specs",[["Sensor",s.name],["Manufacturer",s.vendor],["Type",s.type],["Mode",mText(["Continuous","On change","One-shot","Event-driven"][s.mode])],["Accuracy",mText(accuracyNames[s.accuracy])],["Range",finite(s.range)?mNumber(sensorNumber(s.range))+(sensorType(s)?.[1]?" "+sensorType(s)[1]:""):null],["Resolution",finite(s.resolution)?mNumber(sensorNumber(s.resolution)):null],["Nominal power",finite(s.power)?mNumber(rounded(s.power,3))+" mA":null],["Samples",s.samples]],s);
  updateScope(s,record&&sensorActive);
 }
-function openSensor(row,request=true,enabled=true){
- selectedSensor=row.s.id;scopeSamples=[];scopeLast=null;scopeBounds=null;scopeGap=false;sampleClockOffset=null;
- const p=$("sensor-description");p.textContent=sensorExplanation(row.s).body.map(readingText).join(" ");
+function openSensor(row,request=true,enabled=true,saved=null){
+ selectedSensor=row.s.id;scopeSamples=saved?.points||[];scopeLast=null;scopeBounds=saved?.bounds||null;scopeGap=!!saved;sampleClockOffset=null;
+ scopeReference=saved?.reference??null;scopeLastReading=saved?.reading||null;scopeFrozenAt=saved?.frozenAt??null;
+ const p=$("sensor-description");p.textContent=sensorExplanation(row.s).body.map(mText).join(" ");
  const dialog=$("sensor-inspector");document.body.append(dialog);sensorEnabled=enabled;$("sensor-diagnostics").open=false;
- AppIcons.set($("sensor-freeze"),enabled?"pause":"play",enabled?"Pause sensor":"Resume sensor");updateInspector(row.s,false);dialog.showModal();
+ AppIcons.set($("sensor-freeze"),enabled?"pause":"play",enabled?"Pause sensor":"Resume sensor");updateInspector(scopeLastReading||row.s,false);dialog.showModal();
  const needsSteps=["step_counter","step_detector"].includes(sensorKey(row.s))&&!window.PeaNative?.monitorActivityAllowed?.();
  $("sensor-inspector-permission").hidden=!needsSteps;
  if(enabled)window.PeaNative?.selectMonitorSensor?.(selectedSensor,true);
@@ -275,12 +384,12 @@ function renderSensors(list){
   if(!row){
    const div=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd"),value=document.createElement("span"),age=document.createElement("small");
    dd.append(value,age);div.append(dt,dd);row={div,dt,value,age,s};sensorRows.set(s.id,row);
-   markHelp(div,"sensor",sensorName(s),()=>selectedSensor===row.s.id&&$("sensor-inspector").open?sensorValue(row.s):"",()=>sensorExplanation(row.s));
+   markHelp(div,"sensor",sensorName(s),()=>selectedSensor===row.s.id&&$("sensor-inspector").open?mNumber(sensorValue(row.s)):"",()=>sensorExplanation(row.s));
    div.monitorInspect=()=>openSensor(row);groupNode(group).list.append(div);
    div.addEventListener("click",()=>{if(!div.monitorHeld&&!$("monitor-help").open&&!$("sensor-inspector").open)openSensor(row);});
   }
   if(selectedSensor!==s.id||!$("sensor-inspector").open||!sensorEnabled)s={...s,values:null,ageMs:null,samples:0,state:"Open to measure"};
-  row.s=s;row.dt.textContent=s.primary===false||group==="Advanced"?s.name:sensorName(s);row.value.textContent=selectedSensor===s.id&&$("sensor-inspector").open&&sensorEnabled?mNumber(sensorSummary(s)):sensorType(s)?.[1]||mText(["Continuous","On change","One-shot","Event"][s.mode]||"Open");const xyz=vectors.has(sensorKey(s))&&s.values?.length>=3?"X "+rounded(s.values[0])+" · Y "+rounded(s.values[1])+" · Z "+rounded(s.values[2]):"";
+  row.s=s;row.dt.textContent=s.primary===false||group==="Advanced"?s.name:sensorName(s);row.value.textContent=selectedSensor===s.id&&$("sensor-inspector").open&&sensorEnabled?mNumber(sensorSummary(s)):sensorType(s)?.[1]||mText(["Continuous","On change","One-shot","Event"][s.mode]||"Open");const xyz=vectors.has(sensorKey(s))&&s.values?.length>=3?mNumber("X "+rounded(s.values[0])+" · Y "+rounded(s.values[1])+" · Z "+rounded(s.values[2])):"";
   row.age.textContent=selectedSensor===s.id&&$("sensor-inspector").open&&sensorEnabled?[xyz,sensorAge(s)].filter(Boolean).join(" · "):"";row.age.hidden=!row.age.textContent;
   if(Array.isArray(s.values))received++;
   if(selectedSensor===s.id&&$("sensor-inspector").open&&sensorEnabled)updateInspector(s);
@@ -288,13 +397,13 @@ function renderSensors(list){
  for(const [id,row] of sensorRows)if(!seen.has(id)){row.div.remove();sensorRows.delete(id);if(selectedSensor===id&&$("sensor-inspector").open)$("sensor-inspector").close();}
  for(const group of sensorGroups){const g=groupNodes.get(group);if(g){g.details.hidden=!counts.has(group);g.count.textContent=String(counts.get(group)||0);}}
   $("sensor-status").textContent=list.length?list.length+" "+readingText("available · tap to measure"):readingText("No sensors exposed");
- if(resumeSensor){const matches=[...sensorRows.values()].filter(r=>sensorIdentity(r.s)===resumeSensor);resumeSensor=null;if(matches.length===1)openSensor(matches[0],false,false);}
+ if(resumeSensor){const matches=[...sensorRows.values()].filter(r=>sensorIdentity(r.s)===resumeSensor);resumeSensor=null;const saved=resumeScope;resumeScope=null;if(matches.length===1)openSensor(matches[0],false,false,saved);}
  const steps=list.some(s=>["step_detector","step_counter"].includes(sensorKey(s)));
  $("sensor-permission").hidden=!(steps&&window.PeaNative?.requestMonitorActivity&&!window.PeaNative?.monitorActivityAllowed?.());
 }
 function resetSensors(message){
  if($("monitor-help").open&&(!sensorForeground||document.hidden))$("monitor-help").close();
- sensorRows.clear();groupNodes.clear();scopeSamples=[];scopeLast=null;scopeBounds=null;scopeGap=false;sampleClockOffset=null;selectedSensor=null;
+ sensorRows.clear();groupNodes.clear();scopeSamples=[];scopeLast=null;scopeBounds=null;scopeReference=null;scopeLastReading=null;scopeFrozenAt=null;scopeGap=false;sampleClockOffset=null;selectedSensor=null;
  $("sensor-chart").replaceChildren();$("sensor-components").replaceChildren();$("sensor-specs").replaceChildren();$("sensor-headline").textContent="";$("sensor-device").textContent="";
  if($("sensor-inspector").open)$("sensor-inspector").close();
  $("sensor-details").replaceChildren();$("sensor-status").textContent=readingText(message);
@@ -305,9 +414,10 @@ function syncSensors(force=false){
  const active=sensorForeground&&!document.hidden&&panel==="sensors-section";
  if(active===sensorActive&&(!force||!active))return;
  sensorActive=active;sensorToken++;
- if(!active&&panel==="sensors-section"&&$("sensor-inspector").open&&selectedSensor!==null&&sensorRows.has(selectedSensor))resumeSensor=sensorIdentity(sensorRows.get(selectedSensor).s);
- else if(panel!=="sensors-section")resumeSensor=null;
- if(active&&$("sensor-inspector").open&&selectedSensor!==null&&sensorRows.has(selectedSensor))resumeSensor=sensorIdentity(sensorRows.get(selectedSensor).s);
+ if(panel==="sensors-section"&&$("sensor-inspector").open&&selectedSensor!==null&&sensorRows.has(selectedSensor)){
+  resumeSensor=sensorIdentity(sensorRows.get(selectedSensor).s);
+  resumeScope={points:scopeSamples,bounds:scopeBounds,reference:scopeReference,reading:scopeLastReading,frozenAt:scopeFrozenAt??performance.now()};
+ }else if(panel!=="sensors-section"){resumeSensor=null;resumeScope=null;}
  resetSensors(active?"Connecting…":"Stopped");
  window.PeaNative.setMonitorSensors(active,sensorToken);
 }
@@ -327,11 +437,12 @@ const instruments={
  vibration:{title:"Vibration",icon:"vibration",hint:"RMS · peak · sample rate",note:"Measures gravity-removed acceleration over the last second using native sensor callbacks. Useful for comparing vibration on surfaces or machines; not a calibrated seismometer. Do not place the phone on hazardous moving machinery."},
  spectrum:{title:"Spectrum",icon:"spectrum",hint:"Frequency · spectral peak",note:"Live windowed FFT of microphone samples (31 Hz–8 kHz, nominal 7.8 Hz bin spacing). Strongest spectral component, not necessarily fundamental pitch. Values are digital dBFS, not acoustic SPL. Audio is never recorded."},
  environment:{title:"Environment",icon:"sun",hint:"Light · proximity · climate",note:"Only real Android-exposed environment sensors are shown. Battery temperature is not ambient temperature; most phones lack a dedicated air thermometer or humidity sensor."},
- activity:{title:"Activity",icon:"steps",hint:"Steps · significant motion",note:"Steps since reboot are reported by Android's step counter. Session steps are the difference from the first observed count; significant motion is an event, not continuous speed."},
+ activity:{title:"Activity",icon:"steps",hint:"Steps · significant motion",note:"Session steps count observed increases while measuring. Paused intervals are excluded. Android reports a cumulative counter, not a daily total."},
  gps:{title:"GPS",icon:"gps",hint:"Position · speed · altitude",note:"Uses the Android satellite location provider. Requires precise location permission and an outdoor sky view. Altitude is above the WGS84 ellipsoid, not necessarily mean sea level. No position history or network upload."},
  sound:{title:"Sound level",icon:"microphone",hint:"RMS · peak · decibels",note:"Unweighted digital amplitude in dBFS (0 dBFS is full scale). Not calibrated dB SPL or dBA. Optional reference calibration gives an approximate SPL estimate for the same microphone/gain conditions; not suitable for safety or occupational noise assessments."}
 };
-let traceTimer=0,tracePausedAt=null,tool=null,toolActive=false,toolToken=0,toolSnapshot=null,toolReference=null,toolPeaks={},toolCalibration=null,toolSoundSamples=[],toolRotation=0,toolWanted=false,toolPermissionPending=false;
+let sessionSteps=0,lastStepCounter=null,lastStepStamp=null;
+let traceTimer=0,tracePausedAt=null,tool=null,toolActive=false,toolToken=0,toolSnapshot=null,toolReference=null,toolPeaks={},toolCalibration=null,toolCalibrationSource=null,toolSoundSource=null,toolSoundSamples=[],toolRotation=0,toolWanted=false,toolPermissionPending=false;
 const privateTool=t=>t==="gps"||t==="sound"||t==="spectrum";
 const hasToolPermission=t=>privateTool(t)?!!window.PeaNative?.monitorToolAllowed?.(t):t==="activity"?!!window.PeaNative?.monitorActivityAllowed?.():true;
 const instrumentIconPaths={
@@ -384,6 +495,41 @@ function levelMeasurement(v,rotation=0){
  const g=unitVector(v);if(!g)return null;
  const top=screenTop(rotation),right=[top[1],-top[0],0],x=dot(g,right),y=dot(g,top);
  return {x,y,tilt:Math.acos(Math.min(1,Math.abs(g[2])))*180/Math.PI,face:g[2]>=0?"Face up":"Face down",side:Math.atan2(x,Math.abs(g[2]))*180/Math.PI,forward:Math.atan2(y,Math.abs(g[2]))*180/Math.PI};
+}
+// Compare along the physical edge selected at reference capture, not the
+// current screen rotation. All reference values remain volatile.
+let compareMode=false,compareReference=null,compareAxis=null,comparePending=false,compareCaptureAxis=null,compareWindow=[],compareLast=null;
+const signedSlope=(g,axis)=>{const u=unitVector(g);return u?Math.asin(Math.max(-1,Math.min(1,dot(u,axis))))*180/Math.PI:null;};
+function stableSlope(samples,axis){
+ if(samples.length<5||samples.at(-1).t-samples[0].t<600)return null;
+ const first=samples[0].g;
+ if(samples.some(p=>dot(p.g,first)<Math.cos(.35*Math.PI/180)))return null;
+ const slopes=samples.map(p=>signedSlope(p.g,axis));
+ if(slopes.some(v=>!finite(v))||Math.max(...slopes)-Math.min(...slopes)>.35)return null;
+ return slopes.reduce((sum,v)=>sum+v,0)/slopes.length;
+}
+function resetCompareWindow(){compareWindow=[];compareLast=null;comparePending=false;compareCaptureAxis=null;}
+function compareSample(list,rotation){
+ const sensor=toolSensor(list,"gravity")||toolSensor(list,"accelerometer"),raw=vector(sensor),g=unitVector(raw),gyro=toolSensor(list,"gyroscope"),speed=magnitude(gyro||{}),stamp=sampleStamp(sensor);
+ if(!g||!stamp||stamp.age>500||Math.abs(Math.hypot(...raw)-9.80665)>.45||finite(speed)&&speed>.12){compareWindow=[];return;}
+ if(stamp.key!==compareLast){compareLast=stamp.key;compareWindow.push({t:stamp.t,g});compareWindow=compareWindow.filter(p=>p.t>=stamp.t-1100).slice(-20);}
+ if(comparePending){
+  const axis=compareCaptureAxis||screenTop(rotation),value=stableSlope(compareWindow,axis);
+  if(finite(value)){compareAxis=axis;compareReference=value;comparePending=false;}
+ }
+}
+function compareGraphic(delta){
+ const cx=160,cy=105,limit=110,position=finite(delta)?cx+Math.max(-1,Math.min(1,delta/5))*limit:cx;
+ const nodes=[svgNode("rect",{x:22,y:63,width:276,height:84,rx:22,class:"instrument-case"}),svgNode("rect",{x:35,y:77,width:250,height:56,rx:15,class:"instrument-line"}),gLine(cx-12,80,cx-12,130),gLine(cx+12,80,cx+12,130),gLine(cx,88,cx,122),gText(50,169,"−5°"),gText(cx,169,"0°"),gText(270,169,"+5°")];
+ if(finite(delta))nodes.push(svgNode("circle",{cx:position,cy,r:12,class:"level-bubble"}));
+ graphic(nodes,mText("Relative level bubble"));
+}
+function syncCompare(){
+ $("level-compare-actions").hidden=tool!=="level";
+ $("level-compare").setAttribute("aria-pressed",String(compareMode));
+ $("level-reference").hidden=!compareMode||!toolActive;
+ $("level-clear").hidden=!compareMode;
+ $("level-placement").hidden=!compareMode;
 }
 function pressureAltitude(p,reference=1013.25){return finite(p)&&p>0&&finite(reference)&&reference>0?44330*(1-Math.pow(p/reference,.190294957)):null;}
 function magneticDifference(v,ref){return v&&finite(ref)?Math.hypot(...v)-ref:null;}
@@ -494,7 +640,7 @@ function orientationGraphic(q,relative=false){
 }
 function idleGraphic(){
  if(tool==="compass")compassGraphic();
- else if(tool==="level")levelGraphic();
+ else if(tool==="level"){if(compareMode)compareGraphic(null);else levelGraphic();}
  else if(tool==="orientation")orientationGraphic();
  else if(tool==="gps")satelliteGraphic([]);
  else if(tool==="spectrum")spectrumGraphic(null);
@@ -502,8 +648,8 @@ function idleGraphic(){
 }
 function meterGraphic(value,low,high,reference,label){
  const x=v=>20+280*Math.max(0,Math.min(1,(v-low)/(high-low)));
- const nodes=[gLine(20,105,300,105),gLine(20,99,20,111),gLine(300,99,300,111),gText(20,128,rounded(low)),gText(300,128,rounded(high))];
- if(finite(reference)){const ref=x(reference);nodes.push(gLine(ref,87,ref,123),gText(ref,78,"Ref"));}
+ const nodes=[gLine(20,105,300,105),gLine(20,99,20,111),gLine(300,99,300,111),gText(20,128,mNumber(rounded(low))),gText(300,128,mNumber(rounded(high)))];
+ if(finite(reference)){const ref=x(reference);nodes.push(gLine(ref,87,ref,123),gText(ref,78,mText("Ref")));}
  if(finite(value)){const pos=x(value);nodes.push(gLine(20,105,pos,105,true),gCircle(pos,105,7,true));}
  graphic(nodes,label);
 }
@@ -528,7 +674,7 @@ const instrumentHelp={
  "Latitude":["Angular latitude of the satellite position, in decimal degrees.","Identifies north/south geographic position.","−90° to +90°; accuracy depends on the fix."],
  "Longitude":["Angular longitude of the satellite position, in decimal degrees.","Identifies east/west geographic position.","−180° to +180°; accuracy depends on the fix."],
  "Satellites":["Number of GNSS satellites visible to Android and used in the current solution.","Helps interpret satellite reception.","More used satellites can help, but geometry, signal quality and obstruction also matter."],
- "Session steps":["Difference between the latest hardware step count and the first count in this instrument session.","Counts steps since opening or resetting the instrument.","Not a daily total. A missing baseline or reset is not evidence of zero activity."],
+ "Session steps":["Sum of observed step-counter increases within active measurement intervals.","Counts observed steps since opening or zeroing the instrument, excluding paused intervals.","Not a daily total. A missing baseline or reset is not evidence of zero activity."],
  "Session peak":["Largest sampled magnitude seen in the current instrument session.","Summarizes recorded motion since opening/reset.","Depends on sampling rate and workload; brief peaks may be missed."]
 };
 Object.assign(instrumentHelp,{
@@ -544,39 +690,50 @@ function toolRows(items,secondary=false){
  rows(secondary?"instrument-secondary":"instrument-readings",items,(div,k,dd)=>{
   const aliases={"Side tilt":"Tilt","Forward tilt":"Tilt","Uncalibrated rotation":"Rotation speed","Reference":"Field change","Since reboot":"Session steps","Detected steps":"Session steps","Speed accuracy":"Horizontal accuracy","Course accuracy":"Course","Fix age":"Live status","Heading uncertainty":"Magnetic heading"};
   const types={"Pressure":"pressure","Ambient light":"light","Proximity":"proximity","Ambient temperature":"ambient_temperature","Humidity":"relative_humidity","Significant motion":"significant_motion"};
-  const base=instrumentHelp[k]||instrumentHelp[aliases[k]]||(k.startsWith("Peak ")?instrumentHelp["Session peak"]:null)||sensorMetaHelp[k]||helpText[aliases[k]]||sensorTypes[types[k]]?.slice(3);
+  const helpKey=instrumentHelp[k]||sensorMetaHelp[k]?k:aliases[k]||(k.startsWith("Peak ")?"Session peak":null);
+  const localized=italianMeasurement()?(measurementHelpIT[helpKey]||sensorDescriptionsIT[types[k]]):null;
+  const base=localized||instrumentHelp[k]||instrumentHelp[aliases[k]]||(k.startsWith("Peak ")?instrumentHelp["Session peak"]:null)||sensorMetaHelp[k]||helpText[aliases[k]]||sensorTypes[types[k]]?.slice(3);
   div.firstElementChild.textContent=mText(k);if(base)markHelp(div,"tool",mText(k),()=>dd.textContent,()=>({body:base}));
  });
 }
 function toolMessage(message){
  const status=$("instrument-status"),label=mText(message);
  if(status.textContent!==label)status.textContent=label;
- $("instrument-view").dataset.readingState=message.startsWith("Paused")?"paused":["Live","Reading","Fix","Low magnetic accuracy"].includes(message)?"live":"waiting";
+ $("instrument-view").dataset.readingState=(message.startsWith("Paused")||message.startsWith("Stopped"))?"paused":["Live","Reading","Fix","Low magnetic accuracy"].includes(message)?"live":"waiting";
 }
 function toolDisplay(head,items=[],secondary=[]){
  const text=mNumber(mText(head));if($("instrument-headline").textContent!==text)$("instrument-headline").textContent=text;
- const primary={compass:"Magnetic heading",level:"Tilt",orientation:"Azimuth",magnetic:"Field strength",altitude:"Relative altitude",motion:"G-force",vibration:"Vibration RMS",spectrum:"Spectral peak",gps:head.includes("km/h")?"Speed":"GPS position",sound:head.includes("dB SPL")?"Estimated SPL":"RMS level",activity:"Session steps",environment:items.find(([,v])=>v!=="Unavailable / waiting")?.[0]}[tool];
- const orientationSource=tool==="orientation"&&Array.isArray(toolSnapshot)?toolSensor(toolSnapshot,"rotation_vector")||toolSensor(toolSnapshot,"game_rotation_vector")||toolSensor(toolSnapshot,"geomagnetic_rotation_vector"):null;
- $("instrument-primary-label").textContent=head?mText(orientationSource&&sensorKey(orientationSource)==="game_rotation_vector"?"Relative yaw":primary||""):"";
+ const primary={compass:"Magnetic heading",level:compareMode?"Slope difference":"Tilt",orientation:"Tilt",magnetic:"Field strength",altitude:"Relative altitude",motion:"G-force",vibration:"Vibration RMS",spectrum:"Spectral peak",gps:head.includes("km/h")?"Speed":"GPS position",sound:head.includes("dB SPL")?"Estimated SPL":"Microphone level",activity:"Session steps",environment:items.find(([,v])=>v!=="Unavailable / waiting")?.[0]}[tool];
+ $("instrument-primary-label").textContent=head?mText(primary||""):"";
  toolRows(items.map(([k,v])=>[k,typeof v==="string"?(/^[-+]?\d/.test(v)&&k!=="Source"&&k!=="Input"?mNumber(v):mText(v)):v]));toolRows(secondary.map(([k,v])=>[k,typeof v==="string"?(/^[-+]?\d/.test(v)&&k!=="Source"&&k!=="Input"?mNumber(v):mText(v)):v]),true);
 }
 function resetToolReadings(){
- toolSnapshot=null;toolReference=null;toolPeaks={};toolCalibration=null;toolSoundSamples=[];resetInstrumentGraphs();
+ toolSnapshot=null;toolReference=null;toolPeaks={};toolCalibration=null;toolCalibrationSource=null;toolSoundSource=null;toolSoundSamples=[];sessionSteps=0;lastStepCounter=null;lastStepStamp=null;resetInstrumentGraphs();
  toolDisplay("");idleGraphic();$("instrument-zero").hidden=true;$("instrument-calibrate").hidden=true;
 }
 function setToolToggle(){
  AppIcons.set($("instrument-toggle"),toolActive?"pause":"play",toolActive?"Pause instrument":"Resume measurement");
 }
 function stopTool(clear=false){
+ resetCompareWindow();
  if(traceTimer){clearInterval(traceTimer);traceTimer=0;}
- tracePausedAt=performance.now();
+ tracePausedAt=tracePausedAt??performance.now();
  if(toolActive){toolActive=false;window.PeaNative?.setMonitorTool?.("",++toolToken);}
  else toolToken++;
- setToolToggle();
+ setToolToggle();syncCompare();
  if(clear){resetToolReadings();if(tool)toolMessage("Stopped");}
  else if(tool){cancelCompass(true);$("instrument-zero").hidden=true;$("instrument-calibrate").hidden=true;toolMessage($("instrument-headline").textContent||$("instrument-readings").childElementCount?"Paused · last readings":"Paused · no reading");}
 }
-function suspendTool(){toolWanted=false;toolPermissionPending=false;stopTool(true);if(tool)toolMessage("Stopped · resume to measure");}
+function suspendTool(){toolWanted=false;toolPermissionPending=false;stopTool();if(tool)toolMessage("Stopped · resume to measure");}
+function resumeToolReadings(){
+ // A measurement session survives pause. Only the live sample cache and
+ // short-term derivative/calibration input windows need a fresh start.
+ toolSnapshot=null;toolSoundSource=null;toolSoundSamples=[];soundStamp=null;altitudePoints=[];stepPoints=[];
+ lastStepCounter=null;lastStepStamp=null;toolPeaks.vertical=null;toolPeaks.cadence=null;
+ sampleClockOffset=null;traceDrawTime=-Infinity;
+ for(const g of instrumentTraces.values()){g.valid.fill(false);g.last.fill(null);}
+ toolDisplay("");idleGraphic();$("instrument-zero").hidden=true;$("instrument-calibrate").hidden=true;
+}
 function startTool(request=true){
  if(!tool||toolActive||panel!=="instruments-section"||document.hidden||!sensorForeground)return;
  if(!window.PeaNative?.setMonitorTool){toolMessage("Android instrument access unavailable");return;}
@@ -590,17 +747,17 @@ function startTool(request=true){
   return;
  }
  toolPermissionPending=false;
- resetToolReadings();toolActive=true;tracePausedAt=null;traceTimer=setInterval(()=>drawInstrumentTraces(),250);setToolToggle();toolMessage("Waiting for readings…");window.PeaNative.setMonitorTool(tool,++toolToken);
+ resumeToolReadings();toolActive=true;syncCompare();tracePausedAt=null;traceTimer=setInterval(()=>drawInstrumentTraces(),250);setToolToggle();toolMessage("Waiting for readings…");window.PeaNative.setMonitorTool(tool,++toolToken);
 }
 function chooseTool(id){
  if(!instruments[id])return;
- stopTool(true);tool=id;toolWanted=true;$("instrument-details").open=false;toolPermissionPending=false;
+ stopTool(true);tool=id;syncCompare();tracePausedAt=null;toolWanted=true;$("instrument-details").open=false;toolPermissionPending=false;
  $("instrument-menu").hidden=true;$("instrument-view").hidden=false;$("instrument-nav").hidden=true;$("instrument-view").dataset.tool=tool;idleGraphic();window.scrollTo(0,0);
- $("instrument-title").textContent=readingText(id==="level"&&typeof PeaLanguage!=="undefined"&&PeaLanguage.current()==="it"?"Bubble level":instruments[id].title);$("instrument-note").textContent=readingText(instruments[id].note);
+ $("instrument-title").textContent=readingText(id==="level"&&typeof PeaLanguage!=="undefined"&&PeaLanguage.current()==="it"?"Bubble level":instruments[id].title);$("instrument-note").textContent=mText(instruments[id].note);
  toolMessage("Waiting for readings…");startTool();
 }
 function closeTool(){
- toolWanted=false;toolPermissionPending=false;stopTool(true);tool=null;graphic([],"Instrument");$("instrument-menu").hidden=false;$("instrument-view").hidden=true;$("instrument-nav").hidden=false;
+ toolWanted=false;toolPermissionPending=false;stopTool(true);tool=null;syncCompare();graphic([],"Instrument");$("instrument-menu").hidden=false;$("instrument-view").hidden=true;$("instrument-nav").hidden=false;
 }
 function updateToolSensors(list,rotation=0){
  toolSnapshot=list;toolRotation=rotation;
@@ -620,16 +777,26 @@ function updateToolSensors(list,rotation=0){
    fieldGraphic(v);
   }else toolMessage(list.length?"Waiting for magnetic field":"Magnetometer unavailable");
  }else if(tool==="level"){
-  const l=levelMeasurement(gravity,rotation);if(l){head=rounded(l.tilt,1)+"°"+(l.tilt>=.1?" "+mText(Math.abs(l.side)>=Math.abs(l.forward)?(l.side>0?"Right":"Left"):(l.forward>0?"Forward tilt direction":"Backward")):"");items=[["Tilt",rounded(l.tilt,1)+"°"],["Side tilt",rounded(l.side,1)+"°"],["Forward tilt",rounded(l.forward,1)+"°"],["Position",mText(l.face)]];levelGraphic(l);}
-  else {toolMessage("Waiting for gravity");levelGraphic();}
+  if(compareMode){
+   compareSample(list,rotation);
+   const slope=signedSlope(gravity,compareAxis||screenTop(rotation)),delta=finite(slope)&&finite(compareReference)?slope-compareReference:null;
+   if(comparePending)toolMessage("Hold steady");
+   else if(!finite(compareReference))toolMessage("Set reference");
+   else if(!finite(delta))toolMessage("Waiting for gravity");
+   if(finite(delta)&&!comparePending){head=Math.abs(delta)<=.2?mText("Aligned"):rounded(Math.abs(delta),1)+"° "+mText(delta>0?"Higher":"Lower");items=[["Reference slope",rounded(compareReference,2)+"°"],["Current slope",rounded(slope,2)+"°"],["Slope difference",(delta>0?"+":"")+rounded(delta,2)+"°"]];}
+   compareGraphic(comparePending?null:delta);syncCompare();
+  }else{
+   const l=levelMeasurement(gravity,rotation);if(l){head=rounded(l.tilt,1)+"°"+(l.tilt>=.1?" "+mText(Math.abs(l.side)>=Math.abs(l.forward)?(l.side>0?"Right":"Left"):(l.forward>0?"Forward tilt direction":"Backward")):"");items=[["Tilt",rounded(l.tilt,1)+"°"],["Side tilt",rounded(l.side,1)+"°"],["Forward tilt",rounded(l.forward,1)+"°"],["Position",mText(l.face)]];levelGraphic(l);}
+   else {toolMessage("Waiting for gravity");levelGraphic();}
+  }
  }else if(tool==="orientation"){
   const s=get("rotation_vector")||get("game_rotation_vector")||get("geomagnetic_rotation_vector"),q=quaternion(s);
-  if(q){const a=rotationAngles(s);head=rounded(a?.[0],1)+"°";items=[["Azimuth / relative yaw",rounded(a?.[0],1)+"°"],["Pitch",rounded(a?.[1],1)+"°"],["Roll",rounded(a?.[2],1)+"°"]];secondary=q.map((v,i)=>[["X","Y","Z","W"][i],rounded(v,4)]);orientationGraphic(q,sensorKey(s)==="game_rotation_vector");}
+  if(q){const a=rotationAngles(s);head=rounded(rotationInclination(s),1)+"°";items=[["Azimuth / relative yaw",rounded(a?.[0],1)+"°"],["Pitch",rounded(a?.[1],1)+"°"],["Roll",rounded(a?.[2],1)+"°"]];secondary=q.map((v,i)=>[["X","Y","Z","W"][i],rounded(v,4)]);orientationGraphic(q,sensorKey(s)==="game_rotation_vector");}
   else {toolMessage("Waiting for rotation");orientationGraphic();}
  }else if(tool==="altitude"){
   if(finite(pressure)&&pressure>0){const alt=pressureAltitude(pressure);if(toolReference===null)toolReference=alt;const change=alt-toolReference;
    head=(change>0?"+":"")+rounded(change,1)+" m";items=[["Relative altitude",head],["Pressure altitude",rounded(alt,1)+" m"],["Pressure",rounded(pressure,2)+" hPa"]];toolPeaks.vertical=slope(altitudePoints,2000,4000,performance.now(),sampleStamp(get("pressure"))?alt:null,sampleStamp(get("pressure")));items.push(["Vertical speed",fmt(toolPeaks.vertical,2," m/s")]);$("instrument-zero").hidden=false;
-   const scale=Math.max(10,Math.ceil(Math.abs(change)/10)*10);meterGraphic(change,-scale,scale,0,"Relative barometric altitude");
+   graphic([],"Relative barometric altitude");
   }else toolMessage("Barometer unavailable or waiting");
  }else if(tool==="motion"){
   const a=mag("accelerometer"),linear=mag("linear_acceleration"),gyro=mag("gyroscope"),raw=mag("gyroscope_uncalibrated");
@@ -647,7 +814,11 @@ function updateToolSensors(list,rotation=0){
   for(const k of ["light","ambient_temperature","relative_humidity","proximity"]){const s=get(k);items.push([sensorType({type:"android.sensor."+k})[0],s?sensorSummary(s):"Unavailable / waiting"]);if(!head&&s)head=sensorSummary(s);}
  }else if(tool==="activity"){
   const counter=scalar("step_counter"),detector=get("step_detector"),event=get("significant_motion");
-  if(finite(counter)){if(toolReference===null||counter<toolReference)toolReference=counter;head=rounded(counter-toolReference,0)+" "+mText("steps");items.push(["Session steps",head],["Since reboot",rounded(counter,0)]);const rate=slope(stepPoints,5000,10000,performance.now(),sampleStamp(get("step_counter"))?counter:null,sampleStamp(get("step_counter")));toolPeaks.cadence=finite(rate)?Math.max(0,rate*60):null;items.push(["Cadence",fmt(toolPeaks.cadence,0," steps/min")]);}
+  if(finite(counter)){
+   // First observation after Resume is the new active-interval baseline.
+   // Counts acquired while we were not listening are not assigned to the session.
+   const stamp=sampleStamp(get("step_counter"));
+   if(stamp&&stamp.key!==lastStepStamp){if(lastStepCounter!==null&&counter>=lastStepCounter)sessionSteps+=counter-lastStepCounter;lastStepCounter=counter;lastStepStamp=stamp.key;}head=rounded(sessionSteps,0)+" "+mText("steps");items.push(["Session steps",head],["Since reboot",rounded(counter,0)]);const rate=slope(stepPoints,5000,10000,performance.now(),sampleStamp(get("step_counter"))?counter:null,sampleStamp(get("step_counter")));toolPeaks.cadence=finite(rate)?Math.max(0,rate*60):null;items.push(["Cadence",fmt(toolPeaks.cadence,0," "+mText("steps/min"))]);}
   items.push(["Detected steps",detector?String(detector.samples??"—"):"Waiting"],["Significant motion",event?sensorAge(event)||"Event":"Waiting"]);
   $("instrument-zero").hidden=!finite(counter);
  }
@@ -668,15 +839,16 @@ function updatePrivateTool(data){
   toolDisplay(peak||"—",[["Spectral peak",peak],["Peak amplitude",fmt(data.spectralPeakDb,1," dBFS")],["RMS level",fmt(data.rmsDbfs,1," dBFS")],["Input",data.source],["Clipping",data.clipped?"Clipping detected":null]]);spectrumGraphic(data.spectrum);
  }else if(tool==="sound"){
   const rms=data.rmsDbfs,peak=data.peakDbfs;
+  if(toolSoundSource!==data.source){toolSoundSource=data.source;toolSoundSamples=[];soundStamp=null;}
   const stamp=sampleStamp(data);if(finite(rms)&&!data.clipped){if(stamp&&stamp.key!==soundStamp){soundStamp=stamp.key;toolSoundSamples.push(rms);toolSoundSamples=toolSoundSamples.slice(-12);}}else toolSoundSamples=[];
-  const spl=finite(rms)&&finite(toolCalibration)&&!data.clipped?rms+toolCalibration:null;
-  toolDisplay(finite(spl)?fmt(spl,1," dB SPL (est.)"):fmt(rms,1," dBFS")||"",[["RMS level",fmt(rms,1," dBFS")],["Peak level",fmt(peak,1," dBFS")],["Estimated SPL",fmt(spl,1," dB SPL")],["Input",data.source],["Clipping",data.clipped?"Clipping detected":data.state==="Reading"?"No":null]]);
-  $("instrument-calibrate").hidden=toolSoundSamples.length<4||data.clipped||!finite(rms);
+  const spl=finite(rms)&&finite(toolCalibration)&&toolCalibrationSource===data.source&&!data.clipped?rms+toolCalibration:null;
+  toolDisplay(finite(spl)?fmt(spl,1," dB SPL "+mText("(est.)")):fmt(rms,1," dBFS")||"",[["RMS level",fmt(rms,1," dBFS")],["Peak level",fmt(peak,1," dBFS")],["Estimated SPL",fmt(spl,1," dB SPL")],["Input",data.source],["Calibration",finite(toolCalibration)&&toolCalibrationSource!==data.source?"Input changed; recalibrate":null],["Clipping",data.clipped?"Clipping detected":data.state==="Reading"?"No":null]]);
+  $("instrument-calibrate").hidden=toolSoundSamples.length<4||data.clipped||!finite(rms);$("instrument-zero").hidden=!finite(toolCalibration);
   if(finite(rms))meterGraphic(rms,-100,0,null,"Digital microphone amplitude, dBFS");else graphic([],"Sound level");
  }
  privateInstrumentTraces(data);
  if(["Permission required","GPS unavailable","Microphone unavailable","Microphone interrupted","Enable device location"].includes(data.state)){
-  toolActive=false;if(traceTimer){clearInterval(traceTimer);traceTimer=0;}setToolToggle();window.PeaNative?.setMonitorTool?.("",++toolToken);
+  stopTool();toolMessage(data.state);
  }
 }
 window.peaMonitorToolSensors=(token,list,rotation)=>{
@@ -703,13 +875,14 @@ function plotTrace(group,now){
  const [lo,hi]=group.bounds||group.initialBounds;
  const X=t=>46+(t-(now-TRACE_MS))/TRACE_MS*270,Y=v=>104-(v-lo)/(hi-lo)*90,nodes=[];
  for(const n of [hi,(hi+lo)/2,lo]){const y=Y(n);nodes.push(svgNode("line",{x1:46,y1:y,x2:316,y2:y,class:"ping-grid"}),textNode(2,y+3,mNumber(Number(n.toPrecision(3)))));}
+ if(group.relative&&lo<0&&hi>0)nodes.push(svgNode("line",{x1:46,y1:Y(0),x2:316,y2:Y(0),class:"measurement-zero","aria-label":mText("Reference")+": 0"}));
  for(const [x,txt,anchor] of [[46,"-20s","start"],[181,"-10s","middle"],[316,"now","end"]])nodes.push(textNode(x,123,mText(txt),anchor));
  series.forEach((name,i)=>{
   let path="",last=null;
   for(const p of group.points[i]){
    if(!finite(p.v)){last=null;continue;}
    const x=X(p.t),y=Y(p.v),connect=last&&!p.breakBefore&&p.t-last.t<=group.gap&&(!group.wrapAngle||Math.abs(last.v-p.v)<=180);
-   path+=(connect?"L":"M")+x.toFixed(2)+" "+y.toFixed(2);
+   path+=connect&&group.stepped?"H"+x.toFixed(2)+"V"+y.toFixed(2):(connect?"L":"M")+x.toFixed(2)+" "+y.toFixed(2);
    if(!connect)nodes.push(svgNode("circle",{cx:x,cy:y,r:1.5,class:"history-dot series-"+i}));
    last=p;
   }
@@ -718,7 +891,7 @@ function plotTrace(group,now){
  svg.replaceChildren(...nodes);
 }
 function defaultTrace(name){
- return tool==="vibration"&&name==="Vibration"||tool==="activity"&&name==="Session steps"||tool==="environment"&&name==="Light";
+ return tool==="altitude"&&name==="Elevation change"||tool==="vibration"&&name==="Vibration"||tool==="activity"&&name==="Session steps"||tool==="environment"&&name==="Light";
 }
 function drawInstrumentTraces(now=performance.now(),force=false){
  if(document.hidden||!sensorForeground||!force&&!toolActive)return;
@@ -740,8 +913,10 @@ function traceInstrument(specs){
    wrap.className="instrument-trace";title.textContent=mText(name)+(unit?" · "+mText(unit):"");legend.className="history-legend";
    for(const [i,label] of series.entries()){const span=document.createElement("span");span.className="legend series-"+i;span.textContent=mText(label);legend.append(span);}
    wrap.append(title,svg,legend);$(primary?"instrument-graphs-primary":"instrument-graphs").append(wrap);
-   g={wrap,svg,legend,unit,series,primary,points:series.map(()=>[]),last:series.map(()=>null),valid:series.map(()=>false),gap:options.gap||1500,initialBounds:options.bounds||traceBounds[unit]||[0,10],bounds:null,wrapAngle:options.wrapAngle};instrumentTraces.set(name,g);
+   g={wrap,svg,legend,unit,series,primary,points:series.map(()=>[]),last:series.map(()=>null),valid:series.map(()=>false),gap:options.gap||1500,initialBounds:options.bounds||traceBounds[unit]||[0,10],bounds:null,wrapAngle:options.wrapAngle,stepped:options.stepped,relative:options.relative,lastDelivery:null};instrumentTraces.set(name,g);
   }
+  if(g.lastDelivery!==null&&now-g.lastDelivery>2500)g.valid.fill(false);
+  g.lastDelivery=now;
   for(let i=0;i<series.length;i++){
    const stamp=stamps[i],v=values[i],points=g.points[i];
    if(finite(v)&&stamp&&stamp.age<=(options.maxAge||5000)){
@@ -772,13 +947,13 @@ function sensorInstrumentTraces(list,rotation){
  let specs=[];
  if(tool==="compass"){const c=compassMeasurement(list,rotation),q=get("rotation_vector")||get("geomagnetic_rotation_vector");specs=[["Heading","°",["Magnetic"],[c?.heading],{sources:[q?[q]:[gravity,field]],bounds:[0,360],wrapAngle:true}]];}
  else if(tool==="magnetic"){const m=mag("magnetic_field");specs=[["Field strength","µT",["Magnitude"],[m],{sources:same(field,1),bounds:[0,100]}],["Field axes","µT",["X","Y","Z"],v("magnetic_field"),{sources:same(field,3)}],["Field change","µT",["Δ"],[finite(m)&&finite(toolReference)?m-toolReference:null],{sources:same(field,1)}]];}
- else if(tool==="level"){const l=levelMeasurement(vector(gravity),rotation);specs=[["Tilt","°",["Side","Forward","Total"],[l?.side,l?.forward,l?.tilt],{sources:same(gravity,3),bounds:[-10,10]}]];}
+ else if(tool==="level"){const l=levelMeasurement(vector(gravity),rotation);if(compareMode){const slope=signedSlope(vector(gravity),compareAxis||screenTop(rotation));specs=[["Slope difference","°",["Relative"],[finite(slope)&&finite(compareReference)?slope-compareReference:null],{sources:same(gravity,1),bounds:[-5,5]}]];}else specs=[["Tilt","°",["Side","Forward","Total"],[l?.side,l?.forward,l?.tilt],{sources:same(gravity,3),bounds:[-10,10]}]];}
  else if(tool==="orientation"){const a=rotationSensor?rotationAngles(rotationSensor):null;specs=[["Orientation","°",["Azimuth / yaw","Pitch","Roll"],a||[null,null,null],{sources:same(rotationSensor,3),bounds:[-180,360],wrapAngle:true}]];}
- else if(tool==="altitude"){const p=scalar("pressure"),a=pressureAltitude(p);specs=[["Elevation change","m",["Relative"],[finite(a)&&finite(toolReference)?a-toolReference:null],{sources:same(pressure,1)}],["Pressure","hPa",["Pressure"],[p],{sources:same(pressure,1)}],["Vertical speed","m/s",["Estimate"],[toolPeaks.vertical],{sources:same(pressure,1)}]];}
+ else if(tool==="altitude"){const p=scalar("pressure"),a=pressureAltitude(p);specs=[["Elevation change","m",["Relative"],[finite(a)&&finite(toolReference)?a-toolReference:null],{sources:same(pressure,1),bounds:[-2,2],relative:true}],["Pressure","hPa",["Pressure"],[p],{sources:same(pressure,1)}],["Vertical speed","m/s",["Estimate"],[toolPeaks.vertical],{sources:same(pressure,1)}]];}
  else if(tool==="motion"){const a=mag("accelerometer"),r=mag("gyroscope"),u=mag("gyroscope_uncalibrated");specs=[["G-force","g",["Total"],[finite(a)?a/9.80665:null],{sources:same(accel,1)}],["Linear acceleration","m/s²",["X","Y","Z"],v("linear_acceleration"),{sources:same(linear,3)}],["Angular velocity","°/s",["Calibrated","Uncalibrated"],[finite(r)?r*180/Math.PI:null,finite(u)?u*180/Math.PI:null],{sources:[[gyro],[raw]]}]];}
  else if(tool==="vibration"){specs=[["Vibration","m/s²",["RMS","Peak"],[linear?.rms,linear?.peak],{sources:same(linear,2),bounds:[0,2],maxAge:1000}],["Acceleration axes","m/s²",["X","Y","Z"],v("linear_acceleration"),{sources:same(linear,3)}]];}
  else if(tool==="environment"){specs=[["Light","lx",["Illuminance"],[scalar("light")],{sources:same(get("light"),1)}],["Air temperature","°C",["Temperature"],[scalar("ambient_temperature")],{sources:same(get("ambient_temperature"),1)}],["Humidity","%",["Relative"],[scalar("relative_humidity")],{sources:same(get("relative_humidity"),1),bounds:[0,100]}],["Proximity","cm",["Distance"],[scalar("proximity")],{sources:same(get("proximity"),1)}]];}
- else if(tool==="activity"){const count=scalar("step_counter");specs=[["Session steps","steps",["Steps"],[finite(count)&&finite(toolReference)?Math.max(0,count-toolReference):null],{sources:same(step,1)}],["Cadence","steps/min",["Estimate"],[toolPeaks.cadence],{sources:same(step,1)}]];}
+ else if(tool==="activity"){const count=scalar("step_counter");specs=[["Session steps","steps",["Steps"],[finite(count)?sessionSteps:null],{sources:same(step,1),bounds:[0,10],stepped:true,gap:20000,maxAge:Infinity}],["Cadence","steps/min",["Estimate"],[toolPeaks.cadence],{sources:same(step,1)}]];}
  if(specs.length)traceInstrument(specs);
 }
 function privateInstrumentTraces(data){
@@ -790,7 +965,7 @@ function privateInstrumentTraces(data){
  }else if(tool==="sound"||tool==="spectrum"){
   const specs=[["Sound amplitude","dBFS",["RMS","Peak"],[data.rmsDbfs,data.peakDbfs],{sources:same(data,2),bounds:[-120,0]}]];
   if(tool==="spectrum")specs.push(["Spectral peak","Hz",["Strongest bin"],[data.peakHz],{sources:same(data,1)}]);
-  if(tool==="sound"&&finite(toolCalibration))specs.push(["Estimated SPL","dB SPL",["Estimate"],[!data.clipped&&finite(data.rmsDbfs)?data.rmsDbfs+toolCalibration:null],{sources:same(data,1)}]);
+  if(tool==="sound"&&finite(toolCalibration))specs.push(["Estimated SPL","dB SPL",["Estimate"],[!data.clipped&&toolCalibrationSource===data.source&&finite(data.rmsDbfs)?data.rmsDbfs+toolCalibration:null],{sources:same(data,1)}]);
   traceInstrument(specs);
  }
 }
@@ -819,7 +994,7 @@ function fieldGraphic(v){
   const a=project(p.map(x=>-x)),b=project(p);nodes.push(svgNode("line",{x1:a[0],y1:a[1],x2:center[0],y2:center[1],class:"instrument-rear"}),gLine(...center,...b),gText(b[0],b[1]-7,label));
  }
  const end=project(n);nodes.push(gLine(...center,...end,true),gCircle(...end,4,true),gCircle(...center,3));
- nodes.push(gText(160,201,"Field direction · phone axes"));
+ nodes.push(gText(160,201,mText("Field direction · phone axes")));
  graphic(nodes,"Magnetic field direction relative to phone axes");
 }
 
@@ -833,23 +1008,37 @@ function setupInstruments(){
  $("instrument-details").addEventListener("toggle",()=>{if($("instrument-details").open)drawInstrumentTraces(tracePausedAt??performance.now(),true);});
  $("instrument-back").onclick=closeTool;
  $("instrument-toggle").onclick=()=>{if(toolActive){toolWanted=false;stopTool();}else{toolPermissionPending=false;startTool();}};
+ $("level-compare").onclick=()=>{
+  compareMode=!compareMode;resetCompareWindow();resetInstrumentGraphs();syncCompare();if(toolActive&&Array.isArray(toolSnapshot))updateToolSensors(toolSnapshot,toolRotation);else idleGraphic();
+ };
+ $("level-reference").onclick=()=>{
+  if(tool!=="level"||!toolActive||!compareMode)return;
+  // New reference captures the current screen-top physical edge.
+  compareCaptureAxis=screenTop(toolRotation);comparePending=true;compareWindow=[];compareLast=null;resetInstrumentGraphs();toolMessage("Hold steady");toolDisplay("");compareGraphic(null);
+ };
+ $("level-clear").onclick=()=>{
+  compareReference=null;compareAxis=null;compareMode=false;resetCompareWindow();resetInstrumentGraphs();syncCompare();if(toolActive&&Array.isArray(toolSnapshot))updateToolSensors(toolSnapshot,toolRotation);else{toolDisplay("");idleGraphic();}
+ };
  $("instrument-zero").onclick=()=>{
-  if(!toolActive||!Array.isArray(toolSnapshot))return;
+  if(!toolActive||!toolSnapshot)return;
+  if(tool==="sound"){toolCalibration=null;toolCalibrationSource=null;toolSoundSamples=[];resetInstrumentGraphs();updatePrivateTool(toolSnapshot);return;}
+  if(!Array.isArray(toolSnapshot))return;
   const list=toolSnapshot,get=k=>toolSensor(list,k);
   if(tool==="magnetic")toolReference=magnitude(get("magnetic_field")||{});
   if(tool==="altitude")toolReference=pressureAltitude(get("pressure")?.values?.[0]);
   resetInstrumentGraphs();
   if(tool==="motion")toolPeaks={};
-  if(tool==="activity")toolReference=get("step_counter")?.values?.[0]??null;
+  if(tool==="activity"){sessionSteps=0;lastStepCounter=get("step_counter")?.values?.[0]??null;}
   updateToolSensors(list,toolRotation);
  };
  $("instrument-calibrate").onclick=async()=>{
   if(tool!=="sound"||!toolActive||toolSoundSamples.length<4||toolSnapshot?.clipped)return;
-  const token=toolToken,referenceRms=10*Math.log10(toolSoundSamples.reduce((a,v)=>a+10**(v/10),0)/toolSoundSamples.length);
-  const answer=await AppUI.ask("Enter the reference sound pressure level (dB SPL) measured by a calibrated meter in the same sound field.","",{title:"Sound calibration",maxLength:8});
+  const token=toolToken,source=toolSnapshot.source,referenceRms=10*Math.log10(toolSoundSamples.reduce((a,v)=>a+10**(v/10),0)/toolSoundSamples.length);
+  const answer=await AppUI.ask("Enter the reference sound pressure level (dB SPL) measured by a calibrated meter in the same sound field.","",{title:"Sound calibration",maxLength:8,inputMode:"decimal"});
   if(answer===null||tool!=="sound"||token!==toolToken||!toolActive)return;
-  const db=Number(String(answer).trim());if(!String(answer).trim()||!finite(db)||db<0||db>150){toolMessage("Enter a reference from 0 to 150 dB SPL");return;}
-  toolCalibration=db-referenceRms;if(toolSnapshot)updatePrivateTool(toolSnapshot);
+  if(source!==toolSnapshot?.source){toolMessage("Input changed; recalibrate");return;}
+  const db=referenceNumber(answer);if(!finite(db)||db<0||db>150){toolMessage("Enter a reference from 0 to 150 dB SPL");return;}
+  const old=instrumentTraces.get("Estimated SPL");if(old){old.wrap.remove();instrumentTraces.delete("Estimated SPL");}toolCalibration=db-referenceRms;toolCalibrationSource=source;if(toolSnapshot)updatePrivateTool(toolSnapshot);
  };
 }
 
@@ -861,8 +1050,18 @@ function setupSensorHelp(){
   sensorEnabled=!sensorEnabled;
   AppIcons.set($("sensor-freeze"),sensorEnabled?"pause":"play",sensorEnabled?"Pause sensor":"Resume sensor");
   window.PeaNative?.selectMonitorSensor?.(selectedSensor,sensorEnabled);
-  if(sensorEnabled){const row=sensorRows.get(selectedSensor);if(row&&["step_counter","step_detector"].includes(sensorKey(row.s))&&!window.PeaNative?.monitorActivityAllowed?.())window.PeaNative?.requestMonitorActivity?.();scopeSamples=[];scopeLast=null;scopeBounds=null;scopeGap=false;sampleClockOffset=null;$("sensor-chart").replaceChildren();$("sensor-headline").textContent="";$("sensor-components").replaceChildren();$("sensor-device").textContent=tr("Waiting…");}
-  else $("sensor-device").textContent=tr("Paused · last reading");
+  if(sensorEnabled){
+   const row=sensorRows.get(selectedSensor);
+   if(row&&["step_counter","step_detector"].includes(sensorKey(row.s))&&!window.PeaNative?.monitorActivityAllowed?.())window.PeaNative?.requestMonitorActivity?.();
+   scopeGap=true;scopeLast=null;scopeLastReading=null;sampleClockOffset=null;scopeFrozenAt=null;
+   $("sensor-headline").textContent="";$("sensor-components").replaceChildren();$("sensor-device").textContent=tr("Waiting…");$("sensor-zero").hidden=true;
+  }else{scopeFrozenAt=performance.now();scopeGap=true;$("sensor-zero").hidden=true;$("sensor-device").textContent=tr("Paused · last reading");}
+
+ });
+ $("sensor-zero").addEventListener("click",()=>{
+  if(!sensorEnabled||sensorKey(scopeLastReading||{})!=="pressure")return;
+  const reading=scopeLastReading;
+  scopeReference=reading.values[0];scopeSamples=[];scopeBounds=null;scopeLast=null;scopeGap=true;updateScope(reading,true);
  });
  $("sensor-permission").addEventListener("click",()=>window.PeaNative?.requestMonitorActivity?.());
  $("sensor-inspector-permission").addEventListener("click",()=>window.PeaNative?.requestMonitorActivity?.());
@@ -873,7 +1072,7 @@ function setupSensorHelp(){
  $("sensor-inspector").addEventListener("close",()=>{if(!$("sensor-inspector").open){
   if(selectedSensor!==null&&sensorActive)window.PeaNative?.selectMonitorSensor?.(selectedSensor,false);
   for(const r of sensorRows.values()){r.s={...r.s,values:null,ageMs:null,samples:0,state:"Open to measure"};r.value.textContent=sensorType(r.s)?.[1]||["Continuous","On change","One-shot","Event"][r.s.mode]||"Open";r.age.textContent="";r.age.hidden=true;}
-  selectedSensor=null;scopeSamples=[];scopeLast=null;scopeBounds=null;scopeGap=false;sampleClockOffset=null;sensorEnabled=true;
+  selectedSensor=null;scopeSamples=[];scopeLast=null;scopeBounds=null;scopeReference=null;scopeLastReading=null;scopeFrozenAt=null;scopeGap=false;sampleClockOffset=null;sensorEnabled=true;
   $("sensor-chart").replaceChildren();$("sensor-components").replaceChildren();$("sensor-specs").replaceChildren();$("sensor-headline").textContent="";$("sensor-device").textContent="";
  }});
  for(const a of document.querySelectorAll(".quicknav a"))a.addEventListener("click",e=>{e.preventDefault();selectPanel(a.getAttribute("href").slice(1));});

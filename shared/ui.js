@@ -100,7 +100,7 @@ const AppUI=(()=>{
   document.addEventListener("toggle",e=>{if(e.target.open&&e.target.matches?.(".app-action-menu"))for(const menu of document.querySelectorAll(".app-action-menu[open]"))if(menu!==e.target)menu.open=false;},true);
  }
  // Shared, theme-aware dialogs for local app interactions.
- function ask(message,value=null,{title="",maxLength=240,confirmLabel="Confirm"}={}){
+ function ask(message,value=null,{title="",maxLength=240,confirmLabel="Confirm",inputMode="text"}={}){
   if(typeof tr==="function"){message=tr(message);title=tr(title);confirmLabel=tr(confirmLabel);}
   return new Promise(resolve=>{
    const dialog=document.createElement("dialog"),form=document.createElement("form"),head=document.createElement("div"),heading=document.createElement("h2"),close=document.createElement("button"),body=document.createElement("div"),actions=document.createElement("div"),ok=document.createElement("button");
@@ -111,7 +111,7 @@ const AppUI=(()=>{
    let input=null;
    if(value!==null){
     const label=document.createElement("label");label.className="app-field";label.textContent=title?message:(typeof tr==="function"?tr("Name"):"Name");
-    input=document.createElement("input");input.type="text";input.maxLength=maxLength;input.autocomplete="off";input.value=value;label.append(input);form.append(label);
+    input=document.createElement("input");input.type="text";input.inputMode=inputMode;input.maxLength=maxLength;input.autocomplete="off";input.value=value;label.append(input);form.append(label);
    }else{body.textContent=message;body.className="app-question-message";form.append(body);}
    actions.className="action-group app-question-actions";ok.type="submit";AppIcons.set(ok,"check",confirmLabel,true);actions.append(ok);form.append(actions);dialog.append(form);document.body.append(dialog);
    let answer=null;form.onsubmit=e=>{e.preventDefault();answer=input?input.value:true;dialog.close();};
