@@ -70,5 +70,103 @@ const CodeTools=(()=>{
   }
   return null;
  }
- return {formats,options,generate,decode};
+ // Fullscreen is an independent, disposable presentation surface.
+ // Never reparent the source canvas, mutate its style or use CSS rotation.
+ const fullDialog=document.getElementById("code-fullscreen");
+ const fullStage=document.getElementById("code-full-stage");
+ const fullCanvas=document.getElementById("code-full-preview");
+ const rotateButton=document.getElementById("code-rotate");
+ const FULL_PIXELS=1500000;
+ let full=null;
+ function fitFull(){
+  if(!full||!fullDialog.open)return;
+  const r=fullStage.getBoundingClientRect();
+  const scale=Math.min(Math.max(1,r.width-16)/fullCanvas.width,Math.max(1,r.height-16)/fullCanvas.height);
+  fullCanvas.style.width=Math.max(1,Math.floor(fullCanvas.width*scale))+"px";
+  fullCanvas.style.height=Math.max(1,Math.floor(fullCanvas.height*scale))+"px";
+ }
+ function paintFull(){
+  if(!full)return;
+  const {source,rotated}=full;
+  if(source.width<=1||source.height<=1){closeFull();return;}
+  // Keep the source pixel grid for ordinary codes. Only unusually large
+  // codes are downsampled to bound the temporary allocation.
+  const scale=Math.min(1,Math.sqrt(FULL_PIXELS/(source.width*source.height)));
+  const w=Math.max(1,Math.floor(source.width*scale)),h=Math.max(1,Math.floor(source.height*scale));
+  fullCanvas.width=rotated?h:w;fullCanvas.height=rotated?w:h;
+  const ctx=fullCanvas.getContext("2d",{alpha:false});ctx.imageSmoothingEnabled=false;
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,fullCanvas.width,fullCanvas.height);
+  if(rotated){ctx.translate(h,0);ctx.rotate(Math.PI/2);}
+  ctx.drawImage(source,0,0,w,h);
+  ctx.setTransform(1,0,0,1,0,0);
+  rotateButton.setAttribute("aria-pressed",String(rotated));fitFull();
+ }
+ function closeFull(){
+  // Idempotent and synchronous, including the shared Android Back path.
+  full=null;fullCanvas.width=fullCanvas.height=1;
+  fullCanvas.removeAttribute("style");rotateButton.setAttribute("aria-pressed","false");
+  if(fullDialog.open)fullDialog.close();
+ }
+ function enlarge(source,format){
+  if(!source||source.hidden||source.width<=1||source.height<=1||!formats[format])return;
+  closeFull();
+  full={source,rotated:!formats[format].matrix&&innerHeight>=innerWidth};
+  try{
+   document.activeElement?.blur();
+   document.body.append(fullDialog);fullDialog.showModal();paintFull();
+   document.getElementById("code-full-close").focus({preventScroll:true});
+  }catch(error){closeFull();throw error;}
+ }
+ rotateButton.onclick=()=>{if(full){full.rotated=!full.rotated;paintFull();}};
+ document.getElementById("code-full-close").onclick=closeFull;
+ fullDialog.addEventListener("cancel",e=>{e.preventDefault();closeFull();});
+ fullDialog.addEventListener("close",()=>{if(!fullDialog.open)closeFull();});
+ window.addEventListener("resize",fitFull);
+ window.visualViewport?.addEventListener("resize",fitFull);
+ window.addEventListener("pagehide",closeFull);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)closeFull();});
+ // Format tiles contain real encoded examples, never the user's content.
+ const examples={qrcode:"mnml",code128:"MNML1234",code39:"MNML",ean13:"4006381333931",ean8:"96385074",upca:"036000291452",interleaved2of5:"12345678",datamatrix:"mnml",pdf417:"mnml example",azteccode:"mnml"};
+ const picker=document.getElementById("code-format-dialog"),gallery=document.getElementById("code-format-gallery");
+ let formatTarget=null;
+ function syncFormat(id){
+  const field=document.getElementById(id);
+  document.getElementById(id+"-label").textContent=tr(formats[field.value]?.label||"Format");
+ }
+ function clearFormats(){
+  formatTarget=null;
+  for(const canvas of gallery.querySelectorAll("canvas"))canvas.width=canvas.height=1;
+  gallery.replaceChildren();
+ }
+ function chooseFormat(id){
+  clearFormats();formatTarget=id;
+  const field=document.getElementById(id);
+  for(const [key,spec] of Object.entries(formats)){
+   const button=document.createElement("button"),canvas=document.createElement("canvas"),label=document.createElement("span");
+   button.type="button";button.className="visual-card";button.dataset.format=key;button.setAttribute("aria-pressed",String(field.value===key));
+   label.textContent=tr(spec.label);canvas.setAttribute("aria-hidden","true");
+   // Small static sample; preserve the real symbol shape and quiet zones.
+   const opts=options(key,examples[key]);opts.scale=2;
+   bwipjs.toCanvas(canvas,opts);
+   button.append(canvas,label);
+   button.onclick=()=>{
+    if(formatTarget!==id)return;
+    field.value=key;syncFormat(id);picker.close();clearFormats();
+    field.dispatchEvent(new Event("input",{bubbles:true}));
+    field.dispatchEvent(new Event("change",{bubbles:true}));
+   };gallery.append(button);
+  }
+  document.body.append(picker);picker.showModal();
+ }
+ for(const id of ["code-format","card-format"]){
+  document.getElementById(id+"-open").onclick=()=>chooseFormat(id);
+  document.getElementById(id).addEventListener("input",()=>syncFormat(id));
+  document.getElementById(id).addEventListener("change",()=>syncFormat(id));
+ }
+ document.getElementById("code-format-close").onclick=()=>{picker.close();clearFormats();};
+ picker.addEventListener("close",()=>{if(!picker.open)clearFormats();});
+ window.addEventListener("pagehide",()=>{if(picker.open)picker.close();clearFormats();});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){if(picker.open)picker.close();clearFormats();}});
+ return {formats,options,generate,decode,enlarge,closeFull,syncFormat};
+
 })();

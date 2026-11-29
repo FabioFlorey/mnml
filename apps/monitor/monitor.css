@@ -29,3 +29,65 @@ dl{margin:0;font-size:.82rem}dl>div{display:grid;grid-template-columns:minmax(0,
 #sensor-details dt{overflow-wrap:anywhere}
 #sensor-details dd small{display:block;color:var(--site-muted);font-size:.72rem}
 .sensor-meta{color:var(--site-muted);font-size:.76rem}
+
+/* Focused section navigation; the strip itself scrolls at narrow widths. */
+main>.app-nav[data-columns="7"]{grid-template-columns:repeat(7,minmax(44px,1fr));overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+main>.app-nav[data-columns="7"]::-webkit-scrollbar{display:none}
+main>.app-nav[data-columns="7"] a{min-width:44px}
+main>section{padding-top:.65rem}
+#overview{padding-top:0}
+#overview-details{margin-top:.65rem}
+#overview-tiles>div{cursor:pointer}
+.sensor-group{border-bottom:1px solid var(--site-border)}
+.sensor-group:last-child{border-bottom:0}
+.sensor-group summary{display:flex;align-items:center;gap:.45rem;min-height:44px;cursor:pointer;list-style:none;font:.85rem "Pixelify Sans",monospace;color:var(--site-fg)}
+.sensor-group summary::-webkit-details-marker{display:none}
+.sensor-group summary::before{content:"+";width:1em;color:var(--site-accent)}
+.sensor-group[open] summary::before{content:"−"}
+.sensor-group summary small{margin-left:auto;color:var(--site-muted)}
+.sensor-group dl>div{min-height:44px;align-items:center;padding:.5rem 0;cursor:pointer}
+.sensor-group dd>span{font-size:.85rem;color:var(--site-fg)}
+.sensor-group dd small{margin-top:.15rem}
+#sensor-inspector{--dialog-width:520px}
+#sensor-title{flex:1;min-width:0;overflow-wrap:anywhere}
+.sensor-headline{font:1.55rem/1.35 "Pixelify Sans",monospace;color:var(--site-accent);overflow-wrap:anywhere}
+#sensor-device{margin:.25rem 0 .65rem}
+#sensor-chart{display:block;width:100%;height:auto;margin:.35rem 0}
+#sensor-scale{font:.75rem "Syne Mono",monospace;color:var(--site-muted)}
+#sensor-specs{margin-top:.75rem}
+#sensor-description{color:var(--site-muted);font-size:.8rem;margin:.75rem 0 0;overflow-wrap:anywhere}
+.series-3.history-line{stroke:var(--site-fg);stroke-dasharray:3 2}
+.series-3.history-dot,.legend.series-3::before{fill:var(--site-fg);color:var(--site-fg)}
+
+#instrument-list{margin-top:.65rem}
+#instrument-list button{display:flex;align-items:center;text-align:left;width:100%;border:0;border-bottom:1px dotted var(--site-border);gap:.8rem;min-height:60px;padding:.55rem .1rem}
+#instrument-list button>span{display:flex;flex-direction:column;gap:.22rem;flex:1;min-width:0}
+#instrument-list strong{font:.95rem "Pixelify Sans",monospace;color:var(--site-fg)}
+#instrument-list small{font:.73rem "Syne Mono",monospace;color:var(--site-muted);overflow-wrap:anywhere}
+#instrument-list .instrument-icon,#instrument-list button>.fa-icon:first-child{width:24px;height:24px;color:var(--site-accent);flex-shrink:0}
+#instrument-list button>.fa-chevron-right{width:13px;color:var(--site-muted)}
+#instrument-title{flex:1;min-width:0;overflow-wrap:anywhere}
+#instrument-view .section-title{gap:.3rem}
+#instrument-view .section-title button{flex-shrink:0}
+#instrument-status{min-height:1.2em;margin:.2rem 0}
+#instrument-headline{text-align:center;font-size:2rem;margin:.5rem 0}
+#instrument-headline:empty{display:none}
+#instrument-graphic{display:block;width:100%;height:auto;max-height:230px;margin:.25rem auto}
+.instrument-line,.instrument-accent{fill:none;stroke:var(--site-muted);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.instrument-accent{stroke:var(--site-accent);stroke-width:2.6}
+.instrument-text{fill:var(--site-muted);font:10px "Syne Mono",monospace}
+.instrument-text.accent{fill:var(--site-accent)}
+#instrument-secondary:not(:empty){border-top:1px solid var(--site-border);margin-top:.55rem;padding-top:.45rem}
+#instrument-calibrate{display:block;margin:.4rem 0 .4rem auto}
+
+#instrument-graphic{max-height:min(330px,46vh)}
+.instrument-case,.instrument-rear,.compass-needle{fill:none;stroke:var(--site-fg);stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round}
+.instrument-rear{stroke:var(--site-muted);stroke-dasharray:3 4;opacity:.65}
+.compass-needle{stroke:var(--site-accent);stroke-width:2.2}
+.compass-letter{font:13px "Pixelify Sans",monospace;fill:var(--site-fg)}
+.compass-letter.accent{fill:var(--site-accent);font-weight:bold}
+.instrument-trace{border-top:1px dotted var(--site-border);padding:.5rem 0 0;margin-top:.7rem;min-width:0}
+.instrument-trace h3{margin:0;color:var(--site-muted);font:.8rem "Pixelify Sans",monospace}
+.instrument-trace .history-chart{margin:.25rem 0}
+
+main>.app-nav[data-columns="2"]{--nav-columns:2;grid-template-columns:repeat(2,minmax(0,1fr))}

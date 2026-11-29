@@ -20,6 +20,10 @@ TYPES = {".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8",
          ".png":"image/png", ".ttf":"font/ttf", ".svg":"image/svg+xml"}
 PUBLIC = {url: ROOT / file for url,file in {'/': 'apps/launcher/index.html', '/launcher.js': 'apps/launcher/launcher.js', '/launcher.css': 'apps/launcher/launcher.css', '/settings/': 'apps/settings/index.html', '/settings/settings.css': 'apps/settings/settings.css', '/settings/settings.js': 'apps/settings/settings.js', '/monitor/': 'apps/monitor/index.html', '/monitor/monitor.js': 'apps/monitor/monitor.js', '/monitor/monitor.css': 'apps/monitor/monitor.css', '/rss/': 'apps/rss/index.html', '/rss/settings/': 'apps/rss/settings.html', '/rss/manage/': 'apps/rss/manage.html', '/rss/search/': 'apps/rss/search.html', '/rss/bookmarks/': 'apps/rss/bookmarks.html', '/rss/article/': 'apps/rss/article.html', '/rss/category/': 'apps/rss/category.html', '/rss/history/': 'apps/rss/history.html', '/rss/rss.js': 'apps/rss/rss.js', '/rss/rss.css': 'apps/rss/rss.css', '/shared/base.css': 'shared/base.css', '/shared/theme.js': 'shared/theme.js', '/shared/ui.js': 'shared/ui.js', '/shared/icons.js': 'shared/icons.js', '/manifest.webmanifest': 'manifest.webmanifest', '/sw.js': 'sw.js', '/app.js': 'apps/monitor/monitor.js', '/apps/index.js': 'shared/theme.js', '/style.css': 'shared/legacy.css'}.items()}
 PUBLIC.update({url:ROOT/file for url,file in {
+    "/shared/i18n.js":"shared/i18n.js",
+    "/instruments/":"apps/instruments/index.html",
+    "/instruments/instruments.js":"apps/instruments/instruments.js",
+    "/shared/reading.js":"shared/reading.js",
     "/games/":"apps/games/index.html",
     "/notes/live-worklet.js":"apps/notes/live-worklet.js",
     "/games/tetris/":"apps/games/tetris.html",
@@ -348,7 +352,7 @@ class Handler(BaseHTTPRequestHandler):
             # Read-only. Never cache live data or disclose personal identifiers.
             try: return self.reply(200,json.dumps(monitor.snapshot(), allow_nan=False).encode(),"application/json")
             except Exception: return self.reply(503,b'{"error":"Data unavailable"}',"application/json")
-        redirects={"/media":"/media/","/notes/reminders":"/notes/reminders/","/notes/search":"/notes/search/","/notes/folders":"/notes/folders/","/notes":"/notes/","/notes/edit":"/notes/edit/","/notes/settings":"/notes/settings/","/apps":"/","/apps/":"/","/apps/index.html":"/","/index.html":"/","/monitor":"/monitor/","/rss":"/rss/","/rss/settings":"/rss/settings/","/rss/manage":"/rss/manage/","/rss/search":"/rss/search/","/rss/bookmarks":"/rss/bookmarks/","/rss/article":"/rss/article/","/rss/category":"/rss/category/","/rss/history":"/rss/history/"}
+        redirects={"/media":"/media/","/notes/reminders":"/notes/reminders/","/notes/search":"/notes/search/","/notes/folders":"/notes/folders/","/notes":"/notes/","/notes/edit":"/notes/edit/","/notes/settings":"/notes/settings/","/apps":"/","/apps/":"/","/apps/index.html":"/","/index.html":"/","/monitor":"/monitor/","/instruments":"/instruments/","/rss":"/rss/","/rss/settings":"/rss/settings/","/rss/manage":"/rss/manage/","/rss/search":"/rss/search/","/rss/bookmarks":"/rss/bookmarks/","/rss/article":"/rss/article/","/rss/category":"/rss/category/","/rss/history":"/rss/history/"}
         if path in redirects:
             self.send_response(308)
             self.send_header("Location",redirects[path])

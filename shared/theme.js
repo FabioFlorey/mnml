@@ -2,7 +2,7 @@
 const PeaAppearance=(()=>{
  const root=document.documentElement,button=document.getElementById("theme"),base=["light","dark","monochrome"],icons={light:"sun",dark:"moon",monochrome:"monochrome",custom:"gear"};
  const KEY="pea-appearance-v1",THEME="phone-monitor-theme",MAX_IMAGE=700000;
- const apps=["launcher","settings","monitor","rss","notes","media","codes","nfc","games"];
+ const apps=["launcher","settings","monitor","instruments","rss","notes","media","codes","nfc","games"];
  const defaults={light:{background:"#f5f5f5",accent:"#0a67c3"},dark:{background:"#111111",accent:"#ff5ca8"},monochrome:{background:"#000000",accent:"#ffffff"}};
  const hex=s=>typeof s==="string"&&/^#[a-f0-9]{6}$/i.test(s);
  const validImage=s=>typeof s==="string"&&s.length<=MAX_IMAGE&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(s);
@@ -13,16 +13,16 @@ const PeaAppearance=(()=>{
  const valid=p=>hex(p?.background)&&hex(p?.accent)&&contrast(p.background,p.accent)>=4.5;
  const copy=p=>({background:p.background,accent:p.accent});
  function normalize(raw,previous){
-  const out={version:2,custom:null,wallpaper:"",opacity:15,apps:[...apps]};
+  const out={version:3,custom:null,wallpaper:"",opacity:15,apps:[...apps]};
   if(valid(raw?.custom))out.custom=copy(raw.custom);
-  const old=raw?.version===2?raw.legacyPalettes:raw?.palettes;
+  const old=raw?.version>=2?raw.legacyPalettes:raw?.palettes;
   const legacy={};
   for(const name of ["light","dark"])if(valid(old?.[name]))legacy[name]=copy(old[name]);
   if(Object.keys(legacy).length)out.legacyPalettes=legacy;
-  if(raw?.version!==2&&!out.custom){const p=legacy[previous]||legacy.dark||legacy.light;if(p)out.custom=copy(p);}
+  if(!(raw?.version>=2)&&!out.custom){const p=legacy[previous]||legacy.dark||legacy.light;if(p)out.custom=copy(p);}
   if(validImage(raw?.wallpaper))out.wallpaper=raw.wallpaper;
   if(Number.isInteger(raw?.opacity)&&raw.opacity>=5&&raw.opacity<=30)out.opacity=raw.opacity;
-  if(Array.isArray(raw?.apps))out.apps=apps.filter(id=>raw.apps.includes(id));
+  if(Array.isArray(raw?.apps))out.apps=apps.filter(id=>raw.apps.includes(id)||(id==="instruments"&&raw.version===2&&raw.apps.includes("monitor")));
   else if(raw?.scope==="launcher")out.apps=["launcher","settings"];
   if(out.wallpaper&&!out.custom)out.custom=copy(defaults[previous]||defaults.dark);
   return out;
@@ -31,7 +31,7 @@ const PeaAppearance=(()=>{
  function load(previous){
   try{
    const raw=JSON.parse(localStorage.getItem(KEY)||"{}"),out=normalize(raw,previous);
-   if(raw.version!==2&&out.custom)try{localStorage.setItem(KEY,JSON.stringify(out));}catch{}
+   if(raw.version!==3&&out.custom)try{localStorage.setItem(KEY,JSON.stringify(out));}catch{}
    return out;
   }catch{return normalize(null,previous);}
  }

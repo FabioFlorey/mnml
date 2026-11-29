@@ -10,10 +10,10 @@ const plainBlocks=blocks=>blocks.map(b=>b.type==="table"?b.rows.flat().join(" ")
 const draftTitle=d=>d.title.trim()||plainBlocks(d.blocks).split("\n").find(x=>x.trim())?.trim().slice(0,100)||"Untitled";
 let currentBlocks=[];
 let state={folders:[]},offset=0,version=0,note=null,dirty=false,saving=null,timer,ready=false,leaving=false;
-const status=t=>{const n=$("status");n.dataset.quiet=String(view==="edit"&&["NEW","SAVED","SAVING","UNSAVED"].includes(t));n.dataset.state=t;const label=t.replace(/\b(?:NEW|SAVED|SAVING|UNSAVED|OFFLINE|CONFLICT|DRAFT KEPT|RECOVERED DRAFT|RECORDING PERMANENTLY DELETED|RECORDING REMOVED LOCALLY|DELETION PENDING|RECOVERY STORAGE FULL|ADDING IMAGE|TEMPLATE SAVED|TEST REQUESTED)\b/g,s=>s[0]+s.slice(1).toLowerCase());n.textContent=label;n.title=label;AppUI.report(n,n.dataset.quiet==="true"?"":label);};
+const status=t=>{const n=$("status");n.dataset.quiet=String(view==="edit"&&["NEW","SAVED","SAVING","UNSAVED"].includes(t));n.dataset.state=t;const label=t.replace(/\b(?:NEW|SAVED|SAVING|UNSAVED|OFFLINE|CONFLICT|DRAFT KEPT|RECOVERED DRAFT|RECORDING PERMANENTLY DELETED|RECORDING REMOVED LOCALLY|DELETION PENDING|RECOVERY STORAGE FULL|ADDING IMAGE|TEMPLATE SAVED|TEST REQUESTED)\b/g,s=>s[0]+s.slice(1).toLowerCase());n.textContent=label==="Saved"&&PeaLanguage.current()==="it"?"Salvata":tr(label);n.title=n.textContent;AppUI.report(n,n.dataset.quiet==="true"?"":label);};
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
 const noteActionIcons={"Pin":"thumbtack","Unpin":"thumbtack","Delete permanently":"trash-can",DELETE:"trash-can",RENAME:"pen",RESTORE:"clock-rotate-left","Snooze 10 min":"clock",Done:"check"};
-function button(text,fn){const b=el("button",text);b.type="button";if(noteActionIcons[text])AppIcons.set(b,noteActionIcons[text],text,!["DELETE","RENAME"].includes(text));b.onclick=()=>Promise.resolve().then(fn).catch(e=>status(e.message));return b;}
+function button(text,fn){const b=el("button",tr(text));b.type="button";if(noteActionIcons[text])AppIcons.set(b,noteActionIcons[text],text,!["DELETE","RENAME"].includes(text));b.onclick=()=>Promise.resolve().then(fn).catch(e=>status(e.message));return b;}
 async function api(name,body,signal){
  const opts={headers:{"X-Local-Notes":"1"},cache:"no-store",signal:name==="transcribe"?(signal||new AbortController().signal):AbortSignal.timeout(["save","backup","restore_backup"].includes(name)?90000:15000)};
  if(signal&&name!=="transcribe")opts.signal=AbortSignal.any([opts.signal,signal]);
@@ -120,13 +120,13 @@ async function recoveries(sync=false){
 }
 
 function options(select,all=false,selected=""){
- select.replaceChildren();if(all){const x=el("option","All folders");x.value="*";select.append(x);}
- const empty=el("option","Unfiled");empty.value="";select.append(empty);
+ select.replaceChildren();if(all){const x=el("option",tr("All folders"));x.value="*";select.append(x);}
+ const empty=el("option",tr("Unfiled"));empty.value="";select.append(empty);
  for(const f of state.folders){const x=el("option",f.name);x.value=f.id;select.append(x);}
- if(selected&&selected!=="*"&&!Array.from(select.options).some(o=>o.value===selected)){const x=el("option","Unavailable folder");x.value=selected;select.append(x);}
+ if(selected&&selected!=="*"&&!Array.from(select.options).some(o=>o.value===selected)){const x=el("option",tr("Unavailable folder"));x.value=selected;select.append(x);}
  select.value=selected;if(select.selectedIndex<0)select.value=all?"*":"";
 }
-const stamp=t=>new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+const stamp=t=>new Date(t).toLocaleString(PeaLanguage.locale(),{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
 function highlight(parent,text){
  const words=($("search")?.value||"").trim().split(/\s+/).filter(Boolean).slice(0,24);
  if(!words.length){parent.textContent=text;return;}
@@ -157,7 +157,7 @@ document.addEventListener("toggle",e=>{const d=e.target;if(d.open&&d.matches(".n
 function row(n){
  const item=el("article",undefined,"note-row app-list-row"),a=el("a",undefined,"app-list-title");highlight(a,n.display_title||n.title||"Untitled");a.href="/notes/edit/?id="+encodeURIComponent(n.id);item.dataset.id=n.id;
  a.onclick=()=>{try{sessionStorage.setItem("notes-reading-order",JSON.stringify([...$("note-list").querySelectorAll(".note-row")].map(x=>x.dataset.id)));sessionStorage.setItem("notes-return",location.pathname+location.search);}catch{}};
- const meta=el("div",undefined,"note-meta app-list-meta");meta.append(el("span",state.folders.find(f=>f.id===n.folder)?.name||"Unfiled"),el("span",stamp(n.updated)));
+ const meta=el("div",undefined,"note-meta app-list-meta");meta.append(el("span",state.folders.find(f=>f.id===n.folder)?.name||tr("Unfiled")),el("span",stamp(n.updated)));
  item.append(a,meta);if(n.pinned){const pin=el("span",undefined,"note-meta pin");AppIcons.set(pin,"thumbtack","Pinned note");item.append(pin);}if(n.preview){const p=el("p");highlight(p,n.preview+(n.preview.length>=240?"…":""));item.append(p);}
  if(n.tags?.length){const p=el("div",undefined,"note-tags");for(const tag of n.tags){const a=el("a","#"+tag+" ");a.href="/notes/?tag="+encodeURIComponent(tag);p.append(a);}item.append(p);}
  const controls=actionMenu("Note actions",[button(n.pinned?"Unpin":"Pin",async()=>{await api("pin",{id:n.id,pinned:!n.pinned});await loadState();await list(true);}),button("Delete permanently",async()=>{
@@ -186,7 +186,7 @@ async function list(reset=true){
  if(v!==version)return;
  if(reset){$("note-list").replaceChildren();offset=0;collections();}
  $("note-list").append(...d.notes.map(row));offset+=d.notes.length;$("more").hidden=offset>=d.total;status(offline?"OFFLINE · "+d.total:String(d.total));
- if(!d.total)$("note-list").append(el("p",offline?"No cached notes in this view.":"No notes.","notes-muted"));
+ if(!d.total)$("note-list").append(el("p",tr(offline?"No cached notes in this view.":"No notes."),"notes-muted"));
 }
 function snapshot(){
  const blocks=structuredClone(currentBlocks.filter(b=>b.type!=="audio"||!erasedAudio.has(b.asset))),refs=new Set(blocks.filter(b=>["image","audio"].includes(b.type)&&b.asset).map(b=>b.asset));
@@ -277,7 +277,7 @@ async function templates(){
  const out=$("templates");if(!out)return;
  let d;try{d=await api("templates",{});await NotesLocal.put("cache","templates",d).catch(()=>{});}catch{d=await NotesLocal.get("cache","templates").catch(()=>null)||{templates:[]};}
  out.replaceChildren();
- if(!d.templates.length){out.append(el("p","No templates.","notes-muted"));return;}
+ if(!d.templates.length){out.append(el("p",tr("No templates."),"notes-muted"));return;}
  for(const t of d.templates){
   const row=el("div",undefined,"collection-row"),use=el("button",t.name,"template-use");
   use.type="button";use.onclick=()=>{
@@ -291,7 +291,7 @@ async function templates(){
 }
 async function revisionList(){
  await requireSaved();const out=$("revisions");out.hidden=!out.hidden;if(out.hidden)return;
- const d=await api("history",{id:note.id});out.replaceChildren();if(!d.revisions.length)out.append(el("p","No previous versions.","notes-muted"));
+ const d=await api("history",{id:note.id});out.replaceChildren();if(!d.revisions.length)out.append(el("p",tr("No previous versions."),"notes-muted"));
  for(const r of d.revisions){
   const row=el("div",undefined,"folder-row");row.append(el("strong","Version "+r.revision+" · "+stamp(r.updated)),el("p",r.preview,"notes-muted"));
   row.append(button("RESTORE",async()=>{if(!confirm("Restore this version? The current version will be kept in history."))return;await requireSaved();setFields(await api("revision",{id:note.id,revision:r.revision,current:note.revision,restore:true}));await NotesLocal.put("cache","note:"+note.id,note);status("RESTORED");out.hidden=true;}));out.append(row);
@@ -482,7 +482,7 @@ async function reminderView(){
    out.append(card);
   }
  }
- if(!data.reminders.length)out.append(el("p","No reminders. Add a Reminder block to a note.","notes-muted"));
+ if(!data.reminders.length)out.append(el("p",tr("No reminders. Add a Reminder block to a note."),"notes-muted"));
  status(String(data.reminders.length));
  const testNotification=()=>api("reminder_test",{}).then(()=>status("TEST REQUESTED")).catch(e=>status(e.message));
  const native=window.PeaNative;
@@ -494,14 +494,14 @@ async function reminderView(){
 }
 async function folderView(){
  await loadState();
- const out=$("folder-links"),tags=$("tag-links");out.replaceChildren();if(!state.folders.length)out.append(el("p","No folders.","notes-muted"));
+ const out=$("folder-links"),tags=$("tag-links");out.replaceChildren();if(!state.folders.length)out.append(el("p",tr("No folders."),"notes-muted"));
  for(const f of state.folders){
   const row=el("div",undefined,"collection-row"),link=collection(f.name,f.count,"/notes/?folder="+encodeURIComponent(f.id));
   const menu=actionMenu("Folder actions",[button("RENAME",async()=>{const name=await AppUI.ask("Folder name",f.name,{title:"Rename folder",maxLength:100,confirmLabel:"Save"});if(name?.trim()){await api("folder",{operation:"rename",id:f.id,name});await folderView();}}),button("DELETE",async()=>{if(await AppUI.ask("Its notes will become unfiled.",null,{title:"Delete folder",confirmLabel:"Delete"})){await api("folder",{operation:"delete",id:f.id});await folderView();}})]);
   row.append(link,menu);out.append(row);
  }
  $("add-folder").onclick=async()=>{const name=await AppUI.ask("Folder name","",{title:"New folder",maxLength:100,confirmLabel:"Save"});if(name?.trim())try{await api("folder",{operation:"add",name});await folderView();}catch(e){status(e.message);}};
- tags.replaceChildren();if(state.tags?.length){tags.append(el("h2","Tags"));for(const t of state.tags)tags.append(collection("#"+t.name,t.count,"/notes/?tag="+encodeURIComponent(t.name)));}
+ tags.replaceChildren();if(state.tags?.length){tags.append(el("h2",tr("Tags")));for(const t of state.tags)tags.append(collection("#"+t.name,t.count,"/notes/?tag="+encodeURIComponent(t.name)));}
  status(offline?"OFFLINE":"");
 }
 (async()=>{try{
@@ -515,8 +515,8 @@ async function folderView(){
  if(view==="list"||view==="search"){
   await loadState();if(params.has("folder")){document.querySelector("h1").textContent=state.folders.find(f=>f.id===params.get("folder"))?.name||"Folder";$("new-note").href="/notes/edit/?folder="+encodeURIComponent(params.get("folder"));}
   else if(params.has("tag"))document.querySelector("h1").textContent="#"+params.get("tag");
-  else if(scope==="pinned")document.querySelector("h1").textContent="Pinned";
-  else if(scope==="unfiled")document.querySelector("h1").textContent="Unfiled";
+  else if(scope==="pinned")document.querySelector("h1").textContent=tr("Pinned");
+  else if(scope==="unfiled")document.querySelector("h1").textContent=tr("Unfiled");
   if($("search")){$("search").value=params.get("q")||"";let debounce;$("search").oninput=()=>{clearTimeout(debounce);debounce=setTimeout(()=>list(true).catch(e=>status(e.message)),200);};}
   $("sort").onchange=()=>list(true).catch(e=>status(e.message));$("more").onclick=()=>list(false).catch(e=>status(e.message));
   dataActions();await list();await recoveries(true);await loadState();await list();

@@ -8,7 +8,7 @@
 <link rel="icon" href="/shared/icons/icon-192.png">
 <link rel="stylesheet" href="/shared/base.css">
 <link rel="stylesheet" href="/media/media.css">
-<script src="/shared/icons.js" defer></script>
+<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script>
 <script src="/shared/ui.js" defer></script>
 <script src="/shared/theme.js" defer></script>
 <script src="/media/presets.js" defer></script>
@@ -21,22 +21,22 @@
 <script src="/media/subtitles.js" defer></script>
 <script src="/media/timeline.js" defer></script>
 <script src="/media/capture.js" defer></script>
-<title>Media Editor</title>
+<title>Media Studio</title>
 </head>
-<body>
-<header class="compact-header"><a class="brand" href="/" aria-label="Back to apps">media editor<span class="cursor">_</span></a><div class="header-actions"><button id="theme" type="button" aria-label="Switch theme" data-fa="sun" data-fa-label="Switch to light theme">LIGHT</button></div></header>
-<main id="media-workspace" aria-label="Media workspace">
-<nav class="media-views media-main-nav app-nav" data-columns="5" aria-label="Media editor sections">
+<body class="studio-app">
+<header class="compact-header"><a class="brand" href="/" aria-label="Back to apps">media studio<span class="cursor">_</span></a><div class="header-actions"><button id="theme" type="button" aria-label="Switch theme" data-fa="sun" data-fa-label="Switch to light theme">LIGHT</button></div></header>
+<main id="media-workspace" aria-label="Media Studio workspace">
+<nav class="media-views media-main-nav app-nav" data-columns="5" aria-label="Media Studio sections">
 <a href="#images" data-fa="image" data-fa-label="Images" aria-current="page">Images</a>
 <a href="#video" data-fa="video" data-fa-label="Videos">Videos</a>
-<a href="#audio" data-fa="file-audio" data-fa-label="Audios">Audios</a>
+<a href="#audio" data-fa="file-audio" data-fa-label="Audio">Audios</a>
 <a href="#links" data-fa="link" data-fa-label="Links">Links</a>
 <a href="#settings" data-fa="gear" data-fa-label="Settings">Settings</a>
 </nav>
 <section class="media-panel" id="images" aria-labelledby="images-title">
 <h2 id="images-title" class="media-sr">Images</h2>
 <div class="media-stage image-stage">
-<button id="open-image" class="media-import" type="button" data-fa="plus" data-fa-label="Open or capture image">Open image from gallery</button><input id="image-capture-file" type="file" accept="image/*" capture="environment" hidden>
+<div class="studio-sources"><button id="open-image" class="media-import" type="button" data-fa="file-import" data-fa-label="Open image file">File</button><button id="direct-image" class="media-import" type="button" data-fa="image" data-fa-label="Take photo">Take photo</button></div><input id="image-capture-file" type="file" accept="image/*" capture="environment" hidden>
 <canvas id="crop-preview" tabindex="0" aria-label="Image editing preview" hidden></canvas>
 </div>
 <div id="image-tools" hidden>
@@ -48,11 +48,9 @@
 </nav>
 <div id="crop-options" class="image-options">
 <div class="zoom-row"><button id="zoom-pan" type="button" data-fa="expand" data-fa-label="Pan zoomed image" aria-pressed="false">Pan</button><input id="zoom-level" type="range" min="1" max="8" step="0.05" value="1" aria-label="Preview zoom"><output id="zoom-value">1×</output><button id="zoom-reset" type="button" data-fa="compress" data-fa-label="Reset zoom">Fit</button></div>
-<div class="ratio-row" role="group" aria-label="Aspect ratio">
-<button type="button" data-ratio="1/1">1:1</button><button type="button" data-ratio="16/9">16:9</button><button type="button" data-ratio="9/16">9:16</button><button type="button" data-ratio="3/4">3:4</button><button type="button" data-ratio="4/3">4:3</button><button type="button" data-ratio="4/5">4:5</button><button type="button" data-ratio="3/2">3:2</button><button type="button" data-ratio="free">Custom</button>
-</div>
-<div id="custom-ratio" class="custom-row"><label>W <input id="ratio-w" type="number" min="1" max="10000" placeholder="Free" inputmode="numeric"></label><label>H <input id="ratio-h" type="number" min="1" max="10000" placeholder="Free" inputmode="numeric"></label><button id="ratio-set" type="button" data-fa="check" data-fa-label="Set ratio">Set ratio</button></div>
-<div class="media-tools crop-actions"><button id="crop-apply" type="button" data-fa="check" data-fa-label="Apply crop">Apply crop</button></div>
+<div class="studio-crop-row"><button id="ratio-open" type="button" aria-haspopup="dialog" aria-label="Crop aspect ratio"><span id="ratio-label">Free</span><span aria-hidden="true">⌄</span></button><button id="crop-apply" type="button" data-fa="check" data-fa-label="Apply crop">Apply crop</button></div>
+<div id="custom-ratio" class="custom-row" hidden><label>W <input id="ratio-w" type="number" min="1" max="10000" placeholder="Free" inputmode="numeric"></label><label>H <input id="ratio-h" type="number" min="1" max="10000" placeholder="Free" inputmode="numeric"></label><button id="ratio-set" type="button" data-fa="check" data-fa-label="Set ratio">Set ratio</button></div>
+
 </div>
 <div id="rotate-options" class="image-options" hidden>
 <div class="transform-row">
@@ -84,7 +82,7 @@
 <section class="media-panel" id="video" aria-labelledby="video-title" hidden>
 <h2 id="video-title" class="media-sr">Video</h2>
 <div class="media-stage">
-<button id="open-video" class="media-import" type="button" data-fa="plus" data-fa-label="Open or capture video">Open video from gallery</button><input id="video-capture-file" type="file" accept="video/*" capture="environment" hidden>
+<div class="studio-sources"><button id="open-video" class="media-import" type="button" data-fa="file-import" data-fa-label="Open video file">File</button><button id="direct-video" class="media-import" type="button" data-fa="video" data-fa-label="Record video">Record video</button></div><input id="video-capture-file" type="file" accept="video/*" capture="environment" hidden>
 <video id="video-preview" playsinline preload="auto" hidden></video>
 <canvas id="video-grade-preview" aria-label="Graded video preview" hidden></canvas>
 <div id="video-sub-overlay" class="subtitle-overlay" hidden><span></span></div>
@@ -154,7 +152,7 @@
 <section class="media-panel" id="audio" aria-labelledby="audio-title" hidden>
 <h2 id="audio-title" class="media-sr">Audio</h2>
 <div class="media-stage">
-<button id="open-audio" class="media-import" type="button" data-fa="plus" data-fa-label="Open or capture audio">Open audio or video file</button>
+<div class="studio-sources"><button id="open-audio" class="media-import" type="button" data-fa="file-import" data-fa-label="Open audio file">File</button><button id="direct-audio" class="media-import" type="button" data-fa="microphone" data-fa-label="Record audio">Record audio</button></div>
 <audio id="audio-preview" preload="metadata" hidden></audio>
 <div id="audio-wave" class="audio-wave" hidden>
 <div class="filmstrip-wrap"><div id="audio-wave-track" class="filmstrip wave-track" tabindex="0" role="group" aria-label="Audio waveform timeline; arrow keys scrub">
@@ -211,9 +209,9 @@
 <p id="media-link-status" class="media-status" role="status">Media file, YouTube video or public HLS (.m3u8) VOD URL.</p>
 </section>
 <div id="settings" class="media-panel media-settings-panel" aria-label="Media settings" hidden>
-<div class="topline"><h1>Settings</h1></div><section class="settings-group"><h2>Preview</h2>
-<label class="settings-row">Preview quality <select id="media-preview-quality"><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="detail">Detail</option></select></label>
-<label class="settings-row">Default video framing <select id="media-video-fit"><option value="cover">Fill</option><option value="contain">Fit</option></select></label>
+<section class="settings-group"><h2>Preview</h2>
+<div class="settings-row"><span>Preview quality</span> <span class="studio-setting-selector" data-setting="media-preview-quality" role="group"></span><select id="media-preview-quality" hidden><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="detail">Detail</option></select></div>
+<div class="settings-row"><span>Default video framing</span> <span class="studio-setting-selector" data-setting="media-video-fit" role="group"></span><select id="media-video-fit" hidden><option value="cover">Fill</option><option value="contain">Fit</option></select></div>
 </section><section class="settings-group"><h2>Import and recording</h2><label class="settings-row">Import size limit (MiB) <input id="media-import-limit" type="number" inputmode="numeric" min="1" max="128" step="1" required></label>
 <label class="settings-row">Audio recording limit (s) <input id="media-audio-limit" type="number" inputmode="numeric" min="1" max="86400" step="1" required></label>
 <label class="settings-row">In-app video recording limit (s) <input id="media-video-limit" type="number" inputmode="numeric" min="1" max="86400" step="1" required></label>
@@ -248,6 +246,10 @@
 <button id="close-audio" type="button" data-fa="xmark" data-fa-label="Close audio">Close audio</button>
 </footer>
 
+<dialog id="ratio-dialog" aria-label="Crop aspect ratio"><div class="app-dialog-head"><h2>Ratio</h2><button id="ratio-close" type="button" data-fa="xmark" data-fa-label="Close ratios">Close</button></div><div class="ratio-row visual-gallery" role="group" aria-label="Aspect ratio">
+<button type="button" data-ratio="1/1">1:1</button><button type="button" data-ratio="16/9">16:9</button><button type="button" data-ratio="9/16">9:16</button><button type="button" data-ratio="3/4">3:4</button><button type="button" data-ratio="4/3">4:3</button><button type="button" data-ratio="4/5">4:5</button><button type="button" data-ratio="3/2">3:2</button><button type="button" data-ratio="free">Free</button><button type="button" id="ratio-custom">Custom</button>
+</div>
+</dialog>
 <dialog id="media-source-dialog" aria-label="Choose media source">
 <div class="media-tools source-options"><button id="media-source-file" type="button" class="source-option" data-fa="file-import" data-fa-label="Choose existing file">File</button><button id="capture-image" class="source-option" hidden type="button" aria-label="Take photo" title="Take photo"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4v15H3z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="capture-video" class="source-option" hidden type="button" data-fa="video" data-fa-label="Record video">Record video</button><button id="capture-audio" class="source-option" hidden type="button" data-fa="microphone" data-fa-label="Record audio">Record audio</button><button id="media-source-cancel" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
 </dialog>

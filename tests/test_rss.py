@@ -74,6 +74,17 @@ class RSS(unittest.TestCase):
         self.assertEqual(rss.action("query",{**q,"sort":"oldest"}),{"previous":ids["Article 4"],"next":ids["Article 7"]})
         rss.action("rule",{"keyword":"Article 4","mode":"hide"})
         self.assertEqual(rss.action("query",q),{"previous":ids["Article 7"],"next":ids["Article 2"]})
+    def test_list_preview_does_not_truncate_article_or_search(self):
+        fid=self.feed()["id"]
+        summary="A"*300+" unique searchable ending"
+        with rss.db() as c:
+            c.execute("INSERT INTO items(feed_id,guid,title,url,summary,published,added) VALUES(?,?,?,?,?,?,?)",(fid,"preview","Preview","https://example.org/preview",summary,1,1))
+        compact=rss.action("query",{"preview":True,"q":"ending"})
+        self.assertEqual(compact["total"],1)
+        item=compact["items"][0]
+        self.assertEqual(item["summary"],summary[:181])
+        self.assertEqual(rss.action("query",{})["items"][0]["summary"],summary)
+        self.assertEqual(rss.action("article",{"id":item["id"]})["summary"],summary)
     def test_category_index_and_opml(self):
         self.fetch_feed(self.feed())
         rss.action("category",{"operation":"rename","category":"Tech","name":"Research"})
@@ -145,10 +156,10 @@ class RSS(unittest.TestCase):
             c.execute("CREATE TABLE reader_rules(id INTEGER PRIMARY KEY,keyword TEXT NOT NULL,mode TEXT NOT NULL CHECK(mode IN ('hide','highlight')),UNIQUE(keyword,mode))")
             c.execute("INSERT INTO reader_rules VALUES(1,'Quantum','highlight')")
         rules=rss.state()["rules"]
-        self.assertEqual(rules,[{"id":1,"keyword":"Quantum","mode":"highlight","kind":"keyword","field":"all"}])
+        self.assertEqual(rules,[{"id":1,"keyword":"Quantum","mode":"highlight","kind":"keyword","field":"all","scope":"general","folder_id":None,"feed_id":None}])
         backup=rss.action("backup",{})
         del backup["tables"]["reader_rules"][0]["kind"]
-        del backup["tables"]["reader_rules"][0]["field"]
+        for key in ("field","scope","folder_id","feed_id"):del backup["tables"]["reader_rules"][0][key]
         rss.action("restore",backup)
         self.assertEqual(rss.state()["rules"],rules)
     @unittest.skipUnless(importlib.util.find_spec("regex"),"Install optional host regex dependency")
@@ -261,7 +272,7 @@ class RSS(unittest.TestCase):
             self.assertEqual(c.execute("SELECT sent FROM reader_alerts WHERE key=?",(newkey,)).fetchone()[0],1)
         self.assertEqual(rss.action("article",{"id":item,"alert":oldkey})["url"],clean)
         backup=rss.action("backup",{})
-        del backup["tables"]["reader_rules"][0]["field"]
+        for key in ("field","scope","folder_id","feed_id"):del backup["tables"]["reader_rules"][0][key]
         next(row for row in backup["tables"]["items"] if row["id"]==item)["url"]=raw
         rss.action("restore",backup)
         self.assertEqual(rss.state()["rules"][0]["field"],"all")
@@ -292,6 +303,68 @@ class RSS(unittest.TestCase):
         with self.assertRaises(ValueError):rss.action("rule",{"keyword":"test","field":"invalid","mode":"hide"})
         backup=rss.action("backup",{})
         rss.action("restore",backup)
+        self.assertEqual(rss.state()["rules"],backup["tables"]["reader_rules"])
+    def test_scoped_rules_inheritance_move_rename_and_delete(self):
+        def create(suffix,cat,sub=""):
+            return rss.save_feed({"url":"https://example.org/"+suffix,"title":suffix,"category":cat,"subcategory":sub})["id"]
+        a=create("a","Tech","Science");b=create("b","Tech","News");c=create("c","Elsewhere")
+        rss.action("preferences",{"dedup":0})
+        for fid in (a,b,c):self.fetch_feed({"id":fid})
+        folders={(r["category"],r["subcategory"]):r["id"] for r in rss.state()["categories"]}
+        parent=folders["Tech",""];child=folders["Tech","Science"]
+        base={"keyword":"Quantum","field":"title","mode":"highlight"}
+        rss.action("rule",{**base,"scope":"folder","folder_id":parent})
+        rss.action("rule",{**base,"scope":"folder","folder_id":child})
+        rss.action("rule",{**base,"scope":"feed","feed_id":a})
+        rss.action("rule",{**base,"scope":"feed","feed_id":a})
+        self.assertEqual(len(rss.state()["rules"]),3)
+        def highlights():
+            return {r["feed_id"]:r["highlighted"] for r in rss.action("query",{"q":"Quantum"})["items"]}
+        self.assertEqual(highlights(),{a:1,b:1,c:0})
+        rss.action("rule",{"keyword":"Video","field":"title","mode":"hide","scope":"folder","folder_id":child})
+        self.assertEqual({r["feed_id"] for r in rss.action("query",{"q":"Video"})["items"]},{b,c})
+        self.assertEqual(rss.state()["total"],5)
+        rss.action("category",{"operation":"rename","category":"Tech","name":"Technology"})
+        rss.action("category",{"operation":"rename","category":"Technology","subcategory":"Science","name":"Research"})
+        self.assertEqual(highlights(),{a:1,b:1,c:0})
+        self.assertEqual({r["feed_id"] for r in rss.action("query",{"q":"Video"})["items"]},{b,c})
+        rss.save_feed({"id":a,"url":"https://example.org/a","title":"renamed a","category":"Elsewhere"})
+        self.assertEqual(highlights(),{a:1,b:1,c:0})
+        self.assertEqual(rss.action("query",{"q":"Video"})["total"],3)
+        rss.action("category",{"operation":"remove","category":"Technology","subcategory":"Research"})
+        self.assertEqual(len(rss.state()["rules"]),2)
+        rss.action("category",{"operation":"remove","category":"Technology"})
+        self.assertEqual(highlights(),{a:1,b:0,c:0})
+        self.assertEqual(rss.state()["total"],6)
+        rss.action("delete",{"id":a})
+        self.assertEqual(rss.state()["rules"],[])
+        self.assertEqual(rss.state()["total"],4)
+
+    def test_scoped_rule_backup_validation_edit_and_notifications(self):
+        a=self.feed("a")["id"]
+        b=rss.save_feed({"url":"https://example.org/b","category":"Other"})["id"]
+        folder=next(r["id"] for r in rss.state()["categories"] if r["category"]=="Tech" and not r["subcategory"])
+        rule={"keyword":"Quantum","field":"title","mode":"notify","scope":"folder","folder_id":folder}
+        rid=rss.action("rule",rule)["rules"][0]["id"]
+        rss.action("rule",{"keyword":"Video","mode":"notify","scope":"feed","feed_id":a})
+        rss.action("rule",{"keyword":"Video","mode":"hide","scope":"folder","folder_id":folder})
+        with patch.object(rss,"alert_sender",return_value=True) as posted:
+            self.fetch_feed({"id":b})
+            posted.assert_not_called()
+            self.fetch_feed({"id":a})
+            posted.assert_called_once()
+            self.assertEqual(posted.call_args.args[2],"Quantum article")
+        backup=rss.action("backup",{})
+        rss.action("rule",{**rule,"id":rid,"scope":"feed","folder_id":None,"feed_id":b})
+        self.assertEqual(rss.state()["rules"][0]["feed_id"],b)
+        rss.action("restore",backup)
+        self.assertEqual(rss.state()["rules"],backup["tables"]["reader_rules"])
+        for invalid in ({"scope":"feed"},{"scope":"folder","folder_id":999999},{"scope":"general","feed_id":a},{"scope":"folder","folder_id":True},{"scope":"unknown"},{"scope":"feed","feed_id":a,"folder_id":folder}):
+            with self.assertRaises(ValueError):rss.action("rule",{"keyword":"bad","mode":"hide",**invalid})
+        import copy
+        bad=copy.deepcopy(backup)
+        bad["tables"]["reader_rules"][0]["folder_id"]=999999
+        with self.assertRaises(ValueError):rss.action("restore",bad)
         self.assertEqual(rss.state()["rules"],backup["tables"]["reader_rules"])
     def test_conditional_refresh_and_backoff(self):
         f=self.feed();self.fetch_feed(f)

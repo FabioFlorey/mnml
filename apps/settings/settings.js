@@ -27,10 +27,10 @@
  }
  $("preset-close").onclick=$("preset-cancel-bottom").onclick=()=>presetDialog.close();
  $("preset-apply").onclick=()=>{if(pendingPreset)run(()=>{A.savePalette(pendingPreset.background,pendingPreset.accent);presetDialog.close();});};
- function message(text){status.textContent=text;AppUI.report(status,text);}
- const labels={launcher:"Launcher",settings:"Settings",monitor:"Monitor",rss:"RSS",notes:"Notes",media:"Media Editor",codes:"QR & Barcode",nfc:"NFC",games:"Games"};
+ function message(text){status.textContent=tr(text);AppUI.report(status,text);}
+ const labels={launcher:"Launcher",settings:"Settings",monitor:"Device",instruments:"Instruments",rss:"RSS",notes:"Notes",media:"Media Studio",codes:"Codes",nfc:"NFC",games:"Games"};
  const appList=$("wallpaper-apps");
- for(const id of A.apps){const label=document.createElement("label"),name=document.createElement("span"),input=document.createElement("input");name.textContent=labels[id];input.type="checkbox";input.value=id;input.setAttribute("aria-label",labels[id]);label.append(name,input);appList.append(label);}
+ for(const id of A.apps){const label=document.createElement("label"),name=document.createElement("span"),input=document.createElement("input");name.textContent=id==="monitor"||id==="media"?labels[id]:tr(labels[id]);input.type="checkbox";input.value=id;input.setAttribute("aria-label",labels[id]);label.append(name,input);appList.append(label);}
  const checks=[...appList.querySelectorAll("input")];
  const themeButtons=[...document.querySelectorAll("[data-theme-choice]")],colorButtons=[...document.querySelectorAll("[data-color-choice]")];
  function render(){
@@ -39,7 +39,7 @@
   AppIcons.set($("custom-edit"),"pen",custom?"Edit custom theme":"Create custom theme",true);
   $("appearance-reset").hidden=!custom;
   const chosen=presets.find(p=>custom&&cfg.custom.background.toLowerCase()===p.background&&cfg.custom.accent.toLowerCase()===p.accent);
-  $("custom-summary").textContent=custom?(chosen?.name||"Manual palette"):"No custom theme";
+  $("custom-summary").textContent=tr(custom?(chosen?.name||"Manual palette"):"No custom theme");
   for(const b of presetList.children)b.setAttribute("aria-pressed",String(A.current()==="custom"&&chosen?.name===b.dataset.preset));
   $("wallpaper-saved").hidden=!cfg.wallpaper;AppIcons.set($("wallpaper-edit"),"file-import",cfg.wallpaper?"Edit wallpaper":"Add wallpaper",true);
   $("wallpaper-summary").textContent=cfg.wallpaper?cfg.opacity+"% · "+cfg.apps.length+" selected":"";
@@ -54,7 +54,7 @@
   $("palette-preview-accent").style.color=draft.accent;
   for(const key of ["background","accent"])$(key+"-swatch").style.backgroundColor=draft[key];
   const ratio=A.contrast(draft.background,draft.accent);
-  $("palette-status").textContent=ratio<4.5?"Accent contrast must be at least 4.5:1.": "";
+  $("palette-status").textContent=ratio<4.5?tr("Accent contrast must be at least 4.5:1."):"";
   $("palette-save").disabled=ratio<4.5||!hex.checkValidity();
  }
  function editColor(key){
@@ -65,7 +65,7 @@
   preview();
  }
  function commitHex(){
-  if(!/^#[a-fA-F0-9]{6}$/.test(hex.value)){$("palette-save").disabled=true;$("palette-status").textContent="Enter a six-digit hex color.";return false;}
+  if(!/^#[a-fA-F0-9]{6}$/.test(hex.value)){$("palette-save").disabled=true;$("palette-status").textContent=tr("Enter a six-digit hex color.");return false;}
   draft[editing]=hex.value.toLowerCase();return true;
  }
  $("custom-edit").onclick=()=>{draft=A.palette(A.settings().custom?"custom":A.current());editColor("background");dialog.showModal();};
@@ -86,7 +86,7 @@
   $("wallpaper-preview").style.backgroundColor=p.background;$("wallpaper-preview").style.color=p.accent;img.style.opacity=String(opacity/100);
   $("wallpaper-opacity").value=opacity;$("wallpaper-percent").textContent=opacity+"%";
   for(const c of checks)c.checked=apps.includes(c.value);
-  const all=checks.every(c=>c.checked);$("wallpaper-all").textContent=all?"Clear all":"Select all";$("wallpaper-all").setAttribute("aria-pressed",String(all));
+  const all=checks.every(c=>c.checked);$("wallpaper-all").textContent=tr(all?"Clear all":"Select all");$("wallpaper-all").setAttribute("aria-pressed",String(all));
   $("wallpaper-apply").disabled=loading;
  }
  function wallMessage(text){$("wallpaper-status").textContent=text;}
@@ -125,3 +125,5 @@
  $("appearance-reset").onclick=async()=>{if(await AppUI.ask("Remove custom colors and wallpaper?",null,{title:"Remove custom theme",confirmLabel:"Remove"})){epoch++;pick.disabled=false;run(()=>A.reset());}};
  window.addEventListener("pea-appearance",render);window.addEventListener("pagehide",()=>{epoch++;pick.disabled=false;});render();
 })();
+
+for(const button of document.querySelectorAll("[data-language]")){button.setAttribute("aria-pressed",String(button.dataset.language===PeaLanguage.current()));button.onclick=()=>PeaLanguage.select(button.dataset.language);}

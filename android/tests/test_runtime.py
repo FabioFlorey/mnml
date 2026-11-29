@@ -73,8 +73,14 @@ def main():
             assert request("GET","/",extra={"Cookie":"pea_session=invalid"})[0]==403
             assert request("GET","/",extra={"Sec-Fetch-Site":"cross-site"})[0]==403
             assert request("POST","/api/notes/save",{},app="Notes",cookie=False)[0]==403
-            for path in ("/","/settings/","/notes/","/rss/","/media/","/monitor/","/codes/","/nfc/","/games/","/notes/live-worklet.js"):
+            for path in ("/","/settings/","/notes/","/rss/","/media/","/monitor/","/instruments/","/instruments/instruments.js","/shared/reading.js","/codes/","/nfc/","/games/","/notes/live-worklet.js"):
                 assert request("GET",path)[0]==200,path
+            launcher_html=request("GET","/")[1]
+            assert b'href="/monitor/"' in launcher_html and b'href="/instruments/"' in launcher_html
+            monitor_html=request("GET","/monitor/")[1]
+            instruments_html=request("GET","/instruments/")[1]
+            assert b'id="battery-details"' in monitor_html and b'id="instrument-list"' not in monitor_html
+            assert b'id="instrument-list"' in instruments_html and b'id="battery-details"' not in instruments_html
             nfc_html=request("GET","/nfc/")[1]
             assert b"Type 4 NDEF" in nfc_html and b"Read-only" in nfc_html
             assert b"protected credentials" not in nfc_html

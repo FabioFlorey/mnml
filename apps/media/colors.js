@@ -24,6 +24,16 @@ const MediaPrefs=(()=>{
    window.dispatchEvent(new CustomEvent("media-preferences",{detail:name}));
   });
  }
+ for(const group of document.querySelectorAll("[data-setting]")){
+  const field=$(group.dataset.setting);
+  group.setAttribute("aria-label",group.dataset.setting==="media-preview-quality"?"Preview quality":"Video framing");
+  const sync=()=>{for(const button of group.children)button.setAttribute("aria-pressed",String(button.dataset.value===field.value));};
+  for(const option of field.options){
+   const button=document.createElement("button");button.type="button";button.dataset.value=option.value;button.textContent=option.textContent;
+   button.onclick=()=>{field.value=option.value;field.dispatchEvent(new Event("change",{bubbles:true}));};group.append(button);
+  }
+  field.addEventListener("change",sync);sync();
+ }
  const budgets={fast:[512,196608,480,115200,100],balanced:[768,393216,640,230400,70],detail:[1280,786432,960,518400,50]};
  return {get quality(){return prefs.quality;},get fit(){return prefs.fit;},get budget(){return budgets[prefs.quality];},get importBytes(){return prefs.importLimit*1024*1024;},get importMiB(){return prefs.importLimit;},get audioSeconds(){return prefs.audioLimit;},get videoSeconds(){return prefs.videoLimit;},get audioBytes(){return prefs.audioSize*1024*1024;},get videoBytes(){return prefs.videoSize*1024*1024;},get waveBytes(){return prefs.waveSize*1024*1024;},get waveSeconds(){return prefs.waveSeconds;},get waveform(){return prefs.waveform;}};
 })();
@@ -57,7 +67,7 @@ const MediaToolIcons=(()=>{
   const ns="http://www.w3.org/2000/svg",s=document.createElementNS(ns,"svg"),p=document.createElementNS(ns,"path");
   s.setAttribute("class","fa-icon");s.setAttribute("viewBox","0 0 24 24");s.setAttribute("aria-hidden","true");s.setAttribute("focusable","false");
   s.setAttribute("fill",filled?"currentColor":"none");s.setAttribute("stroke","currentColor");s.setAttribute("stroke-width","1.8");s.setAttribute("stroke-linecap","round");s.setAttribute("stroke-linejoin","round");p.setAttribute("d",shapes[key]);s.append(p);
-  button.replaceChildren(s);button.classList.add("icon-only");button.title=label;button.setAttribute("aria-label",label);
+  button.replaceChildren(s);button.classList.add("icon-only");button.title=tr(label);button.setAttribute("aria-label",tr(label));
  }
  return {set};
 })();
@@ -90,7 +100,7 @@ const MediaColors=(()=>{
   readFavorites();
   const adjustButtons=[],filterButtons=[],categoryButtons=[];
   function button(label,attr,value){
-   const b=document.createElement("button");b.type="button";b.title=label;b.setAttribute("aria-label",label);b.dataset[attr]=value;return b;
+   const b=document.createElement("button");b.type="button";b.title=tr(label);b.setAttribute("aria-label",tr(label));b.dataset[attr]=value;return b;
   }
   for(const entry of controls){
    const [key,label]=entry,b=button(label,"adjust",key);
@@ -98,7 +108,7 @@ const MediaColors=(()=>{
    b.addEventListener("click",()=>{selected=entry;sync();});
   }
   for(const group of categories){
-   const b=button(group,"category",group);b.textContent=group;categoryStrip.append(b);categoryButtons.push(b);
+   const b=button(group,"category",group);b.textContent=tr(group);categoryStrip.append(b);categoryButtons.push(b);
    b.addEventListener("click",()=>{readFavorites();category=group;filterStrip.scrollLeft=0;sync();thumbnails();});
   }
   function addPreset(p){
@@ -124,8 +134,8 @@ const MediaColors=(()=>{
   }
   function sync(){
    const [key,label,min,max]=selected,v=get(values,key);
-   $("adjust-label").textContent=label;slider.min=String(min);slider.max=String(max);slider.value=String(v);
-   slider.setAttribute("aria-label",label);$("adjust-number").textContent=key==="exposure"?(v/100).toFixed(2)+" EV":key==="hue"?v+"°":String(v);
+   $("adjust-label").textContent=tr(label);slider.min=String(min);slider.max=String(max);slider.value=String(v);
+   slider.setAttribute("aria-label",tr(label));$("adjust-number").textContent=key==="exposure"?(v/100).toFixed(2)+" EV":key==="hue"?v+"°":String(v);
    for(const b of adjustButtons)b.setAttribute("aria-pressed",String(b.dataset.adjust===key));
    for(const b of categoryButtons)b.setAttribute("aria-pressed",String(b.dataset.category===category));
    for(const item of filterButtons){
@@ -138,12 +148,12 @@ const MediaColors=(()=>{
    if(favorite.getAttribute("aria-pressed")!==String(saved)||!favorite.firstElementChild)MediaToolIcons.set(favorite,"star",saved?"Remove favorite":"Add favorite",saved);
    favorite.setAttribute("aria-pressed",String(saved));
    favorite.setAttribute("aria-label",saved?"Remove favorite":"Add favorite");
-   favorite.title=saved?"Remove favorite":"Add favorite";
-   $("filter-description").textContent=preset[4];
+   favorite.title=tr(saved?"Remove favorite":"Add favorite");
+   $("filter-description").textContent=tr(preset[4]);
    $("filter-empty").hidden=category!=="Favorites"||favorites.size>0;
   }
   function thumbnails(){
-   const im=source();if(!im||!filterStrip.clientWidth)return;
+   const im=source();if(document.hidden||filterStrip.closest("[hidden]")||!im||!filterStrip.clientWidth)return;
    if(thumbSource!==im){thumbSource=im;for(const item of filterButtons)item.rendered=false;}
    const visible=filterButtons.filter(item=>!item.button.hidden&&!item.rendered&&item.button.offsetLeft+item.button.offsetWidth>=filterStrip.scrollLeft-100&&item.button.offsetLeft<=filterStrip.scrollLeft+filterStrip.clientWidth+100);if(!visible.length)return;
    const small=document.createElement("canvas"),ratio=Math.min(1,120/Math.max(width(im),height(im)));
@@ -152,17 +162,21 @@ const MediaColors=(()=>{
    const graded=document.createElement("canvas");graded.width=small.width;graded.height=small.height;
    const side=Math.min(small.width,small.height);
    for(const item of visible){
-    const {thumb,p}=item,g=thumb.getContext("2d");
+    const {thumb,p}=item;if(thumb.width!==80||thumb.height!==80)thumb.width=thumb.height=80;const g=thumb.getContext("2d");
     const result=p===original?small:render(small,graded,p[2],1,presetLUT(p));
     g.clearRect(0,0,80,80);g.drawImage(result,(small.width-side)/2,(small.height-side)/2,side,side,0,0,80,80);item.rendered=true;
    }
    small.width=small.height=graded.width=graded.height=1;
   }
-  function reset(){
-   values={};preset=original;intensity.value="100";invalidate();thumbSource=null;sync();
-   for(const item of filterButtons){item.rendered=false;item.thumb.getContext("2d").clearRect(0,0,80,80);}
+  function releasePreviews(){
+   invalidate();thumbSource=null;
+   if(thumbFrame)cancelAnimationFrame(thumbFrame);thumbFrame=0;
+   for(const item of filterButtons){item.rendered=false;item.thumb.width=item.thumb.height=1;}
   }
-  function setMode(next){mode=next;gradeOperator=null;readFavorites();sync();if(mode==="filters")thumbnails();}
+  function reset(){
+   values={};preset=original;intensity.value="100";releasePreviews();sync();
+  }
+  function setMode(next){if(mode!==next)releasePreviews();mode=next;gradeOperator=null;readFavorites();sync();if(mode==="filters")thumbnails();}
   function setLocked(value){locked=value;sync();}
   function apply(out,im=source()){
    return mode==="filters"?render(im,out,preset[2],Number(intensity.value)/100,preset===original?null:presetLUT(preset)):render(im,out,values);
@@ -214,7 +228,7 @@ const MediaColors=(()=>{
   window.addEventListener("media-preferences",e=>{if(e.detail==="quality"){invalidate();redraw();}});
   $("adjust-apply").addEventListener("click",commit);$("filter-apply").addEventListener("click",commit);
   sync();
-  return {pending,preview,apply,reset,setMode,thumbnails,setLocked,videoFrame,videoGrade};
+  return {pending,preview,apply,reset,setMode,thumbnails,setLocked,videoFrame,videoGrade,releasePreviews};
  }
  return {create,presets};
 })();

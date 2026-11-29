@@ -27,6 +27,12 @@ def extract_fixture(d):
 rss.extract_article=extract_fixture
 original_action=rss.action
 def fixture_action(name,d):
+ if name=="test_large":
+  with rss.db() as c:
+   fid=c.execute("SELECT id FROM feeds WHERE url='https://example.org/new.xml'").fetchone()[0]
+   for i in range(160):
+    c.execute("INSERT INTO items(feed_id,guid,title,url,summary,published,added) VALUES(?,?,?,?,?,?,?)",(fid,"old"+str(i),"Older "+str(i),"https://example.org/old/"+str(i),"x"*4000,10,10))
+  return {"ok":True}
  if name=="test_populate":
   with rss.db() as c:
    fid=c.execute("SELECT id FROM feeds WHERE url='https://example.org/new.xml'").fetchone()[0]
@@ -185,7 +191,7 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  await ev("document.querySelector('#rss-notification-enable').click()");
  assert.equal(await ev("notificationRequests"),1);
  await ev("document.querySelector('#rule-word').value='Fixture';document.querySelector('#rule-form').requestSubmit()");
- await until("document.querySelector('#rules').textContent.includes('Fixture · Regex · Title · notify')","Regex notify rule saved");
+ await until("document.querySelector('#rules .rss-rule-open strong')?.textContent==='Fixture'&&document.querySelector('#rules small')?.textContent==='Regex · Title · notify'","Regex notify rule saved");
  let rules=(await(await fetch(origin+"/api/rss/state",{headers:{"X-Local-RSS":"1"}})).json()).rules;
  assert.equal(rules[0].kind,"regex");assert.equal(rules[0].mode,"notify");assert.equal(rules[0].field,"title");
  await ev("document.querySelector('#new-rule').click()");
@@ -194,7 +200,9 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  rules=(await(await fetch(origin+"/api/rss/state",{headers:{"X-Local-RSS":"1"}})).json()).rules;
  assert.equal(rules.length,1);
  await ev("document.querySelector('#close-rule').click()");
- await ev("document.querySelector('#rules button').click()");
+ await ev("document.querySelector('#rules button[aria-label=Delete]').click()");
+ await until("!!document.querySelector('.app-question[open]')","Delete confirmation");
+ await ev("document.querySelector('.app-question button[type=submit]').click()");
  await until("document.querySelector('#rules').textContent.trim()===''","Rule removal");
  await ev("document.querySelector('#new-rule').click()");
  await ev("document.querySelector('#hide-shorts').click()");
@@ -204,6 +212,49 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  await ev("document.querySelector('#rule-form').requestSubmit()");
  await until("document.querySelector('#rules').textContent.includes('Regex · Link · hide')","Shorts rule saved");
  console.log("PASS: regex rule form, fields, Shorts preset, notify action, permission control, invalid pattern and deletion");
+ const choose=async(id,label)=>{
+  await ev("document.querySelector('[data-choice="+id+"]').click()");
+  await until("document.querySelector('#rule-choice-dialog').open","Custom menu "+id);
+  await ev("Array.from(document.querySelectorAll('#rule-choice-list button')).find(b=>b.textContent.trim()==="+JSON.stringify(label)+").click()");
+  await until("!document.querySelector('#rule-choice-dialog').open","Menu closed");
+ };
+ const state=async()=>await(await fetch(origin+"/api/rss/state",{headers:{"X-Local-RSS":"1"}})).json();
+ await ev("document.querySelector('#rule-scopes [data-scope=folder]').click();document.querySelector('#new-rule').click()");
+ assert.equal(await ev("document.querySelector('#rule-scope').value"),"folder");
+ assert.equal(await ev("document.querySelectorAll('#rule-form select:not([hidden])').length"),0);
+ const folder=(await state()).categories.find(c=>c.subcategory);
+ assert.ok(folder);
+ const path=[folder.category,folder.subcategory].filter(Boolean).join(" / ");
+ await choose("rule-target",path);
+ await choose("rule-field","Title");await choose("rule-mode","Highlight");
+ await ev("document.querySelector('#rule-word').value='Folder fixture';document.querySelector('#rule-form').requestSubmit()");
+ await until("!document.querySelector('#rule-dialog').open&&document.querySelector('#rules').textContent.includes('Folder fixture')","Folder rule saved");
+ let saved=(await state()).rules.find(r=>r.keyword==="Folder fixture");
+ assert.equal(saved.scope,"folder");assert.equal(saved.folder_id,folder.id);assert.equal(saved.feed_id,null);
+ const feed=(await state()).feeds[0],feedPath=[feed.category,feed.subcategory].filter(Boolean).join(" / ");
+ await ev("document.querySelector('#rule-scopes [data-scope=feed]').click();document.querySelector('#new-rule').click()");
+ await choose("rule-target",feed.title+" · "+feedPath);
+ await choose("rule-kind","Keyword or phrase");await choose("rule-mode","Hide");
+ await ev("document.querySelector('#rule-word').value='Feed fixture';document.querySelector('#rule-form').requestSubmit()");
+ await until("!document.querySelector('#rule-dialog').open&&document.querySelector('#rules').textContent.includes('Feed fixture')","Feed rule saved");
+ saved=(await state()).rules.find(r=>r.keyword==="Feed fixture");assert.equal(saved.scope,"feed");assert.equal(saved.feed_id,feed.id);
+ await ev("document.querySelector('#rules .rss-rule-open').click()");
+ await choose("rule-scope","General");
+ assert.equal(await ev("document.querySelector('#rule-target-row').hidden"),true);
+ await ev("document.querySelector('#rule-form').requestSubmit()");
+ await until("!document.querySelector('#rule-dialog').open&&document.querySelector('#rules').textContent.includes('Feed fixture')","Scope edited");
+ saved=(await state()).rules.find(r=>r.keyword==="Feed fixture");assert.equal(saved.scope,"general");assert.equal(saved.feed_id,null);
+ await send("Page.navigate",{url:origin+"/rss/settings/?rule_scope=feed&rule_target="+feed.id+"#manage-rules"});
+ await until("typeof ready!=='undefined'&&ready&&document.querySelector('#rule-scopes [data-scope=feed]').getAttribute('aria-pressed')==='true'","Scoped shortcut");
+ await ev("document.querySelector('#new-rule').click()");
+ assert.equal(await ev("document.querySelector('#rule-target').value"),String(feed.id));
+ await ev("document.querySelector('[data-choice=rule-mode]').click()");
+ await until("document.querySelector('#rule-choice-dialog').open","Nested menu");
+ await ev("peaBack()");await until("!document.querySelector('#rule-choice-dialog').open","Back closes menu");
+ assert.equal(await ev("document.querySelector('#rule-dialog').open"),true);
+ await ev("peaBack()");
+ console.log("PASS: three rule scopes, in-app choice menus, scope editing, shortcut and nested Back");
+
  }
 
  const result=await(await fetch(origin+"/api/rss/query",{method:"POST",headers:{"X-Local-RSS":"1","Content-Type":"application/json","Origin":origin},body:JSON.stringify({bookmarked:true})})).json();
@@ -287,6 +338,22 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  await send("Page.navigate",{url:origin+"/rss/article/?id="+result.items[0].id});
  await until("document.querySelector('.rss-detail-content')?.textContent==='Extracted synthetic article text.'","Full article fetched automatically");
  console.log("PASS: automatic pagination, swipe skipping read items, back to folder, opt-in extraction");
+ await post("test_large",{});
+ await send("Page.navigate",{url:readerUrl});
+ await until("document.querySelectorAll('#articles article').length>=40","Large list starts");
+ for(let i=0;i<2;i++){await ev("document.querySelector('#more').scrollIntoView()");await until("document.querySelectorAll('#articles article').length>="+(80+40*i),"Load bounded batch");}
+ await ev("document.querySelector('#more').scrollIntoView()");await sleep(600);
+ assert.equal(await ev("document.querySelectorAll('#articles article').length"),120);
+ assert.equal(await ev("document.querySelector('#more').getAttribute('aria-label')"),"Next batch of articles");
+ const first=await ev("document.querySelector('#articles article').dataset.id");
+ await ev("document.querySelector('#more').click()");
+ await until("listStart===120&&document.querySelectorAll('#articles article').length>=40","Next batch");
+ assert.notEqual(await ev("document.querySelector('#articles article').dataset.id"),first);
+ assert.equal(await ev("document.querySelector('#previous-articles').hidden"),false);
+ assert.ok(await ev("[...document.querySelectorAll('#articles article')].every(a=>JSON.parse(a.dataset.signature).summary.length<=181)"));
+ await ev("document.querySelector('#previous-articles').click()");
+ await until("listStart===0&&document.querySelector('#articles article').dataset.id==="+JSON.stringify(first),"Previous batch");
+ console.log("PASS: 120-card RSS memory ceiling, compact summaries and both directions");
  for(const route of ["/rss/","/rss/category/?category=Technology&subcategory=Software+Development","/rss/search/","/rss/bookmarks/","/rss/history/","/rss/settings/" ,"/rss/article/?id="+result.items[0].id]){
   await send("Page.navigate",{url:origin+route});
   await until("typeof PeaAppearance==='object'&&!!document.querySelector('.rss-views svg')","RSS route ready "+route);

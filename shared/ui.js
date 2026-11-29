@@ -63,7 +63,7 @@ const AppUI=(()=>{
   if((!modal||modal.contains(source))&&rect.bottom>0&&rect.top<innerHeight&&!source.hidden)return;
   dismiss();
   const element=document.createElement("div"),message=document.createElement("span"),close=document.createElement("button");
-  element.className="app-notice";element.setAttribute("role","status");message.textContent=text;
+  element.className="app-notice";element.setAttribute("role","status");message.textContent=typeof tr==="function"?tr(text):text;
   close.type="button";AppIcons.set(close,"xmark","Dismiss message");close.onclick=dismiss;
   element.append(message,close);(modal||document.body).append(element);
   source.classList.add("app-status-obscured");notice={source,element};
@@ -88,6 +88,7 @@ const AppUI=(()=>{
  }
  // Shared, theme-aware dialogs for local app interactions.
  function ask(message,value=null,{title="",maxLength=240,confirmLabel="Confirm"}={}){
+  if(typeof tr==="function"){message=tr(message);title=tr(title);confirmLabel=tr(confirmLabel);}
   return new Promise(resolve=>{
    const dialog=document.createElement("dialog"),form=document.createElement("form"),head=document.createElement("div"),heading=document.createElement("h2"),close=document.createElement("button"),body=document.createElement("div"),actions=document.createElement("div"),ok=document.createElement("button");
    dialog.className="app-question";dialog.setAttribute("aria-label",title||message);
@@ -105,7 +106,7 @@ const AppUI=(()=>{
    dialog.showModal();if(input){input.focus();input.select();}
   });
  }
- function discard(edited){return !edited||confirm("Discard unsaved edits?");}
+ function discard(edited){return !edited||confirm(typeof tr==="function"?tr("Discard unsaved edits?"):"Discard unsaved edits?");}
  function back(){
   const dialogs=[...document.querySelectorAll("dialog[open]")];
   const modal=document.activeElement?.closest("dialog[open]")||dialogs.at(-1);

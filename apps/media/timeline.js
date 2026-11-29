@@ -38,7 +38,7 @@
  }
  async function openVideoChoice(file,choice,duration){
   const kind=choice.kind,footer=document.getElementById(kind+"-tools");
-  if(!footer.hidden&&!confirm("Replace the current "+kind+" editing session?"))return null;
+  if(!footer.hidden&&!await AppUI.ask("Replace the current "+kind+" editing session?",null,{title:"Replace "+kind,confirmLabel:"Replace"}))return null;
   location.hash="#"+kind;
   const full=choice.start===0&&(choice.end===null||Number.isFinite(duration)&&Math.abs(choice.end-duration)<.001);
   if(full)return kind==="audio"?MediaImports.recording(file):Number.isFinite(duration)?MediaImports.video(file,true):MediaImports.videoRecording(file);
@@ -55,7 +55,7 @@
  async function linkFetch(payload,signal){return fetch("/api/media/import",{method:"POST",headers:{"Content-Type":"application/json","X-Local-Media":"1","X-Media-Import-MiB":String(MediaPrefs.importMiB)},body:JSON.stringify(payload),cache:"no-store",signal});}
  linkForm.addEventListener("submit",async e=>{
   e.preventDefault();if(linkRequest)return;
-  const controller=new AbortController();linkRequest=controller;linkBusy(true);linkStatus.textContent="Importing media…";
+  const controller=new AbortController();linkRequest=controller;linkBusy(true);linkStatus.textContent=tr("Importing media…");
   try{
    const url=new URL(linkInput.value.trim());if(!["http:","https:"].includes(url.protocol)||url.username||url.password)throw Error("Use a public HTTP(S) media URL.");
    url.hash="";
@@ -64,7 +64,7 @@
     const info=await response.json();linkStatus.textContent="";
     const choice=await MediaSources.choose({title:info.title,duration:info.duration,kind:"video"});
     if(!choice||controller.signal.aborted)return;
-    linkStatus.textContent="Downloading selected clip…";youtubeClip=true;response=await linkFetch({youtube:info.id,...choice},controller.signal);
+    linkStatus.textContent=tr("Downloading selected clip…");youtubeClip=true;response=await linkFetch({youtube:info.id,...choice},controller.signal);
    }
    if(!response.ok){const error=await response.json().catch(()=>({}));throw Error(error.error||"Import failed.");}
    const blob=await response.blob();if(controller.signal.aborted)return;
@@ -74,7 +74,7 @@
    const file=new File([blob],name,{type:blob.type});
    if(kind==="video"&&!youtubeClip){if(await routeVideo(file)) {linkInput.value="";linkStatus.textContent="";}else linkStatus.textContent="";return;}
    const footer=document.getElementById(kind==="image"?"image-actions":kind+"-tools");
-   if(!footer.hidden&&!confirm("Replace the current "+kind+" editing session?")){linkStatus.textContent="Import cancelled.";return;}
+   if(!footer.hidden&&!await AppUI.ask("Replace the current "+kind+" editing session?",null,{title:"Replace "+kind,confirmLabel:"Replace"})){linkStatus.textContent=tr("Import cancelled.");return;}
    if(!await MediaImports[kind](file,true))throw Error("Editor unavailable. Retry after finishing the current operation.");
    location.hash=kind==="image"?"#images":"#"+kind;
    linkInput.value="";linkStatus.textContent="";
@@ -101,7 +101,7 @@
    const percent=n=>(d?n/d*100:0)+"%";
    track.style.setProperty("--film-start",percent(a));track.style.setProperty("--film-end",percent(Math.max(a,b)));
    track.style.setProperty("--film-position",percent(t));
-   $("trim-length").textContent="Selection: "+format(Math.max(0,b-a));
+   $("trim-length").textContent=tr("Selection:")+" "+format(Math.max(0,b-a));
    $("trim-length").hidden=a<.001&&Math.abs(b-d)<.001;
    for(const [i,handle] of handles.entries()){
     handle.setAttribute("aria-valuemax",String(d));
@@ -156,7 +156,7 @@
   }
   function clear(){
    version++;releaseDecoder();sourceURL=null;drag=null;
-   for(const canvas of tiles)canvas.getContext("2d").clearRect(0,0,80,60);
+   for(const canvas of tiles)canvas.width=canvas.height=1;
    update();
   }
   function wait(video,event,action){
@@ -170,7 +170,7 @@
    });
   }
   async function populate(url){
-   if(!url||url===sourceURL||!duration())return;
+   if(document.hidden||track.closest("[hidden]")||!url||url===sourceURL||!duration())return;
    clear();sourceURL=url;const token=version,d=duration();
    const video=document.createElement("video");decoder=video;video.muted=true;video.preload="auto";video.playsInline=true;
    try{
@@ -180,7 +180,7 @@
      const t=d*(i+.5)/tiles.length;
      if(Math.abs(video.currentTime-t)>.001&&!await wait(video,"seeked",()=>{video.currentTime=t;}))return;
      if(token!==version)return;
-     const canvas=tiles[i],g=canvas.getContext("2d"),scale=Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight);
+     const canvas=tiles[i];canvas.width=80;canvas.height=60;const g=canvas.getContext("2d"),scale=Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight);
      if(!Number.isFinite(scale))return;
      const w=video.videoWidth*scale,h=video.videoHeight*scale;
      g.drawImage(video,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
@@ -197,7 +197,7 @@
   const undo=$("undo"),redo=$("redo"),save=$("save");
   let current=null,exported=null,exportedCues="[]",original="",url=null,previous=[],next=[],request=null,ready=false,epoch=0,mode="trim",duration=0,stopAt=null;
   const video=kind==="video",gradeCanvas=video?$("grade-preview"):null,gradePlayback=video?$("grade-playback"):null;
-  let gradeFrame=0,lastPaint=0,trimFrame=0,resumeSelection=null,cancelLoad=null,fitBeforeSubtitles=null;
+  let gradeFrame=0,lastPaint=0,trimFrame=0,resumeSelection=null,cancelLoad=null,fitBeforeSubtitles=null,suspended=false,suspendedTime=0,restoring=false;
   const film=video?createFilmstrip(player,{start,end},{duration:()=>duration,ready:()=>ready,busy:()=>!!request,stop}):null;
   const wave=video?null:MediaWaveform.create(player,{duration:()=>duration,ready:()=>ready,busy:()=>!!request,stop,mode:()=>mode,fields:()=>mode==="trim"?{start,end}:mode==="censor"?audioEffects.fields:null,censor:()=>audioEffects.censor});
   const liveAudio=video?null:MediaAudioPreview.create(player,message);
@@ -210,7 +210,7 @@
   function setPlayIcon(button,label){
    if(!button)return;
    const paused=player.paused,icon=paused?"play":"pause",name=(paused?"Play ":"Pause ")+label;
-   if(button.dataset.playState!==icon||button.getAttribute("aria-label")!==name){AppIcons.set(button,icon,name);button.dataset.playState=icon;}
+   if(button.dataset.playState!==icon||button.getAttribute("aria-label")!==tr(name)){AppIcons.set(button,icon,name);button.dataset.playState=icon;}
   }
   function updateTransport(){
    if(!video){setPlayIcon($("wave-play"),mode==="trim"?"selection":"audio");wave.update();}
@@ -227,7 +227,7 @@
   function drawGrade(now=performance.now()){
    if(!video)return;
    const pending=!!colors?.pending();
-   const active=ready&&pending&&player.readyState>=2&&!player.closest("[hidden]");
+   const active=!document.hidden&&ready&&pending&&player.readyState>=2&&!player.closest("[hidden]");
    gradeCanvas.hidden=!active;gradePlayback.hidden=!ready;
    $("grade-seek").hidden=mode==="trim";
    $("fit").hidden=!ready||mode==="subtitles";
@@ -236,7 +236,7 @@
    cancelGradeFrame();
    undo.disabled=!!request||!ready||(!previous.length&&!pending&&!captionUndo());
    redo.disabled=!!request||!ready||pending||(!next.length&&!captionRedo());
-   if(!active)return;
+   if(!active){gradeCanvas.width=gradeCanvas.height=1;return;}
    colors.videoFrame(gradeCanvas);
    lastPaint=now;updatePlayback();
    if(!request&&!player.paused)gradeFrame=requestAnimationFrame(animateGrade);
@@ -247,7 +247,7 @@
    if(now-lastPaint>=MediaPrefs.budget[4])drawGrade(now);
    else gradeFrame=requestAnimationFrame(animateGrade);
   }
-  function message(text){status.textContent=text;status.hidden=!text;AppUI.report(status,text.endsWith("…")?"":text);}
+  function message(text){status.textContent=tr(text);status.hidden=!text;AppUI.report(status,text.endsWith("…")?"":text);}
   function stop(){stopAt=null;resumeSelection=null;player.pause();}
   function stopSelection(interval){
    if(!ready||request)return;
@@ -277,7 +277,7 @@
     $(name+"-tab").setAttribute("aria-pressed",String(tool===name));
    }
    if(colors){colors.setMode(tool);if(tool==="subtitles")setFit(true);subtitles.setMode(tool==="subtitles");drawGrade();}
-   if(tool==="trim"&&ready)film?.populate(url);
+   if(tool==="trim"&&ready)film?.populate(url);else film?.clear();
    if(wave){audioEffects.preview();updateTransport();}
   }
   function controls(){
@@ -298,6 +298,7 @@
    if(wave){$("wave-play").disabled=$("wave-stop").disabled=disabled;wave.update();audioEffects.updateHistory();}
   }
   function clear(){
+   suspended=restoring=false;suspendedTime=0;
    epoch++;cancelLoad?.();if(request)request.abort();request=null;ready=false;stop();
    liveAudio?.reset();player.removeAttribute("src");player.load();
    if(url)URL.revokeObjectURL(url);
@@ -310,6 +311,7 @@
    else audioEffects.reset();
   }
   function load(item){
+   suspended=restoring=false;suspendedTime=0;
    cancelLoad?.();stop();ready=false;film?.clear();wave?.clear(false);if(liveAudio){liveAudio.reset();audioEffects.resetSound();audioEffects.resetRange();}if(colors){colors.reset();subtitles.reset();drawGrade();}controls();const old=url;
    current=item;if(!exported){exported=new WeakRef(item);exportedCues="[]";}footer.hidden=false;open.hidden=true;url=URL.createObjectURL(item.blob);
    const completion=new Promise(resolve=>{
@@ -406,21 +408,25 @@
    if(epoch===token)select(tool);
   }
   function metadata(){
-   if(!current)return;
+   if(!current||suspended)return;
+   if(restoring){restoring=false;try{player.currentTime=Math.max(0,Math.min(duration,suspendedTime));}catch{}
+    controls();drawGrade();updateTransport();if(mode==="trim")film?.populate(url);if(wave)wave.populate(current.blob);return;
+   }
    duration=Number.isFinite(player.duration)?player.duration:0;
    ready=duration>0;open.hidden=true;player.hidden=root.hidden=footer.hidden=false;
    reset();if(video){subtitles.restore(current.cues||[]);subtitles.setMode(mode==="subtitles");}if(!video){audioEffects.resetRange();$("wave").hidden=false;wave.populate(current.blob);}
    controls();drawGrade();updateTransport();
    if(mode==="trim")film?.populate(url);
    message("");
+   if(document.hidden||player.closest("[hidden]"))queueMicrotask(()=>{if(document.hidden||player.closest("[hidden]"))MediaPreviewLifecycle[kind]?.(false);});
   }
   function unsaved(){
    if(!current)return false;
    return current!==exported?.deref()||mode==="trim"&&pending()||!!colors?.pending()||!!audioEffects?.pending()||!!subtitles&&JSON.stringify(subtitles.snapshot())!==exportedCues;
   }
-  open.addEventListener("click",()=>MediaSources.open(kind));
-  replace.addEventListener("click",()=>{if(AppUI.discard(unsaved()))MediaSources.open(kind);});
-  close.addEventListener("click",()=>{if(AppUI.discard(unsaved()))clear();});
+  open.addEventListener("click",()=>picker.click());
+  replace.addEventListener("click",async()=>{if(!unsaved()||await AppUI.ask("Replace the current "+kind+"? Unsaved edits will be discarded.",null,{title:"Replace "+kind,confirmLabel:"Replace"}))MediaSources.open(kind);});
+  close.addEventListener("click",async()=>{if(!unsaved()||await AppUI.ask("Discard unsaved "+kind+" edits?",null,{title:"Close "+kind,confirmLabel:"Discard"}))clear();});
   function validateMedia(blob,signal){
    return new Promise((resolve,reject)=>{
     const candidate=document.createElement(kind),object=URL.createObjectURL(blob);
@@ -440,7 +446,7 @@
   }
   async function convertImport(blob,name,op,transfer=false,interval={}){
    if(request)return false;
-   if(transfer&&current&&!window.confirm("Replace the current audio editing session?"))return false;
+   if(transfer&&current&&!await AppUI.ask("Replace the current audio editing session?",null,{title:"Replace audio",confirmLabel:"Replace"}))return false;
    if(transfer)location.hash="#audio";
    if(!blob.size||blob.size>LIMIT){message("File exceeds 128 MiB processing limit.");return false;}
    stop();
@@ -499,7 +505,8 @@
   else MediaImports.videoRecording=file=>convertImport(file,file.name,"normalize");
   player.addEventListener("loadedmetadata",metadata);
   player.addEventListener("error",()=>{
-   if(!current)return;
+   if(!current||suspended)return;
+   if(restoring){restoring=false;ready=false;controls();message("Unable to resume preview. Reopen the media.");return;}
    if(previous.length){const item=previous.pop();next=[];load(item);message("Unable to open edited file.");}
    else{clear();message("Unable to open this "+kind+".");}
   });
@@ -585,7 +592,7 @@
     const [key,label,op,min,max,step,value,unit,description]=selected;
     slider.min=min;slider.max=max;slider.step=step;
     if(defaultValue)slider.value=op==="speed"?1:0;
-    $("sound-label").textContent=label;$("sound-number").textContent=slider.value+" "+unit;$("sound-description").textContent=description;
+    $("sound-label").textContent=tr(label);$("sound-number").textContent=slider.value+" "+unit;$("sound-description").textContent=tr(description);
     if(op==="speed"&&duration>0)$("sound-description").textContent+=" Output: "+(duration/slider.valueAsNumber).toFixed(2)+" s.";
     slider.setAttribute("aria-label",label+" amount");
     for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.sound===key));
@@ -687,6 +694,21 @@
    if(!blob||epoch!==token)return;
    try{if(await AppUI.download(blob,subtitles?.pending()?original.replace(/\.[^.]+$/,"")+"-edited.mp4":current.name)&&epoch===token){exported=new WeakRef(current);exportedCues=JSON.stringify(subtitles?.snapshot()||[]);}}catch(error){status.textContent=error.message;}
   });
+  MediaPreviewLifecycle[kind]=active=>{
+   if(!active){
+    stop();cancelGradeFrame();if(trimFrame)cancelAnimationFrame(trimFrame);trimFrame=0;
+    colors?.releasePreviews();if(gradeCanvas)gradeCanvas.width=gradeCanvas.height=1;film?.clear();wave?.clear(false);
+    // Keep in-flight imports/exports alive, as well as edited content.
+    // Unloading a ready player releases its decoded frames, not its Blob.
+    if(current&&ready&&!request&&!suspended){
+     if(!restoring)suspendedTime=player.currentTime||0;
+     suspended=true;restoring=false;player.removeAttribute("src");player.load();
+    }
+   }else if(current){
+    if(suspended){suspended=false;restoring=true;player.src=url;player.load();}
+    else if(ready){drawGrade();if(mode==="trim")film?.populate(url);if(wave)wave.populate(current.blob);}
+   }
+  };
   window.addEventListener("pagehide",clear);
   select("trim");controls();
   return {extractAudio};

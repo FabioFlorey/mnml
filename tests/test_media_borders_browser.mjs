@@ -51,9 +51,13 @@ try{
    location.hash="settings";
    for(let i=0;i<60&&$("settings").hidden;i++)await sleep(25);
    if($("settings").hidden)throw Error("Settings failed to open");
-   for(const node of $("settings").querySelectorAll('input:not([type=checkbox]),select')){
+   for(const node of $("settings").querySelectorAll('input:not([type=checkbox]),select:not([hidden])')){
     node.scrollIntoView({block:"center",inline:"nearest"});
     check(node);
+   }
+   for(const group of $("settings").querySelectorAll(".studio-setting-selector")){
+    const r=group.getBoundingClientRect();if(r.right>workspace.getBoundingClientRect().right||r.left<workspace.getBoundingClientRect().left)throw Error("Settings selector overflow");
+    if(group.querySelectorAll('[aria-pressed=true]').length!==1)throw Error("Setting selection");
    }
    if(workspace.scrollWidth>workspace.clientWidth+1||Math.abs(workspace.scrollLeft)>1)throw Error("Horizontal scroll in workspace");
    return "PASS "+innerWidth+"x"+innerHeight+" DPR "+devicePixelRatio+": URL and settings borders";
@@ -61,12 +65,58 @@ try{
  }
  await send("Page.navigate",{url:origin+"/media/#images"});await sleep(500);
  console.log(await ev("("+ (async function(){
+  const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms)),check=(v,m)=>{if(!v)throw Error(m)};
+  check(document.title==="Media Studio","Media Studio name");
+  let fileOpened=false;const picker=$("image-file"),oldClick=picker.click;picker.click=()=>{fileOpened=true;};
+  $("open-image").click();check(fileOpened&&!$("media-source-dialog").open,"Direct file import");picker.click=oldClick;
+  check(!$("direct-image").closest(".studio-sources").matches('[hidden]'),"Direct capture");
+  const img=document.createElement("canvas");img.width=640;img.height=480;const g=img.getContext("2d");g.fillStyle="#aaa";g.fillRect(0,0,640,480);
+  const blob=await new Promise(r=>img.toBlob(r,"image/png"));check(await MediaImports.image(new File([blob],"fixture.png",{type:"image/png"}),true),"image import");
+  const c=$("crop-preview");check(c.width*c.height>1,"image canvas active");
+  check(getComputedStyle($("open-image").parentElement).display==="none","Loaded image hides sources");
+  check($("custom-ratio").hidden,"Free crop hides custom fields");
+  $("ratio-open").click();check($("ratio-dialog").open&&$("ratio-dialog").querySelectorAll(".visual-card svg").length===9,"Visual crop ratios");
+  $("ratio-dialog").querySelector('[data-ratio="16/9"]').click();
+  check(!$("ratio-dialog").open&&$("ratio-label").textContent==="16:9","Ratio selected");
+  $("ratio-open").click();$("ratio-custom").click();check(!$("custom-ratio").hidden,"Custom fields available");
+  $("ratio-w").value=2;$("ratio-h").value=3;$("ratio-set").click();
+  check($("ratio-label").textContent==="2:3"&&$("custom-ratio").hidden,"Custom ratio set");
+  $("ratio-open").click();$("ratio-dialog").querySelector('[data-ratio="free"]').click();
+  check($("ratio-label").textContent==="Free"&&$("custom-ratio").hidden,"Return to free crop");
+  check($("image-actions").querySelectorAll(":scope > button").length===4&&$("replace-image").closest(".app-menu-panel"),"Compact footer");
+  $("image-actions").querySelector("summary").click();check($("image-actions").querySelector("details").open,"Context actions");
+  peaBack();check(!$("image-actions").querySelector("details").open,"Back closes context menu");
+  location.hash="settings";await sleep(100);
+  document.querySelector('[data-setting="media-preview-quality"] [data-value=fast]').click();
+  check(MediaPrefs.quality==="fast","Quality selector updates preference");
+  location.hash="images";await sleep(100);check(c.width*c.height<=197500,"Fast canvas budget");
+
+  $("tool-adjust").click();$("adjust-value").value="20";$("adjust-value").dispatchEvent(new Event("input"));await sleep(80);
+  const dirty=MediaUnsaved.image();check(dirty,"pending image adjustment");
+  location.hash="links";await sleep(100);check(c.width*c.height===1,"hidden image buffer released");check(MediaUnsaved.image()===dirty,"pending image retained");
+  location.hash="images";await sleep(100);check(c.width*c.height>1&&MediaUnsaved.image()===dirty,"image preview reconstructed");
+  // Short local mono WAV; no external media or filesystem input.
+  const rate=8000,n=rate*3,buffer=new ArrayBuffer(44+n*2),view=new DataView(buffer);
+  function str(i,x){for(const ch of x)view.setUint8(i++,ch.charCodeAt(0))}
+  str(0,"RIFF");view.setUint32(4,36+n*2,true);str(8,"WAVEfmt ");view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,rate,true);view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);str(36,"data");view.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)view.setInt16(44+2*i,Math.round(1000*Math.sin(i*.1)),true);
+  location.hash="audio";await sleep(100);check(await MediaImports.audio(new File([buffer],"fixture.wav",{type:"audio/wav"}),true),"audio import");
+  $("audio-start").value="0:00.500";$("audio-start").dispatchEvent(new Event("input"));const start=$("audio-start").value;
+  const player=$("audio-preview");await sleep(150);player.currentTime=.75;await sleep(100);
+  location.hash="images";await sleep(150);check(!player.hasAttribute("src"),"hidden audio decoder detached");
+  location.hash="audio";for(let i=0;i<80&&player.readyState<1;i++)await sleep(25);
+  check(player.hasAttribute("src")&&player.readyState>=1,"audio decoder restored");check($("audio-start").value===start,"trim preserved");for(let i=0;i<80&&Math.abs(player.currentTime-.75)>=.15;i++)await sleep(25);check(Math.abs(player.currentTime-.75)<.15,"playhead restored: "+player.currentTime);
+  return "PASS: inactive image buffers and audio decoder released; pending edit, trim and playhead preserved";
+ }).toString()+")()"));
+ await send("Page.navigate",{url:origin+"/media/#images"});await send("Page.reload");await sleep(500);
+
+ console.log(await ev("("+ (async function(){
   const $=id=>document.getElementById(id),assert=(ok,message)=>{if(!ok)throw Error(message);};
   const calls=[],released=[],opened=[];
   window.PeaNative={armMediaCapture:(...a)=>{calls.push(a);return true;},releaseMediaCapture:name=>released.push(name)};
   for(const kind of ["image","video"]){
    const picker=$(kind+"-capture-file");let launched=false;picker.click=()=>{launched=true;};
-   MediaSources.open(kind);$("capture-"+kind).click();
+   $("direct-"+kind).click();
    assert(launched&&calls.at(-1)[0]===kind&&!$("camera-capture-dialog").open,"Native capture not selected: "+kind);
    assert(calls.at(-1)[1]>0&&calls.at(-1)[2]>0,"Capture limits missing");
    if(kind==="image")MediaImports.image=async f=>{opened.push(f.name);};

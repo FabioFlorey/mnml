@@ -62,6 +62,7 @@ public final class MainActivity extends Activity {
     private TetrisTilt tetrisTilt;
     private DiceShake diceShake;
     private MonitorSensors monitorSensors;
+    private MonitorInstruments monitorInstruments;
     private volatile String armedCapture="";
     private volatile long captureUntil,captureBytes;
     private volatile int captureSeconds;
@@ -74,6 +75,7 @@ public final class MainActivity extends Activity {
         tetrisTilt=new TetrisTilt(this);
         diceShake=new DiceShake(this);
         monitorSensors=new MonitorSensors(this);
+        monitorInstruments=new MonitorInstruments(this);
         pendingPath=intentPath(getIntent());
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
@@ -112,6 +114,7 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setBlockNetworkLoads(false);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        settings.setOffscreenPreRaster(false);
         settings.setSupportMultipleWindows(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         CookieManager.getInstance().setAcceptCookie(true);
@@ -140,6 +143,7 @@ public final class MainActivity extends Activity {
                 tetrisTilt.stop();
                 diceShake.stop();
                 monitorSensors.stop();
+                monitorInstruments.stop();
                 clearNotesAwake();
                 currentPath=page(Uri.parse(url))?Uri.parse(url).getPath():"";
                 AndroidSystem.setNotesRecording(resumed&&"/notes/edit/".equals(currentPath));
@@ -200,7 +204,7 @@ public final class MainActivity extends Activity {
     private static boolean page(Uri uri) {
         if(!trusted(uri))return false;
         String p=uri.getPath();
-        return Arrays.asList("/","/settings/","/games/","/games/tetris/","/games/projections/","/games/dice/","/codes/","/nfc/","/media/","/monitor/","/notes/","/notes/edit/","/notes/search/","/notes/folders/","/notes/settings/","/notes/reminders/","/rss/","/rss/article/","/rss/category/","/rss/settings/","/rss/manage/","/rss/search/","/rss/bookmarks/","/rss/history/").contains(p);
+        return Arrays.asList("/","/settings/","/games/","/games/tetris/","/games/projections/","/games/dice/","/codes/","/nfc/","/media/","/monitor/","/instruments/","/notes/","/notes/edit/","/notes/search/","/notes/folders/","/notes/settings/","/notes/reminders/","/rss/","/rss/article/","/rss/category/","/rss/settings/","/rss/manage/","/rss/search/","/rss/bookmarks/","/rss/history/").contains(p);
     }
     private boolean onPage(String p) {
         if(web==null||web.getUrl()==null)return false;
@@ -235,7 +239,8 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code,String[] perms,int[] results) {
         super.onRequestPermissionsResult(code,perms,results);
         if(code==NativeCapture.PERMISSION){capture.permission(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED&&onPage("/media/"));return;}
-        if(code==18){if(onPage("/monitor/"))web.evaluateJavascript("window.peaMonitorForeground&&window.peaMonitorForeground()",null);return;}
+        if(code==19||code==20){if(onPage("/instruments/"))web.evaluateJavascript("window.peaMonitorToolPermission&&window.peaMonitorToolPermission()",null);return;}
+        if(code==18){if(onPage("/instruments/"))web.evaluateJavascript("window.peaMonitorForeground&&window.peaMonitorForeground();window.peaMonitorToolPermission&&window.peaMonitorToolPermission()",null);return;}
         if(code==15){if(onPage("/rss/settings/"))web.evaluateJavascript("window.peaRssNotificationPermission&&window.peaRssNotificationPermission()",null);refreshRssAlerts();}
         if(code==14&&notesReminderPage()){web.evaluateJavascript("window.peaNotificationPermission&&window.peaNotificationPermission("+AndroidSystem.notificationsAllowed()+")",null);refreshReminderSchedule();}
         if(code==CAMERA&&pendingCamera!=null){
@@ -279,17 +284,66 @@ public final class MainActivity extends Activity {
             else clearNotesAwake();
         });}
         @JavascriptInterface public void setMonitorSensors(boolean enabled,int token){runOnUiThread(()->{
-            if(monitorSensors==null||!"/monitor/".equals(currentPath))return;
-            monitorSensors.stop();
-            if(!enabled||!resumed||!onPage("/monitor/"))return;
+            if(monitorSensors==null||!"/instruments/".equals(currentPath))return;
+            monitorSensors.stop();monitorInstruments.stop();
+            if(!enabled||!resumed||!onPage("/instruments/"))return;
             monitorSensors.start(json->{
-                if(!resumed||!onPage("/monitor/")){monitorSensors.stop();return;}
+                if(!resumed||!onPage("/instruments/")){monitorSensors.stop();return;}
                 web.evaluateJavascript("window.peaMonitorSensors&&window.peaMonitorSensors("+token+","+json+")",null);
             });
         });}
-        @JavascriptInterface public boolean monitorActivityAllowed(){return "/monitor/".equals(currentPath)&&checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)==PackageManager.PERMISSION_GRANTED;}
+        @JavascriptInterface public void selectMonitorSensor(int id,boolean enabled){runOnUiThread(()->{
+            if(resumed&&onPage("/instruments/")&&monitorSensors!=null)monitorSensors.select(id,enabled);
+        });}
+        @JavascriptInterface public boolean monitorToolAllowed(String tool){
+            return "/instruments/".equals(currentPath)&&("gps".equals(tool)||"sound".equals(tool)||"spectrum".equals(tool))&&monitorInstruments.allowed(tool);
+        }
+        @JavascriptInterface public void requestMonitorToolPermission(String tool){runOnUiThread(()->{
+            if(!resumed||!onPage("/instruments/")||!("gps".equals(tool)||"sound".equals(tool)||"spectrum".equals(tool))||monitorInstruments.allowed(tool))return;
+            boolean gps="gps".equals(tool);String permission=gps?Manifest.permission.ACCESS_FINE_LOCATION:Manifest.permission.RECORD_AUDIO;
+            String key="monitorToolPermission-"+tool;
+            if(getPreferences(MODE_PRIVATE).getBoolean(key,false)&&!shouldShowRequestPermissionRationale(permission)){
+                try{startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}catch(RuntimeException ignored){}
+            }else{
+                getPreferences(MODE_PRIVATE).edit().putBoolean(key,true).apply();
+                requestPermissions(gps?new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION}:new String[]{permission},gps?19:20);
+            }
+        });}
+        @JavascriptInterface public void setMonitorTool(String tool,int token){runOnUiThread(()->{
+            if(!"/instruments/".equals(currentPath)||monitorSensors==null||monitorInstruments==null)return;
+            monitorSensors.stop();monitorInstruments.stop();
+            if(!resumed||!onPage("/instruments/")||tool==null||tool.isEmpty())return;
+            if("gps".equals(tool)||"sound".equals(tool)||"spectrum".equals(tool)){
+                monitorInstruments.start(tool,data->{
+                    if(!resumed||!onPage("/instruments/")){monitorInstruments.stop();return;}
+                    web.evaluateJavascript("window.peaMonitorTool&&window.peaMonitorTool("+token+","+data.toString()+")",null);
+                });return;
+            }
+            int[] types;
+            switch(tool){
+                case "compass":{
+                    int rotation=monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_ROTATION_VECTOR,android.hardware.Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
+                    types=rotation>=0?new int[]{rotation}:new int[]{monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_GRAVITY,android.hardware.Sensor.TYPE_ACCELEROMETER),android.hardware.Sensor.TYPE_MAGNETIC_FIELD};break;
+                }
+                case "magnetic":types=new int[]{android.hardware.Sensor.TYPE_MAGNETIC_FIELD};break;
+                case "level":types=new int[]{monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_GRAVITY,android.hardware.Sensor.TYPE_ACCELEROMETER)};break;
+                case "orientation":types=new int[]{monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_ROTATION_VECTOR,android.hardware.Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR,android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR)};break;
+                case "altitude":types=new int[]{android.hardware.Sensor.TYPE_PRESSURE};break;
+                case "vibration":types=new int[]{android.hardware.Sensor.TYPE_LINEAR_ACCELERATION};break;
+                case "motion":types=new int[]{android.hardware.Sensor.TYPE_ACCELEROMETER,android.hardware.Sensor.TYPE_LINEAR_ACCELERATION,android.hardware.Sensor.TYPE_GYROSCOPE,android.hardware.Sensor.TYPE_GYROSCOPE_UNCALIBRATED};break;
+                case "environment":types=new int[]{android.hardware.Sensor.TYPE_LIGHT,android.hardware.Sensor.TYPE_PROXIMITY,android.hardware.Sensor.TYPE_AMBIENT_TEMPERATURE,android.hardware.Sensor.TYPE_RELATIVE_HUMIDITY};break;
+                case "activity":types=new int[]{android.hardware.Sensor.TYPE_STEP_COUNTER,android.hardware.Sensor.TYPE_STEP_DETECTOR,android.hardware.Sensor.TYPE_SIGNIFICANT_MOTION};break;
+                default:return;
+            }
+            monitorSensors.start(json->{
+                if(!resumed||!onPage("/instruments/")){monitorSensors.stop();return;}
+                int rotation=getWindowManager().getDefaultDisplay().getRotation();
+                web.evaluateJavascript("window.peaMonitorToolSensors&&window.peaMonitorToolSensors("+token+","+json+","+rotation+")",null);
+            },types,"vibration".equals(tool));
+        });}
+        @JavascriptInterface public boolean monitorActivityAllowed(){return "/instruments/".equals(currentPath)&&checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)==PackageManager.PERMISSION_GRANTED;}
         @JavascriptInterface public void requestMonitorActivity(){runOnUiThread(()->{
-            if(!resumed||!onPage("/monitor/")||checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)==PackageManager.PERMISSION_GRANTED)return;
+            if(!resumed||!onPage("/instruments/")||checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)==PackageManager.PERMISSION_GRANTED)return;
             boolean asked=getPreferences(MODE_PRIVATE).getBoolean("monitorActivityRequested",false);
             if(asked&&!shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION)){
                 try{startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}catch(RuntimeException ignored){}
@@ -568,8 +622,8 @@ public final class MainActivity extends Activity {
             return out;
         });
     }
-    @Override protected void onResume(){super.onResume();resumed=true;AndroidSystem.setActive(true);AndroidSystem.setNotesRecording("/notes/edit/".equals(currentPath));if(web!=null){web.onResume();if(onPage("/monitor/"))web.evaluateJavascript("window.peaMonitorForeground&&window.peaMonitorForeground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceForeground&&window.peaDiceForeground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssForeground&&window.peaRssForeground()",null);if(notesReminderPage())web.evaluateJavascript("window.peaReminderCapabilities&&window.peaReminderCapabilities()",null);if(onPage("/rss/settings/"))web.evaluateJavascript("window.peaRssNotificationPermission&&window.peaRssNotificationPermission()",null);}if(sessionToken!=null)new Thread(()->{try{EmbeddedRuntime.reschedule(getApplicationContext());}catch(Throwable e){android.util.Log.w("PEA","Reschedule failed",e);}},"pea-reschedule").start();}
-    @Override protected void onPause(){resumed=false;clearNotesAwake();AndroidSystem.setNotesRecording(false);AndroidSystem.setActive(false);if(tetrisTilt!=null)tetrisTilt.stop();if(diceShake!=null)diceShake.stop();if(monitorSensors!=null)monitorSensors.stop();if(onPage("/monitor/"))web.evaluateJavascript("window.peaMonitorBackground&&window.peaMonitorBackground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceBackground&&window.peaDiceBackground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssBackground&&window.peaRssBackground()",null);if(tetrisPage())web.evaluateJavascript("window.peaTetrisBackground&&window.peaTetrisBackground()",null);stop(false);event("suspended","");if(web!=null)web.onPause();super.onPause();}
+    @Override protected void onResume(){super.onResume();resumed=true;AndroidSystem.setActive(true);AndroidSystem.setNotesRecording("/notes/edit/".equals(currentPath));if(web!=null){web.onResume();if(onPage("/monitor/")||onPage("/instruments/"))web.evaluateJavascript("window.peaMonitorForeground&&window.peaMonitorForeground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceForeground&&window.peaDiceForeground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssForeground&&window.peaRssForeground()",null);if(notesReminderPage())web.evaluateJavascript("window.peaReminderCapabilities&&window.peaReminderCapabilities()",null);if(onPage("/rss/settings/"))web.evaluateJavascript("window.peaRssNotificationPermission&&window.peaRssNotificationPermission()",null);}if(sessionToken!=null)new Thread(()->{try{EmbeddedRuntime.reschedule(getApplicationContext());}catch(Throwable e){android.util.Log.w("PEA","Reschedule failed",e);}},"pea-reschedule").start();}
+    @Override protected void onPause(){resumed=false;clearNotesAwake();AndroidSystem.setNotesRecording(false);AndroidSystem.setActive(false);if(tetrisTilt!=null)tetrisTilt.stop();if(diceShake!=null)diceShake.stop();if(monitorSensors!=null)monitorSensors.stop();if(monitorInstruments!=null)monitorInstruments.stop();if(onPage("/monitor/")||onPage("/instruments/"))web.evaluateJavascript("window.peaMonitorBackground&&window.peaMonitorBackground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceBackground&&window.peaDiceBackground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssBackground&&window.peaRssBackground()",null);if(tetrisPage())web.evaluateJavascript("window.peaTetrisBackground&&window.peaTetrisBackground()",null);stop(false);event("suspended","");if(web!=null)web.onPause();super.onPause();}
     private android.app.AlertDialog.Builder dialogBuilder(){
         return new android.app.AlertDialog.Builder(this,"light".equals(currentTheme)?android.R.style.Theme_Material_Light_Dialog_Alert:android.R.style.Theme_Material_Dialog_Alert);
     }
@@ -600,6 +654,12 @@ public final class MainActivity extends Activity {
         });
     }
     @Override public void onBackPressed(){navigateBack();}
+    @Override public void onTrimMemory(int level){
+        super.onTrimMemory(level);
+        if(web!=null&&!resumed&&level>=android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN){
+            web.clearCache(false);
+        }
+    }
     @Override protected void onDestroy(){
         if(android.os.Build.VERSION.SDK_INT>=33&&backCallback!=null)getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
         stop(false);
@@ -609,6 +669,7 @@ public final class MainActivity extends Activity {
         if(tetrisTilt!=null)tetrisTilt.stop();
         if(diceShake!=null)diceShake.stop();
         if(monitorSensors!=null)monitorSensors.stop();
+        if(monitorInstruments!=null)monitorInstruments.destroy();
         if(capture!=null)capture.destroy();
         pendingPng=null;if(export!=null)export.destroy();ui.removeCallbacksAndMessages(null);
         if(web!=null){web.removeJavascriptInterface("PeaNative");web.clearCache(true);web.destroy();web=null;}

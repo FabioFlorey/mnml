@@ -36,7 +36,7 @@
  new ResizeObserver(fit).observe(wrap);
  function configureBoard(){
   projection.select(selected);
-  const index=options.findIndex(o=>o.key===selected);$("projection-label").textContent=options[index].label;$("projection-count").textContent=(index+1)+" / "+options.length;
+  const index=options.findIndex(o=>o.key===selected);$("projection-label").textContent=tr(options[index].label);$("projection-count").textContent=(index+1)+" / "+options.length;
   fit();draw();
  }
  function applyPrefs(){game.speed=prefs.speed;syncTilt();fit();draw();}
@@ -58,7 +58,7 @@
   gallery.replaceChildren();
   const palette={bg,accent,border,muted};
   for(const opt of options){
-   const b=document.createElement("button"),c=document.createElement("canvas"),label=document.createElement("span");b.type="button";b.className="projection-card";b.dataset.projection=opt.key;b.setAttribute("aria-pressed",String(opt.key===selected));label.textContent=opt.label;c.setAttribute("aria-hidden","true");
+   const b=document.createElement("button"),c=document.createElement("canvas"),label=document.createElement("span");b.type="button";b.className="projection-card";b.dataset.projection=opt.key;b.setAttribute("aria-pressed",String(opt.key===selected));label.textContent=tr(opt.label);c.setAttribute("aria-hidden","true");
    const r=TetrisProjections.renderer(c);r.select(opt.key);r.draw([{x:4,y:5},{x:3,y:6},{x:4,y:6},{x:5,y:6},{x:0,y:39},{x:1,y:39},{x:2,y:39},{x:2,y:38}],palette,true);
    b.append(c,label);b.onclick=()=>{picker.close();choose(opt.key);};gallery.append(b);
   }
@@ -96,7 +96,7 @@
   if(game.score>best){best=game.score;try{localStorage.setItem(bestKey,String(best));}catch{}}
   for(const [id,value] of [["score",game.score],["best",best],["lines",game.lines],["level",game.level]]){const el=$("tetris-"+id),text=String(value);if(el.textContent!==text)el.textContent=text;}
  }
- function state(value){mode=value;syncTilt();overlay.dataset.state=value;gesture=null;cancelAnimationFrame(frame);frame=0;last=0;overlay.hidden=mode==="running";pause.disabled=mode!=="running";restart.disabled=mode==="ready";$("tetris-state").textContent=mode==="over"?"Game over":mode==="paused"?"Paused":"Ready";AppIcons.set(start,"play",mode==="paused"?"Resume":mode==="over"?"Play again":"Start game",true);draw();if(mode==="running")frame=requestAnimationFrame(loop);}
+ function state(value){mode=value;syncTilt();overlay.dataset.state=value;gesture=null;cancelAnimationFrame(frame);frame=0;last=0;overlay.hidden=mode==="running";pause.disabled=mode!=="running";restart.disabled=mode==="ready";$("tetris-state").textContent=tr(mode==="over"?"Game over":mode==="paused"?"Paused":"Ready");AppIcons.set(start,"play",mode==="paused"?"Resume":mode==="over"?"Play again":"Start game",true);draw();if(mode==="running")frame=requestAnimationFrame(loop);}
  function loop(now){if(mode!=="running")return;const previous=game.piece;if(last)game.tick(now-last);last=now;if(game.over){state("over");return;}if(dirty||previous!==game.piece)draw();frame=requestAnimationFrame(loop);}
  function newGame(){game.reset();state("running");}
  function action(name){if(mode!=="running")return;switch(name){case"left":game.move(-1);break;case"right":game.move(1);break;case"rotate":game.rotate();break;case"hold":game.hold();break;case"down":game.down(true);break;case"drop":game.drop();break;}if(game.over)state("over");else dirty=true;}

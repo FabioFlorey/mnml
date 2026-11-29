@@ -58,18 +58,63 @@ try{
   let rejected=false;try{CodeTools.options("ean13","4006381333932");}catch{rejected=true;}assert(rejected,"Bad checksum accepted");
   const png=document.createElement("canvas");CodeTools.generate(png,"qrcode","PEA local scan","H");
   const blob=await new Promise(r=>png.toBlob(r,"image/png"));
-  $("scan-open").click();assert($("scan-source").open,"Source chooser");
-  $("source-close").click();
+  assert(!$("source-camera").hidden&&!$("source-file").hidden,"Direct scan actions");
   const dt=new DataTransfer();dt.items.add(new File([blob],"code.png",{type:"image/png"}));
   $("scan-file").files=dt.files;$("scan-file").dispatchEvent(new Event("change"));
   await wait(()=>$("scan-text").value==="PEA local scan","File import failed: "+$("scan-status").textContent);
   $("scan-generate").click();
   await wait(()=>!$("code-save").disabled,"Generation failed: "+$("code-status").textContent);
   assert(CodeTools.decode($("code-preview")).text==="PEA local scan","Generated preview mismatch");
-  $("code-format").value="ean13";$("code-format").dispatchEvent(new Event("input"));
+  $("code-format-open").click();
+  assert($("code-format-dialog").open&&$("code-format-gallery").children.length===10,"Visual format gallery");
+  const tiles=[...$("code-format-gallery").querySelectorAll("button")];
+  assert(tiles.every(b=>{const c=b.querySelector("canvas");const d=CodeTools.decode(c);return d&&d.format&&(d.format===b.dataset.format||d.alternate?.format===b.dataset.format)}),"Every sample is a real code");
+  assert($("code-format-gallery").querySelector('[data-format=qrcode]').getAttribute("aria-pressed")==="true","Current format marked");
+  $("code-format-gallery").querySelector('[data-format=code128]').click();
+  await wait(()=>!$("code-save").disabled,"Visual selection generates");
+  assert($("code-format").value==="code128"&&$("code-format-label").textContent==="Code 128"&&$("code-text").value==="PEA local scan","Format selected without changing content");
+  assert($("code-format-gallery").childElementCount===0&&tiles.every(b=>b.querySelector("canvas").width===1),"Gallery released");
+  $("code-format-open").click();$("code-format-gallery").querySelector('[data-format=qrcode]').click();
+  await wait(()=>!$("code-save").disabled,"Restore QR");
+  $("code-format-open").click();assert(window.peaBack(),"Back closes format picker");await wait(()=>$("code-format-gallery").childElementCount===0,"Back releases format gallery");
+
+  $("code-enlarge").click();assert($("code-fullscreen").open&&$("code-preview").parentNode===$("generate-stage")&&$("code-full-preview").width>1,"QR full screen");
+  assert($("code-rotate").getAttribute("aria-pressed")==="false","QR stays upright");
+  assert(window.peaBack(),"Back closes enlarged QR");await sleep(60);
+  $("code-format").value="ean13";$("code-text").value="4006381333931";$("code-text").dispatchEvent(new Event("input"));
+  await wait(()=>!$("code-save").disabled,"Generate EAN-13");
+  const original=$("code-preview").toDataURL(),normal=$("code-preview").getBoundingClientRect(),originalStyle=$("code-preview").getAttribute("style");
+  $("code-preview").click();await sleep(60);
+  const expanded=$("code-full-preview").getBoundingClientRect();
+  assert($("code-rotate").getAttribute("aria-pressed")==="true","Barcode enlarged vertically");
+  assert(expanded.height>normal.width,"Vertical view uses longer dimension");
+  assert(expanded.height<=$("code-full-stage").clientHeight&&expanded.width<=$("code-full-stage").clientWidth,"Fits viewport");
+  $("code-rotate").click();assert($("code-rotate").getAttribute("aria-pressed")==="false","Rotate horizontal");
+  $("code-full-close").click();assert($("code-preview").toDataURL()===original,"PNG and source canvas unchanged");
+  function normalPreview(){
+   const p=$("code-preview"),full=$("code-full-preview"),rect=p.getBoundingClientRect();
+   assert(p.parentNode===$("generate-stage")&&p.getAttribute("style")===originalStyle&&getComputedStyle(p).transform==="none","Original canvas never rotated or reparented");
+   assert(Math.abs(rect.width-normal.width)<1&&Math.abs(rect.height-normal.height)<1,"Original layout restored");
+   assert(!$("code-fullscreen").open&&full.width===1&&full.height===1&&$("code-rotate").getAttribute("aria-pressed")==="false","Fullscreen state and memory cleared");
+  }
+  normalPreview();
+  for(let i=0;i<6;i++){
+   $("code-enlarge").click();assert($("code-rotate").getAttribute("aria-pressed")==="true","Default vertical on every open");
+   if(i%2)$("code-rotate").click();
+   assert($("code-preview").getAttribute("style")===originalStyle,"Source style unchanged while fullscreen");
+   if(i%3===0)window.peaBack();else if(i%3===1)$("code-full-close").click();else $("code-fullscreen").dispatchEvent(new Event("cancel",{cancelable:true}));
+   normalPreview();
+  }
+  $("code-enlarge").click();window.dispatchEvent(new Event("pagehide"));assert(!$("code-fullscreen").open&&$("code-full-preview").width===1&&$("code-preview").width===1,"Page exit releases both canvases");
+  // Pagehide also releases the generator, so regenerate its preview for
+  // later checks when the synthetic page resumes.
+  window.dispatchEvent(new Event("pageshow"));
+  $("code-text").dispatchEvent(new Event("input"));await wait(()=>!$("code-save").disabled,"Regenerated preview");
+
+  $("code-text").value="PEA local scan";$("code-text").dispatchEvent(new Event("input"));
   await wait(()=>$("code-status").textContent.length>0,"Invalid input not reported");
   assert($("code-save").disabled,"Invalid preview downloadable");
-  location.hash="scan";await wait(()=>$("generate").hidden,"Tab switch");
+  location.hash="scan";await wait(()=>$("generate").hidden,"Tab switch");assert($("code-preview").width===1&&$("code-preview").height===1,"Hidden preview released");
   $("scan-clear").click();
   let track;
   navigator.mediaDevices.getUserMedia=async()=>{
@@ -78,13 +123,19 @@ try{
    const stream=camera.captureStream(10);track=stream.getVideoTracks()[0];
    return stream;
   };
-  $("scan-open").click();$("source-camera").click();
+  $("source-camera").click();
   await wait(()=>$("scan-text").value==="PEA local scan","Camera scan failed: "+$("scan-status").textContent);
   assert(track.readyState==="ended"&&$("scan-video").srcObject===null,"Camera not released");
   // Saving is explicit: scanning alone must not create persistent records.
   const key="pea-code-cards-v1";
   assert(!localStorage.getItem(key),"Scan was stored automatically");
   $("scan-card").click();assert($("card-editor").open&&$("card-text").value==="PEA local scan","Scan to card");
+  $("card-format-open").click();assert($("code-format-dialog").open&&$("card-editor").open,"Card picker above editor");
+  $("code-format-gallery").querySelector('[data-format=datamatrix]').click();
+  assert($("card-format-label").textContent==="Data Matrix"&&$("card-format").value==="datamatrix"&&$("card-text").value==="PEA local scan","Card format selection");
+  $("card-format-open").click();assert(window.peaBack(),"Back from card format gallery");await sleep(60);
+  assert($("card-editor").open&&$("code-format-gallery").childElementCount===0,"Card editor retained");
+
   $("card-name").value="Scan fixture";$("card-store").click();
   await wait(()=>location.hash==="#cards"&&!$("cards").hidden,"Cards tab not open");
   assert(JSON.parse(localStorage.getItem(key)).cards.length===1,"Card not saved");
@@ -92,24 +143,48 @@ try{
   document.querySelector(".app-question input").value="Loyalty";document.querySelector(".app-question button[type=submit]").click();
   await wait(()=>JSON.parse(localStorage.getItem(key)).folders.length===1,"Folder not saved");
   const folder=JSON.parse(localStorage.getItem(key)).folders[0];
-  assert($("card-folder-filter").value===folder.id,"Folder not selected");
-  $("card-new").click();$("card-name").value="Fidaty fixture";$("card-format").value="ean13";$("card-text").value="4006381333931";$("card-store").click();
+  assert($("card-folder-title").textContent==="Loyalty"&&!$("card-up").hidden,"Folder not opened");
+  $("card-up").click();const folderRow=$("card-list").querySelector("[data-folder]");
+  assert(folderRow&&folderRow.dataset.folder===folder.id,"Folder visible at root");
+  folderRow.dispatchEvent(new PointerEvent("pointerdown",{isPrimary:true,button:0,clientX:10,clientY:10,bubbles:true}));
+  await wait(()=>$("card-context").open,"Hold opens folder options");
+  folderRow.dispatchEvent(new PointerEvent("pointerup",{isPrimary:true,button:0,bubbles:true}));
+  folderRow.dispatchEvent(new MouseEvent("click",{bubbles:true,detail:1,cancelable:true}));
+  assert($("card-up").hidden,"Held folder must not open");
+  $("card-context-close").click();await sleep(50);
+  folderRow.dispatchEvent(new PointerEvent("pointerdown",{isPrimary:true,button:0,clientX:10,clientY:10,bubbles:true}));
+  folderRow.dispatchEvent(new PointerEvent("pointerup",{isPrimary:true,button:0,bubbles:true}));
+  folderRow.click();assert(!$("card-up").hidden,"Tap opens folder");
+
+  $("card-new").click();assert($("card-folder-row").hidden&&$("card-folder").value===folder.id,"Inherit current folder");$("card-name").value="Fidaty fixture";$("card-format").value="ean13";$("card-text").value="4006381333931";$("card-store").click();
   await wait(()=>$("card-list").children.length===1,"Card not filed");
   $("card-list").firstElementChild.click();
   assert($("card-display").open&&CodeTools.decode($("card-preview")).text==="4006381333931","Saved barcode cannot be decoded");
-  $("card-change").click();await sleep(50);$("card-name").value="Updated fixture";$("card-store").click();
+  $("card-preview").click();assert($("code-fullscreen").open&&$("code-rotate").getAttribute("aria-pressed")==="true","Saved card enlarges vertically");
+  const savedStyle=$("card-preview").getAttribute("style"),savedPNG=$("card-preview").toDataURL();
+  assert(window.peaBack(),"Back from enlarged card");assert($("card-display").open&&$("card-preview").parentElement.classList.contains("card-code"),"Return to saved card");
+  assert($("card-preview").getAttribute("style")===savedStyle&&$("card-preview").toDataURL()===savedPNG&&getComputedStyle($("card-preview")).transform==="none","Saved card source unmodified");
+  assert($("code-full-preview").width===1,"Saved fullscreen buffer released");
+  $("card-display-actions").querySelector("summary").click();$("card-change").click();await sleep(50);$("card-name").value="Updated fixture";$("card-store").click();
   await wait(()=>$("card-list").textContent.includes("Updated fixture"),"Card editing failed");
-  $("folder-edit").click();document.querySelector(".app-question input").value="Cards";document.querySelector(".app-question button[type=submit]").click();
+  $("card-folder-title").dispatchEvent(new KeyboardEvent("keydown",{key:"F10",shiftKey:true,bubbles:true}));
+  assert($("card-context").open,"Folder hold options missing");
+  $("card-context-actions").querySelector('[aria-label="Rename"]').click();
+  await wait(()=>!!document.querySelector(".app-question[open]"),"Rename dialog");
+  document.querySelector(".app-question input").value="Cards";document.querySelector(".app-question button[type=submit]").click();
   await wait(()=>JSON.parse(localStorage.getItem(key)).folders[0].name==="Cards","Folder rename failed");
   assert(JSON.parse(localStorage.getItem(key)).folders[0].name==="Cards","Folder rename failed");
-  $("folder-delete").click();document.querySelector(".app-question button[type=submit]").click();
+  $("card-folder-title").dispatchEvent(new KeyboardEvent("keydown",{key:"F10",shiftKey:true,bubbles:true}));
+  $("card-context-actions").querySelector('[aria-label="Delete"]').click();
+  await wait(()=>!!document.querySelector(".app-question[open]"),"Delete folder dialog");
+  document.querySelector(".app-question button[type=submit]").click();
   await wait(()=>JSON.parse(localStorage.getItem(key)).folders.length===0,"Folder not deleted");
   assert(JSON.parse(localStorage.getItem(key)).cards.every(c=>c.folder===""),"Folder deletion lost card");
   $("card-search").value="Updated";$("card-search").dispatchEvent(new Event("input"));
   assert($("card-list").children.length===1,"Search failed");
-  $("card-list").firstElementChild.click();$("card-remove").click();
+  $("card-list").firstElementChild.click();$("card-display-actions").querySelector("summary").click();$("card-remove").click();
   assert(window.peaBack()&&$("card-display").open,"Back must close confirmation before card");await sleep(60);
-  $("card-remove").click();document.querySelector(".app-question button[type=submit]").click();
+  $("card-display-actions").querySelector("summary").click();$("card-remove").click();document.querySelector(".app-question button[type=submit]").click();
   await wait(()=>JSON.parse(localStorage.getItem(key)).cards.length===1,"Card not deleted");
   assert(JSON.parse(localStorage.getItem(key)).cards.length===1,"Card deletion failed");
   $("card-search").value="";$("card-search").dispatchEvent(new Event("input"));
@@ -117,8 +192,15 @@ try{
   assert(window.peaBack(),"Back did not handle Cards tab");await wait(()=>!$("scan").hidden,"Back did not return to Scan");
   location.hash="cards";await wait(()=>!$("cards").hidden,"Cards tab missing");
   // Theme state and cycle are shared, with a truly black monochrome background.
+  assert(document.title==="Codes","Codes name");
   const root=document.documentElement;
+  assert(getComputedStyle(document.body).backgroundImage==="none"&&getComputedStyle(document.body).backgroundColor===getComputedStyle(document.querySelector("header")).backgroundColor,"Uniform background and header");
   assert(root.dataset.theme==="dark","Unexpected default theme");
+  const color=id=>getComputedStyle($(id).querySelector("svg")).color;
+  const accent="rgb(255, 92, 168)";
+  assert([...document.querySelectorAll(".code-nav svg,#card-list svg,#cards .card-tools svg")].every(x=>getComputedStyle(x).color!==accent),"No permanently accent-colored icons");
+  $("card-new").focus();assert(color("card-new")!==accent,"Focused icon neutral");$("card-new").blur();
+
   $("theme").click();assert(root.dataset.theme==="monochrome"&&getComputedStyle(root).getPropertyValue("--site-bg").trim()==="#000","Monochrome palette");
   $("theme").click();assert(root.dataset.theme==="light","Monochrome to light");
   $("theme").click();assert(root.dataset.theme==="dark","Light to dark");
@@ -133,6 +215,28 @@ try{
   await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<600});
   assert.equal(await ev("document.documentElement.scrollWidth <= innerWidth"),true,"Horizontal overflow "+width);
  }
+ // Verify the actual rendered enlarged barcode pixels, not just the
+ // underlying unrotated PNG. Use synthetic data and a local screenshot.
+ await ev("document.querySelector('#theme').click();document.querySelector('#theme').click();location.hash='generate'");
+ await sleep(120);
+ await ev("document.querySelector('#code-format').value='ean13';document.querySelector('#code-text').value='4006381333931';document.querySelector('#code-text').dispatchEvent(new Event('input'))");
+ await sleep(350);
+ for(const [width,height] of [[320,480],[393,740],[740,393],[1280,900]]){
+  await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<600});
+  await ev("document.querySelector('#code-enlarge').click()");
+  await sleep(100);
+  const rect=await ev("document.querySelector('#code-full-preview').getBoundingClientRect().toJSON()");
+  assert.ok(rect.left>=0&&rect.top>=0&&rect.right<=width+.5&&rect.bottom<=height+.5,"Enlarged code fits");
+  assert.equal(await ev("getComputedStyle(document.querySelector('#code-rotate svg')).color"),"rgb(17, 17, 17)","Fullscreen rotate neutral");
+  const rot=await ev("document.querySelector('#code-rotate').getAttribute('aria-pressed')==='true'");
+  assert.equal(rot,height>=width);
+  const clip={x:Math.floor(rect.x),y:Math.floor(rect.y),width:Math.ceil(rect.right)-Math.floor(rect.x),height:Math.ceil(rect.bottom)-Math.floor(rect.y),scale:1};
+  const {data}=await send("Page.captureScreenshot",{format:"png",clip});
+  const decoded=await ev(`(async()=>{const image=new Image();image.src="data:image/png;base64,${data}";await image.decode();const canvas=document.createElement("canvas");canvas.width=${rot}?image.height:image.width;canvas.height=${rot}?image.width:image.height;const g=canvas.getContext("2d");if(${rot}){g.translate(0,canvas.height);g.rotate(-Math.PI/2);}g.drawImage(image,0,0);return CodeTools.decode(canvas)?.text})()`);
+  assert.equal(decoded,"4006381333931","Rendered barcode decodes at "+width+"x"+height);
+  await ev("document.querySelector('#code-full-close').click()");await sleep(80);
+ }
+ console.log("PASS: independent fullscreen buffer, repeated rotate/close/back, original layouts, neutral icons and actual enlarged barcode pixels at portrait, landscape and desktop sizes");
  await ev("navigator.serviceWorker.ready");
  await sleep(250);
  assert.equal(await ev("(async()=> (await caches.keys()).some(k=>k.startsWith('local-apps-shell-')))()"),true,"Missing offline cache");

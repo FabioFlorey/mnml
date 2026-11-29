@@ -238,3 +238,31 @@ button.video-fit.icon-only{position:absolute;z-index:4;right:.3rem;top:.3rem;dis
 #audio-wave .wave-times{min-height:20px}
 #audio-wave-status:not(:empty){font:.75rem var(--ui-font);line-height:1.2}
 @media(max-height:560px){body{--media-stage-height:clamp(140px,32dvh,180px)}}
+
+/* Studio: direct source actions, one active tool, compact output bar. */
+.studio-sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;width:100%;height:100%;min-height:0}
+.studio-sources:has(>button:first-child[hidden]){display:none}
+.studio-sources:has(>button:first-child:disabled)>button:last-child{pointer-events:none;opacity:.5}
+.studio-sources button.media-import{min-height:44px}
+.studio-sources button .fa-icon{width:32px;height:32px}
+.studio-crop-row{display:flex;align-items:center;justify-content:space-between;gap:.4rem;margin:.25rem 0}
+#ratio-open{display:flex;align-items:center;justify-content:space-between;gap:.8rem;min-width:100px;min-height:44px;font:inherit;color:var(--site-fg);background:transparent}
+#ratio-open span:last-child{color:var(--site-muted)}
+#ratio-dialog .ratio-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
+#ratio-dialog .visual-card{min-height:84px;border:1px solid var(--site-border);gap:.15rem}
+#ratio-dialog .visual-card[aria-pressed=true]{border-color:var(--site-accent);color:var(--site-fg)}
+#ratio-dialog svg{width:100%;height:58px}
+.studio-setting-selector{display:inline-flex;gap:0;max-width:100%;flex-shrink:0}
+.studio-setting-selector button{min-height:44px;padding:.2rem .4rem;font:.8rem var(--ui-font);color:var(--site-muted);border:0;border-bottom:1px solid var(--site-border);background:transparent}
+.studio-setting-selector button[aria-pressed=true]{border-bottom:2px solid var(--site-accent);color:var(--site-fg)}
+.studio-app .media-tools button,.studio-app .media-actions button,.studio-app .media-actions summary,
+.studio-app .transform-row button,.studio-app .custom-row button,.studio-app .film-interval button,
+.studio-app .video-grade-playback button,.studio-app .audio-scrub button,.studio-app .subtitle-toolbar button,
+.studio-app .media-link-form button,.studio-app .filter-info button{color:var(--site-fg)}
+.studio-app .media-actions button:disabled,.studio-app .media-tools button:disabled{color:var(--site-muted);opacity:.5}
+.studio-app .media-views a[aria-current=page],.studio-app .image-views button[aria-pressed=true],.studio-app .adjust-strip button[aria-pressed=true],.studio-app .filter-strip button[aria-pressed=true]{color:var(--site-fg)}
+.studio-app .media-actions .app-menu-panel{top:auto;bottom:calc(100% + .35rem);right:0}
+.studio-app .media-actions .app-menu-panel button{padding:.4rem .65rem}
+.studio-app .media-actions .app-menu-panel button:disabled{opacity:.5}
+.studio-app #crop-apply{min-width:44px;border:0;background:transparent;color:var(--site-fg)}
+@media(max-width:350px){.studio-app .studio-setting-selector button{font-size:.7rem;padding:.2rem .3rem}.studio-app .settings-row:has(.studio-setting-selector){flex-wrap:wrap}}

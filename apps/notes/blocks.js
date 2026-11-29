@@ -7,7 +7,7 @@ const NoteBlocks=(()=>{
  function blocks(){return structuredClone([...root.children].map(r=>r.block));}
  function element(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
  const blockIcons={"Text":"file-lines","Heading 1":"heading","Heading 2":"heading","Heading 3":"heading","Bullet list":"list-ul","Numbered list":"list-ol","Checklist":"square-check","Quote":"quote-left","Code":"code","Divider":"minus","Toggle":"chevron-down","Table":"table","Image":"image","Video":"video","Audio note":"microphone","Subpage":"file-circle-plus","Web link":"link","Reminder":"bell","Delete block":"trash-can","Move down":"arrow-down","Move up":"arrow-up","Close":"xmark","Rename audio":"pen","+ Row":"plus","+ Column":"plus"};
- function button(text,fn,title){const b=element("button",text);b.type="button";b.title=title||text;b.onclick=fn;if(blockIcons[text])AppIcons.set(b,blockIcons[text],title||text,true);return b;}
+ function button(text,fn,title){const b=element("button",tr(text));b.type="button";b.title=tr(title||text);b.onclick=fn;if(blockIcons[text])AppIcons.set(b,blockIcons[text],title||text,true);return b;}
  function selectRow(row){if(active&&active!==row)active.classList.remove("block-active");active=row;row?.classList.add("block-active");}
  function focus(row){selectRow(row);const target=row?.querySelector("[contenteditable]");if(target)target.focus();}
  // Chrome adds a terminal newline/BR to keep the caret on the last

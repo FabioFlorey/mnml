@@ -538,3 +538,187 @@ and privileged hardware telemetry are outside the SensorManager list.
 Android references: https://developer.android.com/reference/android/os/BatteryManager
 https://developer.android.com/reference/android/hardware/SensorEvent
 https://developer.android.com/reference/android/hardware/SensorManager
+
+## Focused Monitor and sensor inspector (v0.66)
+Overview and seven focused sections replace the scrolling dashboard. Tap
+overview tiles or the icon strip; Back returns to overview. Keep hold
+explanations and stable reading rows during refresh. Internet latency
+probes run only in Connection while explicitly enabled. Battery cache is
+15 seconds to match system snapshots; CPU chart ceiling uses reported
+cluster frequencies. SensorManager enumeration runs only in Sensors.
+Group primary sensors by Motion, Orientation, Environment and Activity;
+Advanced preserves duplicate, uncalibrated and manufacturer-specific
+instances. Vector magnitudes and components, rotation quaternion angles,
+and proximity values have appropriate units; vendor fields remain raw.
+Tap a sensor for live components, metadata, interpretation and a signed
+20-second trace for supported numerical sensor types. Native listeners
+request 10 Hz; latest snapshots update four times per second (not a
+full-rate recording). Trigger sensors rearm no faster than once per second.
+Pause freezes readings and unregisters all listeners; resume starts a new
+session and reopens the inspected sensor if available. Leaving Sensors or
+backgrounding clears volatile readings and charts. Step permissions are
+still opt-in. No new storage or remote telemetry.
+
+## Monitor instruments (v0.67)
+Ten focused instruments complement the raw sensor inventory: tilt-compensated
+magnetic compass, magnetic field/delta, bubble level, quaternion wireframe
+orientation, pressure altimeter, motion/G-force and sampled peaks,
+environment, steps/activity, GPS and sound level. The selected tool requests
+only its needed sensor types. The compass uses a north-referenced rotation
+vector or the gravity/magnetic vector fallback, remapped for screen rotation;
+near-vertical headings are suppressed. Barometric altitude is a standard
+atmosphere estimate with a resettable relative baseline. Magnetic detection
+is not a general-purpose metal detector.
+GPS requires a separate explicit Start and precise Android location permission;
+uses GPS_PROVIDER and GNSS status, not a network/geocoding service. Displays
+fix age, uncertainty, ellipsoid altitude, speed, course and satellite counts
+when supplied. No cached fix lookup or retained track. Audio requires explicit
+Start and microphone permission. Native AudioRecord reads 16 kHz PCM in RAM;
+only short-window RMS/peak dBFS and clipping flags reach the UI. No audio
+files or upload. Optional reference calibration estimates unweighted SPL,
+not calibrated dBA or a safety instrument. Stopping/backgrounding/navigation
+releases GPS and audio; late callbacks are discarded. No automatic restart
+of GPS/microphone on permission grant or foreground resume.
+References: Android SensorManager, LocationManager, AudioRecord, and
+MediaRecorder.AudioSource API documentation.
+
+## Instruments (v0.68)
+The former Phone Monitor is now Instruments. The sensor catalog is metadata
+only: opening an individual sensor registers that exact instance, closing
+it unregisters and clears its samples. Opening a derived instrument starts
+only its needed sensor session; permission-gated tools start after Android
+grants access. Background/navigation stop listeners, location and microphone
+sessions. Returning to an open instrument starts fresh; explicit pause stays
+paused. No measurement, audio, location, calibration or graph is persisted.
+Live graphs use a bounded 20-second RAM-only window, separate units and gaps
+for missing or wrapped angular samples. The compass uses a transparent raised
+case, rotating cardinal/degree rose, north needle and short-path animation.
+Vibration uses native linear acceleration samples for one-second RMS, peak
+and observed sample rate. Spectrum analyzes 2048 PCM samples at 16 kHz with
+a Hann window, reporting 72 logarithmic spectral bands and an interpolated
+strongest component (not necessarily fundamental pitch). GPS adds a GNSS
+sky plot; barometric vertical speed and cadence are short-window estimates.
+Sensor request rates are hardware-dependent. No diagnostic certification.
+
+## Separate Monitor and Instruments (v0.69)
+Two launcher entries, independent HTML and controllers. Monitor retains its
+existing /monitor/ route, device diagnostics and volatile charts; Instruments
+uses /instruments/, opens to the twelve-tool catalog and provides a separate
+raw sensor inventory. Only Instruments can request the measurement native
+bridges. No monitor status or ping polling is performed in Instruments.
+Shared reading explanations and chart primitives avoid duplication. Existing
+wallpaper scopes including Monitor are migrated to both entries; each can
+then be selected independently. No data or permission reset.
+
+## Memory and spherical 8 Ball (v0.70)
+The full-screen procedural noise overlay is replaced by a 32x32 pre-rasterized
+texture painted with the background. WebView off-screen pre-rasterization
+is disabled; Android background memory trim events release disposable
+WebView memory cache without clearing storage. The Chance canvas is limited
+to 1.5 device-pixel scale and approximately 600,000 backing pixels, and is
+released to 1x1 when hidden. The 8 Ball window follows great-circle edges
+on the sphere and is clipped to the visible hemisphere. It knocks out the
+wireframe underneath without filling the whole sphere. Full answer text
+fits into progressively wider rows inside the window; after physics settles
+the visible sphere turns toward the reader for the cosmetic answer reveal.
+The random answer and collision simulation are unchanged.
+RSS list previews request at most 181 summary characters and 40 rows per
+request. At most 120 cards remain in a batch; next/previous batch controls
+retain access to all results. Full content and search/rule semantics are
+unchanged. Media releases inactive preview canvases, filter thumbnails,
+filmstrip decoders and player decoders, restoring the same source, edits
+and playhead when returning. Original media and undo states are deliberately
+retained; in-flight processing is not aborted just to reclaim memory.
+These changes bound temporary allocations; Android's total proportional
+memory and graphics accounting still depends on device and current workload.
+
+## Codes and uniform background (v0.71)
+The remaining raster grain is removed; solid theme backgrounds and headers
+match, with optional custom wallpaper still retained. The former QR & Barcode
+is Codes, retaining the /codes/ route and card storage key. Camera and image
+scan start directly. The generator is content-first, with QR correction in
+options and result actions only when a valid code exists. Tapping generated
+or saved codes opens an enlarged white presentation using the original
+canvas; linear barcodes default to 90-degree rotation in portrait, with
+manual rotation and viewport fitting. Exported PNG pixels are unchanged.
+Folders are navigated directly and new cards inherit the current folder.
+Hold a folder or card (or Shift+F10) for contextual actions. Folder removal
+still moves its cards to Unfiled. Root search includes all cards, and folder
+search is scoped. Hidden generator previews are discarded and regenerated
+on return. All existing formats and local library data are preserved.
+
+## Codes presentation isolation (v0.72)
+Fullscreen now renders into a separate temporary canvas capped at 1.5
+million pixels. Rotation is rasterized rather than applied to the source
+canvas; original preview and export pixels, DOM parent, style and layout
+are untouched. Close, cancel, Back, page exit and background release the
+presentation buffer and reset orientation. The original preview is still
+released independently when its tab becomes inactive. Codes controls use
+neutral theme colors, with the selected navigation underline retaining the
+accent; fullscreen controls are black on white. Linear barcode cards have
+a distinct barcode icon. Repeated open/rotate/close and actual rendered
+EAN-13 decoding are covered by browser regression tests.
+
+## Visual selectors (v0.73)
+Codes uses a Tetris-style visual format gallery for generation and card
+editing. All ten tiles show actual encoded synthetic examples, with current
+selection indicated. Chance mode and die-shape selectors show static
+wireframe previews of the actual coin, sphere and six polyhedral meshes.
+The main mesh renderer is reused. No extra physics or sensor sessions.
+Temporary gallery canvases are released on close, navigation or background.
+Existing content, card data, game settings and roll behavior are preserved.
+
+## Chance layout (v0.74)
+Dice quantity is in the lower controls alongside shake; the top row is
+reserved for mode selection. Quantity remains hidden outside Dice mode.
+
+## Dice quantity selector (v0.75)
+Four direct quantity buttons replace the native dropdown. The active count
+is underlined; controls are disabled during a throw. Saved count and shapes
+are unchanged.
+
+## RSS scoped filter rules (v0.76)
+Rules have General, Folder or Feed scope. General applies everywhere,
+parent folders include descendants, subfolders match exactly, and feed
+rules follow the subscription ID when renamed or moved. All applicable
+rules combine; Hide suppresses matching highlights in ordinary reader
+lists and prevents new notifications. Saved/history access remains intact.
+Folder/feed IDs use foreign keys; deletion removes only the attached rules.
+Existing rules migrate to General. Older backup rows lacking scope fields
+restore as General; scoped backups preserve and validate their targets.
+The settings rule editor uses in-app dialogs for all choice fields, with
+three scope tabs and contextual Filter rules shortcuts from folder/feed
+options. Existing rules can be edited. No new permissions or network calls.
+
+## Studio (v0.77)
+Media Editor is renamed Studio; routes, preferences and processing APIs
+are unchanged. Empty image/video/audio workspaces expose file and capture
+actions directly. Replacement and video audio extraction use the shared
+context menu; the footer keeps undo/redo/save/close. Crop has a visual ratio
+gallery with free, presets and explicit custom dimensions. Preview quality
+and framing are inline selectors instead of native dropdowns. Actions use
+neutral theme colors and active-tool underlines. Replacement, closing and
+leaving with unsaved edits use themed confirmations. Image preview backing
+pixels follow the existing quality budget, and inactive color tools drop
+recomputable preview buffers. Source media, editing operations and undo
+behavior are preserved. Video import retains its optional interval/audio
+selection step.
+
+## English / Italian interface (v0.78)
+Global Settings offers English and Italiano. The selected language is a
+local preference; English remains the default. Each app page loads a shared
+offline translation catalog before controllers populate the UI. Static
+labels, tool names, navigation, common dialogs, and many generated labels
+and statuses are translated explicitly, while user-entered content, IDs,
+URLs, stored data, code payloads and native sensor values stay unchanged.
+Chance translates the 20 answer strings for display only. Current app
+names/routes are retained pending naming review. This is initial Italian
+coverage across the suite, not a fully audited translation: some extended
+diagnostic help, generated messages, native notifications and lower-level
+errors still fall back to English.
+
+## App names (v0.79)
+Monitor is now Device and Studio is now Media Studio, including the
+launcher, headers, wallpaper settings and relevant dialog labels.
+App names stay consistent across English and Italian. Routes, internal
+IDs, preferences and stored data are unchanged.

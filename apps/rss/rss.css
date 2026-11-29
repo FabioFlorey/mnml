@@ -168,3 +168,18 @@ body[data-rss-view=reader] .rss-category-actions,body[data-rss-view=category] .r
 
 #data-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
 #data-toolbar button{width:100%;min-height:44px}
+
+#previous-articles{display:block;width:100%;margin-bottom:.35rem}
+
+.rss-rule-scopes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3rem;margin:.25rem 0 .65rem}
+.rss-rule-scopes button{border:0;border-bottom:1px solid var(--site-border);color:var(--site-muted);padding:.3rem;min-height:44px}
+.rss-rule-scopes button[aria-pressed=true]{color:var(--site-fg);border-bottom:2px solid var(--site-accent)}
+.rss-rule-target{font:.85rem "Pixelify Sans",monospace;color:var(--site-muted);margin:.8rem 0 .15rem;overflow-wrap:anywhere}
+.rss-rule-row .rss-rule-open{flex:1;display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:0;background:transparent;min-width:0;gap:.2rem;overflow-wrap:anywhere;padding:.35rem 0}
+.rss-rule-open small{color:var(--site-muted);font:.75rem "Syne Mono",monospace}
+#rule-form .rss-setting{display:flex;align-items:center;justify-content:space-between;gap:.45rem}
+.rss-choice{display:flex;align-items:center;justify-content:space-between;gap:.4rem;min-width:0;max-width:76%;min-height:44px;color:var(--site-fg);text-align:left;overflow-wrap:anywhere}
+.rss-choice .fa-icon,.rss-choice-option .fa-icon{flex-shrink:0;color:var(--site-muted)}
+#rule-choice-list{display:grid;gap:.2rem;max-height:62dvh;overflow-y:auto}
+.rss-choice-option{display:flex;align-items:center;justify-content:space-between;min-height:44px;gap:.5rem;text-align:left;overflow-wrap:anywhere;border:0;border-bottom:1px solid var(--site-border)}
+.rss-choice-option[aria-pressed=true]{border-bottom-color:var(--site-accent);color:var(--site-fg)}

@@ -9,7 +9,7 @@ const NotesAudio=(()=>{
  function transcriptionAwake(token,on){if(on)awakeJobs.add(token);else awakeJobs.delete(token);window.PeaNative?.setNotesAwake?.("transcription",awakeJobs.size>0);}
  const el=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;};
  const audioIcons={"● Record":["microphone","Record"],"■ Stop":["stop","Stop recording"],Save:["check","Save recording"],Cancel:["xmark","Cancel"],"×":["xmark","Close"]};
- function button(label,fn){const b=el("button",label);b.type="button";b.onclick=fn;if(audioIcons[label])AppIcons.set(b,...audioIcons[label]);return b;}
+ function button(label,fn){const b=el("button",tr(label));b.type="button";b.onclick=fn;if(audioIcons[label])AppIcons.set(b,...audioIcons[label]);return b;}
  const stamp=ms=>ms<3600000?AppUI.formatTime(ms/1000,0):Math.floor(ms/3600000)+":"+String(Math.floor(ms/60000)%60).padStart(2,"0")+":"+String(Math.floor(ms/1000)%60).padStart(2,"0");
  // Native audio decoding, with the same borderless controls as the app.
  function playback(label,duration=0){
@@ -19,29 +19,29 @@ const NotesAudio=(()=>{
   const total=()=>Number.isFinite(player.duration)&&player.duration>0?player.duration:fallback;
   const play=button("",async()=>{
    try{if(player.paused){if(player.ended)player.currentTime=0;await player.play();}else player.pause();}
-   catch{time.textContent="Playback unavailable";}
+   catch{time.textContent=tr("Playback unavailable");}
   });
   const stop=button("",()=>{player.pause();try{player.currentTime=0;}catch{}refresh();});
   AppIcons.set(stop,"stop","Stop playback");
-  seek.type="range";seek.min="0";seek.max="0";seek.step="0.1";seek.value="0";seek.setAttribute("aria-label","Playback position");
+  seek.type="range";seek.min="0";seek.max="0";seek.step="0.1";seek.value="0";seek.setAttribute("aria-label",tr("Playback position"));
   seek.addEventListener("input",()=>{try{player.currentTime=Number(seek.value);}catch{}refresh();});
   function refresh(){
-   const paused=player.paused||player.ended,label=paused?"Play recording":"Pause playback";if(play.getAttribute("aria-label")!==label)AppIcons.set(play,paused?"play":"pause",label);
+   const paused=player.paused||player.ended,label=paused?"Play recording":"Pause playback";if(play.getAttribute("aria-label")!==tr(label))AppIcons.set(play,paused?"play":"pause",label);
    const end=total(),at=Number.isFinite(player.currentTime)?player.currentTime:0;
    seek.max=String(Math.max(0,end));seek.disabled=!(end>0);seek.value=String(Math.min(at,end));
    time.textContent=stamp(at*1000)+" / "+stamp(end*1000);
    seek.setAttribute("aria-valuetext",time.textContent);
   }
   for(const event of ["loadedmetadata","durationchange","timeupdate","play","pause","ended","emptied"])player.addEventListener(event,refresh);
-  player.addEventListener("error",()=>{time.textContent="Playback unavailable";});
+  player.addEventListener("error",()=>{time.textContent=tr("Playback unavailable");});
   box.append(player,play,stop,seek,time);refresh();
   return {box,player,setSource(src,ms){player.pause();fallback=ms/1000;if(src)player.src=src;else player.removeAttribute("src");player.load();refresh();}};
  }
  function render(parent,b,asset,remove,transcribe){
   const box=el("div",undefined,"audio-block"),meta=el("div",undefined,"audio-meta");
-  const title=el("span",b.label||"Voice note","audio-title");
-  const action=button("",()=>{if(confirm("Permanently delete this recording from this note and its history? This cannot be undone."))remove();});
-  action.className="audio-delete";action.title="Delete voice note";action.setAttribute("aria-label","Delete voice note");
+  const title=el("span",b.label||tr("Voice note"),"audio-title");
+  const action=button("",()=>{if(confirm(tr("Permanently delete this recording from this note and its history? This cannot be undone.")))remove();});
+  action.className="audio-delete";action.title=tr("Delete voice note");action.setAttribute("aria-label",tr("Delete voice note"));
   AppIcons.set(action,"trash-can","Delete voice note");
   meta.append(title);
   box.append(meta);
@@ -57,8 +57,8 @@ const NotesAudio=(()=>{
     window.addEventListener("pagehide",leave,{once:true});
     transcriptionAwake(current,true);
     AppIcons.set(convert,"stop","Cancel transcription");
-    info.hidden=false;info.textContent="Transcribing locally…";
-    try{info.textContent=await transcribe(current.signal)?"Transcript added below":"No speech detected";}
+    info.hidden=false;info.textContent=tr("Transcribing locally…");
+    try{info.textContent=tr(await transcribe(current.signal)?"Transcript added below":"No speech detected");}
     catch(e){info.textContent=current.signal.aborted?"Transcription cancelled":e.message||"Transcription failed";}
     finally{
      document.removeEventListener("visibilitychange",background);
@@ -72,8 +72,8 @@ const NotesAudio=(()=>{
   }
   meta.append(action);
   if(asset?.mime==="audio/webm"){
-   const control=playback(b.label||"Voice note",b.duration);control.setSource(asset.stream?"/api/notes/audio/"+encodeURIComponent(asset.id):"data:audio/webm;base64,"+asset.data,b.duration);box.append(control.box);
-  }else box.append(el("small","Audio unavailable","notes-muted"));
+   const control=playback(b.label||tr("Voice note"),b.duration);control.setSource(asset.stream?"/api/notes/audio/"+encodeURIComponent(asset.id):"data:audio/webm;base64,"+asset.data,b.duration);box.append(control.box);
+  }else box.append(el("small",tr("Audio unavailable"),"notes-muted"));
   parent.append(box);
  }
  // Prepare the audio graph on the explicit Record gesture. A permission
@@ -231,15 +231,15 @@ const NotesAudio=(()=>{
   status.setAttribute("role","status");preview.box.hidden=true;
   const liveToggle=el("input"),liveLabel=el("label",undefined,"audio-live-toggle"),transcript=el("textarea",undefined,"audio-live-transcript"),liveStatus=el("small","","audio-transcript-status");
   liveToggle.type="checkbox";liveLabel.append(liveToggle,document.createTextNode("Live transcription"));liveLabel.hidden=!window.PeaNative||!window.AudioContext||!window.AudioWorkletNode;
-  transcript.hidden=true;transcript.readOnly=true;transcript.placeholder="Listening…";transcript.setAttribute("aria-label","Live transcript");liveStatus.hidden=true;liveStatus.setAttribute("role","status");
+  transcript.hidden=true;transcript.readOnly=true;transcript.placeholder=tr("Listening…");transcript.setAttribute("aria-label","Live transcript");liveStatus.hidden=true;liveStatus.setAttribute("role","status");
   const cancelLive=button("",()=>endLive(true));AppIcons.set(cancelLive,"stop","Stop transcription");cancelLive.hidden=true;
   let stream=null,recorder=null,spool=null,chunks=[],bytes=0,blob=null,url=null,started=0,duration=0,interval=null,requesting=false,saving=false,closed=false,failed=false,interrupted=false;
   function release(){clearInterval(interval);window.PeaNative?.setNotesAwake?.("recording",false);stream?.getTracks().forEach(t=>t.stop());stream=null;}
-  function close(){if(!saving&&!finalizing&&(!(blob||bytes||finalizing||recorder?.state==="recording")||confirm("Discard unsaved recording?"))){dialog.close();dispose();}}
+  function close(){if(!saving&&!finalizing&&(!(blob||bytes||finalizing||recorder?.state==="recording")||confirm(tr("Discard unsaved recording?")))){dialog.close();dispose();}}
   function endLive(cancel=false){
    if(!live)return;
    if(cancel){transcriptionAwake(liveAwake,false);priorCancellation=live.stop();live=null;liveFailed=true;cancelLive.hidden=true;transcript.readOnly=recorder?.state==="recording";liveStatus.textContent="Live transcript incomplete";return;}
-   liveStatus.textContent="Finishing transcript…";transcriptionAwake(liveAwake,true);live.finish();
+   liveStatus.textContent=tr("Finishing transcript…");transcriptionAwake(liveAwake,true);live.finish();
   }
   function stop(){
    if(recorder?.state==="recording"){endLive();finalizing=true;duration=Math.round(performance.now()-started);recorder.stop();}
@@ -247,9 +247,9 @@ const NotesAudio=(()=>{
   }
   const record=button("● Record",async()=>{
    if(requesting||finalizing||recorder?.state==="recording"||saving||document.hidden)return;
-   if(blob&&!confirm("Replace unsaved recording?"))return;
-   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder||!MediaRecorder.isTypeSupported(MIME)){status.textContent="WebM audio recording is unavailable in this browser.";return;}
-   requesting=true;interrupted=false;record.disabled=true;store.disabled=true;liveToggle.disabled=true;status.textContent="Microphone permission required";
+   if(blob&&!confirm(tr("Replace unsaved recording?")))return;
+   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder||!MediaRecorder.isTypeSupported(MIME)){status.textContent=tr("WebM audio recording is unavailable in this browser.");return;}
+   requesting=true;interrupted=false;record.disabled=true;store.disabled=true;liveToggle.disabled=true;status.textContent=tr("Microphone permission required");
    window.PeaNative?.setNotesAwake?.("recording",true);
    if(liveToggle.checked)preparation=prepareLiveCapture();
    try{
@@ -260,7 +260,7 @@ const NotesAudio=(()=>{
     let input;
     try{input=await navigator.mediaDevices.getUserMedia(window.PeaNative?plain:processed);}
     catch(e){if(closed||interrupted||document.hidden||!["NotReadableError","OverconstrainedError","AbortError"].includes(e.name))throw e;input=await navigator.mediaDevices.getUserMedia({audio:true,video:false});}
-    if(closed||interrupted||document.hidden){input.getTracks().forEach(t=>t.stop());release();if(!closed){record.disabled=false;liveToggle.disabled=false;status.textContent="Recording cancelled";store.disabled=!blob||(!long&&failed)||blob.size>byteLimit;}return;}
+    if(closed||interrupted||document.hidden){input.getTracks().forEach(t=>t.stop());release();if(!closed){record.disabled=false;liveToggle.disabled=false;status.textContent=tr("Recording cancelled");store.disabled=!blob||(!long&&failed)||blob.size>byteLimit;}return;}
     stream=input;
     if(long){
      await options.prepare?.();
@@ -281,29 +281,29 @@ const NotesAudio=(()=>{
      bytes+=e.data.size;
      if(spool){
       const target=spool;
-      target.append(e.data,Math.max(0,Math.round(performance.now()-started))).catch(()=>{if(!closed&&spool===target){failed=true;status.textContent="Recording storage unavailable";stop();}});
-      if(target.pending>16){failed=true;status.textContent="Recording storage fell behind";stop();}
+      target.append(e.data,Math.max(0,Math.round(performance.now()-started))).catch(()=>{if(!closed&&spool===target){failed=true;status.textContent=tr("Recording storage unavailable");stop();}});
+      if(target.pending>16){failed=true;status.textContent=tr("Recording storage fell behind");stop();}
      }else{chunks.push(e.data);if(AppUI.nearingLimit(bytes,e.data.size,byteLimit))stop();}
     };
-    recorder.onerror=()=>{failed=true;stop();status.textContent="Recording interrupted";};
+    recorder.onerror=()=>{failed=true;stop();status.textContent=tr("Recording interrupted");};
     recorder.onstop=async()=>{
      if(closed){release();return;}
      if(live)endLive();release();
-     if(spool){try{blob=await spool.finish();}catch(e){status.textContent="Could not finalize recording; check storage";failed=true;}}
+     if(spool){try{blob=await spool.finish();}catch(e){status.textContent=tr("Could not finalize recording; check storage");failed=true;}}
      if(closed)return;
      finalizing=false;liveToggle.disabled=false;
      if(!live){cancelLive.hidden=true;transcript.readOnly=false;if(!transcript.hidden&&!liveFailed)liveStatus.textContent=transcript.value?"":"No speech detected";}
      if(!duration&&started)duration=Math.round(performance.now()-started);
      stopButton.disabled=true;record.disabled=false;AppIcons.set(record,"microphone","Record again");
      if(!spool)blob=chunks.length?new Blob(chunks,{type:"audio/webm"}):null;chunks=[];
-     if(!blob?.size){status.textContent="No recording saved";return;}
+     if(!blob?.size){status.textContent=tr("No recording saved");return;}
      url=URL.createObjectURL(blob);preview.setSource(url,duration);preview.box.hidden=false;timer.textContent=stamp(duration);
      store.disabled=(!long&&failed)||blob.size>byteLimit;
      if(store.disabled)originalCleanup=AppUI.offerOriginal(dialog,status,blob,"voice-note.webm");else status.textContent=failed?"Recording interrupted; review and save captured audio":"Review or save";
     };
-    recorder.start(long?5000:1000);started=performance.now();stopButton.disabled=false;status.textContent="Recording…";timer.textContent="0:00";
+    recorder.start(long?5000:1000);started=performance.now();stopButton.disabled=false;status.textContent=tr("Recording…");timer.textContent="0:00";
     if(liveToggle.checked){
-     liveStatus.textContent="Listening…";
+     liveStatus.textContent=tr("Listening…");
      live=liveSession(stream,preparation,priorCancellation,text=>{if(!closed){transcript.value=text;transcript.scrollTop=transcript.scrollHeight;}},message=>{transcriptionAwake(liveAwake,false);if(!closed){if(live)priorCancellation=live.stop();live=null;liveFailed=true;liveStatus.textContent=message;cancelLive.hidden=true;transcript.readOnly=recorder?.state==="recording";}},()=>{transcriptionAwake(liveAwake,false);if(!closed){live=null;liveFailed=false;liveStatus.textContent=transcript.value?"":"No speech detected";cancelLive.hidden=true;transcript.readOnly=recorder?.state==="recording";}});
      preparation=null;
     }
@@ -314,14 +314,14 @@ const NotesAudio=(()=>{
   const stopButton=button("■ Stop",stop);stopButton.disabled=true;
   const store=button("Save",async()=>{
    if(!blob||saving||(!long&&failed)||blob.size>byteLimit)return;
-   if(live&&!confirm("Save with the current, incomplete transcript?"))return;
+   if(live&&!confirm(tr("Save with the current, incomplete transcript?")))return;
    if(live)endLive(true);
    saving=true;store.disabled=true;record.disabled=true;
    try{await save(blob,duration,transcript.hidden?"":transcript.value.trim(),spool?.id);blob=null;bytes=0;saving=false;close();}
    catch(e){status.textContent=e.message||"Could not save recording";saving=false;store.disabled=false;record.disabled=false;}
   });store.disabled=true;
   const controls=el("div",undefined,"audio-controls");
-  head.append(el("strong","Voice note"),button("×",close));head.lastChild.setAttribute("aria-label","Cancel");
+  head.append(el("strong",tr("Voice note")),button("×",close));head.lastChild.setAttribute("aria-label",tr("Cancel"));
   controls.append(record,stopButton,store);const liveRow=el("div",undefined,"audio-live-status");liveRow.append(liveStatus,cancelLive);body.append(timer,status,liveLabel,transcript,liveRow,preview.box,controls);dialog.append(head,body);document.body.append(dialog);
   function hidden(){if(document.hidden){interrupted=true;preparation?.close();preparation=null;endLive(true);stop();}}
   function dispose(preserve=false){if(closed)return;closed=true;transcriptionAwake(liveAwake,false);preparation?.close();preparation=null;live?.stop();live=null;transcript.value="";stop();originalCleanup?.();document.removeEventListener("visibilitychange",hidden);player.pause();if(url)URL.revokeObjectURL(url);preview.setSource(null,0);if(!preserve)spool?.dispose().catch(()=>{});spool=null;dialog.remove();if(active===dispose)active=null;}
@@ -336,8 +336,8 @@ const NotesAudio=(()=>{
     if(!file.size){await recovered.dispose();return;}
     spool=recovered;blob=file;bytes=file.size;duration=meta.duration;
     url=URL.createObjectURL(blob);preview.setSource(url,duration);preview.box.hidden=false;timer.textContent=stamp(duration);
-    status.textContent="Recovered unsaved recording";store.disabled=false;AppIcons.set(record,"microphone","Record again");
-   }).catch(()=>{if(!closed)status.textContent="Recording recovery unavailable";}).finally(()=>{requesting=false;if(!closed)record.disabled=false;});
+    status.textContent=tr("Recovered unsaved recording");store.disabled=false;AppIcons.set(record,"microphone","Record again");
+   }).catch(()=>{if(!closed)status.textContent=tr("Recording recovery unavailable");}).finally(()=>{requesting=false;if(!closed)record.disabled=false;});
   }
  }
  window.addEventListener("pagehide",()=>active?.(true));

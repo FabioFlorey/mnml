@@ -1,5 +1,5 @@
 "use strict";
-const MediaImports={},MediaUnsaved={};
+const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={};
 (()=>{
  const views=[...document.querySelectorAll(".media-views a")];
  const panels=[...document.querySelectorAll(".media-panel")];
@@ -9,12 +9,15 @@ const MediaImports={},MediaUnsaved={};
    if(a===selected)a.setAttribute("aria-current","page");
    else a.removeAttribute("aria-current");
   }
+  for(const menu of document.querySelectorAll(".media-actions .app-action-menu[open]"))menu.open=false;
   for(const panel of panels){
    panel.hidden="#"+panel.id!==selected.hash;
    if(panel.hidden)for(const player of panel.querySelectorAll("video,audio"))player.pause();
+   MediaPreviewLifecycle[panel.id]?.(!panel.hidden&&!document.hidden);
   }
  }
  window.addEventListener("hashchange",show);
+ document.addEventListener("visibilitychange",show);
  show();
  function setup(kind){
   const picker=document.getElementById(kind+"-file");
@@ -40,10 +43,10 @@ const MediaImports={},MediaUnsaved={};
    picker.value="";status.textContent="";
    document.getElementById("crop-save").disabled=true;
   }
-  function message(text){status.textContent=text;status.hidden=!text;AppUI.report(status,text.endsWith("…")?"":text);}
-  open.addEventListener("click",()=>MediaSources.open(kind));
-  replace.addEventListener("click",()=>{if(AppUI.discard(crop.unsaved()))MediaSources.open(kind);});
-  close.addEventListener("click",()=>{if(AppUI.discard(crop.unsaved()))release();});
+  function message(text){status.textContent=tr(text);status.hidden=!text;AppUI.report(status,text.endsWith("…")?"":text);}
+  open.addEventListener("click",()=>picker.click());
+  replace.addEventListener("click",async()=>{if(!crop.unsaved()||await AppUI.ask("Replace the current image? Unsaved edits will be discarded.",null,{title:"Replace image",confirmLabel:"Replace"}))MediaSources.open(kind);});
+  close.addEventListener("click",async()=>{if(!crop.unsaved()||await AppUI.ask("Discard unsaved image edits?",null,{title:"Close image",confirmLabel:"Discard"}))release();});
   async function importFile(file,owned=false){
    if(!file||request)return false;
    const raw=rawPattern.test(file.name)||/^image\/x-(?:adobe-dng|canon-cr[23]|nikon-nef|sony-arw|fuji-raf|panasonic-rw2|olympus-orf|pentax-pef|raw)$/.test(file.type);
@@ -131,7 +134,8 @@ const MediaImports={},MediaUnsaved={};
   function sizeCanvas(){
    const b=stage.getBoundingClientRect();
    if(!b.width||!b.height)return false;
-   const d=Math.min(window.devicePixelRatio||1,1280/Math.max(b.width,b.height));
+   const [side,pixels]=MediaPrefs.budget;
+   const d=Math.min(window.devicePixelRatio||1,1.5,side/Math.max(b.width,b.height),Math.sqrt(pixels/(b.width*b.height)));
    const w=Math.max(1,Math.round(b.width*d)),h=Math.max(1,Math.round(b.height*d));
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
    return true;
@@ -140,11 +144,13 @@ const MediaImports={},MediaUnsaved={};
   function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const aspect=()=>r;
-  function choose(value){
+  function choose(value,custom=false){
    const [w,h]=value.split("/").map(Number);r=value==="free"?0:w/h;
    $("ratio-w").value=$("ratio-h").value="";
-   $("custom-ratio").hidden=value!=="free";
-   for(const button of ratios)button.setAttribute("aria-pressed",String(button.dataset.ratio===value));
+   $("custom-ratio").hidden=!custom;
+   $("ratio-label").textContent=custom?tr("Custom"):value==="free"?tr("Free"):value.replace("/",":");
+   for(const button of ratios)button.setAttribute("aria-pressed",String(!custom&&button.dataset.ratio===value));
+   $("ratio-custom").setAttribute("aria-pressed",String(custom));
   }
   function rect(){
    const x=clamp(Math.round(box.x),0,width(image)-1),y=clamp(Math.round(box.y),0,height(image)-1);
@@ -182,12 +188,12 @@ const MediaImports={},MediaUnsaved={};
    if(!cropPending())return true;
    const {x,y,w,h}=rect();
    try{const out=surface(w,h);out.getContext("2d").drawImage(image,x,y,w,h,0,0,w,h);remember(out);return true;}
-   catch{status.textContent="Unable to apply crop.";return false;}
+   catch{status.textContent=tr("Unable to apply crop.");return false;}
   }
   function commitColor(){
    if(!image||!colors.pending())return true;
    try{remember(colors.apply(surface(width(image),height(image))));return true;}
-   catch{status.textContent="Unable to apply color edit.";return false;}
+   catch{status.textContent=tr("Unable to apply color edit.");return false;}
   }
   function commitEdits(){return commitCrop()&&commitColor();}
   function switchTool(next){
@@ -203,13 +209,13 @@ const MediaImports={},MediaUnsaved={};
    try{
     const out=surface(Math.max(1,Math.ceil(Math.abs(c)*w+Math.abs(s)*h)),Math.max(1,Math.ceil(Math.abs(s)*w+Math.abs(c)*h))),g=out.getContext("2d");
     g.translate(out.width/2,out.height/2);g.transform(c,s,-s,c,0,0);g.scale(fx,fy);g.drawImage(image,-w/2,-h/2);remember(out);
-   }catch{status.textContent="Unable to transform image.";}
+   }catch{status.textContent=tr("Unable to transform image.");}
   }
   function travel(from,to){
    if(!image||!from.length)return;to.push(image);image=from.pop();generation++;refresh();
   }
   function draw(){
-   if(!image||!box)return;
+   if(document.hidden||canvas.closest("[hidden]")||!image||!box)return;
    if(!sizeCanvas())return;
    const v=view(),sx=v.scale,sy=v.scale;
    const x=v.x+box.x*sx,y=v.y+box.y*sy,w=box.w*sx,h=box.h*sy;
@@ -313,10 +319,26 @@ const MediaImports={},MediaUnsaved={};
   $("zoom-reset").addEventListener("click",()=>{if(image){resetView();draw();}});
   $("zoom-pan").addEventListener("click",()=>{pan=!pan;$("zoom-pan").setAttribute("aria-pressed",String(pan));});
   new ResizeObserver(()=>{if(image&&!canvas.closest("[hidden]"))draw();}).observe(stage);
-  for(const button of ratios)button.addEventListener("click",()=>{drag=null;choose(button.dataset.ratio);fit();});
+  const ratioDialog=$("ratio-dialog"),ratioNS="http://www.w3.org/2000/svg";
+  function ratioVisual(button,value){
+   const label=document.createElement("span");label.textContent=button.textContent;
+   const svg=document.createElementNS(ratioNS,"svg"),rect=document.createElementNS(ratioNS,"rect");
+   svg.setAttribute("viewBox","0 0 96 72");svg.setAttribute("aria-hidden","true");
+   const [w,h]=value.split("/").map(Number),ratio=value==="free"||value==="custom"?1.5:w/h;
+   const rw=Math.min(78,54*ratio),rh=rw/ratio;
+   for(const [k,v] of Object.entries({x:(96-rw)/2,y:(72-rh)/2,width:rw,height:rh,fill:"none",stroke:"currentColor","stroke-width":1.6}))rect.setAttribute(k,v);
+   if(value==="free"||value==="custom")rect.setAttribute("stroke-dasharray",value==="free"?"4 3":"1 3");
+   svg.append(rect);button.classList.add("visual-card");button.replaceChildren(svg,label);
+  }
+  for(const button of ratios){ratioVisual(button,button.dataset.ratio);button.addEventListener("click",()=>{drag=null;choose(button.dataset.ratio);fit();ratioDialog.close();});}
+  ratioVisual($("ratio-custom"),"custom");
+  $("ratio-custom").onclick=()=>{choose("free",true);fit();ratioDialog.close();};
+  $("ratio-open").onclick=()=>{if(image){document.body.append(ratioDialog);ratioDialog.showModal();}};
+  $("ratio-close").onclick=()=>ratioDialog.close();
+
   $("ratio-set").addEventListener("click",()=>{
    const w=$("ratio-w").valueAsNumber,h=$("ratio-h").valueAsNumber;
-   if(Number.isFinite(w)&&Number.isFinite(h)&&w>=1&&h>=1&&w<=10000&&h<=10000){r=w/h;drag=null;fit();}
+   if(Number.isFinite(w)&&Number.isFinite(h)&&w>=1&&h>=1&&w<=10000&&h<=10000){r=w/h;drag=null;fit();$("ratio-label").textContent=w+":"+h;$("custom-ratio").hidden=true;}
   });
   $("crop-apply").addEventListener("click",commitCrop);
   $("tool-crop").addEventListener("click",()=>switchTool("crop"));
@@ -337,6 +359,7 @@ const MediaImports={},MediaUnsaved={};
    else if(cropPending()){choose("free");fit();}else travel(past,future);
   });
   redo.addEventListener("click",()=>{if(!pending())travel(future,past);});
+  window.addEventListener("media-preferences",()=>{if(image)draw();});
   window.addEventListener("resize",()=>{if(image&&!canvas.closest("[hidden]"))draw();});
   window.addEventListener("hashchange",()=>{if(image&&!canvas.closest("[hidden]"))draw();});
   save.addEventListener("click",()=>{
@@ -348,13 +371,23 @@ const MediaImports={},MediaUnsaved={};
     out.toBlob(async blob=>{
      if(out!==source)out.width=out.height=1;
      if(token!==generation)return;
-     if(!blob){status.textContent="Unable to export image.";return;}
+     if(!blob){status.textContent=tr("Unable to export image.");return;}
      try{if(await AppUI.download(blob,filename.replace(/\.[^.]+$/,"")+"-edited.png")&&token===generation)exported=new WeakRef(source);}catch(error){status.textContent=error.message;}
     },"image/png");
-   }catch{status.textContent="Unable to export image.";}
+   }catch{status.textContent=tr("Unable to export image.");}
   });
+  MediaPreviewLifecycle.images=active=>{if(!active){colors.releasePreviews();canvas.width=canvas.height=1;}else if(image){draw();if(mode==="filters")colors.thumbnails();}};
   return {start,clear,unsaved:()=>!!image&&(image!==exported?.deref()||pending())};
  })();
  setup("image");
- document.querySelector('header a[href="/"]')?.addEventListener("click",e=>{if(!AppUI.discard(Object.values(MediaUnsaved).some(check=>check())))e.preventDefault();});
+ for(const kind of ["image","video","audio"]){
+  const footer=document.getElementById(kind==="image"?"image-actions":kind+"-tools");
+  const actions=[document.getElementById("replace-"+kind)];if(kind==="video")actions.push(document.getElementById("video-extract-audio"));
+  for(const button of actions)AppIcons.set(button,button.dataset.fa,button.dataset.faLabel);
+  const menu=AppUI.menu("More "+kind+" actions",actions);footer.insertBefore(menu,document.getElementById("close-"+kind));
+ }
+ document.querySelector('header a[href="/"]')?.addEventListener("click",async e=>{
+  if(!Object.values(MediaUnsaved).some(check=>check()))return;
+  e.preventDefault();if(await AppUI.ask("Discard unsaved edits and leave Media Studio?",null,{title:"Leave Media Studio",confirmLabel:"Discard"}))location.href="/";
+ });
 })();

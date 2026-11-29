@@ -227,3 +227,15 @@ assert.equal(E.scrambleText(phrase,phrase.length,()=>0),phrase);
 assert.equal(E.scrambleText(phrase,0,()=>0),"00 00 0000000");
 assert.equal(E.scrambleText(phrase,5,()=>0),"It is 0000000");
 console.log("PASS: sustained impulses on all three modes without replacing bodies, settle after release, and progressive glyph locking");
+
+{
+ const E=require("../apps/games/dice-engine.js");
+ assert.equal(E.ballWindow.length,72);
+ for(const p of E.ballWindow)assert.ok(Math.abs(Math.hypot(...p)-E.ballRadius)<1e-10,"Triangle vertices lie on sphere");
+ for(const phrase of E.ballAnswers){
+  const layout=E.ballTextLayout(phrase,(text,size)=>text.length*size*.62);
+  assert.equal(layout.map(x=>x.text).join(" "),phrase);
+  for(const l of layout)assert.ok(l.text.length*l.size*.62<=2*(E.windowWidth(l.y+l.size*.53)-.065)+1e-8);
+ }
+ console.log("PASS: spherical triangle boundary and complete fitted answers");
+}

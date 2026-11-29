@@ -1,0 +1,1205 @@
+"use strict";
+// Translate UI strings only; user content and stored identifiers stay intact.
+const PeaLanguage=(()=>{
+ const key="mnml-language";
+ let language="en";
+ try{language=localStorage.getItem(key)==="it"?"it":"en";}catch{}
+ const dictionary=Object.create(null);
+ function add(lines){for(const line of lines.trim().split("\n")){const i=line.indexOf("|");if(i>0)dictionary[line.slice(0,i)]=line.slice(i+1);}}
+ function t(value){return language==="it"&&typeof value==="string"&&Object.hasOwn(dictionary,value)?dictionary[value]:value;}
+ function applyStatic(){
+  document.documentElement.lang=language;
+  if(language!=="it")return;
+  const walker=document.createTreeWalker(document.documentElement,NodeFilter.SHOW_TEXT);
+  for(let n=walker.nextNode();n;n=walker.nextNode()){
+   if(n.parentElement?.closest("script,style,svg,textarea,[contenteditable],[data-no-translate]"))continue;
+   const source=n.nodeValue.trim(),translated=t(source);
+   if(source&&translated!==source){
+    const option=n.parentElement.closest("option");
+    if(option&&!option.hasAttribute("value"))option.value=option.value;
+    n.nodeValue=n.nodeValue.replace(source,translated);
+   }
+  }
+  for(const node of document.querySelectorAll("[aria-label],[title],[placeholder],[alt]")){
+   for(const attr of ["aria-label","title","placeholder","alt"])if(node.hasAttribute(attr))node.setAttribute(attr,t(node.getAttribute(attr)));
+  }
+ }
+ function select(value){
+  if(!["en","it"].includes(value)||value===language)return;
+  localStorage.setItem(key,value);location.reload();
+ }
+ return {add,t,applyStatic,select,current:()=>language,locale:()=>language==="it"?"it-IT":"en-GB"};
+})();
+const tr=value=>PeaLanguage.t(value);
+PeaLanguage.add(`
+Apps|App
+Applications|Applicazioni
+Open app|Apri app
+Back to apps|Torna alle app
+All apps|Tutte le app
+Settings|Impostazioni
+settings|impostazioni
+Appearance|Aspetto
+Language|Lingua
+Base themes|Temi di base
+More base themes|Altri temi
+Theme|Tema
+Theme preview|Anteprima tema
+Light|Chiaro
+LIGHT|CHIARO
+Dark|Scuro
+Monochrome|Monocromatico
+Switch theme|Cambia tema
+Switch to light theme|Passa al tema chiaro
+Switch to dark theme|Passa al tema scuro
+Switch to monochrome theme|Passa al tema monocromatico
+Switch to custom theme|Passa al tema personalizzato
+Custom|Personalizzato
+Custom themes|Temi personalizzati
+Custom theme|Tema personalizzato
+Create custom theme|Crea tema personalizzato
+Edit custom theme|Modifica tema personalizzato
+Remove custom theme|Rimuovi tema personalizzato
+Apply custom theme|Applica tema personalizzato
+Apply theme|Applica tema
+Apply as your Custom theme. You can edit its colors afterward.|Applica come tema personalizzato. Potrai modificarne i colori.
+No custom theme|Nessun tema personalizzato
+Manual palette|Palette manuale
+Manual|Manuale
+Wallpaper|Sfondo
+Wallpaper is part of Custom. Images stay on this device.|Lo sfondo fa parte del tema personalizzato. Le immagini restano sul dispositivo.
+Wallpaper preview|Anteprima sfondo
+Add wallpaper|Aggiungi sfondo
+Edit wallpaper|Modifica sfondo
+Remove wallpaper|Rimuovi sfondo
+Apply wallpaper|Applica sfondo
+Saved wallpaper|Sfondo salvato
+Visibility|Visibilità
+Show on|Mostra in
+Show wallpaper on|Mostra sfondo in
+Select all|Seleziona tutto
+Clear all|Deseleziona tutto
+Accent|Accento
+Background|Sfondo
+Edit color|Modifica colore
+Hex color|Colore esadecimale
+Red|Rosso
+Green|Verde
+Blue|Blu
+Choose image|Scegli immagine
+Cancel|Annulla
+Close|Chiudi
+Close menu|Chiudi menu
+Close options|Chiudi opzioni
+Done|Fatto
+Confirm|Conferma
+Apply|Applica
+Save|Salva
+Save PNG|Salva PNG
+Delete|Elimina
+DELETE|ELIMINA
+Remove|Rimuovi
+Edit|Modifica
+EDIT|MODIFICA
+Rename|Rinomina
+RENAME|RINOMINA
+Back|Indietro
+Start|Avvia
+Stop|Ferma
+Pause|Pausa
+Play|Riproduci
+Next|Successivo
+Previous|Precedente
+Ready|Pronto
+Clear|Cancella
+Clear content|Cancella contenuto
+New|Nuovo
+Add|Aggiungi
+Name|Nome
+Title|Titolo
+Content|Contenuto
+Text|Testo
+File|File
+Image|Immagine
+Images|Immagini
+Videos|Video
+Audios|Audio
+Search|Cerca
+Search cards|Cerca tessere
+Search articles, sources and content|Cerca articoli, fonti e contenuti
+Folder|Cartella
+Folders|Cartelle
+All folders|Tutte le cartelle
+New folder|Nuova cartella
+Add folder|Aggiungi cartella
+Folder name|Nome cartella
+Rename folder|Rinomina cartella
+Delete folder|Elimina cartella
+Folder actions|Azioni cartella
+Categories|Categorie
+Category|Categoria
+Subcategories|Sottocartelle
+Category actions|Azioni categoria
+Parent folder|Cartella superiore
+Move to|Sposta in
+Unfiled|Senza cartella
+Uncategorized|Senza categoria
+Options|Opzioni
+Format|Formato
+Low|Basso
+Medium|Medio
+High|Alto
+Normal|Normale
+Fast|Veloce
+Slow|Lento
+Large|Grande
+Small|Piccolo
+Extra large|Molto grande
+Import|Importa
+Export|Esporta
+Restore|Ripristina
+Restore backup|Ripristina backup
+Export backup|Esporta backup
+Backup and restore|Backup e ripristino
+Data|Dati
+Copy|Copia
+Copy content|Copia contenuto
+Copy result|Copia risultato
+Copy link|Copia link
+Copied.|Copiato.
+Undo|Annulla modifica
+Redo|Ripeti
+Reset|Ripristina
+Refresh|Aggiorna
+Refresh feeds|Aggiorna feed
+Refresh feed|Aggiorna feed
+REFRESH|AGGIORNA
+↻ REFRESH|↻ AGGIORNA
+History|Cronologia
+More|Altro
+MORE|ALTRO
+Open|Apri
+Open original|Apri originale
+Enable notifications|Attiva notifiche
+Test notification|Notifica di prova
+Notification settings|Impostazioni notifiche
+Connecting…|Connessione…
+Unavailable|Non disponibile
+Unknown|Sconosciuto
+Loading…|Caricamento…
+No results|Nessun risultato
+No results.|Nessun risultato.
+Overview|Panoramica
+Battery|Batteria
+Battery level|Livello batteria
+BATTERY|BATTERIA
+RAM used|RAM utilizzata
+RAM USED|RAM UTILIZZATA
+Disk used|Spazio utilizzato
+DISK USED|SPAZIO UTILIZZATO
+Memory|Memoria
+Storage|Archiviazione
+Connection|Connessione
+System|Sistema
+Sections|Sezioni
+Clear connection history|Cancella cronologia connessioni
+CLEAR HISTORY|CANCELLA CRONOLOGIA
+PAUSE|PAUSA
+Pause ping|Sospendi ping
+Internet latency|Latenza Internet
+Connection changes|Cambi di connessione
+Close explanation|Chiudi spiegazione
+CPU cluster frequency history|Cronologia frequenza cluster CPU
+RAM usage history|Cronologia utilizzo RAM
+Recent ping round-trip times|Tempi di risposta ping recenti
+Instruments|Strumenti
+instruments|strumenti
+All instruments|Tutti gli strumenti
+Sensors|Sensori
+Permission|Autorizzazione
+Allow physical activity|Consenti attività fisica
+Allow step readings|Consenti conteggio passi
+Close sensor|Chiudi sensore
+Pause sensors|Sospendi sensori
+Recent sensor samples|Campioni recenti del sensore
+Instrument visualization|Visualizzazione strumento
+Calibrate|Calibra
+Calibrate sound level|Calibra livello sonoro
+Set reference|Imposta riferimento
+Zero|Azzera
+Definition|Definizione
+Purpose|Scopo
+Interpretation|Interpretazione
+Status|Stato
+Level|Livello
+Temperature|Temperatura
+Voltage|Tensione
+Current|Corrente
+Average current|Corrente media
+Charge remaining|Carica residua
+Health status|Stato batteria
+Power source|Alimentazione
+Charge cycles|Cicli di carica
+Used %|Utilizzo %
+Total RAM|RAM totale
+Used (estimate)|Utilizzata (stima)
+Available|Disponibile
+Swap total|Swap totale
+Swap used|Swap utilizzata
+Swap used %|Swap utilizzata %
+Data filesystem capacity|Capacità filesystem dati
+Used|Utilizzato
+Reserved|Riservato
+Logical cores|Core logici
+Architecture|Architettura
+Interface|Interfaccia
+Frequency|Frequenza
+Channel|Canale
+Wi-Fi link speed|Velocità collegamento Wi-Fi
+Wi-Fi signal|Segnale Wi-Fi
+Battery status|Stato batteria
+CPU cores|Core CPU
+Uptime|Tempo di attività
+Manufacturer|Produttore
+Device|Dispositivo
+API level|Livello API
+Security patch|Patch di sicurezza
+Locked|Bloccato
+Unlocked|Sbloccato
+Not charging|Non in carica
+Charging|In carica
+Discharging|In scarica
+Full|Carica completa
+Good|Buono
+Unplugged|Scollegato
+Probe status|Stato sonda
+Probe target|Destinazione sonda
+RAM history|Cronologia RAM
+CPU history|Cronologia CPU
+CPU clusters|Cluster CPU
+Ping history|Cronologia ping
+Device model|Modello dispositivo
+Platform|Piattaforma
+Update status|Stato aggiornamento
+Average RTT|RTT medio
+Median (p50)|Mediana (p50)
+Minimum|Minimo
+Maximum|Massimo
+Packet loss|Perdita pacchetti
+Replies / probes|Risposte / sonde
+Above chart scale|Oltre scala grafico
+Live|In diretta
+Stale|Non aggiornato
+Compass|Bussola
+Magnetic field|Campo magnetico
+Magnetometer|Magnetometro
+Orientation|Orientamento
+Altimeter|Altimetro
+Motion|Movimento
+Environment|Ambiente
+Activity|Attività
+Sound|Suono
+Spectrum|Spettro
+Vibration|Vibrazione
+Acceleration|Accelerazione
+Accelerometer|Accelerometro
+Gyroscope|Giroscopio
+Gravity|Gravità
+Linear acceleration|Accelerazione lineare
+Pressure|Pressione
+Proximity|Prossimità
+Rotation|Rotazione
+Rotation rate|Velocità di rotazione
+Game rotation|Rotazione per giochi
+Geomagnetic rotation|Rotazione geomagnetica
+Steps|Passi
+Step detector|Rilevatore passi
+Advanced|Avanzato
+Accuracy|Precisione
+Heading|Direzione
+Altitude|Altitudine
+Speed|Velocità
+Distance|Distanza
+Humidity|Umidità
+Ambient temperature|Temperatura ambiente
+Relative humidity|Umidità relativa
+Illuminance|Illuminamento
+Reference|Riferimento
+Peak|Picco
+Vertical speed|Velocità verticale
+Cadence|Cadenza
+Satellite|Satellite
+Satellites|Satelliti
+Latitude|Latitudine
+Longitude|Longitudine
+`);
+PeaLanguage.add(`
+Notes|Note
+notes|note
+Back to notes|Torna alle note
+All notes|Tutte le note
++ Note|+ Nota
++ Reminder|+ Promemoria
+New note|Nuova nota
+New reminder|Nuovo promemoria
+Add block|Aggiungi blocco
+＋ Block|＋ Blocco
+Page|Pagina
+Page actions|Azioni pagina
+Page blocks|Blocchi pagina
+Page information|Informazioni pagina
+Adjacent notes|Note adiacenti
+More notes|Altre note
+Navigation|Navigazione
+Insert and edit|Inserisci e modifica
+Text formatting|Formattazione testo
+Bold|Grassetto
+Italic|Corsivo
+Strikethrough|Barrato
+Focus mode|Modalità concentrazione
+Exit focus|Esci dalla concentrazione
+Pin|Fissa
+PIN|FISSA
+Unpin|Sblocca
+Pinned|Fissate
+Pinned note|Nota fissata
+Pinned notes|Note fissate
+Unfiled notes|Note senza cartella
+Duplicate|Duplica
+Delete permanently|Elimina definitivamente
+Tags|Tag
+Templates|Modelli
+Save as template|Salva come modello
+Save as copy|Salva come copia
+SAVE AS COPY|SALVA COME COPIA
+Retry sync|Riprova sincronizzazione
+RETRY SYNC|RIPROVA SINCRONIZZAZIONE
+Title (optional)|Titolo (facoltativo)
+Optional title|Titolo facoltativo
+Comma separated|Separati da virgola
+Title, text or tags|Titolo, testo o tag
+Sort|Ordina
+Sort notes|Ordina note
+Oldest|Meno recenti
+Newest|Più recenti
+Recently edited|Modificate di recente
+Organize|Organizza
+Text size|Dimensione testo
+Note data|Dati note
+Manage note data|Gestisci dati note
+Recording|Registrazione
+Recording duration (s)|Durata registrazione (s)
+Recording size (MiB)|Dimensione registrazione (MiB)
+Reminders|Promemoria
+Reminder|Promemoria
+Reminder title|Titolo promemoria
+Description (optional)|Descrizione (facoltativa)
+Precise alarms|Sveglie precise
+Save reminder|Salva promemoria
+No date|Nessuna data
+Disabled|Disattivato
+Daily|Ogni giorno
+Weekly|Ogni settimana
+Monthly|Ogni mese
+Selected weekdays|Giorni selezionati
+Custom interval|Intervallo personalizzato
+Previous month|Mese precedente
+Next month|Mese successivo
+Hour (24h)|Ora (24h)
+Minute|Minuto
+Repeat|Ripeti
+Does not repeat|Non ripetere
+Every day|Ogni giorno
+Every week|Ogni settimana
+Every month|Ogni mese
+Repeat every (minutes)|Ripeti ogni (minuti)
+Ends|Termina
+Never|Mai
+On a date|In una data
+After occurrences|Dopo un numero di ripetizioni
+End date|Data finale
+Occurrences|Ripetizioni
+Mon|Lun
+Tue|Mar
+Wed|Mer
+Thu|Gio
+Fri|Ven
+Sat|Sab
+Sun|Dom
+Paste image|Incolla immagine
+Block actions and drag|Azioni e trascinamento blocco
+Delete block|Elimina blocco
+Collapse toggle|Comprimi sezione
+Expand toggle|Espandi sezione
+Load linked image|Carica immagine collegata
+Play video|Riproduci video
+Play recording|Riproduci registrazione
+Pause playback|Sospendi riproduzione
+Stop playback|Ferma riproduzione
+Playback unavailable|Riproduzione non disponibile
+Delete voice note|Elimina nota vocale
+Transcribe audio|Trascrivi audio
+Cancel transcription|Annulla trascrizione
+Stop transcription|Ferma trascrizione
+Transcribing locally…|Trascrizione locale…
+Transcript added below|Trascrizione aggiunta sotto
+No speech detected|Nessun parlato rilevato
+Transcription cancelled|Trascrizione annullata
+Transcription failed|Trascrizione non riuscita
+Finishing transcript…|Completamento trascrizione…
+Microphone permission required|Autorizzazione microfono necessaria
+Recording cancelled|Registrazione annullata
+Recording interrupted|Registrazione interrotta
+Record again|Registra di nuovo
+No recording saved|Nessuna registrazione salvata
+Review or save|Controlla o salva
+Recording…|Registrazione…
+Listening…|Ascolto…
+Recovered unsaved recording|Registrazione non salvata recuperata
+Recording recovery unavailable|Recupero registrazione non disponibile
+RSS views|Viste RSS
+Reader|Lettore
+Add feed|Aggiungi feed
+Save feed|Salva feed
+Available feeds|Feed disponibili
+Website, channel or feed URL|URL di sito, canale o feed
+Saved|Salvati
+Bookmarks|Preferiti
+Recently opened|Aperti di recente
+Sort articles|Ordina articoli
+UNREAD|NON LETTI
+Unread only|Solo non letti
+MARK READ|SEGNA LETTI
+Mark all read|Segna tutti come letti
+More articles|Altri articoli
+Previous batch of articles|Gruppo precedente di articoli
+Next batch of articles|Gruppo successivo di articoli
+Reading|Lettura
+Article layout|Layout articoli
+Compact|Compatto
+Expanded|Esteso
+Fetch full articles on open|Carica articolo completo all'apertura
+Hide duplicate links|Nascondi link duplicati
+Remote images and icons|Immagini e icone remote
+While closed (min, 0 = off)|Da chiuso (min, 0 = off)
+While open (min, 0 = off)|Da aperto (min, 0 = off)
+Adaptive intervals|Intervalli adattivi
+Background: Wi-Fi only|In background: solo Wi-Fi
+Background: charging only|In background: solo in carica
+Android schedules background checks at intervals of at least 15 minutes. Battery restrictions may delay them.|Android pianifica i controlli in background almeno ogni 15 minuti. Le restrizioni della batteria possono ritardarli.
+Articles per feed|Articoli per feed
+Article age (days, 0 = unlimited)|Età articoli (giorni, 0 = illimitata)
+Image cache (MiB)|Cache immagini (MiB)
+Filter rules|Regole filtro
+Add rule|Aggiungi regola
+Edit rule|Modifica regola
+Delete rule|Elimina regola
+Save rule|Salva regola
+Rule scope|Ambito regola
+Scope|Ambito
+General|Generale
+Target|Destinazione
+Choose rule option|Scegli opzione regola
+Pattern|Modello di ricerca
+Match|Corrispondenza
+Keyword or phrase|Parola o frase
+Keyword|Parola chiave
+Regular expression|Espressione regolare
+Field|Campo
+All text|Tutto il testo
+Article text|Testo articolo
+Source|Fonte
+Action|Azione
+Hide|Nascondi
+Highlight|Evidenzia
+Notify|Notifica
+hide|nascondi
+highlight|evidenzia
+notify|notifica
+Hide Shorts links|Nascondi link Shorts
+Prepare Hide Shorts filter|Prepara filtro Shorts
+Enable RSS notifications|Attiva notifiche RSS
+Feed data|Dati feed
+EXPORT OPML|ESPORTA OPML
+Export OPML|Esporta OPML
+IMPORT OPML|IMPORTA OPML
+Import OPML|Importa OPML
+BACKUP DATA|BACKUP DATI
+RESTORE DATA|RIPRISTINA DATI
+RSS · Article|RSS · Articolo
+RSS · Bookmarks|RSS · Preferiti
+RSS · Categories|RSS · Categorie
+RSS · Category|RSS · Categoria
+RSS · History|RSS · Cronologia
+RSS · Search|RSS · Ricerca
+RSS · Settings|RSS · Impostazioni
+Automatic|Automatico
+Mark unread|Segna non letto
+Mark read|Segna letto
+Bookmark article|Salva nei preferiti
+Remove bookmark|Rimuovi dai preferiti
+Fetch article|Carica articolo
+Media Studio sections|Sezioni Media Studio
+Media Studio workspace|Area di lavoro Media Studio
+Media settings|Impostazioni media
+Image actions|Azioni immagine
+Image being edited|Immagine in modifica
+Image editing preview|Anteprima modifica immagine
+Image tools|Strumenti immagine
+video tools|Strumenti video
+audio tools|Strumenti audio
+Open image file|Apri file immagine
+Open video file|Apri file video
+Open audio file|Apri file audio
+Choose existing file|Scegli file esistente
+Choose media source|Scegli sorgente media
+Take photo|Scatta foto
+Record video|Registra video
+Record audio|Registra audio
+Capture|Acquisisci
+Close camera|Chiudi fotocamera
+Close image|Chiudi immagine
+Close video|Chiudi video
+Close audio|Chiudi audio
+Replace image|Sostituisci immagine
+Replace video|Sostituisci video
+Replace audio|Sostituisci audio
+More image actions|Altre azioni immagine
+More video actions|Altre azioni video
+More audio actions|Altre azioni audio
+Crop|Ritaglia
+Crop aspect ratio|Proporzioni ritaglio
+Aspect ratio|Proporzioni
+Ratio|Proporzioni
+Close ratios|Chiudi proporzioni
+Free|Libero
+Set ratio|Imposta proporzioni
+Apply crop|Applica ritaglio
+Preview zoom|Zoom anteprima
+Pan|Sposta
+Pan zoomed image|Sposta immagine ingrandita
+Reset zoom|Reimposta zoom
+Fit|Adatta
+Fill|Riempi
+Rotate|Ruota
+Rotate code|Ruota codice
+Rotate and mirror|Ruota e rifletti
+Rotate left 90°|Ruota a sinistra di 90°
+Rotate right 90°|Ruota a destra di 90°
+Mirror horizontal|Rifletti orizzontalmente
+Mirror vertical|Rifletti verticalmente
+Angle|Angolo
+Apply angle|Applica angolo
+Adjustments|Regolazioni
+Individual image adjustments|Singole regolazioni immagine
+Apply adjustments|Applica regolazioni
+Brightness|Luminosità
+Contrast|Contrasto
+Saturation|Saturazione
+Exposure|Esposizione
+Warmth|Temperatura colore
+Tint|Tinta
+Highlights|Luci
+Shadows|Ombre
+Hue|Tonalità
+Fade|Dissolvenza
+Vibrance|Vividezza
+Grain|Grana
+Vignette|Vignettatura
+Filters|Filtri
+Filter categories|Categorie filtri
+Photo filters|Filtri foto
+No favorites yet.|Nessun preferito.
+Favorites|Preferiti
+All|Tutti
+Original|Originale
+Film|Pellicola
+Portrait|Ritratto
+Landscape|Paesaggio
+Street|Strada
+Cinematic|Cinematografico
+Add favorite|Aggiungi ai preferiti
+Remove favorite|Rimuovi dai preferiti
+Strength|Intensità
+Apply filter|Applica filtro
+Trim|Taglia
+Apply trim|Applica taglio
+Selection start|Inizio selezione
+Selection end|Fine selezione
+End|Fine
+Reset selection|Reimposta selezione
+Set start to playhead|Imposta inizio sul cursore
+Set end to playhead|Imposta fine sul cursore
+Set start to playback position|Imposta inizio sulla posizione corrente
+Set end to playback position|Imposta fine sulla posizione corrente
+Video timeline; arrow keys scrub|Timeline video; usa le frecce per scorrere
+Audio waveform timeline; arrow keys scrub|Timeline audio; usa le frecce per scorrere
+Fit entire video|Adatta video intero
+Fill video preview|Riempi anteprima video
+Graded video preview|Anteprima video con correzione colore
+Preview position|Posizione anteprima
+Play preview|Riproduci anteprima
+Stop preview|Ferma anteprima
+Stop audio|Ferma audio
+Play audio|Riproduci audio
+Stop recording|Ferma registrazione
+Extract audio|Estrai audio
+Save video|Salva video
+Save audio|Salva audio
+Subtitles|Sottotitoli
+Subtitle text|Testo sottotitoli
+Subtitle text…|Testo sottotitoli…
+Subtitle cues|Segmenti sottotitoli
+Generate subtitles automatically|Genera sottotitoli automaticamente
+Auto|Auto
+0 subtitles|0 sottotitoli
+Set subtitle start to playhead|Imposta inizio sottotitolo sul cursore
+Set subtitle end to playhead|Imposta fine sottotitolo sul cursore
+Delete cue|Elimina segmento
+Audio effects|Effetti audio
+Apply audio effect|Applica effetto audio
+Pitch|Intonazione
+Echo|Eco
+Volume|Volume
+Fade in|Dissolvenza in entrata
+Fade out|Dissolvenza in uscita
+Reverse audio|Inverti audio
+Censor|Censura
+Censor selected audio|Censura audio selezionato
+Censor type|Tipo censura
+Drag across the waveform to highlight intervals.|Trascina sulla forma d'onda per selezionare intervalli.
+Beep|Bip
+Beep interval|Intervallo bip
+Mute|Silenzia
+Mute interval|Intervallo silenziato
+Remove selected interval|Rimuovi intervallo selezionato
+Apply censorship|Applica censura
+Links|Link
+Media URL|URL media
+Import media from URL|Importa media da URL
+Cancel import|Annulla importazione
+Media file, YouTube video or public HLS (.m3u8) VOD URL.|URL di file multimediale, video YouTube o HLS (.m3u8) VOD pubblico.
+Preview|Anteprima
+Preview quality|Qualità anteprima
+Balanced|Bilanciata
+Detail|Dettagliata
+Default video framing|Inquadratura video predefinita
+Import and recording|Importazione e registrazione
+Import size limit (MiB)|Limite importazione (MiB)
+Audio recording limit (s)|Limite registrazione audio (s)
+Audio recording size (MiB)|Dimensione registrazione audio (MiB)
+In-app video recording limit (s)|Limite registrazione video in app (s)
+Video recording size (MiB)|Dimensione registrazione video (MiB)
+Waveform|Forma d'onda
+Waveform duration (s)|Durata forma d'onda (s)
+Waveform size (MiB)|Dimensione forma d'onda (MiB)
+Waveform analysis|Analisi forma d'onda
+Import video|Importa video
+Import audio only|Importa solo audio
+Import selected interval|Importa intervallo selezionato
+Start time in minutes and seconds|Inizio in minuti e secondi
+End time in minutes and seconds|Fine in minuti e secondi
+Discard recording|Scarta registrazione
+Codes|Codici
+codes|codici
+Code tools|Strumenti codici
+Scan|Scansiona
+Scan QR or barcode|Scansiona QR o codice a barre
+Scan with camera|Scansiona con fotocamera
+Camera|Fotocamera
+Camera preview|Anteprima fotocamera
+Scan image|Scansiona immagine
+Cancel scan|Annulla scansione
+Clear result|Cancella risultato
+Clear result and scan again|Cancella risultato e scansiona di nuovo
+Generate|Genera
+Generate QR or barcode|Genera QR o codice a barre
+Generated code preview|Anteprima codice generato
+Code format|Formato codice
+Card format|Formato tessera
+Choose code format|Scegli formato codice
+Choose card format|Scegli formato tessera
+Close formats|Chiudi formati
+QR Code|Codice QR
+QR options|Opzioni QR
+Error correction|Correzione errori
+Cards|Tessere
+Saved cards|Tessere salvate
+New card|Nuova tessera
+Save card|Salva tessera
+Save as card|Salva come tessera
+Edit card|Modifica tessera
+Delete card|Elimina tessera
+Copy card content|Copia contenuto tessera
+Close card|Chiudi tessera
+Show card|Mostra tessera
+Card or folder options|Opzioni tessera o cartella
+Card options|Opzioni tessera
+Scannable saved code|Codice salvato scansionabile
+Use content to generate a code|Usa contenuto per generare codice
+Enlarge|Ingrandisci
+Enlarge code|Ingrandisci codice
+Enlarge card|Ingrandisci tessera
+Enlarged code|Codice ingrandito
+Enlarged scannable code|Codice ingrandito scansionabile
+Close enlarged code|Chiudi codice ingrandito
+Representation|Rappresentazione
+No cards.|Nessuna tessera.
+NFC tools|Strumenti NFC
+Read|Leggi
+Write|Scrivi
+Emulate|Emula
+Library|Libreria
+Scan NFC tag or card|Scansiona tag o carta NFC
+Scan NFC|Scansiona NFC
+Continuous scanning|Scansione continua
+Identify chip only (non-NDEF / RFID)|Identifica solo chip (non NDEF / RFID)
+Stop reading|Ferma lettura
+Save scanned tag|Salva tag scansionato
+Use NDEF in editor|Usa NDEF nell'editor
+Export tag data|Esporta dati tag
+Tap scan, then hold the tag still. Normal scanning includes accessible memory on supported chips.|Tocca Scansiona, poi tieni fermo il tag. La scansione normale include la memoria accessibile dei chip compatibili.
+Tag not detected?|Tag non rilevato?
+Try chip identification mode and hold the bracelet flat against the phone’s NFC antenna for a few seconds. Remove thick or metallic cases. The phone reads 13.56 MHz NFC, not 125 kHz RFID.|Prova la modalità di identificazione chip e tieni il braccialetto piatto sull'antenna NFC del telefono per qualche secondo. Rimuovi custodie spesse o metalliche. Il telefono legge NFC a 13,56 MHz, non RFID a 125 kHz.
+Scanned tags|Tag scansionati
+Tag information|Informazioni tag
+New message|Nuovo messaggio
+Import NDEF file|Importa file NDEF
+Save message|Salva messaggio
+Export NDEF file|Esporta file NDEF
+Website URL|URL sito web
+Email address|Indirizzo email
+Telephone|Telefono
+Location coordinates|Coordinate geografiche
+Contact (vCard)|Contatto (vCard)
+Add record|Aggiungi record
+Cancel record edit|Annulla modifica record
+Cancel edit|Annulla modifica
+Replace existing message|Sostituisci messaggio esistente
+Format unformatted tag|Formatta tag non formattato
+Start emulation|Avvia emulazione
+Type 4 NDEF · Read-only|NDEF tipo 4 · Sola lettura
+Move record up|Sposta record in alto
+Move record down|Sposta record in basso
+Edit record|Modifica record
+Remove record|Rimuovi record
+Update record|Aggiorna record
+Enter text|Inserisci testo
+Phone number|Numero di telefono
+Latitude, longitude|Latitudine, longitudine
+Readable memory · hex / ASCII|Memoria leggibile · hex / ASCII
+Readable tag memory|Memoria leggibile del tag
+Games|Giochi
+games|giochi
+Back to games|Torna ai giochi
+Game mode|Modalità di gioco
+Choose game mode|Scegli modalità di gioco
+Previous mode|Modalità precedente
+Next mode|Modalità successiva
+Coin|Moneta
+Dice|Dadi
+3D dice|Dadi 3D
+8 Ball|Palla 8
+Individual dice|Singoli dadi
+Die shape|Forma dado
+Choose die shape|Scegli forma dado
+Number of dice|Numero di dadi
+Quantity|Quantità
+1 die|1 dado
+2 dice|2 dadi
+3 dice|3 dadi
+4 dice|4 dadi
+Roll dice|Lancia dadi
+Shake to roll|Scuoti per lanciare
+Total|Totale
+3D camera tilt|Inclinazione vista 3D
+Sensitivity|Sensibilità
+Score|Punteggio
+Best|Record
+Lines|Righe
+Held piece|Pezzo in riserva
+Next piece|Prossimo pezzo
+Hold|Riserva
+Ghost piece|Pezzo fantasma
+Grid|Griglia
+Game settings|Impostazioni gioco
+Game statistics|Statistiche gioco
+Choose projection|Scegli proiezione
+Projection|Proiezione
+Previous projection|Proiezione precedente
+Next projection|Proiezione successiva
+Start game|Avvia gioco
+Restart|Ricomincia
+Classic|Classico
+Tetris playfield|Campo di gioco Tetris
+All views: 10 × 40, wrapping sides. Switching views preserves the game.|Tutte le viste: 10 × 40, lati collegati. Cambiare vista mantiene la partita.
+`);
+PeaLanguage.add(`
+Install app|Installa app
+Link|Link
+Mode|Modalità
+Notes views|Viste note
+Quartile|Quartile
+Selection: 0:00.000|Selezione: 0:00.000
+Sound level|Livello sonoro
+3D orientation|Orientamento 3D
+Bubble level|Livella
+Magnetic north|Nord magnetico
+Field strength · metal detection|Intensità campo · rilevamento metalli
+Surface tilt|Inclinazione superficie
+Attitude · rotation|Assetto · rotazione
+Pressure · elevation change|Pressione · variazione quota
+G-force · acceleration · rotation|Forza G · accelerazione · rotazione
+RMS · peak · sample rate|RMS · picco · frequenza campionamento
+Frequency · spectral peak|Frequenza · picco spettrale
+Light · proximity · climate|Luce · prossimità · clima
+Steps · significant motion|Passi · movimento significativo
+Position · speed · altitude|Posizione · velocità · altitudine
+RMS · peak · decibels|RMS · picco · decibel
+Tilt-compensated magnetic heading. Hold the phone away from magnets and steel; rotate it in a figure-eight if accuracy is low. Not a true-north navigation instrument.|Direzione magnetica compensata per l'inclinazione. Tieni il telefono lontano da magneti e acciaio; muovilo a forma di otto se la precisione è bassa. Non è uno strumento di navigazione riferito al nord geografico.
+Detects changes in the local magnetic field, including nearby ferromagnetic objects and magnets. Zero away from the object, then approach it. Cannot identify metals, detect all metals or estimate depth.|Rileva variazioni del campo magnetico locale, inclusi oggetti ferromagnetici e magneti vicini. Azzera lontano dall'oggetto, poi avvicinati. Non identifica i metalli, non rileva tutti i metalli e non ne stima la profondità.
+Place the phone flat against the surface. Gravity determines tilt; movement and acceleration can disturb the reading. The phone case and sensor alignment limit precision.|Appoggia il telefono alla superficie. La gravità determina l'inclinazione; movimento e accelerazione possono alterare la misura. Custodia e allineamento del sensore limitano la precisione.
+Wireframe follows the Android orientation quaternion. Magnetic orientation is north-referenced; game rotation has an arbitrary heading that can drift.|Il modello a filo segue il quaternione di orientamento Android. L'orientamento magnetico è riferito al nord; la rotazione per giochi ha una direzione arbitraria soggetta a deriva.
+Pressure altitude assumes standard atmosphere (1013.25 hPa), not local sea-level pressure. Zero at a known point for relative change; weather and indoor pressure affect accuracy.|L'altitudine barometrica presume l'atmosfera standard (1013,25 hPa), non la pressione locale al livello del mare. Azzera in un punto noto per misurare variazioni relative; meteo e pressione interna influiscono sulla precisione.
+Includes gravity in G-force; linear acceleration excludes gravity. Peaks are maxima of displayed samples, not guaranteed maximum instantaneous forces. No drift-prone displacement integration.|La forza G include la gravità; l'accelerazione lineare la esclude. I picchi sono i massimi dei campioni visualizzati, non necessariamente i massimi istantanei. Nessuna integrazione dello spostamento soggetta a deriva.
+Measures gravity-removed acceleration over the last second using native sensor callbacks. Useful for comparing vibration on surfaces or machines; not a calibrated seismometer. Do not place the phone on hazardous moving machinery.|Misura l'accelerazione senza gravità nell'ultimo secondo usando i dati nativi del sensore. Utile per confrontare vibrazioni di superfici o macchinari; non è un sismometro calibrato. Non appoggiare il telefono su macchinari in movimento pericolosi.
+Live windowed FFT of microphone samples (31 Hz–8 kHz, nominal 7.8 Hz bin spacing). Strongest spectral component, not necessarily fundamental pitch. Values are digital dBFS, not acoustic SPL. Audio is never recorded.|FFT in tempo reale con finestra sui campioni del microfono (31 Hz–8 kHz, risoluzione nominale 7,8 Hz). Mostra la componente spettrale più forte, non necessariamente la frequenza fondamentale. I valori sono dBFS digitali, non SPL acustici. L'audio non viene registrato.
+Only real Android-exposed environment sensors are shown. Battery temperature is not ambient temperature; most phones lack a dedicated air thermometer or humidity sensor.|Mostra solo i sensori ambientali effettivamente esposti da Android. La temperatura della batteria non è quella ambiente; molti telefoni non hanno un termometro ambiente o sensore di umidità.
+Steps since reboot are reported by Android's step counter. Session steps are the difference from the first observed count; significant motion is an event, not continuous speed.|I passi dall'avvio provengono dal contapassi Android. I passi della sessione sono la differenza dal primo conteggio osservato; il movimento significativo è un evento, non una velocità continua.
+Uses the Android satellite location provider. Requires precise location permission and an outdoor sky view. Altitude is above the WGS84 ellipsoid, not necessarily mean sea level. No position history or network upload.|Usa il provider satellitare Android. Richiede il permesso di posizione precisa e una visuale del cielo all'aperto. L'altitudine è riferita all'ellissoide WGS84, non necessariamente al livello medio del mare. Nessuna cronologia posizioni né invio in rete.
+Unweighted digital amplitude in dBFS (0 dBFS is full scale). Not calibrated dB SPL or dBA. Optional reference calibration gives an approximate SPL estimate for the same microphone/gain conditions; not suitable for safety or occupational noise assessments.|Ampiezza digitale non ponderata in dBFS (0 dBFS è il fondo scala). Non sono dB SPL o dBA calibrati. La calibrazione opzionale fornisce una stima SPL nelle stesse condizioni di microfono e guadagno; non è adatta a valutazioni di sicurezza o del rumore sul lavoro.
+Waiting…|In attesa…
+Paused|In pausa
+Paused · last reading|In pausa · ultima lettura
+Open to measure|Apri per misurare
+No sensors exposed|Nessun sensore esposto
+Continuous|Continuo
+On change|Su variazione
+One-shot|Singolo evento
+Event|Evento
+Magnetic heading|Direzione magnetica
+Field strength|Intensità campo
+Field change|Variazione campo
+Session peak|Picco sessione
+Rotation speed|Velocità rotazione
+Side tilt|Inclinazione laterale
+Forward tilt|Inclinazione avanti
+Tilt|Inclinazione
+Since reboot|Dall'avvio
+Session steps|Passi sessione
+Detected steps|Passi rilevati
+Significant motion|Movimento significativo
+Ambient light|Luce ambiente
+Horizontal accuracy|Precisione orizzontale
+Speed accuracy|Precisione velocità
+Course accuracy|Precisione rotta
+Course|Rotta
+Fix age|Età posizione
+Heading uncertainty|Incertezza direzione
+Uncalibrated rotation|Rotazione non calibrata
+Sound calibration|Calibrazione sonora
+Enter the reference sound pressure level (dB SPL) measured by a calibrated meter in the same sound field.|Inserisci il livello di pressione sonora di riferimento (dB SPL) misurato da un fonometro calibrato nello stesso campo sonoro.
+Answer|Risposta
+Result|Risultato
+Ask 8 Ball|Interroga la palla 8
+Flip coin|Lancia moneta
+Shake to ask|Scuoti per chiedere
+Shake to flip|Scuoti per lanciare
+Heads|Testa
+Tails|Croce
+Tetrahedron|Tetraedro
+Cube|Cubo
+Octahedron|Ottaedro
+Pentagonal trapezohedron|Trapezoedro pentagonale
+Dodecahedron|Dodecaedro
+Icosahedron|Icosaedro
+Die|Dado
+It is certain|È certo
+It is decidedly so|È proprio così
+Without a doubt|Senza dubbio
+Yes definitely|Sì, certamente
+You may rely on it|Puoi contarci
+As I see it, yes|Direi di sì
+Most likely|Probabile
+Outlook good|Buone prospettive
+Yes|Sì
+Signs point to yes|I segni dicono sì
+Reply hazy, try again|Incerto, riprova
+Ask again later|Chiedi più tardi
+Better not tell you now|Meglio non dirlo
+Cannot predict now|Non prevedibile ora
+Concentrate and ask again|Concentrati e riprova
+Don't count on it|Non contarci
+My reply is no|La risposta è no
+My sources say no|Le fonti dicono no
+Outlook not so good|Scarse prospettive
+Very doubtful|Molto dubbio
+Motion sensor unavailable. Swipe to ask.|Sensore non disponibile. Scorri per chiedere.
+Motion sensor unavailable. Swipe to flip.|Sensore non disponibile. Scorri per lanciare.
+Motion sensor unavailable. Swipe to roll.|Sensore non disponibile. Scorri per lanciare.
+Ask a question, then shake or swipe.|Fai una domanda, poi scuoti o scorri.
+Ask a question, then swipe.|Fai una domanda, poi scorri.
+Shake or swipe to flip.|Scuoti o scorri per lanciare.
+Swipe to flip.|Scorri per lanciare.
+Shake or swipe to roll. Hold a die to change its shape.|Scuoti o scorri per lanciare. Tieni premuto un dado per cambiarne la forma.
+Swipe to roll. Hold a die to change its shape.|Scorri per lanciare. Tieni premuto un dado per cambiarne la forma.
+Game over|Partita terminata
+Resume|Riprendi
+Play again|Gioca ancora
+No notes.|Nessuna nota.
+No cached notes in this view.|Nessuna nota in cache in questa vista.
+No templates.|Nessun modello.
+No previous versions.|Nessuna versione precedente.
+No folders.|Nessuna cartella.
+No reminders. Add a Reminder block to a note.|Nessun promemoria. Aggiungi un blocco Promemoria a una nota.
+Unavailable folder|Cartella non disponibile
+Untitled|Senza titolo
+Voice note|Nota vocale
+Audio unavailable|Audio non disponibile
+Playback position|Posizione riproduzione
+Record|Registra
+Save recording|Salva registrazione
+New|Nuovo
+Salvato|Salvato
+Saving|Salvataggio
+Unsaved|Non salvato
+Conflict|Conflitto
+Draft kept|Bozza conservata
+Recovered draft|Bozza recuperata
+Dismiss message|Chiudi messaggio
+Discard unsaved edits?|Scartare le modifiche non salvate?
+Discard|Scarta
+Discard unsaved image edits?|Scartare le modifiche immagine non salvate?
+Discard unsaved video edits?|Scartare le modifiche video non salvate?
+Discard unsaved audio edits?|Scartare le modifiche audio non salvate?
+Discard unsaved edits and leave Media Studio?|Scartare le modifiche non salvate e uscire da Media Studio?
+Leave Media Studio|Esci da Media Studio
+Replace|Sostituisci
+Replace the current image? Unsaved edits will be discarded.|Sostituire l'immagine corrente? Le modifiche non salvate verranno scartate.
+Replace the current video? Unsaved edits will be discarded.|Sostituire il video corrente? Le modifiche non salvate verranno scartate.
+Replace the current audio? Unsaved edits will be discarded.|Sostituire l'audio corrente? Le modifiche non salvate verranno scartate.
+Replace the current video editing session?|Sostituire la sessione video corrente?
+Replace the current audio editing session?|Sostituire la sessione audio corrente?
+Replace the current image editing session?|Sostituire la sessione immagine corrente?
+Delete this rule?|Eliminare questa regola?
+Choose a folder.|Scegli una cartella.
+Choose a feed.|Scegli un feed.
+No folders available.|Nessuna cartella disponibile.
+No feeds available.|Nessun feed disponibile.
+Edit feed|Modifica feed
+Edit or move feed|Modifica o sposta feed
+Delete feed|Elimina feed
+Back to folders|Torna alle cartelle
+Native Android notifications are available in mnml.|Le notifiche native Android sono disponibili in mnml.
+Enable notifications in Android.|Attiva le notifiche in Android.
+Matching new articles will notify|I nuovi articoli corrispondenti verranno notificati
+Open · hold for options|Apri · tieni premuto per le opzioni
+Show · hold for options|Mostra · tieni premuto per le opzioni
+Delete this card?|Eliminare questa tessera?
+Its cards will move to Unfiled.|Le tessere verranno spostate in Senza cartella.
+Card library cannot be read.|Impossibile leggere la libreria tessere.
+Card library is full.|Libreria tessere piena.
+Card no longer exists.|La tessera non esiste più.
+Code is too large.|Il codice è troppo grande.
+Unable to copy.|Impossibile copiare.
+Unable to access the card library.|Impossibile accedere alla libreria tessere.
+Discard the unfinished record?|Scartare il record incompleto?
+Replace the current NDEF draft?|Sostituire la bozza NDEF corrente?
+Complete the record first.|Completa prima il record.
+Complete or cancel the record first.|Completa o annulla prima il record.
+Unable to process NDEF.|Impossibile elaborare NDEF.
+No identifier|Nessun identificativo
+Record details|Dettagli record
+Complete NDEF hex|NDEF completo in esadecimale
+Camera unavailable.|Fotocamera non disponibile.
+Requesting camera…|Richiesta fotocamera…
+Camera or microphone permission denied.|Autorizzazione fotocamera o microfono negata.
+Opening image…|Apertura immagine…
+Developing RAW locally…|Sviluppo RAW locale…
+Unable to open image.|Impossibile aprire l'immagine.
+Unable to open this image.|Impossibile aprire questa immagine.
+Unable to apply crop.|Impossibile applicare il ritaglio.
+Unable to apply color edit.|Impossibile applicare la modifica colore.
+Unable to transform image.|Impossibile trasformare l'immagine.
+Unable to export image.|Impossibile esportare l'immagine.
+Reading media locally…|Lettura locale media…
+Importing media…|Importazione media…
+Import cancelled.|Importazione annullata.
+Unable to import media.|Impossibile importare il media.
+Downloading selected clip…|Download del segmento selezionato…
+Leave end blank for the full video.|Lascia vuoto il campo fine per l'intero video.
+Choose a valid interval (m:ss.sss).|Scegli un intervallo valido (m:ss.sss).
+Choose valid colors.|Scegli colori validi.
+Invalid wallpaper.|Sfondo non valido.
+Invalid wallpaper options.|Opzioni sfondo non valide.
+Accent contrast must be at least 4.5:1.|Il contrasto dell'accento deve essere almeno 4,5:1.
+Enter a six-digit hex color.|Inserisci un colore esadecimale di sei cifre.
+Remove custom colors and wallpaper?|Rimuovere colori personalizzati e sfondo?
+`);
+PeaLanguage.add(`
+Selection:|Selezione:
+Cores|Core
+hold for explanation|tieni premuto per la spiegazione
+available · tap to measure|disponibili · tocca per misurare
+Waiting for readings…|In attesa di misure…
+Pause sensor|Sospendi sensore
+Resume sensor|Riprendi sensore
+Start instrument|Avvia strumento
+Stop instrument|Ferma strumento
+Pause instrument|Sospendi strumento
+Resume instrument|Riprendi strumento
+Permission required|Autorizzazione necessaria
+Permission denied|Autorizzazione negata
+Not available|Non disponibile
+Equirectangular|Equirettangolare
+Sinusoidal|Sinusoidale
+Azimuthal equidistant|Azimutale equidistante
+Orthographic|Ortografica
+Craig retroazimuthal|Retroazimutale di Craig
+Equidistant conic|Conica equidistante
+Peirce quincuncial (approx.)|Quincunciale di Peirce (approx.)
+Cylinder 3D|Cilindro 3D
+Hemisphere 3D|Emisfero 3D
+Flower Tower 3D|Torre fiore 3D
+No subscriptions.|Nessuna iscrizione.
+No subscriptions here.|Nessuna iscrizione qui.
+No bookmarks.|Nessun preferito.
+No reading history.|Nessuna cronologia di lettura.
+No unread articles.|Nessun articolo non letto.
+No matching articles.|Nessun articolo corrispondente.
+Folder options|Opzioni cartella
+Feed options|Opzioni feed
+Mark folder read|Segna cartella come letta
+Move up|Sposta in alto
+Move down|Sposta in basso
+Invalid regular expression|Espressione regolare non valida
+Choose folder|Scegli cartella
+Choose feed|Scegli feed
+No cards.|Nessuna tessera.
+No code found.|Nessun codice trovato.
+No code detected.|Nessun codice rilevato.
+Scanning…|Scansione…
+Camera permission denied.|Autorizzazione fotocamera negata.
+Unable to open image.|Impossibile aprire l'immagine.
+Invalid code.|Codice non valido.
+Invalid format.|Formato non valido.
+Discard the unfinished record?|Scartare il record incompleto?
+Write NDEF|Scrivi NDEF
+Start writing|Avvia scrittura
+Stop writing|Ferma scrittura
+Stop emulation|Ferma emulazione
+NFC unavailable.|NFC non disponibile.
+No saved tags.|Nessun tag salvato.
+Save tag|Salva tag
+Delete tag|Elimina tag
+Open tag|Apri tag
+Scan again|Scansiona di nuovo
+Delete template?|Eliminare il modello?
+Replace the editor text with this template?|Sostituire il testo dell'editor con questo modello?
+Restore this version? The current version will be kept in history.|Ripristinare questa versione? La versione corrente verrà conservata nella cronologia.
+Replace all notes, folders, images and history with this backup? Export your current backup first.|Sostituire tutte le note, cartelle, immagini e cronologia con questo backup? Esporta prima il backup corrente.
+Permanently delete this recording from this note and its history? This cannot be undone.|Eliminare definitivamente questa registrazione dalla nota e dalla sua cronologia? L'operazione non può essere annullata.
+Discard unsaved recording?|Scartare la registrazione non salvata?
+Replace unsaved recording?|Sostituire la registrazione non salvata?
+Save with the current, incomplete transcript?|Salvare con la trascrizione attuale incompleta?
+Could not save recording|Impossibile salvare la registrazione
+Recording storage unavailable|Archiviazione registrazione non disponibile
+Recording storage fell behind|Archiviazione registrazione in ritardo
+WebM audio recording is unavailable in this browser.|La registrazione audio WebM non è disponibile in questo browser.
+Could not finalize recording; check storage|Impossibile completare la registrazione; controlla lo spazio disponibile
+Recording interrupted; review and save captured audio|Registrazione interrotta; controlla e salva l'audio acquisito
+Snooze 10 min|Rimanda 10 min
+RESTORE|RIPRISTINA
+Version|Versione
+Heading|Titolo
+Text block|Blocco testo
+Checklist|Elenco di controllo
+Bulleted list|Elenco puntato
+Numbered list|Elenco numerato
+Table|Tabella
+Divider|Separatore
+Quote|Citazione
+Toggle|Sezione espandibile
+Code|Codice
+Attachment|Allegato
+Audio recording|Registrazione audio
+Insert image|Inserisci immagine
+Insert link|Inserisci link
+Open original|Apri originale
+More actions|Altre azioni
+Server unavailable|Server non disponibile
+Request failed|Richiesta non riuscita
+Request timed out|Tempo di richiesta scaduto
+`);
+PeaLanguage.add(`
+Stopped|Fermato
+Paused · last readings|In pausa · ultime letture
+Android instrument access unavailable|Accesso agli strumenti Android non disponibile
+Precise location permission required|Autorizzazione posizione precisa necessaria
+Physical activity permission required|Autorizzazione attività fisica necessaria
+Sensor unavailable|Sensore non disponibile
+Waiting for heading · hold top edge away from vertical|In attesa della direzione · non tenere il bordo superiore verticale
+Compass sensors unavailable|Sensori bussola non disponibili
+Waiting for magnetic field|In attesa del campo magnetico
+Magnetometer unavailable|Magnetometro non disponibile
+Waiting for gravity|In attesa della gravità
+Waiting for rotation|In attesa della rotazione
+Barometer unavailable or waiting|Barometro non disponibile o in attesa
+Waiting for linear acceleration|In attesa dell'accelerazione lineare
+Waiting for readings|In attesa di misure
+Waiting|In attesa
+Fix|Posizione acquisita
+Spectral peak|Picco spettrale
+Peak amplitude|Ampiezza picco
+RMS level|Livello RMS
+Input|Ingresso
+Clipping|Saturazione
+Clipping detected|Saturazione rilevata
+Peak level|Livello di picco
+Estimated SPL|SPL stimato
+Permission required · tap to retry|Autorizzazione necessaria · tocca per riprovare
+Enter a reference from 0 to 150 dB SPL|Inserisci un riferimento da 0 a 150 dB SPL
+Opening camera…|Apertura fotocamera…
+Camera disconnected.|Fotocamera scollegata.
+Point the camera at a code.|Inquadra un codice.
+Unable to scan camera. Try an image.|Impossibile scansionare con la fotocamera. Prova con un'immagine.
+Camera permission denied. Import an image instead.|Autorizzazione fotocamera negata. Importa un'immagine.
+Camera unavailable. Import an image instead.|Fotocamera non disponibile. Importa un'immagine.
+Reading image…|Lettura immagine…
+No readable code found.|Nessun codice leggibile trovato.
+Unable to read image.|Impossibile leggere l'immagine.
+Write tag|Scrivi tag
+Invalid scan result.|Risultato scansione non valido.
+Save as|Salva come
+Saved.|Salvato.
+Saved to library.|Salvato nella libreria.
+No saved tags or messages.|Nessun tag o messaggio salvato.
+Unable to save: local storage is full or unavailable.|Impossibile salvare: memoria locale piena o non disponibile.
+Replace the existing NDEF message on the next tag?|Sostituire il messaggio NDEF esistente sul prossimo tag?
+Emulation supports NDEF messages up to 2048 bytes.|L'emulazione supporta messaggi NDEF fino a 2048 byte.
+Scanning ·|Scansione ·
+Detected ·|Rilevato ·
+bytes|byte
+records|record
+tags|tag
+Selection|Selezione
+Play selection|Riproduci selezione
+Pause selection|Sospendi selezione
+Pause preview|Sospendi anteprima
+Pause audio|Sospendi audio
+Preparing video locally…|Preparazione locale video…
+No video captured.|Nessun video acquisito.
+Video recording unavailable.|Registrazione video non disponibile.
+Unable to record video.|Impossibile registrare video.
+Unable to play selection.|Impossibile riprodurre la selezione.
+Unable to prepare media.|Impossibile preparare il media.
+Unable to open media.|Impossibile aprire il media.
+Unable to resume preview. Reopen the media.|Impossibile riprendere l'anteprima. Riapri il media.
+Unable to export subtitles.|Impossibile esportare sottotitoli.
+Invalid media output.|Risultato media non valido.
+Local media server could not be reached. Retry the edit.|Server multimediale locale non raggiungibile. Riprova la modifica.
+Media download interrupted. Retry the edit.|Download del media interrotto. Riprova la modifica.
+Unable to read the selected file. Choose a locally available copy.|Impossibile leggere il file selezionato. Scegli una copia disponibile in locale.
+Output:|Risultato:
+`);
+PeaLanguage.applyStatic();

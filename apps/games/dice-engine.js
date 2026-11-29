@@ -113,6 +113,43 @@
   for(let j=0;j<48;j++)ballLines.push([spherePoint(lat,j*TAU/48),spherePoint(lat,(j+1)*TAU/48)]);
  }
  for(let i=0;i<16;i++)for(let j=0;j<24;j++)ballLines.push([spherePoint(-Math.PI/2+j*Math.PI/24,i*TAU/16),spherePoint(-Math.PI/2+(j+1)*Math.PI/24,i*TAU/16)]);
+ // The reading window is a spherical patch, sampled along three great-circle
+ // arcs by normalizing the straight sides of a triangle in its tangent plane.
+ const windowCorners=[[0,.96,1],[.84,-.495,1],[-.84,-.495,1]];
+ const ballSurface=(x,y)=>mul(unit([x,y,1]),ballRadius);
+ const ballWindow=Object.freeze(windowCorners.flatMap((a,i)=>Array.from({length:24},(_,j)=>{
+  const b=windowCorners[(i+1)%3],t=j/24;return ballSurface(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t);
+ })));
+ function windowWidth(y){return Math.max(0,.84*(.96-y)/1.455);}
+ // Fit complete words in rows of progressively increasing width; the
+ // available area is defined in tangent-plane coordinates, not screen space.
+ function ballTextLayout(text,measure){
+  const words=text.trim().split(/\s+/).filter(Boolean);if(!words.length)return [];
+  for(let size=.19;size>=.069;size-=.005){
+   const lineHeight=size*1.14;
+   for(let count=1;count<=Math.min(5,words.length);count++){
+    const ys=Array.from({length:count},(_,i)=>count===1&&text.length<=5?-.05:-.405+(count-1-i)*lineHeight+size*.5);
+    if(ys[0]+size*.55>.87)continue;
+    function fit(row,start){
+     if(row===count)return start===words.length?[]:null;
+     const width=2*Math.max(0,windowWidth(ys[row]+size*.53)-.065);
+     for(let end=Math.min(words.length-(count-row-1),start+words.length);end>start;end--){
+      const line=words.slice(start,end).join(" ");
+      if(measure(line,size)>width)continue;
+      const rest=fit(row+1,end);if(rest)return [{text:line,y:ys[row],size},...rest];
+     }
+     return null;
+    }
+    const result=fit(0,0);if(result)return result;
+   }
+  }
+  // Noise has no word boundaries. Wrap at character boundaries without
+  // discarding characters; use the same triangular constraints.
+  if(words.length===1&&words[0].length>5){
+   return ballTextLayout(words[0].match(/.{1,5}/g).join(" "),measure);
+  }
+  return [];
+ }
  function ballAnswer(randomUint){return ballAnswers[uniform(ballAnswers.length,randomUint)-1];}
  function settled(sides,value,yaw){return sides===0?axis([0,1,0],yaw):qmul(axis([0,1,0],yaw),meshes[sides].tops[value]);}
  function uniform(sides,random){const limit=4294967296-4294967296%sides;let n;do{n=random();}while(n>=limit);return n%sides+1;}
@@ -274,5 +311,5 @@
   return simulation.elapsed>=18?"unsettled":"moving";
  }
  function readBody(body){const q=body.quaternion;return {x:body.position.x,y:body.position.y,z:body.position.z,q:[q.w,q.x,q.y,q.z]};}
- return {types,meshes,ballRadius,ballLines,ballAnswers,ballAnswer,scrambleText,energize,add,sub,mul,dot,cross,unit,qmul,axis,rotate,slerp,settled,uniform,layout,height,result,createWorld,readBody,isResting,launchScale,nudge,settleCoin,advance};
+ return {types,meshes,ballRadius,ballLines,ballWindow,ballSurface,windowWidth,ballTextLayout,ballAnswers,ballAnswer,scrambleText,energize,add,sub,mul,dot,cross,unit,qmul,axis,rotate,slerp,settled,uniform,layout,height,result,createWorld,readBody,isResting,launchScale,nudge,settleCoin,advance};
 });

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#111111">
 <link rel="stylesheet" href="/shared/base.css">
 <link rel="stylesheet" href="/rss/rss.css">
-<script src="/shared/icons.js" defer></script>
+<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script>
 <script src="/shared/ui.js" defer></script>
 <script src="/shared/theme.js" defer></script>
 <script src="/rss/rss.js" defer></script>
@@ -16,7 +16,7 @@
 <header><a class="brand" href="/" aria-label="Back to apps">rss<span class="cursor">_</span></a><div class="actions"><button id="theme" type="button" aria-label="Switch theme" data-fa="sun" data-fa-label="Switch to light theme">LIGHT</button></div></header>
 <main><nav class="rss-views app-nav" data-columns="5" aria-label="RSS views"><a href="/rss/" id="nav-reader" data-fa="rss" data-fa-label="Reader">Reader<span data-icon-count id="nav-unread"></span></a><a href="/rss/search/" data-fa="magnifying-glass" data-fa-label="Search">Search</a><a href="/rss/bookmarks/" data-fa="bookmark" data-fa-label="Saved">Saved<span data-icon-count id="nav-saved"></span></a><a href="/rss/history/" data-fa="clock-rotate-left" data-fa-label="History">History</a><a href="/rss/settings/" data-fa="gear" data-fa-label="Settings">Settings</a></nav>
 <h1 class="rss-sr-only">Bookmarks</h1>
-<div class="rss-list-options"><label class="rss-sort"><span class="rss-sr-only">Sort articles</span><select id="sort" aria-label="Sort articles"><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="source">Source</option></select></label><span id="rss-status" role="status"></span></div><div id="articles"></div><button id="more" hidden data-fa="chevron-down" data-fa-label="More articles">MORE</button>
+<div class="rss-list-options"><label class="rss-sort"><span class="rss-sr-only">Sort articles</span><select id="sort" aria-label="Sort articles"><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="source">Source</option></select></label><span id="rss-status" role="status"></span></div><button id="previous-articles" type="button" hidden data-fa="chevron-up" data-fa-label="Previous batch of articles">Previous</button><div id="articles"></div><button id="more" hidden data-fa="chevron-down" data-fa-label="More articles">MORE</button>
 </main>
 </body>
 </html>

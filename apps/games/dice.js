@@ -6,8 +6,16 @@
  const E=PeaDice,{add,mul,dot,cross,unit,rotate,settled,layout,height,result,readBody,isResting}=E;
  let mode="coin",answer="",answerFrame=0,answerVisual="",answerPhase="",lastInput=-Infinity,count=1,shake=true,shapes=[],dice=[],motion=null,frame=0,token=0,enabled=false,sensorFailed=false,foreground=true,hasRolled=false;
  try{const s=JSON.parse(localStorage.getItem(KEY)||"{}");if(["coin","dice","ball"].includes(s.mode))mode=s.mode;else if(Number.isInteger(s.count))mode="dice";if(Number.isInteger(s.count)&&s.count>=1)count=Math.min(MAX,s.count);if(typeof s.shake==="boolean")shake=s.shake;if(Array.isArray(s.shapes))shapes=s.shapes.slice(0,MAX).map(n=>E.types.includes(n)?n:6);}catch{}
- for(let i=1;i<=MAX;i++){const o=document.createElement("option");o.value=i;o.textContent=i;countField.append(o);}
- countField.value=count;shakeField.checked=shake;
+ for(let i=1;i<=MAX;i++){
+  const b=document.createElement("button");b.type="button";b.dataset.count=i;b.textContent=i;
+  b.setAttribute("aria-label",tr(i===1?"1 die":i+" dice"));
+  b.onclick=()=>{if(mode==="dice"&&!motion&&count!==i){count=i;reset();save();}};
+  countField.append(b);
+ }
+ function syncCount(disabled=false){
+  for(const b of countField.children){b.disabled=disabled;b.setAttribute("aria-pressed",String(Number(b.dataset.count)===count));}
+ }
+ syncCount();shakeField.checked=shake;
  function save(){try{localStorage.setItem(KEY,JSON.stringify({mode,count,shake,shapes}));}catch{}}
  const randomUint=()=>{const n=new Uint32Array(1);crypto.getRandomValues(n);return n[0];};
  const rand=()=>randomUint()/4294967296;
@@ -24,13 +32,13 @@
  const targets=$("dice-targets"),dialog=$("dice-shape-dialog"),names={4:"Tetrahedron",6:"Cube",8:"Octahedron",10:"Pentagonal trapezohedron",12:"Dodecahedron",20:"Icosahedron"};
  let bounds={w:0,h:0,r:1},selected=-1,press=null,pressTimer=0;
  function applyMode(){
-  $("dice-mode-label").textContent=name();$("dice-mode-count").textContent=(modes.indexOf(mode)+1)+" / "+modes.length;
-  $("dice-count-row").hidden=mode!=="dice";$("dice-total-label").textContent=ball()?"Answer":coin()?"Result":"Total";
+  $("dice-mode-label").textContent=tr(name());$("dice-mode-count").textContent=(modes.indexOf(mode)+1)+" / "+modes.length;
+  $("dice-count-row").hidden=mode!=="dice";$("dice-total-label").textContent=tr(ball()?"Answer":coin()?"Result":"Total");
   $("dice-game").classList.toggle("ball-mode",ball());
   const label=ball()?"Ask 8 Ball":coin()?"Flip coin":"Roll dice",button=$("dice-roll");
   button.setAttribute("data-fa-label",label);button.setAttribute("aria-label",label);
   AppIcons.set(button,"arrows-rotate",label,true);
-  $("dice-shake-label").textContent="Shake to "+verb();
+  $("dice-shake-label").textContent=tr("Shake to "+verb());
   targets.setAttribute("aria-label",ball()?"8 Ball":coin()?"Coin":"Individual dice");
   for(const b of $("dice-mode-options").children)b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
  }
@@ -40,9 +48,13 @@
  }
  function stepMode(n){setMode(modes[(modes.indexOf(mode)+n+modes.length)%modes.length]);}
  $("dice-mode-prev").onclick=()=>stepMode(-1);$("dice-mode-next").onclick=()=>stepMode(1);
- $("dice-mode-open").onclick=()=>modeDialog.showModal();
+ $("dice-mode-open").onclick=()=>{fillPreviewCards($("dice-mode-options"));modeDialog.showModal();};
  $("dice-mode-close").onclick=()=>modeDialog.close();
- for(const b of $("dice-mode-options").children)b.onclick=()=>{setMode(b.dataset.mode);modeDialog.close();};
+ for(const b of $("dice-mode-options").children){
+  b.classList.add("visual-card");const label=document.createElement("span");label.textContent=b.textContent;b.replaceChildren(label);
+  b.onclick=()=>{setMode(b.dataset.mode);modeDialog.close();};
+ }
+ modeDialog.addEventListener("close",()=>{if(!modeDialog.open)releasePreviewCards($("dice-mode-options"));});
  let swipe=null,suppressClickUntil=0;
  const carousel=$("dice-mode-carousel");
  carousel.addEventListener("pointerdown",e=>{swipe={x:e.clientX,y:e.clientY};});
@@ -54,11 +66,11 @@
   if(mode!=="dice"||motion||i<0||i>=dice.length)return;
   selected=i;$("dice-shape-title").textContent="Die "+(i+1)+" · D"+dice[i].sides;
   for(const button of $("dice-shape-options").children)button.setAttribute("aria-pressed",String(Number(button.dataset.sides)===dice[i].sides));
-  dialog.showModal();
+  fillPreviewCards($("dice-shape-options"));dialog.showModal();
  }
  for(const sides of E.types){
-  const button=document.createElement("button");button.type="button";button.dataset.sides=sides;
-  const title=document.createElement("strong"),name=document.createElement("span");title.textContent="D"+sides;name.textContent=names[sides];button.append(title,name);
+  const button=document.createElement("button");button.type="button";button.className="visual-card";button.dataset.sides=sides;
+  const title=document.createElement("strong"),name=document.createElement("span");title.textContent="D"+sides;name.textContent=tr(names[sides]);button.append(title,name);
   button.onclick=()=>{
    if(selected<0||!dice[selected])return;
    shapes[selected]=sides;dice[selected].sides=sides;dice[selected].value=1;dice[selected].q=settled(sides,1,-.28);dice[selected].y=height(sides,dice[selected].q);
@@ -66,7 +78,7 @@
   };$("dice-shape-options").append(button);
  }
  $("dice-shape-close").onclick=()=>dialog.close();
- dialog.addEventListener("close",()=>{if(!dialog.open)selected=-1;});
+ dialog.addEventListener("close",()=>{if(!dialog.open){selected=-1;releasePreviewCards($("dice-shape-options"));}});
  function hitTargets(){
   targets.replaceChildren();
   if(mode!=="dice")return;
@@ -147,32 +159,68 @@
   view={scale,x:w/2-(minX+maxX)*scale/2,y:h/2-(minY+maxY)*scale/2};
  }
  function screen(x,y,z){const v=[x,y,z];return [view.x+dot(v,right)*view.scale,view.y-dot(v,up)*view.scale];}
+ // The physical sphere spins normally. Once a throw has settled, the
+ // reading surface turns toward the reader; this cosmetic reveal does not
+ // change the collision simulation or the independently selected answer.
+ let ballPose=null,ballRevealFrom=null,ballRevealTo=null,ballLayoutKey="",ballLayout=[];
+ function readerPose(){
+  const yaw=Math.atan2(eye[0],eye[2]),pitch=Math.asin(eye[1]);
+  return E.qmul(E.axis([0,1,0],yaw),E.axis([1,0,0],-pitch));
+ }
  function renderBall(d,c){
-  const center=screen(d.x,d.y,d.z),r=E.ballRadius*view.scale,rotated=E.ballLines.map(([a,b])=>[rotate(d.q,a),rotate(d.q,b)]);
-  const project=v=>[center[0]+dot(v,right)*view.scale,center[1]-dot(v,up)*view.scale];
+  const center=screen(d.x,d.y,d.z),r=E.ballRadius*view.scale,q=motion?d.q:ballPose||readerPose();
+  const axes=[[1,0,0],[0,1,0],[0,0,1]].map(v=>rotate(q,v));
+  const sx=axes.map(v=>dot(v,right)*view.scale),sy=axes.map(v=>-dot(v,up)*view.scale),depth=axes.map(v=>dot(v,eye));
+  const project=v=>[center[0]+dot(v,sx),center[1]+dot(v,sy)];
   for(const front of [false,true]){
    ctx.strokeStyle=front?c.fg:c.muted;ctx.globalAlpha=front?.65:.27;ctx.lineWidth=1;ctx.setLineDash(front?[]:[3,4]);ctx.beginPath();
-   for(const [a,b] of rotated){
-    if((dot(add(a,b),eye)>0)!==front)continue;
+   for(const [a,b] of E.ballLines){
+    if(((dot(a,depth)+dot(b,depth))>0)!==front)continue;
     ctx.moveTo(...project(a));ctx.lineTo(...project(b));
    }
    ctx.stroke();
   }
   ctx.globalAlpha=.9;ctx.strokeStyle=c.fg;ctx.setLineDash([]);ctx.beginPath();ctx.arc(...center,r,0,TAU);ctx.stroke();
-  // A clear reading window is camera-facing, like looking into the
-  // floating answer die. Its outline stays transparent.
-  ctx.save();ctx.translate(...center);ctx.strokeStyle=hasRolled&&!motion?c.accent:c.fg;ctx.lineWidth=1.5;ctx.globalAlpha=1;
-  ctx.beginPath();ctx.moveTo(0,-r*.78);ctx.lineTo(r*.68,r*.40);ctx.lineTo(-r*.68,r*.40);ctx.closePath();ctx.stroke();
-  ctx.fillStyle=hasRolled&&!motion?c.accent:c.fg;ctx.font=Math.max(15,r*.56)+'px "Pixelify Sans",monospace';ctx.textAlign="center";ctx.textBaseline="middle";
-  // Keep the full answer in the accessible, wrapping result region.
-  ctx.fillText(answerPhase?answerVisual.replace(/\s/g,"").slice(0,3)||"?":motion?"?":"8",0,-r*.02);ctx.restore();ctx.globalAlpha=1;
+  // Clip the curved window against the sphere's visible hemisphere.
+  // Normalized edge intersections lie exactly on the sphere silhouette.
+  const visible=[],verts=E.ballWindow;
+  for(let i=0;i<verts.length;i++){
+   const a=verts[i],b=verts[(i+1)%verts.length],da=dot(a,depth),db=dot(b,depth);
+   if(da>=0)visible.push(a);
+   if((da>=0)!==(db>=0))visible.push(mul(unit(add(a,mul(E.sub(b,a),da/(da-db)))),E.ballRadius));
+  }
+  if(visible.length<3)return;
+  // A true transparent knockout: neither the near nor the rear wireframe
+  // shows through the reading window. No opaque background is added.
+  ctx.save();ctx.globalAlpha=1;ctx.beginPath();
+  visible.forEach((v,i)=>{const p=project(v);if(i)ctx.lineTo(...p);else ctx.moveTo(...p);});ctx.closePath();
+  ctx.globalCompositeOperation="destination-out";ctx.fill();ctx.globalCompositeOperation="source-over";
+  ctx.strokeStyle=hasRolled&&!motion?c.accent:c.fg;ctx.lineWidth=1.35;ctx.stroke();ctx.clip();
+  const text=answerPhase?answerVisual||"?":motion?"?":hasRolled?answer:"8";
+  ctx.fillStyle=hasRolled&&!motion?c.accent:c.fg;ctx.textAlign="center";ctx.textBaseline="middle";
+  if(text!==ballLayoutKey){
+   // Measure at a fixed high precision scale so fitting is independent
+   // of the current projected radius or device pixel ratio.
+   ballLayoutKey=text;ballLayout=E.ballTextLayout(text,(line,size)=>{ctx.font=(size*1000)+'px "Pixelify Sans",monospace';return ctx.measureText(line).width/1000;});
+  }
+  for(const line of ballLayout){
+   const p=E.ballSurface(0,line.y);
+   if(dot(p,depth)<=0)continue;
+   const a=project(p),px=project(E.ballSurface(.001,line.y)),py=project(E.ballSurface(0,line.y-.001));
+   // Text rows follow local tangents of the curved surface rather than
+   // remaining screen-facing while the ball spins.
+   ctx.save();ctx.transform((px[0]-a[0])/.001,(px[1]-a[1])/.001,(py[0]-a[0])/.001,(py[1]-a[1])/.001,a[0],a[1]);
+   ctx.font=(line.size*1000)+'px "Pixelify Sans",monospace';ctx.scale(.001,.001);ctx.fillText(line.text,0,0);ctx.restore();
+  }
+  ctx.restore();ctx.globalAlpha=1;
  }
  function render(){
+  if(document.hidden||!foreground)return;
   const rect=canvas.getBoundingClientRect(),w=rect.width,h=rect.height;if(w<1||h<1)return;
   if(w!==bounds.w||h!==bounds.h){
    if(bounds.w&&bounds.h){bounds.w=w;bounds.h=h;bounds.r=Math.min(w,h)/7.6;}else place(w,h);
   }
-  const dpr=Math.min(2,devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
+  const dpr=Math.min(1.5,devicePixelRatio||1,Math.sqrt(600000/(w*h))),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
   if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   fitView();const c=theme(),r=view.scale;
@@ -185,7 +233,12 @@
   const ordered=dice.slice().sort((a,b)=>dot([a.x,a.y,a.z],eye)-dot([b.x,b.y,b.z],eye));
   for(const d of ordered){
    if(d.sides===0){renderBall(d,c);continue;}
-   const mesh=E.meshes[d.sides],proj=v=>screen(...add([d.x,d.y,d.z],rotate(d.q,v)));
+   drawMesh(ctx,d,c,eye,right,up,r,v=>screen(...add([d.x,d.y,d.z],v)),hasRolled&&!motion);
+  }
+  ctx.globalAlpha=1;
+ }
+ function drawMesh(ctx,d,c,eye,right,up,r,project,highlight){
+   const mesh=E.meshes[d.sides],proj=v=>project(rotate(d.q,v));
    const facing=mesh.faces.map(f=>dot(rotate(d.q,f.n),eye));
    // Rear lines are dashed and muted, like the Tetris cylinder. No face
    // fill, background fill, tray lines, or shadow is ever drawn.
@@ -208,7 +261,7 @@
      ctx.save();ctx.transform(ux,uy,vx,vy,center[0],center[1]);
      if(d.sides===2){
       if(f.value){
-       const chosen=hasRolled&&!motion&&f.value===d.value;
+       const chosen=highlight&&f.value===d.value;
        ctx.strokeStyle=chosen?c.accent:front?c.fg:c.muted;ctx.globalAlpha=chosen?1:front?.9:.16;
        ctx.lineWidth=.035;ctx.setLineDash([]);ctx.beginPath();
        // Ring and H/T on each transparent cap. Opposite cap is muted.
@@ -222,7 +275,7 @@
      for(const accent of [false,true]){
       ctx.fillStyle=accent?c.accent:front?c.fg:c.muted;ctx.globalAlpha=accent?1:front?.9:.38;ctx.beginPath();
       for(const pip of f.pips){
-       if((hasRolled&&!motion&&pip.value===d.value)!==accent)continue;
+       if((highlight&&pip.value===d.value)!==accent)continue;
        const delta=E.sub(pip.p,f.center),x=dot(delta,f.u),y=dot(delta,f.v);
        ctx.moveTo(x+pip.radius,y);ctx.arc(x,y,pip.radius,0,TAU);
       }
@@ -231,8 +284,40 @@
      ctx.restore();
     }
    }
-  }
   ctx.globalAlpha=1;
+ }
+ // Static thumbnails use the same physical meshes and face markings.
+ // No separate simulation, sensor subscription, or animation per tile.
+ function previewShape(canvas,sides){
+  canvas.width=144;canvas.height=120;
+  const g=canvas.getContext("2d"),c=theme();
+  const e=unit([.34,.62,.71]),right=unit(cross([0,1,0],e)),up=cross(e,right);
+  const r=sides===0?32:sides===2?40:52;
+  const project=v=>[72+dot(v,right)*r,60-dot(v,up)*r];
+  if(sides===0){
+   const q=E.qmul(E.axis([0,1,0],Math.atan2(e[0],e[2])),E.axis([1,0,0],-Math.asin(e[1])));
+   const p=v=>project(rotate(q,v)),depth=v=>dot(rotate(q,v),e);
+   for(const front of [false,true]){
+    g.strokeStyle=front?c.fg:c.muted;g.globalAlpha=front?.65:.27;g.lineWidth=.85;g.setLineDash(front?[]:[2,3]);g.beginPath();
+    for(const [a,b] of E.ballLines){if(((depth(a)+depth(b))>0)!==front)continue;g.moveTo(...p(a));g.lineTo(...p(b));}
+    g.stroke();
+   }
+   g.globalAlpha=1;g.setLineDash([]);g.strokeStyle=c.fg;g.beginPath();g.arc(72,60,E.ballRadius*r,0,TAU);g.stroke();
+   g.beginPath();E.ballWindow.forEach((v,i)=>{if(i)g.lineTo(...p(v));else g.moveTo(...p(v));});g.closePath();
+   g.globalCompositeOperation="destination-out";g.fill();g.globalCompositeOperation="source-over";g.strokeStyle=c.fg;g.stroke();
+   g.fillStyle=c.fg;g.font='12px "Pixelify Sans",monospace';g.textAlign="center";g.textBaseline="middle";g.fillText("8",72,63);
+  }else drawMesh(g,{sides,value:1,q:settled(sides,1,-.28)},c,e,right,up,r,project,false);
+ }
+ function fillPreviewCards(container){
+  for(const button of container.children){
+   let c=button.querySelector("canvas");
+   if(!c){c=document.createElement("canvas");c.setAttribute("aria-hidden","true");button.prepend(c);}
+   const sides=button.dataset.mode==="coin"?2:button.dataset.mode==="ball"?0:button.dataset.mode==="dice"?6:Number(button.dataset.sides);
+   previewShape(c,sides);
+  }
+ }
+ function releasePreviewCards(container){
+  for(const c of container.querySelectorAll("canvas")){c.width=c.height=1;c.remove();}
  }
  const total=$("dice-total"),resultRegion=total.closest(".dice-result");
  function clearAnswerAnimation(){
@@ -259,13 +344,14 @@
  }
  function composeAnswer(){
   clearAnswerAnimation();
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches){updateResult();render();return;}
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){ballPose=ballRevealTo;updateResult();render();return;}
   answerPhase="compose";const began=performance.now();let last=-Infinity;
   showNoise(E.scrambleText(answer,0));
   function animate(now){
    if(answerPhase!=="compose"||!ball())return;
    const progress=Math.min(1,(now-began)/650);
-   if(progress>=1){clearAnswerAnimation();updateResult();render();return;}
+   if(ballRevealFrom&&ballRevealTo)ballPose=E.slerp(ballRevealFrom,ballRevealTo,1-Math.pow(1-progress,3));
+   if(progress>=1){ballPose=ballRevealTo;clearAnswerAnimation();updateResult();render();return;}
    if(now-last>=55){last=now;showNoise(E.scrambleText(answer,Math.floor(progress*answer.length)));render();}
    answerFrame=requestAnimationFrame(animate);
   }
@@ -273,7 +359,7 @@
  }
  function updateResult(){
   const values=dice.map(d=>d.value);
-  $("dice-total").textContent=hasRolled?(ball()?answer:coin()?(values[0]===1?"Heads":"Tails"):values.reduce((a,b)=>a+b,0)):"–";
+  $("dice-total").textContent=hasRolled?(ball()?answer:coin()?(values[0]===1?tr("Heads"):tr("Tails")):values.reduce((a,b)=>a+b,0)):"–";
   $("dice-values").textContent=mode!=="dice"?"":hasRolled?values.join(" + "):dice.map(d=>"D"+d.sides).join(" · ");
   canvas.setAttribute("aria-label",ball()?(hasRolled?"8 Ball: "+answer:"Ready to ask 8 Ball"):coin()?(hasRolled?"Coin: "+$("dice-total").textContent:"Ready to flip coin"):hasRolled?"Dice: "+values.join(", "):"Ready to roll "+count+" dice");
  }
@@ -281,18 +367,19 @@
   cancelAnimationFrame(frame);frame=0;motion=null;hasRolled=false;answer="";clearAnswerAnimation();cancelPress();
   while(shapes.length<count)shapes.push(6);
   dice=Array.from({length:mode!=="dice"?1:count},(_,i)=>{const sides=ball()?0:coin()?2:shapes[i];return {sides,value:1,q:settled(sides,1,-.28),x:0,y:0};});
-  bounds.w=0;countField.disabled=false;$("dice-roll").disabled=false;hitTargets();updateResult();render();
+  ballPose=ball()?readerPose():null;ballRevealFrom=ballRevealTo=null;ballLayoutKey="";ballLayout=[];
+  bounds.w=0;syncCount();$("dice-roll").disabled=false;hitTargets();updateResult();render();
  }
  function cancelRoll(){
-  if(!motion&&!answerPhase)return;clearAnswerAnimation();cancelAnimationFrame(frame);frame=0;motion=null;hasRolled=false;countField.disabled=false;$("dice-roll").disabled=false;updateResult();render();sensorStatus(ball()?"Interrupted. Ask again.":coin()?"Flip interrupted. Flip again.":"Roll interrupted. Roll again.");
+  if(!motion&&!answerPhase)return;clearAnswerAnimation();cancelAnimationFrame(frame);frame=0;motion=null;hasRolled=false;if(ball())ballPose=readerPose();syncCount();$("dice-roll").disabled=false;updateResult();render();sensorStatus(ball()?"Interrupted. Ask again.":coin()?"Flip interrupted. Flip again.":"Roll interrupted. Roll again.");
  }
  function finish(settled){
   if(!motion)return;cancelAnimationFrame(frame);frame=0;
   const values=dice.map(d=>result(d.sides,d.q));
   hasRolled=settled&&(ball()||values.every(v=>v!==null));
-  if(hasRolled){if(ball())answer=E.ballAnswer(randomUint);else dice.forEach((d,i)=>d.value=values[i]);}
-  motion=null;countField.disabled=false;$("dice-roll").disabled=false;
-  if(ball()&&hasRolled)composeAnswer();else{clearAnswerAnimation();updateResult();render();}sensorStatus(hasRolled?undefined:(ball()?"Ball did not settle. Ask again.":coin()?"Coin did not settle. Flip again.":"Dice did not settle. Roll again."));
+  if(hasRolled){if(ball())answer=tr(E.ballAnswer(randomUint));else dice.forEach((d,i)=>d.value=values[i]);}
+  motion=null;syncCount();$("dice-roll").disabled=false;
+  if(ball()&&hasRolled){ballRevealFrom=dice[0].q;ballRevealTo=readerPose();ballPose=ballRevealFrom;composeAnswer();}else{clearAnswerAnimation();updateResult();render();}sensorStatus(hasRolled?undefined:(ball()?"Ball did not settle. Ask again.":coin()?"Coin did not settle. Flip again.":"Dice did not settle. Roll again."));
  }
  function tick(now){
   if(!motion)return;
@@ -317,7 +404,7 @@
   if(dialog.open||modeDialog.open||document.hidden||!foreground||!bounds.w)return;
   force=Number.isFinite(force)?force:2.6;lastInput=performance.now();
   if(ball()&&!motion)startNoise();
-  hasRolled=false;countField.disabled=true;$("dice-roll").disabled=true;
+  hasRolled=false;syncCount(true);$("dice-roll").disabled=true;
   if(!ball())$("dice-total").textContent="…";
   $("dice-values").textContent="";canvas.setAttribute("aria-label",ball()?"8 Ball shaking":coin()?"Coin flipping":"Dice rolling");
   if(motion){
@@ -355,7 +442,7 @@
   else if(on)addEventListener("devicemotion",browserMotion);else removeEventListener("devicemotion",browserMotion);
  }
  function sensorStatus(message){
-  $("dice-status").textContent=message||(ball()?(sensorFailed?"Motion sensor unavailable. Swipe to ask.":shake?"Ask a question, then shake or swipe.":"Ask a question, then swipe."):coin()?(sensorFailed?"Motion sensor unavailable. Swipe to flip.":shake?"Shake or swipe to flip.":"Swipe to flip."):(sensorFailed?"Motion sensor unavailable. Swipe to roll.":shake?"Shake or swipe to roll. Hold a die to change its shape." :"Swipe to roll. Hold a die to change its shape."));
+  $("dice-status").textContent=tr(message||(ball()?(sensorFailed?"Motion sensor unavailable. Swipe to ask.":shake?"Ask a question, then shake or swipe.":"Ask a question, then swipe."):coin()?(sensorFailed?"Motion sensor unavailable. Swipe to flip.":shake?"Shake or swipe to flip.":"Swipe to flip."):(sensorFailed?"Motion sensor unavailable. Swipe to roll.":shake?"Shake or swipe to roll. Hold a die to change its shape." :"Swipe to roll. Hold a die to change its shape.")));
  }
  window.peaDiceShake=(t,g,x,y,z)=>{if(enabled&&t===token)launchScreen(g,x,y,z);};
  window.peaDiceShakeUnavailable=t=>{if(t!==token)return;sensorFailed=true;shakeField.disabled=true;syncSensor();sensorStatus();};
@@ -374,15 +461,14 @@
   else if(on)addEventListener("deviceorientation",browserTilt);else removeEventListener("deviceorientation",browserTilt);
  }
  window.peaDiceTilt=(t,roll,pitch)=>{if(tiltEnabled&&t===tiltToken)camera(roll,pitch);};
- window.peaDiceForeground=()=>{foreground=true;if(native?.setDiceShake)enabled=false;if(native?.setDiceTilt)tiltEnabled=false;syncSensor();syncTilt();};
- window.peaDiceBackground=()=>{foreground=false;cancelPress();cancelRoll();syncSensor();syncTilt();};
+ window.peaDiceForeground=()=>{foreground=true;render();if(native?.setDiceShake)enabled=false;if(native?.setDiceTilt)tiltEnabled=false;syncSensor();syncTilt();};
+ window.peaDiceBackground=()=>{if(modeDialog.open)modeDialog.close();if(dialog.open)dialog.close();releasePreviewCards($("dice-mode-options"));releasePreviewCards($("dice-shape-options"));foreground=false;cancelPress();cancelRoll();syncSensor();syncTilt();canvas.width=canvas.height=1;};
  $("dice-roll").onclick=()=>roll();
- countField.onchange=()=>{const n=Number(countField.value);if(Number.isInteger(n)&&n>=1&&n<=MAX&&!motion){count=n;reset();save();}};
  shakeField.onchange=()=>{shake=shakeField.checked;save();syncSensor();sensorStatus();};
- addEventListener("pea-appearance",render);new ResizeObserver(render).observe(canvas);
- document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelPress();cancelRoll();}syncSensor();syncTilt();});
- addEventListener("pagehide",()=>{foreground=false;cancelPress();cancelRoll();syncSensor();syncTilt();});
- addEventListener("pageshow",()=>{foreground=true;syncSensor();syncTilt();});
+ addEventListener("pea-appearance",()=>{render();if(modeDialog.open)fillPreviewCards($("dice-mode-options"));if(dialog.open)fillPreviewCards($("dice-shape-options"));});new ResizeObserver(render).observe(canvas);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){if(modeDialog.open)modeDialog.close();if(dialog.open)dialog.close();releasePreviewCards($("dice-mode-options"));releasePreviewCards($("dice-shape-options"));cancelPress();cancelRoll();canvas.width=canvas.height=1;}else render();syncSensor();syncTilt();});
+ addEventListener("pagehide",()=>{if(modeDialog.open)modeDialog.close();if(dialog.open)dialog.close();releasePreviewCards($("dice-mode-options"));releasePreviewCards($("dice-shape-options"));foreground=false;cancelPress();cancelRoll();syncSensor();syncTilt();canvas.width=canvas.height=1;});
+ addEventListener("pageshow",()=>{foreground=true;render();syncSensor();syncTilt();});
  if(native?.diceShakeAvailable&&!native.diceShakeAvailable()){sensorFailed=true;shakeField.disabled=true;}
- applyMode();reset();save();syncSensor();syncTilt();sensorStatus();
+ applyMode();reset();save();syncSensor();syncTilt();sensorStatus();document.fonts.ready.then(()=>{ballLayoutKey="";render();});
 })();

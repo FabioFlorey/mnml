@@ -74,9 +74,16 @@ TEXT="i.title||' '||"+BODY+"||' '||f.title"
 RULE_TEXT="CASE r.field WHEN 'title' THEN i.title WHEN 'body' THEN "+BODY+" WHEN 'link' THEN i.url WHEN 'source' THEN f.title ELSE "+TEXT+" END"
 FIELDS="i.id,i.feed_id,i.title,i.url,i.summary,i.published,i.added,i.read,i.image,CASE WHEN b.item_id IS NULL THEN 0 ELSE 1 END bookmarked,COALESCE(t.video,0) video"
 JOINS=" FROM items i JOIN feeds f ON f.id=i.feed_id LEFT JOIN reader_bookmarks b ON b.item_id=i.id LEFT JOIN reader_content t ON t.item_id=i.id LEFT JOIN reader_extracted e ON e.item_id=i.id LEFT JOIN reader_history h ON h.item_id=i.id"
-HIGHLIGHT="EXISTS(SELECT 1 FROM reader_rules r WHERE r.mode='highlight' AND rss_matches(r.keyword,r.kind,"+RULE_TEXT+")=1)"
-HIDE="NOT EXISTS(SELECT 1 FROM reader_rules r WHERE r.mode='hide' AND rss_matches(r.keyword,r.kind,"+RULE_TEXT+")=1)"
-NOTIFY="EXISTS(SELECT 1 FROM reader_rules r WHERE r.mode='notify' AND rss_matches(r.keyword,r.kind,"+RULE_TEXT+")=1)"
+# Parent folder rules cover all descendants; a subfolder rule is exact.
+# CASE keeps expensive regex matching out of unrelated subscriptions.
+RULE_SCOPE="""(r.scope='general' OR (r.scope='feed' AND r.feed_id=f.id) OR
+    (r.scope='folder' AND EXISTS(SELECT 1 FROM reader_categories rc
+        WHERE rc.id=r.folder_id AND rc.category=f.category
+        AND (rc.subcategory='' OR rc.subcategory=f.subcategory))))"""
+RULE_MATCH="CASE WHEN "+RULE_SCOPE+" THEN rss_matches(r.keyword,r.kind,"+RULE_TEXT+") ELSE 0 END=1"
+HIGHLIGHT="EXISTS(SELECT 1 FROM reader_rules r WHERE r.mode='highlight' AND "+RULE_MATCH+")"
+HIDE="NOT EXISTS(SELECT 1 FROM reader_rules r WHERE r.mode='hide' AND "+RULE_MATCH+")"
+NOTIFY="EXISTS(SELECT 1 FROM reader_rules r WHERE r.mode='notify' AND "+RULE_MATCH+")"
 def query(c,d):
     where=[];params=[]
     if d.get("bookmarked"):where.append("b.item_id IS NOT NULL")
@@ -95,7 +102,7 @@ def query(c,d):
         params.append(" AND ".join('"'+w.replace('"','""')+'"' for w in words))
     elif d.get("q"):where.append("0")
     clause=" WHERE "+" AND ".join(where) if where else ""
-    fields=FIELDS+",f.title source,h.opened,"+HIGHLIGHT+" highlighted"
+    fields=(FIELDS.replace("i.summary,","SUBSTR(i.summary,1,181) summary,") if d.get("preview") else FIELDS)+",f.title source,h.opened,"+HIGHLIGHT+" highlighted"
     dedup=preferences(c)["dedup"] and not (d.get("history") or d.get("bookmarked"))
     if dedup:
         fields+=",ROW_NUMBER() OVER(PARTITION BY CASE WHEN i.url<>'' THEN i.url ELSE 'id:'||i.id END ORDER BY i.read ASC,bookmarked DESC,COALESCE(i.published,i.added) DESC,i.id DESC) dup_rank"

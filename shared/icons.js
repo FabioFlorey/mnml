@@ -4,11 +4,12 @@ const paths={"sun":[512,512,"M361.5 1.2c5 2.1 8.6 6.6 9.6 11.9L391 121l107.9 19.
 
 // Local QR code symbol.
 paths.qrcode=[24,24,"M1 1h9v9H1zm2 2v5h5V3zm1 1h3v3H4zM14 1h9v9h-9zm2 2v5h5V3zm1 1h3v3h-3zM1 14h9v9H1zm2 2v5h5v-5zm1 1h3v3H4zM12 12h4v4h-4zm6 0h5v3h-5zm-6 6h3v5h-3zm5-1h3v3h-3zm3 3h3v3h-3zm1-4h2v3h-2z"];
+paths.barcode=[24,24,"M1 3h2v18H1zm4 0h1v18H5zm3 0h3v18H8zm5 0h1v18h-1zm3 0h2v18h-2zm4 0h1v18h-1zm2 0h1v18h-1z"];
 paths.gamepad=[24,24,"M6 5h12c2.4 0 4 2.2 4.5 5.2l1 5.2c.7 3.8-2.5 5.4-5.2 2.8L15 15H9l-3.3 3.2C3 20.8-.2 19.2.5 15.4l1-5.2C2 7.2 3.6 5 6 5zm-.5 3v2.5H3v2h2.5V15h2v-2.5H10v-2H7.5V8zm11 1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm3 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"];
 paths.monochrome=[24,24,"M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 2v18a9 9 0 0 1 0-18z"];
 const ns="http://www.w3.org/2000/svg";
 function svg(name){const icon=paths[name];if(!icon)throw Error("Unknown icon "+name);const s=document.createElementNS(ns,"svg");s.setAttribute("class","fa-icon fa-"+name);s.setAttribute("viewBox","0 0 "+icon[0]+" "+icon[1]);s.setAttribute("aria-hidden","true");s.setAttribute("focusable","false");for(const d of [].concat(icon[2])){const p=document.createElementNS(ns,"path");p.setAttribute("fill","currentColor");p.setAttribute("d",d);s.append(p);}return s;}
-function set(node,name,label,withText=false){if(!node)return node;node.classList.add(withText?"icon-label":"icon-only");node.classList.remove(withText?"icon-only":"icon-label");if(node.getAttribute("aria-hidden")!=="true"){node.title=label;node.setAttribute("aria-label",label);}node.replaceChildren(svg(name));if(withText)node.append(document.createTextNode(label));return node;}
+function set(node,name,label,withText=false){if(!node)return node;label=typeof PeaLanguage==="undefined"?label:PeaLanguage.t(label);node.classList.add(withText?"icon-label":"icon-only");node.classList.remove(withText?"icon-only":"icon-label");if(node.getAttribute("aria-hidden")!=="true"){node.title=label;node.setAttribute("aria-label",label);}node.replaceChildren(svg(name));if(withText)node.append(document.createTextNode(label));return node;}
 function apply(root=document){for(const n of root.querySelectorAll("[data-fa]")){const label=n.dataset.faLabel||n.getAttribute("aria-label")||n.textContent.trim();const keep=[...n.children].filter(c=>c.hasAttribute("data-icon-count"));set(n,n.dataset.fa,label,n.hasAttribute("data-fa-text"));n.append(...keep);}}
 return {svg,set,apply};})();
 AppIcons.apply();

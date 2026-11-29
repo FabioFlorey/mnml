@@ -5,6 +5,14 @@ const MediaSources=(()=>{
  let sourceKind="image",resolveChoice=null,kind="video",duration=null;
  const {formatTime,parseTime}=AppUI;
  function close(){if(dialog.open)dialog.close();}
+ for(const type of ["image","video","audio"]){
+  const openButton=$("open-"+type),direct=$("direct-"+type),capture=$("capture-"+type);
+  const sync=()=>{direct.disabled=openButton.disabled||capture.disabled;};
+  new MutationObserver(sync).observe(openButton,{attributes:true,attributeFilter:["disabled"]});
+  new MutationObserver(sync).observe(capture,{attributes:true,attributeFilter:["disabled"]});
+  sync();direct.onclick=()=>{if(!openButton.hidden&&!direct.disabled)capture.click();};
+ }
+
  function open(type){
   sourceKind=type;
   for(const name of ["image","video","audio"])$("capture-"+name).hidden=name!==type;
@@ -27,7 +35,7 @@ const MediaSources=(()=>{
  $("media-choice-confirm").addEventListener("click",()=>{
   const a=parseTime(start.value),b=end.value.trim()===""?duration:parseTime(end.value);
   if(!Number.isFinite(a)||a<0||(!Number.isFinite(b)&&!(b===null&&a===0))||(b!==null&&(b-a<.05||b>86400||duration!==null&&b>duration+.001))){
-   notice.textContent="Choose a valid interval (m:ss.sss).";return;
+   notice.textContent=tr("Choose a valid interval (m:ss.sss).");return;
   }
   finish({kind,start:a,end:b===null?null:Math.min(b,duration??b)});
  });

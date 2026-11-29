@@ -9,7 +9,7 @@
    if(window.PeaNative?.armMediaCapture){
     const bytes=kind==="video"?Math.min(MediaPrefs.videoBytes,MediaPrefs.importBytes):MediaPrefs.importBytes;
     if(PeaNative.armMediaCapture(kind,bytes,MediaPrefs.videoSeconds))picker.click();
-    else{const status=$(kind+"-status");status.textContent="Camera unavailable.";status.hidden=false;}
+    else{const status=$(kind+"-status");status.textContent=tr("Camera unavailable.");status.hidden=false;}
    }else if((!window.PeaNative&&(navigator.userAgentData?.mobile||/Android|iPhone|iPad/i.test(navigator.userAgent)))||!navigator.mediaDevices?.getUserMedia)picker.click();
    else camera.open(kind);
   });
@@ -30,7 +30,7 @@
   }
   async function open(type){
    if(dialog.open||document.hidden)return;
-   kind=type;const token=++generation;action.disabled=true;cancel.disabled=false;timer.hidden=true;status.textContent="Requesting camera…";dialog.showModal();
+   kind=type;const token=++generation;action.disabled=true;cancel.disabled=false;timer.hidden=true;status.textContent=tr("Requesting camera…");dialog.showModal();
    AppIcons.set(action,type==="image"?"image":"video",type==="image"?"Take photo":"Record video");
    try{
     const input=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:type==="video"});
@@ -40,7 +40,7 @@
     action.disabled=false;status.textContent="";
    }catch(e){if(token===generation){release();status.textContent=e.name==="NotAllowedError"?"Camera or microphone permission denied.":"Camera unavailable.";}}
   }
-  function finish(){if(recorder?.state==="recording"){finishing=true;action.disabled=cancel.disabled=true;status.textContent="Preparing video locally…";recorder.stop();release();}}
+  function finish(){if(recorder?.state==="recording"){finishing=true;action.disabled=cancel.disabled=true;status.textContent=tr("Preparing video locally…");recorder.stop();release();}}
   action.addEventListener("click",async()=>{
    if(!stream||action.disabled||finishing)return;
    if(kind==="image"){
@@ -53,7 +53,7 @@
     close();return;
    }
    if(recorder?.state==="recording"){finish();return;}
-   if(!window.MediaRecorder){status.textContent="Video recording unavailable.";return;}
+   if(!window.MediaRecorder){status.textContent=tr("Video recording unavailable.");return;}
    const token=generation;chunks=[];bytes=0;failed=false;
    try{
     const mime=["video/webm;codecs=vp8,opus","video/mp4","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
@@ -71,7 +71,7 @@
      const ext=blob.type==="video/mp4"?"mp4":"webm";
      if(failed||!blob.size||blob.size>byteLimit){
       finishing=false;cancel.disabled=false;action.disabled=true;
-      if(blob.size)offerOriginal(dialog,status,blob,"recording."+ext);else status.textContent="No video captured.";
+      if(blob.size)offerOriginal(dialog,status,blob,"recording."+ext);else status.textContent=tr("No video captured.");
       return;
      }
      finishing=false;close();
@@ -81,9 +81,9 @@
       action.disabled=true;cancel.disabled=false;dialog.showModal();offerOriginal(dialog,status,blob,file.name);
      }
     };
-    r.start(500);const started=performance.now();timer.hidden=false;timer.textContent="0:00";status.textContent="Recording…";AppIcons.set(action,"stop","Stop recording");
+    r.start(500);const started=performance.now();timer.hidden=false;timer.textContent="0:00";status.textContent=tr("Recording…");AppIcons.set(action,"stop","Stop recording");
     tick=setInterval(()=>{const sec=Math.floor((performance.now()-started)/1000);timer.textContent=Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");if(sec>=MediaPrefs.videoSeconds)finish();},200);
-   }catch{status.textContent="Unable to record video.";release();action.disabled=true;}
+   }catch{status.textContent=tr("Unable to record video.");release();action.disabled=true;}
   });
   cancel.addEventListener("click",close);dialog.addEventListener("cancel",e=>{e.preventDefault();close();});
   dialog.addEventListener("close",()=>{if(stream||recorder)close();});
@@ -143,7 +143,7 @@
     finishing=false;cancel.disabled=false;
     if(ok)dialog.close();else offerOriginal(dialog,status,blob,file.name);
    };
-   r.start(500);started=performance.now();stop.disabled=false;status.textContent="Recording…";
+   r.start(500);started=performance.now();stop.disabled=false;status.textContent=tr("Recording…");
    tick=setInterval(()=>{
     const seconds=Math.floor((performance.now()-started)/1000);
     timer.textContent=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");

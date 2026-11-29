@@ -43,10 +43,16 @@ try{
  await until("typeof peaDiceShake==='function' && shakeCalls.length>0","Dice startup");
  assert.equal(await ev("document.title"),"Chance");
  assert.equal(await ev("document.querySelector('#dice-mode-label').textContent"),"Dice");
- assert.equal(await ev("document.querySelector('#dice-count').options.length"),4);
- assert.equal(await ev("document.querySelector('#dice-count').value"),'4');
+ assert.equal(await ev("document.querySelector('#dice-count').children.length"),4);
+ assert.equal(await ev("document.querySelector('#dice-game .topline').children.length"),1);
+ assert.equal(await ev("document.querySelector('.dice-controls').contains(document.querySelector('#dice-count-row'))"),true);
+ assert.equal(await ev("document.querySelector('#dice-count-row').getBoundingClientRect().top>=document.querySelector('.dice-stage').getBoundingClientRect().bottom"),true);
+
+ assert.equal(await ev("document.querySelector('#dice-count button[aria-pressed=true]').dataset.count"),'4');
  assert.equal(await ev("JSON.parse(localStorage.getItem('pea-dice-v1')).shapes.length"),4);
- await ev("document.querySelector('#dice-count').value='1';document.querySelector('#dice-count').dispatchEvent(new Event('change'))");
+ await ev("document.querySelector('#dice-count').children[0].click()");
+ assert.equal(await ev("document.querySelectorAll('#dice-count button[aria-pressed=true]').length"),1);
+ assert.equal(await ev("document.querySelector('#dice-count button[aria-pressed=true]').dataset.count"),"1");
  assert.equal(await ev("shakeCalls.at(-1).enabled"),true);
  assert.equal(await ev("document.querySelector('#dice-total').textContent"),"–");
  assert.equal(await ev("getComputedStyle(document.querySelector('.dice-stage')).borderTopWidth"),"0px");
@@ -76,7 +82,7 @@ try{
  const before=await ev("document.querySelector('#dice-board').toDataURL()");
  await ev("document.querySelector('#dice-roll').click()");
  assert.equal(await ev("document.querySelector('#dice-total').textContent"),"…");
- assert.equal(await ev("document.querySelector('#dice-count').disabled"),true);
+ assert.equal(await ev("[...document.querySelectorAll('#dice-count button')].every(b=>b.disabled)"),true);
  await sleep(400);
  assert.deepEqual(errors,[]);
  assert.ok(await ev("document.querySelector('#dice-board').toDataURL()")!==before,"Canvas updates while rolling");
@@ -108,7 +114,7 @@ try{
  assert.ok(await ev("launches[2].velocity[2]<0 && launches[2].force===3.8"));
  await ev("peaDiceBackground();peaDiceForeground()");
 
- await ev("document.querySelector('#dice-count').value='3';document.querySelector('#dice-count').dispatchEvent(new Event('change'));seed=1234567;");
+ await ev("document.querySelector('#dice-count').children[2].click();seed=1234567;");
  await ev("peaDiceShake(shakeCalls.at(-1).token,2.6)");
  assert.equal(await ev("forces.at(-1)"),2.6);
  await until("!document.querySelector('#dice-roll').disabled","Shake roll completion");
@@ -122,8 +128,11 @@ try{
  await until("document.querySelector('#dice-shape-dialog').open","Long press selects die");
  await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
  assert.equal(await ev("document.querySelectorAll('#dice-shape-options button').length"),6);
+ assert.equal(await ev(`(()=>{const tiles=[...document.querySelectorAll('#dice-shape-options canvas')];return tiles.length===6&&new Set(tiles.map(c=>c.toDataURL())).size===6&&tiles.every(c=>c.width===144&&c.height===120&&c.getContext("2d").getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0))})()`),true,"Six distinct nonblank mesh previews");
+
  await ev("document.querySelector('[data-sides=\"20\"]').click()");
  assert.match(await ev("document.querySelector('.dice-hit').getAttribute('aria-label')"),/D20/);
+ await until("!document.querySelector('#dice-shape-options canvas')","Closed die gallery releases buffers");
  assert.equal(await ev("JSON.parse(localStorage.getItem('pea-dice-v1')).shapes[0]"),20);
  // Keyboard-accessible per-die selection, then restore D6 for earlier tests.
  await ev("document.querySelectorAll('.dice-hit')[1].click()");
@@ -158,7 +167,7 @@ try{
  assert.equal(await ev("shakeCalls.at(-1).enabled"),true);
  for(const [w,h] of [[320,480],[873,393],[1280,900]]){
   await send("Emulation.setDeviceMetricsOverride",{width:w,height:h,deviceScaleFactor:1,mobile:w<600});
-  await ev("document.querySelector('#dice-count').value='4';document.querySelector('#dice-count').dispatchEvent(new Event('change'))");
+  await ev("document.querySelector('#dice-count').children[3].click()");
   await sleep(100);
   assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true);
   const rect=await ev("document.querySelector('#dice-board').getBoundingClientRect().toJSON()");
@@ -178,7 +187,7 @@ try{
  assert.ok(await ev("Number(document.querySelector('#dice-total').textContent)>=4&&Number(document.querySelector('#dice-total').textContent)<=24"));
  await ev("document.querySelectorAll('.dice-hit')[0].click();document.querySelector('[data-sides=\"12\"]').click()");
  await send("Page.reload");
- await until("typeof peaDiceShake==='function'&&document.querySelector('#dice-count').value==='4'","Count preference persists");
+ await until("typeof peaDiceShake==='function'&&document.querySelector('#dice-count button[aria-pressed=true]').dataset.count==='4'","Count preference persists");
  assert.equal(await ev("document.querySelector('#dice-shake').checked"),true);
  assert.match(await ev("document.querySelector('.dice-hit').getAttribute('aria-label')"),/D12/);
  // Tetris-style mode switch and saved dice configuration.
@@ -202,9 +211,11 @@ try{
  assert.ok(await ev("document.querySelector('#dice-board').toDataURL()")!==coinImage,"Coin responds to tilt");
  await ev("document.querySelector('#dice-mode-open').click()");
  assert.equal(await ev("document.querySelector('#dice-mode-dialog').open"),true);
+ assert.equal(await ev(`(()=>{const tiles=[...document.querySelectorAll('#dice-mode-options canvas')];return tiles.length===3&&new Set(tiles.map(c=>c.toDataURL())).size===3&&tiles.every(c=>c.getContext("2d").getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0))})()`),true,"Coin, die and ball previews");
+
  await ev("document.querySelector('[data-mode=\"dice\"]').click()");
  assert.equal(await ev("document.querySelector('#dice-count-row').hidden"),false);
- assert.equal(await ev("document.querySelector('#dice-count').value"),"4");
+ assert.equal(await ev("document.querySelector('#dice-count button[aria-pressed=true]').dataset.count"),"4");
  assert.match(await ev("document.querySelector('.dice-hit').getAttribute('aria-label')"),/D12/);
  await ev("document.querySelector('#dice-mode-prev').click()");
  await send("Page.reload");
@@ -225,6 +236,13 @@ try{
  await ev("seed=1234567;peaDiceShake(shakeCalls.at(-1).token,3.8,1,0,.2)");
  await until("!document.querySelector('#dice-roll').disabled","8 Ball shake completes");
  assert.equal(await ev("PeaDice.ballAnswers.includes(document.querySelector('#dice-total').textContent)"),true);
+ const windowStats=await ev(`(()=>{const c=document.querySelector('#dice-board'),g=c.getContext('2d'),lines=[];let erased=0,clipped=0;
+ const text=g.fillText.bind(g),fill=g.fill.bind(g),clip=g.clip.bind(g);
+ g.fillText=(...a)=>{lines.push(a[0]);return text(...a)};g.fill=(...a)=>{if(g.globalCompositeOperation==='destination-out')erased++;return fill(...a)};g.clip=(...a)=>{clipped++;return clip(...a)};
+ peaDiceTilt(tiltCalls.at(-1).token,0,0);
+ g.fillText=text;g.fill=fill;g.clip=clip;return {lines,erased,clipped,pixels:c.width*c.height};})()`);
+ assert.equal(windowStats.lines.join(" "),await ev("document.querySelector('#dice-total').textContent"));
+ assert.equal(windowStats.erased,1);assert.equal(windowStats.clipped,1);assert.ok(windowStats.pixels<=602000);
  const ballImage=await ev("document.querySelector('#dice-board').toDataURL()");
  await ev("peaDiceTilt(tiltCalls.at(-1).token,30,-25)");
  assert.ok(await ev("document.querySelector('#dice-board').toDataURL()")!==ballImage,"8 Ball tilt");
@@ -280,6 +298,7 @@ try{
    assert.equal(await ev("PeaDice.ballAnswers.includes(document.querySelector('#dice-total').textContent)"),false);
    assert.equal(await ev("document.querySelector('.dice-result').getAttribute('aria-busy')"),"true");
    await ev("peaDiceBackground()");
+   assert.equal(await ev("document.querySelector('#dice-board').width*document.querySelector('#dice-board').height"),1);
    assert.equal(await ev("document.querySelector('#dice-total').textContent"),"–");
    assert.equal(await ev("document.querySelector('.dice-result').hasAttribute('aria-busy')"),false);
    await ev("peaDiceForeground()");

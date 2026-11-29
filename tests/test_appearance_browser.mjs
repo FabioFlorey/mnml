@@ -128,6 +128,13 @@ try{
  await ev("PeaAppearance.select('dark')");
  await send("Page.reload");await sleep(500);
  assert.equal(await ev("PeaAppearance.settings().custom.background"),"#eeeeee","Migration changed after reload");
+ await ev("localStorage.setItem('pea-appearance-v1',JSON.stringify({version:2,custom:{background:'#102030',accent:'#84d7ff'},apps:['monitor'],opacity:15,wallpaper:''}))");
+ await send("Page.reload");await sleep(500);
+ assert.equal(await ev("PeaAppearance.settings().version"),3);
+ assert.equal(await ev("PeaAppearance.settings().apps.join(',')"),"monitor,instruments");
+ await ev("PeaAppearance.saveWallpaper('',15,['monitor'])");
+ await send("Page.reload");await sleep(500);
+ assert.equal(await ev("PeaAppearance.settings().apps.join(',')"),"monitor");
  await ev("PeaAppearance.reset()");
  await ev("navigator.serviceWorker.ready");
  await sleep(250);

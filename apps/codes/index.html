@@ -8,7 +8,7 @@
 <link rel="icon" href="/shared/icons/icon-192.png">
 <link rel="stylesheet" href="/shared/base.css">
 <link rel="stylesheet" href="/codes/codes.css">
-<script src="/shared/icons.js" defer></script>
+<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script>
 <script src="/shared/ui.js" defer></script>
 <script src="/shared/theme.js" defer></script>
 <script src="/codes/vendor/zxing.min.js" defer></script>
@@ -16,60 +16,60 @@
 <script src="/codes/engine.js" defer></script>
 <script src="/codes/cards.js" defer></script>
 <script src="/codes/codes.js" defer></script>
-<title>QR &amp; Barcode</title>
+<title>Codes</title>
 </head>
-<body>
-<header class="compact-header"><a class="brand" href="/" aria-label="Back to apps">qr &amp; barcode<span class="cursor">_</span></a><div class="header-actions"><button id="theme" type="button" data-fa="sun" data-fa-label="Switch to light theme">Light</button></div></header>
+<body class="codes-app">
+<header class="compact-header"><a class="brand" href="/" aria-label="Back to apps">codes<span class="cursor">_</span></a><div class="header-actions"><button id="theme" type="button" data-fa="sun" data-fa-label="Switch to light theme">Light</button></div></header>
 <main id="codes-workspace">
 <nav class="app-nav code-nav" aria-label="Code tools"><a href="#scan" data-fa="magnifying-glass" data-fa-label="Scan" aria-current="page">Scan</a><a href="#generate" data-fa="qrcode" data-fa-label="Generate">Generate</a><a href="#cards" data-fa="folder" data-fa-label="Cards">Cards</a></nav>
 <section id="scan" class="code-panel" aria-label="Scan QR or barcode">
-<div class="code-stage">
-<button id="scan-open" type="button" class="code-import" data-fa="plus" data-fa-label="Scan from camera or image">Scan</button>
+<div id="scan-stage" class="code-stage scan-stage">
+<div id="scan-actions" class="code-scan-actions"><button id="source-camera" type="button" data-fa="video" data-fa-label="Scan with camera">Camera</button><button id="source-file" type="button" data-fa="file-import" data-fa-label="Scan image">Image</button></div>
 <video id="scan-video" autoplay playsinline muted hidden aria-label="Camera preview"></video>
 </div>
 <div class="action-group" id="scan-controls" hidden><button id="scan-stop" type="button" data-fa="xmark" data-fa-label="Cancel scan">Cancel</button></div>
 <input id="scan-file" type="file" accept="image/*" hidden>
 <p id="scan-status" class="app-status" role="status"></p>
 <div id="scan-result" hidden>
-<div class="topline"><h2 id="scan-format"></h2></div>
+<div class="topline"><h2 id="scan-format"></h2><button id="scan-clear" type="button" data-fa="xmark" data-fa-label="Clear result and scan again">Clear</button></div>
 <label id="scan-retail-row" class="settings-row" hidden>Representation<select id="scan-retail"><option value="ean13">EAN-13</option><option value="upca">UPC-A</option></select></label>
-<label class="app-field">Content<textarea id="scan-text" readonly rows="4" dir="auto" spellcheck="false" autocomplete="off"></textarea></label>
-<div class="action-group"><button id="scan-copy" type="button" data-fa="copy" data-fa-label="Copy content">Copy</button><button id="scan-generate" type="button" data-fa="qrcode" data-fa-label="Use content to generate a code">Generate</button><button id="scan-card" type="button" data-fa="file-circle-plus" data-fa-label="Save as card">Save card</button><button id="scan-clear" type="button" data-fa="xmark" data-fa-label="Clear result">Clear</button></div>
+<label class="app-field"><span class="code-sr-only">Content</span><textarea id="scan-text" readonly rows="4" dir="auto" spellcheck="false" autocomplete="off"></textarea></label>
+<div class="action-group"><button id="scan-copy" type="button" data-fa="copy" data-fa-label="Copy content">Copy</button><button id="scan-generate" type="button" data-fa="qrcode" data-fa-label="Use content to generate a code">Generate</button><button id="scan-card" type="button" data-fa="file-circle-plus" data-fa-label="Save as card">Save card</button></div>
 </div>
 </section>
 <section id="generate" class="code-panel" aria-label="Generate QR or barcode" hidden>
-<div class="code-stage"><canvas id="code-preview" hidden aria-label="Generated code preview"></canvas><span id="code-placeholder" data-fa="qrcode" data-fa-label="Code preview"></span></div>
-<div class="action-group"><button id="code-save" type="button" data-fa="download" data-fa-label="Save PNG" disabled>Save</button><button id="code-card" type="button" data-fa="file-circle-plus" data-fa-label="Save as card" disabled>Save card</button><button id="code-clear" type="button" data-fa="xmark" data-fa-label="Clear content">Clear</button></div>
-<label class="app-field">Format<select id="code-format"><option value="qrcode">QR Code</option><option value="code128">Code 128</option><option value="code39">Code 39</option><option value="ean13">EAN-13</option><option value="ean8">EAN-8</option><option value="upca">UPC-A</option><option value="interleaved2of5">ITF</option><option value="datamatrix">Data Matrix</option><option value="pdf417">PDF417</option><option value="azteccode">Aztec</option></select></label>
-<label class="app-field">Content<textarea id="code-text" rows="4" dir="auto" spellcheck="false" autocomplete="off"></textarea></label>
-<label id="code-ecc-row" class="settings-row">Error correction<select id="code-ecc"><option value="L">Low</option><option value="M" selected>Medium</option><option value="Q">Quartile</option><option value="H">High</option></select></label>
+<label class="app-field"><span class="code-sr-only">Content</span><textarea id="code-text" rows="3" placeholder="Content" dir="auto" spellcheck="false" autocomplete="off"></textarea></label>
+<div class="code-format-row"><button id="code-format-open" class="format-picker" type="button" aria-haspopup="dialog" aria-label="Choose code format"><span id="code-format-label">QR Code</span><span class="format-chevron" aria-hidden="true">⌄</span></button><select id="code-format" hidden aria-label="Code format"><option value="qrcode">QR Code</option><option value="code128">Code 128</option><option value="code39">Code 39</option><option value="ean13">EAN-13</option><option value="ean8">EAN-8</option><option value="upca">UPC-A</option><option value="interleaved2of5">ITF</option><option value="datamatrix">Data Matrix</option><option value="pdf417">PDF417</option><option value="azteccode">Aztec</option></select><button id="code-options" type="button" data-fa="gear" data-fa-label="QR options">Options</button><button id="code-clear" type="button" data-fa="xmark" data-fa-label="Clear content" disabled>Clear</button></div>
+<div id="generate-stage" class="code-stage" hidden><canvas id="code-preview" hidden aria-label="Generated code preview"></canvas></div>
+<div class="action-group" id="code-actions" hidden><button id="code-enlarge" type="button" data-fa="expand" data-fa-label="Enlarge code">Enlarge</button><button id="code-save" type="button" data-fa="download" data-fa-label="Save PNG" disabled>Save</button><button id="code-card" type="button" data-fa="file-circle-plus" data-fa-label="Save as card" disabled>Save card</button></div>
 <p id="code-status" class="app-status" role="status"></p>
 </section>
 <section id="cards" class="code-panel" aria-label="Saved cards" hidden>
-<div class="card-tools action-group"><button id="card-new" type="button" data-fa="file-circle-plus" data-fa-label="New card">New card</button><button id="folder-new" type="button" data-fa="folder-plus" data-fa-label="New folder">New folder</button><button id="folder-edit" type="button" data-fa="pen" data-fa-label="Rename folder" hidden>Rename</button><button id="folder-delete" type="button" data-fa="trash-can" data-fa-label="Delete folder" hidden>Delete</button><select id="card-folder-filter" aria-label="Filter by folder"></select></div>
-<label class="app-field">Search<input id="card-search" type="search" autocomplete="off" placeholder="Card name"></label>
+<div class="card-tools action-group"><button id="card-up" type="button" data-fa="arrow-left" data-fa-label="All folders" hidden>Back</button><h2 id="card-folder-title" hidden></h2><button id="card-new" type="button" data-fa="plus" data-fa-label="New card">New card</button><button id="folder-new" type="button" data-fa="folder-plus" data-fa-label="New folder">New folder</button></div>
+<label class="app-field"><span class="code-sr-only">Search cards</span><input id="card-search" type="search" autocomplete="off" placeholder="Search"></label>
 <div id="card-list"></div><p id="cards-status" class="app-status" role="status"></p>
 </section>
 <dialog id="card-editor" aria-label="Edit card">
 <form id="card-form">
-<div class="app-dialog-head"><h2 id="card-editor-title">New card</h2><button id="card-cancel" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
-<label class="app-field">Name<input id="card-name" maxlength="100" required autocomplete="off" placeholder="e.g. Fìdaty"></label>
-<label class="app-field">Folder<select id="card-folder"></select></label>
-<label class="app-field">Format<select id="card-format"></select></label>
-<label class="app-field">Content<textarea id="card-text" rows="3" required maxlength="8192" dir="auto" autocomplete="off" spellcheck="false"></textarea></label>
+<div class="app-dialog-head"><h2 id="card-editor-title">New card</h2><button type="submit" id="card-store" data-fa="check" data-fa-label="Save card">Save</button><button id="card-cancel" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
+<label class="app-field"><span class="code-sr-only">Name</span><input id="card-name" maxlength="100" required autocomplete="off" placeholder="Name"></label>
+<label id="card-folder-row" class="app-field">Folder<select id="card-folder"></select></label>
+<div class="app-field"><button id="card-format-open" class="format-picker" type="button" aria-haspopup="dialog" aria-label="Choose card format"><span id="card-format-label">Code 128</span><span class="format-chevron" aria-hidden="true">⌄</span></button><select id="card-format" hidden aria-label="Card format"></select></div>
+<label class="app-field"><span class="code-sr-only">Content</span><textarea id="card-text" placeholder="Content" rows="3" required maxlength="8192" dir="auto" autocomplete="off" spellcheck="false"></textarea></label>
 <label id="card-ecc-row" class="settings-row">Error correction<select id="card-ecc"><option value="L">Low</option><option value="M" selected>Medium</option><option value="Q">Quartile</option><option value="H">High</option></select></label>
-<div class="action-group"><button type="submit" id="card-store" data-fa="check" data-fa-label="Save card">Save</button></div><p id="card-edit-status" role="status" class="app-status"></p>
+<p id="card-edit-status" role="status" class="app-status"></p>
 </form>
 </dialog>
 <dialog id="card-display" aria-label="Show card">
 <div class="app-dialog-head"><h2 id="card-display-title"></h2><button id="card-close" type="button" data-fa="xmark" data-fa-label="Close card">Close</button></div>
 <div class="card-code"><canvas id="card-preview" aria-label="Scannable saved code"></canvas></div>
 <p id="card-value" dir="auto"></p>
-<div class="action-group"><button id="card-change" type="button" data-fa="pen" data-fa-label="Edit card">Edit</button><button id="card-copy" type="button" data-fa="copy" data-fa-label="Copy card content">Copy</button><button id="card-remove" type="button" data-fa="trash-can" data-fa-label="Delete card">Delete</button></div><p id="card-display-status" role="status" class="app-status"></p>
+<div class="action-group" id="card-display-actions"><button id="card-enlarge" type="button" data-fa="expand" data-fa-label="Enlarge card">Enlarge</button><button id="card-change" type="button" data-fa="pen" data-fa-label="Edit card">Edit</button><button id="card-copy" type="button" data-fa="copy" data-fa-label="Copy card content">Copy</button><button id="card-remove" type="button" data-fa="trash-can" data-fa-label="Delete card">Delete</button></div><p id="card-display-status" role="status" class="app-status"></p>
 </dialog>
-<dialog id="scan-source" aria-label="Choose scan source">
-<div class="action-group code-source-options"><button id="source-file" type="button" data-fa="file-import" data-fa-label="Choose image file">Image</button><button id="source-camera" type="button" data-fa="video" data-fa-label="Camera">Camera</button><button id="source-close" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
-</dialog>
+<dialog id="code-format-dialog" aria-label="Choose code format"><div class="app-dialog-head"><h2>Format</h2><button id="code-format-close" type="button" data-fa="xmark" data-fa-label="Close formats">Close</button></div><div id="code-format-gallery" class="visual-gallery"></div></dialog>
+<dialog id="code-options-dialog" aria-label="QR options"><div class="app-dialog-head"><h2>QR Code</h2><button id="code-options-close" type="button" data-fa="check" data-fa-label="Done">Done</button></div><label class="settings-row">Error correction<select id="code-ecc"><option value="L">Low</option><option value="M" selected>Medium</option><option value="Q">Quartile</option><option value="H">High</option></select></label></dialog>
+<dialog id="card-context" aria-label="Card or folder options"><div class="app-dialog-head"><h2 id="card-context-title"></h2><button id="card-context-close" type="button" data-fa="xmark" data-fa-label="Close options">Close</button></div><div id="card-context-actions"></div></dialog>
+<dialog id="code-fullscreen" aria-label="Enlarged code"><div class="code-full-toolbar"><button id="code-rotate" type="button" data-fa="rotate-right" data-fa-label="Rotate code">Rotate</button><button id="code-full-close" type="button" data-fa="xmark" data-fa-label="Close enlarged code">Close</button></div><div id="code-full-stage"><canvas id="code-full-preview" width="1" height="1" aria-label="Enlarged scannable code"></canvas></div></dialog>
 </main>
 </body>
 </html>

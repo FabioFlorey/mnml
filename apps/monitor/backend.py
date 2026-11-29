@@ -160,7 +160,7 @@ def snapshot():
             SYSTEM = system()
         usage = shutil.disk_usage(os.path.expanduser("~"))
         # Serial Android API access avoids contention. Cheap metrics every 15s.
-        b=cached_android("battery",battery)
+        b=cached_android("battery",battery,15)
         n=network()
         result = {"timestamp":datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "system":SYSTEM,"battery":b,"memory":memory(),

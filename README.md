@@ -6,18 +6,19 @@ mnml is a local-first Android app suite with a compact, monochrome-friendly inte
 
 ## Apps
 
-- Phone Monitor — battery, memory, storage, CPU, connectivity and live Android sensors; hold a reading for an explanation.
-- RSS — folder-based reading and subscription management, unread filtering, bookmarks and local rules.
+- Device — battery, memory, storage, CPU, connectivity and system diagnostics; hold a reading for an explanation.
+- Instruments — twelve on-demand measurement tools, live graphs and a passive sensor catalog.
+- RSS — folder-based reading and subscription management, unread filtering, bookmarks and general, folder and feed-specific filter rules.
 - Notes — local block editor, reminders, audio recording and offline transcription.
-- Media Editor — local media tools.
-- QR & Barcode — scanning, generation and saved cards.
+- Media Studio — local image, video and audio editing, filters, subtitles and media import.
+- Codes — scanning, generation, visual format selection and saved cards.
 - NFC — supported tag inspection, NDEF writing and read-only NDEF emulation.
 - Games — Tetris projections and Chance (coins, dice and Magic 8 Ball).
-- Settings — shared appearance and app preferences.
+- Settings — shared appearance, English / Italian interface and app preferences.
 
 ## Current development snapshot
 
-Version **0.65**. ARM64, Android 10 (API 29) or later; the bundled native speech engine requires compatible CPU instructions. Network access is used for explicitly requested online features and enabled RSS refreshes. There is no analytics or cloud account requirement.
+Version **0.79**. [Download the signed APK](https://github.com/FabioFlorey/mnml/releases/tag/v0.79). Italian localization covers the main interfaces; some advanced explanations and native messages remain in English. ARM64, Android 10 (API 29) or later; the bundled native speech engine requires compatible CPU instructions. Network access is used for explicitly requested online features and enabled RSS refreshes. There is no analytics or cloud account requirement.
 
 ## Build from source
 

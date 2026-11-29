@@ -6,7 +6,7 @@
  const info=$("tag-info"),format=$("ndef-format"),value=$("ndef-text"),title=$("ndef-title"),replace=$("replace-existing"),initialize=$("format-tag");
  const examples={text:["Text","Enter text"],url:["URL","https://example.org"],email:["Email","name@example.org"],phone:["Phone number","+39000000000"],sms:["Phone number","+39000000000"],geo:["Latitude, longitude","45.0,9.0"],contact:["vCard","BEGIN:VCARD\nVERSION:3.0\nFN:Example\nEND:VCARD"],poster:["URL","https://example.org"]};
  const status=()=>$(mode==="read"?"read-status":mode==="library"?"library-status":"compose-status");
- const say=text=>status().textContent=text;
+ const say=text=>status().textContent=tr(text);
  function nativeResult(result){const data=JSON.parse(result);if(data.error)throw Error(data.error);return data;}
  const describe=data=>nativeResult(PeaNative.ndefDescribe(data));
  const combined=()=>nativeResult(PeaNative.ndefCombine(JSON.stringify(records.map(r=>r.data))));
@@ -16,7 +16,7 @@
  function element(tag,text,cls){const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;}
  function button(icon,label,action,disabled=false){const node=element("button");node.type="button";AppIcons.set(node,icon,label);node.disabled=disabled;node.onclick=action;return node;}
  function report(action){try{return action();}catch(e){say(e.message||"Unable to process NDEF.");}}
- function fields(){const [label,hint]=examples[format.value];$("ndef-label").textContent=label;value.placeholder=hint;$("ndef-title-field").hidden=format.value!=="poster";controls();}
+ function fields(){const [label,hint]=examples[format.value];$("ndef-label").textContent=tr(label);value.placeholder=tr(hint);$("ndef-title-field").hidden=format.value!=="poster";controls();}
  function readyRecord(){return !!value.value.trim()&&(format.value!=="poster"||!!title.value.trim());}
  function controls(){
   const current=history[selected],has=!!current;
@@ -42,7 +42,7 @@
   card.append(heading);
   if(record.title)card.append(element("p",record.title,"nfc-record-text"));
   if(record.text)card.append(element("p",record.text,"nfc-record-text"));
-  const details=element("details");details.append(element("summary","Record details · "+bytes(record.payload).length+" bytes"));
+  const details=element("details");details.append(element("summary",tr("Record details")+" · "+bytes(record.payload).length+" bytes"));
   details.addEventListener("toggle",()=>{
    if(!details.open||details.childElementCount>1)return;
    const box=element("textarea");box.readOnly=true;box.rows=5;box.className="nfc-hex";box.value="TNF: "+record.tnf+"\nType: "+hex(record.type)+"\nID: "+hex(record.id)+"\nPayload:\n"+hex(record.payload);
@@ -57,12 +57,12 @@
   const target=$("read-records");target.replaceChildren();
   if(memoryAt>=0){
    const memory=element("details",null,"nfc-memory");memory.open=!current.message;
-   memory.append(element("summary","Readable memory · hex / ASCII"));
-   const box=element("textarea");box.className="nfc-hex";box.rows=12;box.readOnly=true;box.setAttribute("aria-label","Readable tag memory");box.value=fullInfo.slice(memoryAt).trim();memory.append(box);target.append(memory);
+   memory.append(element("summary",tr("Readable memory · hex / ASCII")));
+   const box=element("textarea");box.className="nfc-hex";box.rows=12;box.readOnly=true;box.setAttribute("aria-label",tr("Readable tag memory"));box.value=fullInfo.slice(memoryAt).trim();memory.append(box);target.append(memory);
   }
   if(current?.message){
    current.message.records.forEach((r,i)=>target.append(recordView(r,i)));
-   const details=element("details");details.append(element("summary","Complete NDEF hex · "+current.message.size+" bytes"));details.addEventListener("toggle",()=>{if(details.open&&details.childElementCount===1){const box=element("textarea");box.className="nfc-hex";box.rows=6;box.readOnly=true;box.value=hex(current.message.data);details.append(box);}});target.append(details);
+   const details=element("details");details.append(element("summary",tr("Complete NDEF hex")+" · "+current.message.size+" bytes"));details.addEventListener("toggle",()=>{if(details.open&&details.childElementCount===1){const box=element("textarea");box.className="nfc-hex";box.rows=6;box.readOnly=true;box.value=hex(current.message.data);details.append(box);}});target.append(details);
   }controls();
  }
  function renderCompose(){
@@ -73,15 +73,15 @@
     ["arrow-up","Move record up",()=>move(i,-1),i===0],
     ["arrow-down","Move record down",()=>move(i,1),i===records.length-1],
     ["pen","Edit record",()=>edit(i),!examples[r.format]],
-    ["trash-can","Remove record",()=>{if(editing>=0||value.value.trim()){if(!confirm("Discard the unfinished record?"))return;}records.splice(i,1);fieldsReset();renderCompose();},false]
+    ["trash-can","Remove record",()=>{if(editing>=0||value.value.trim()){if(!confirm(tr("Discard the unfinished record?")))return;}records.splice(i,1);fieldsReset();renderCompose();},false]
    ]){const b=button(icon,label,fn,disabled);b.dataset.disabled=String(disabled);actions.append(b);}
    target.append(recordView(r,i,actions));
   });
   let size="";if(records.length){try{const m=combined();size=m.records.length+" records · "+m.size+" bytes";}catch(e){size=e.message;}}
   $("message-size").textContent=size;controls();
  }
- function move(i,delta){const j=i+delta;if(j<0||j>=records.length)return;if(editing>=0||value.value.trim()){if(!confirm("Discard the unfinished record?"))return;}[records[i],records[j]]=[records[j],records[i]];fieldsReset();renderCompose();}
- function edit(i){const r=records[i];if(!examples[r.format])return;if(value.value.trim()&&!confirm("Discard the unfinished record?"))return;editing=i;format.value=r.format;value.value=r.text;title.value=r.title;AppIcons.set($("add-record"),"check","Update record",true);fields();value.focus();}
+ function move(i,delta){const j=i+delta;if(j<0||j>=records.length)return;if(editing>=0||value.value.trim()){if(!confirm(tr("Discard the unfinished record?")))return;}[records[i],records[j]]=[records[j],records[i]];fieldsReset();renderCompose();}
+ function edit(i){const r=records[i];if(!examples[r.format])return;if(value.value.trim()&&!confirm(tr("Discard the unfinished record?")))return;editing=i;format.value=r.format;value.value=r.text;title.value=r.title;AppIcons.set($("add-record"),"check","Update record",true);fields();value.focus();}
  function addRecord(){
   if(!readyRecord())throw Error("Complete the record first.");
   const m=nativeResult(PeaNative.ndefEncode(format.value,value.value,title.value));
@@ -91,12 +91,12 @@
  }
  function prepare(){if(readyRecord())addRecord();else if(value.value.trim()||editing>=0)throw Error("Complete or cancel the record first.");return combined();}
  function loadDraft(message){
-  if((records.length||value.value.trim())&&!confirm("Replace the current NDEF draft?"))return false;
+  if((records.length||value.value.trim())&&!confirm(tr("Replace the current NDEF draft?")))return false;
   records=message.records.slice();fieldsReset();renderCompose();return true;
  }
  function view(){
   const next=["write","emulate","library"].includes(location.hash.slice(1))?location.hash.slice(1):"read";
-  if(mode!==next){if(active)PeaNative.stopNfc();active=false;$("read-status").textContent=history.length?"":hint;$("compose-status").textContent="";replace.checked=initialize.checked=false;}
+  if(mode!==next){if(active)PeaNative.stopNfc();active=false;$("read-status").textContent=history.length?"":tr(hint);$("compose-status").textContent="";replace.checked=initialize.checked=false;}
   mode=next;
   $("read").hidden=mode!=="read";$("compose").hidden=mode!=="write"&&mode!=="emulate";$("library").hidden=mode!=="library";
   $("write-options").hidden=mode!=="write";$("emulate-description").hidden=mode!=="emulate";
@@ -114,7 +114,7 @@
   if(state==="result"||state==="scan"){
    if(mode!=="read")return;
    active=state==="scan";
-   report(()=>{const scan=nativeResult(message);if(typeof scan.info!=="string")throw Error("Invalid scan result.");remember(scan);say(active?"Scanning · "+history.length+" tags":"Detected · "+scan.kind);});
+   report(()=>{const scan=nativeResult(message);if(typeof scan.info!=="string")throw Error("Invalid scan result.");remember(scan);say(active?tr("Scanning ·")+" "+history.length+" "+tr("tags"):tr("Detected ·")+" "+scan.kind);});
   }else if(state==="suspended"){active=false;replace.checked=initialize.checked=false;say("");}
   else if(state==="clear"){active=false;history=[];selected=-1;records=[];fieldsReset();renderRead();renderCompose();say("");}
   else{
@@ -138,11 +138,11 @@
  }
  try{const parsed=JSON.parse(localStorage.getItem(storageKey)||"[]");if(!Array.isArray(parsed))throw Error();library=parsed.filter(x=>x&&typeof x.name==="string"&&typeof x.id==="string"&&typeof x.info==="string"&&typeof x.data==="string");}catch{libraryError="Unable to load saved NFC items.";}
  function saveItem(item,defaultName){
-  const name=prompt("Save as",defaultName);if(!name?.trim())return;
+  const name=prompt(tr("Save as"),defaultName);if(!name?.trim())return;
   if(store([...library,{id:crypto.randomUUID(),name:name.trim(),date:Date.now(),info:item.info||"",data:item.data||"",kind:item.kind||"NDEF message",uid:item.uid||""}]))say("Saved to library.");
  }
  function renderLibrary(){
-  const list=$("saved-tags");list.replaceChildren();$("library-status").textContent=libraryError||(!library.length?"No saved tags or messages.":"");
+  const list=$("saved-tags");list.replaceChildren();$("library-status").textContent=tr(libraryError||(!library.length?"No saved tags or messages.":""));
   for(const item of library.slice().reverse()){
    const row=element("article",null,"nfc-record"),heading=element("div",null,"nfc-record-heading"),actions=element("div",null,"nfc-record-actions");
    heading.append(element("strong",item.name));row.append(heading,element("p",item.kind+" · "+new Date(item.date).toLocaleString(),"nfc-record-text"));
@@ -167,7 +167,7 @@
   if(active)return;const m=prepare();
   if(mode==="write"){
    if(initialize.checked&&!confirm("Format an unformatted tag? Existing data may be lost."))return;
-   if(replace.checked&&!confirm("Replace the existing NDEF message on the next tag?"))return;
+   if(replace.checked&&!confirm(tr("Replace the existing NDEF message on the next tag?")))return;
    active=true;controls();PeaNative.writeNdef(m.data,replace.checked,initialize.checked);
   }else if(mode==="emulate"){
    if(m.size>2048)throw Error("Emulation supports NDEF messages up to 2048 bytes.");

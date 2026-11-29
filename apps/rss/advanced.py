@@ -98,16 +98,33 @@ def compressed_image(raw,icon=False):
 def schema(c):
     c.execute("CREATE TABLE IF NOT EXISTS reader_history(item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,opened INTEGER NOT NULL)")
     c.execute("CREATE TABLE IF NOT EXISTS reader_extracted(item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,content TEXT NOT NULL)")
-    rule_sql="CREATE TABLE IF NOT EXISTS reader_rules(id INTEGER PRIMARY KEY,keyword TEXT NOT NULL,mode TEXT NOT NULL CHECK(mode IN ('hide','highlight','notify')),kind TEXT NOT NULL DEFAULT 'keyword' CHECK(kind IN ('keyword','regex')),field TEXT NOT NULL DEFAULT 'all' CHECK(field IN ('all','title','body','link','source')),UNIQUE(keyword,mode,kind,field))"
+    rule_sql="""CREATE TABLE IF NOT EXISTS reader_rules(
+        id INTEGER PRIMARY KEY,keyword TEXT NOT NULL,
+        mode TEXT NOT NULL CHECK(mode IN ('hide','highlight','notify')),
+        kind TEXT NOT NULL DEFAULT 'keyword' CHECK(kind IN ('keyword','regex')),
+        field TEXT NOT NULL DEFAULT 'all' CHECK(field IN ('all','title','body','link','source')),
+        scope TEXT NOT NULL DEFAULT 'general' CHECK(scope IN ('general','folder','feed')),
+        folder_id INTEGER REFERENCES reader_categories(id) ON DELETE CASCADE,
+        feed_id INTEGER REFERENCES feeds(id) ON DELETE CASCADE,
+        CHECK((scope='general' AND folder_id IS NULL AND feed_id IS NULL) OR
+              (scope='folder' AND folder_id IS NOT NULL AND feed_id IS NULL) OR
+              (scope='feed' AND feed_id IS NOT NULL AND folder_id IS NULL)))"""
     if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='reader_rules'").fetchone():
         columns={r[1] for r in c.execute("PRAGMA table_info(reader_rules)")}
-        if "field" not in columns:
+        if not {"scope","folder_id","feed_id"} <= columns:
             c.execute("ALTER TABLE reader_rules RENAME TO reader_rules_legacy")
             c.execute(rule_sql)
             kind="kind" if "kind" in columns else "'keyword'"
-            c.execute("INSERT INTO reader_rules(id,keyword,mode,kind,field) SELECT id,keyword,mode,"+kind+",'all' FROM reader_rules_legacy")
+            field="field" if "field" in columns else "'all'"
+            c.execute("INSERT INTO reader_rules(id,keyword,mode,kind,field) SELECT id,keyword,mode,"+kind+","+field+" FROM reader_rules_legacy")
             c.execute("DROP TABLE reader_rules_legacy")
     else:c.execute(rule_sql)
+    # NULL targets denote General, but duplicate general rules are still
+    # forbidden. Stable folder/feed IDs survive rename and reorganization.
+    c.execute("CREATE UNIQUE INDEX IF NOT EXISTS rss_rule_unique ON reader_rules(keyword,mode,kind,field,scope,COALESCE(folder_id,0),COALESCE(feed_id,0))")
+    c.execute("CREATE INDEX IF NOT EXISTS rss_rule_mode ON reader_rules(mode,scope)")
+    c.execute("CREATE INDEX IF NOT EXISTS rss_rule_folder ON reader_rules(folder_id)")
+    c.execute("CREATE INDEX IF NOT EXISTS rss_rule_feed ON reader_rules(feed_id)")
     c.execute("CREATE TABLE IF NOT EXISTS reader_alerts(key TEXT PRIMARY KEY,item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,sent INTEGER NOT NULL DEFAULT 0)")
     c.execute("CREATE INDEX IF NOT EXISTS rss_alert_pending ON reader_alerts(sent,item_id)")
     c.execute("CREATE TABLE IF NOT EXISTS reader_health(feed_id INTEGER PRIMARY KEY REFERENCES feeds(id) ON DELETE CASCADE,failures INTEGER NOT NULL DEFAULT 0,empty INTEGER NOT NULL DEFAULT 0,last_new INTEGER)")
@@ -128,6 +145,18 @@ def schema(c):
 def viewed(c,item):
     c.execute("INSERT INTO reader_history VALUES(?,?) ON CONFLICT(item_id) DO UPDATE SET opened=excluded.opened",(item,int(time.time())))
 
+def rule_scope(c,d):
+    scope=d.get("scope","general")
+    folder,feed=d.get("folder_id"),d.get("feed_id")
+    if scope=="general" and folder is None and feed is None:return scope,None,None
+    if scope=="folder" and type(folder) is int and folder>0 and feed is None:
+        if c.execute("SELECT 1 FROM reader_categories WHERE id=?",(folder,)).fetchone():return scope,folder,None
+        raise ValueError("Folder no longer exists")
+    if scope=="feed" and type(feed) is int and feed>0 and folder is None:
+        if c.execute("SELECT 1 FROM feeds WHERE id=?",(feed,)).fetchone():return scope,None,feed
+        raise ValueError("Feed no longer exists")
+    raise ValueError("Invalid rule scope")
+
 def rule(c,d):
     if d.get("remove"):
         c.execute("DELETE FROM reader_rules WHERE id=?",(int(d["id"]),))
@@ -138,7 +167,16 @@ def rule(c,d):
         if kind=="keyword":term=" ".join(term.split())
         matching.validate(term,kind)
         if mode not in ("hide","highlight","notify"):raise ValueError("Invalid rule action")
-        c.execute("INSERT OR IGNORE INTO reader_rules(keyword,mode,kind,field) VALUES(?,?,?,?)",(term,mode,kind,field))
+        scope,folder,feed=rule_scope(c,d)
+        values=(term,mode,kind,field,scope,folder,feed)
+        if d.get("id") is not None:
+            current=c.execute("SELECT 1 FROM reader_rules WHERE id=?",(int(d["id"]),)).fetchone()
+            if not current:raise ValueError("Rule no longer exists")
+            duplicate=c.execute("SELECT 1 FROM reader_rules WHERE id<>? AND keyword=? AND mode=? AND kind=? AND field=? AND scope=? AND folder_id IS ? AND feed_id IS ?",(int(d["id"]),*values)).fetchone()
+            if duplicate:raise ValueError("Rule already exists")
+            c.execute("UPDATE reader_rules SET keyword=?,mode=?,kind=?,field=?,scope=?,folder_id=?,feed_id=? WHERE id=?",(*values,int(d["id"])))
+        else:
+            c.execute("INSERT OR IGNORE INTO reader_rules(keyword,mode,kind,field,scope,folder_id,feed_id) VALUES(?,?,?,?,?,?,?)",values)
     return {"rules":[dict(r) for r in c.execute("SELECT * FROM reader_rules ORDER BY id")]}
 
 def note_health(c,fid,new=None):
@@ -208,12 +246,15 @@ def restore_backup(c,d,check_url):
         rows=tables[t]
         insert="INSERT INTO "+t+"("+",".join(cols)+") VALUES("+",".join("?" for _ in cols)+")"
         for row in archive_file.rows(rows):
-            if t=="reader_rules" and isinstance(row,dict) and set(row) in ({"id","keyword","mode"},{"id","keyword","mode","kind"}):
-                row={"kind":"keyword",**row,"field":"all"}
+            if t=="reader_rules" and isinstance(row,dict):
+                legacy={"id","keyword","mode"}
+                if legacy<=set(row)<=legacy|{"kind","field"}:
+                    row={"kind":"keyword","field":"all",**row,"scope":"general","folder_id":None,"feed_id":None}
             if not isinstance(row,dict) or set(row)!=set(cols) or any(not isinstance(v,(str,int,type(None))) for v in row.values()):raise ValueError("Invalid backup row")
             if t=="reader_rules":
                 matching.validate(row["keyword"],row["kind"])
                 if row["field"] not in RULE_FIELDS:raise ValueError("Invalid match field")
+                rule_scope(c,row)
             if t=="feeds":check_url(row["url"])
             if t=="reader_preferences":
                 from .features import OPTIONS

@@ -113,7 +113,7 @@ const MediaWaveform=(()=>{
    if(forget)cache=new WeakMap();generation++;release();source=null;values=null;drag=null;notice.textContent="";paint();update();
   }
   async function populate(blob){
-   if(!blob||source===blob)return;
+   if(document.hidden||track.closest("[hidden]")||!blob||source===blob)return;
    clear(false);source=blob;const token=generation;
    if(!MediaPrefs.waveform)return;
    if(cache.has(blob)){values=cache.get(blob);paint();return;}

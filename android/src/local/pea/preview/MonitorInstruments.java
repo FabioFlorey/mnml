@@ -1,0 +1,162 @@
+package local.pea.preview;
+
+import android.Manifest;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.location.GnssStatus;
+import android.media.AudioRecord;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.MediaRecorder;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import org.json.JSONObject;
+import org.json.JSONArray;
+import java.util.Arrays;
+
+/** Explicit foreground-only GPS and PCM amplitude diagnostics. No recording or location history. */
+final class MonitorInstruments {
+    interface Callback {void update(JSONObject data);}
+    private final Context context;
+    private final Handler ui=new Handler(Looper.getMainLooper());
+    private final LocationManager locations;
+    private LocationListener listener;
+    private GnssStatus.Callback gnss;
+    private Location fix;
+    private int satellites=-1,used=-1,generation;
+    private JSONArray sky;private long skyTime;
+    private Callback callback;
+    private SoundSession sound;
+    private final java.util.concurrent.ExecutorService audioExecutor=java.util.concurrent.Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"mnml-sound-meter");t.setDaemon(true);return t;});
+    MonitorInstruments(Context c){context=c.getApplicationContext();locations=context.getSystemService(LocationManager.class);}
+    static void put(JSONObject o,String key,Object value){try{o.put(key,value==null?JSONObject.NULL:value);}catch(org.json.JSONException ignored){}}
+    static JSONObject status(String message){JSONObject o=new JSONObject();put(o,"state",message);return o;}
+    boolean allowed(String kind){
+        String p="gps".equals(kind)?Manifest.permission.ACCESS_FINE_LOCATION:Manifest.permission.RECORD_AUDIO;
+        return context.checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED;
+    }
+    void stop(){
+        generation++;callback=null;ui.removeCallbacks(gpsTick);
+        if(locations!=null){
+            if(listener!=null)try{locations.removeUpdates(listener);}catch(RuntimeException ignored){}
+            if(gnss!=null)try{locations.unregisterGnssStatusCallback(gnss);}catch(RuntimeException ignored){}
+        }
+        listener=null;gnss=null;fix=null;satellites=used=-1;sky=null;
+        if(sound!=null){sound.cancel();sound=null;}
+    }
+    void destroy(){stop();audioExecutor.shutdownNow();}
+    void start(String kind,Callback cb){
+        stop();callback=cb;
+        if(!allowed(kind)){cb.update(status("Permission required"));return;}
+        if("gps".equals(kind))startGps();
+        else if("sound".equals(kind)||"spectrum".equals(kind)){sound=new SoundSession(generation,"spectrum".equals(kind));audioExecutor.execute(sound);}
+    }
+    private void startGps(){
+        if(locations==null){callback.update(status("GPS unavailable"));return;}
+        final int token=generation;
+        try{
+            if(!locations.getAllProviders().contains(LocationManager.GPS_PROVIDER)){callback.update(status("GPS unavailable"));return;}
+            if(!locations.isProviderEnabled(LocationManager.GPS_PROVIDER)){callback.update(status("Enable device location"));return;}
+            listener=new LocationListener(){
+                @Override public void onLocationChanged(Location l){if(token==generation)fix=new Location(l);}
+                @Override public void onProviderDisabled(String provider){if(token==generation){fix=null;satellites=used=-1;}}
+                @Override public void onProviderEnabled(String provider){}
+                @Override public void onStatusChanged(String provider,int status,Bundle extras){}
+            };
+            locations.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000L,0f,listener,Looper.getMainLooper());
+            gnss=new GnssStatus.Callback(){
+                @Override public void onSatelliteStatusChanged(GnssStatus status){
+                    if(token!=generation)return;
+                    satellites=status.getSatelliteCount();used=0;
+                    JSONArray points=new JSONArray();
+                    for(int i=0;i<satellites;i++){
+                        if(status.usedInFix(i))used++;
+                        JSONObject p=new JSONObject();put(p,"azimuth",status.getAzimuthDegrees(i));put(p,"elevation",status.getElevationDegrees(i));put(p,"cn0",status.getCn0DbHz(i));put(p,"used",status.usedInFix(i));put(p,"svid",status.getSvid(i));put(p,"constellation",status.getConstellationType(i));points.put(p);
+                    }
+                    sky=points;skyTime=SystemClock.elapsedRealtime();
+                }
+            };
+            try{locations.registerGnssStatusCallback(gnss,ui);}catch(RuntimeException ignored){}
+            gpsTick.run();
+        }catch(SecurityException ex){Callback c=callback;stop();c.update(status("Permission required"));}
+        catch(RuntimeException ex){Callback c=callback;stop();c.update(status("GPS unavailable"));}
+    }
+    private final Runnable gpsTick=new Runnable(){
+        @Override public void run(){
+            Callback cb=callback;if(cb==null||listener==null)return;
+            if(!allowed("gps")){stop();cb.update(status("Permission required"));return;}
+            JSONObject o=status("Waiting for satellite fix");
+            try{if(!locations.isProviderEnabled(LocationManager.GPS_PROVIDER)){fix=null;put(o,"state","Enable device location");}}catch(RuntimeException ignored){}
+            if(satellites>=0&&SystemClock.elapsedRealtime()-skyTime<10000){put(o,"satellites",satellites);put(o,"used",used);put(o,"sky",sky);}
+            Location l=fix;
+            if(l!=null){
+                long age=Math.max(0,(SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos())/1000000);
+                put(o,"state",age>10000?"Stale fix":"Fix");put(o,"ageMs",age);
+                put(o,"latitude",l.getLatitude());put(o,"longitude",l.getLongitude());
+                if(l.hasAccuracy())put(o,"accuracy",l.getAccuracy());
+                if(l.hasAltitude())put(o,"altitude",l.getAltitude());
+                if(l.hasVerticalAccuracy())put(o,"verticalAccuracy",l.getVerticalAccuracyMeters());
+                if(l.hasSpeed())put(o,"speed",l.getSpeed());
+                if(l.hasSpeedAccuracy())put(o,"speedAccuracy",l.getSpeedAccuracyMetersPerSecond());
+                if(l.hasBearing())put(o,"bearing",l.getBearing());
+                if(l.hasBearingAccuracy())put(o,"bearingAccuracy",l.getBearingAccuracyDegrees());
+            }
+            cb.update(o);if(callback==cb)ui.postDelayed(this,1000);
+        }
+    };
+    private final class SoundSession implements Runnable {
+        final int token;final boolean spectrum;
+        volatile boolean cancelled;
+        private AudioRecord record;
+        SoundSession(int token,boolean spectrum){this.token=token;this.spectrum=spectrum;}
+        synchronized void cancel(){cancelled=true;if(record!=null)try{record.stop();}catch(RuntimeException ignored){}}
+        void emit(JSONObject value){if(!cancelled)ui.post(()->{if(!cancelled&&generation==token&&sound==this&&callback!=null)callback.update(value);});}
+        @Override public void run(){
+            AudioRecord r=null;short[] buffer=new short[1600],fft=spectrum?new short[InstrumentSpectrum.SIZE]:null;int fftAt=0,fftCount=0; // 100 ms at 16 kHz.
+            try{
+                if(cancelled)return;
+                AudioManager audio=context.getSystemService(AudioManager.class);
+                boolean raw=audio!=null&&"true".equalsIgnoreCase(audio.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED));
+                int rate=16000,source=raw?MediaRecorder.AudioSource.UNPROCESSED:MediaRecorder.AudioSource.MIC;
+                int min=AudioRecord.getMinBufferSize(rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
+                if(min<=0){emit(status("Microphone unavailable"));return;}
+                r=new AudioRecord(source,rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min,6400));
+                if(r.getState()!=AudioRecord.STATE_INITIALIZED){emit(status("Microphone unavailable"));return;}
+                synchronized(this){if(cancelled)return;record=r;r.startRecording();}
+                if(r.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING){emit(status("Microphone unavailable"));return;}
+                long start=SystemClock.elapsedRealtime();double sum=0,peak=0;long count=0;boolean clipped=false;
+                while(!cancelled){
+                    int n=r.read(buffer,0,buffer.length,AudioRecord.READ_BLOCKING);
+                    if(n<0){if(!cancelled)emit(status("Microphone interrupted"));break;}
+                    if(n==0){Thread.sleep(20);continue;}
+                    for(int i=0;i<n;i++){double v=buffer[i]/32768.0;sum+=v*v;peak=Math.max(peak,Math.abs(v));if(Math.abs((int)buffer[i])>=32760)clipped=true;}
+                    if(fft!=null)for(int i=0;i<n;i++){fft[fftAt]=buffer[i];fftAt=(fftAt+1)%fft.length;fftCount=Math.min(fft.length,fftCount+1);}
+                    count+=n;Arrays.fill(buffer,(short)0);
+                    if(SystemClock.elapsedRealtime()-start>=250&&count>0){
+                        JSONObject o=status(sum==0?"No signal or muted":"Reading");
+                        put(o,"rmsDbfs",sum>0?Math.max(-120,10*Math.log10(sum/count)):null);
+                        put(o,"peakDbfs",peak>0?Math.max(-120,20*Math.log10(peak)):null);
+                        put(o,"clipped",clipped);put(o,"source",raw?"Unprocessed":"Microphone");
+                        if(fft!=null&&fftCount==fft.length&&!clipped&&sum>0){
+                            short[] ordered=new short[fft.length];for(int i=0;i<ordered.length;i++)ordered[i]=fft[(fftAt+i)%fft.length];
+                            InstrumentSpectrum.Result spec=InstrumentSpectrum.analyze(ordered);Arrays.fill(ordered,(short)0);
+                            JSONArray bands=new JSONArray();for(double b:spec.bands)bands.put(b);
+                            put(o,"spectrum",bands);put(o,"peakHz",Double.isFinite(spec.peakHz)?spec.peakHz:null);put(o,"spectralPeakDb",spec.peakDb);
+                        }
+                        emit(o);sum=peak=0;count=0;clipped=false;start=SystemClock.elapsedRealtime();
+                    }
+                }
+            }catch(SecurityException ex){emit(status("Permission required"));}
+            catch(Exception ex){if(!cancelled)emit(status("Microphone unavailable"));}
+            finally{
+                Arrays.fill(buffer,(short)0);if(fft!=null)Arrays.fill(fft,(short)0);
+                synchronized(this){if(r!=null){try{r.stop();}catch(RuntimeException ignored){}try{r.release();}catch(RuntimeException ignored){}}record=null;}
+            }
+        }
+    }
+}
