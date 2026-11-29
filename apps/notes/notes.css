@@ -159,3 +159,10 @@ body[data-view] main{padding-bottom:max(1rem,env(safe-area-inset-bottom))}
 .list-controls .sort-control{margin-left:auto;min-width:0}
 
 .audio-live-status{display:flex;align-items:center;justify-content:space-between;gap:.5rem}.audio-live-status:has(>[hidden]:first-child){display:none}.audio-live-status button{flex:none}
+
+.notes-filters{display:flex;align-items:stretch;gap:.45rem;margin:0 0 .4rem}
+.notes-filters>a{display:flex;flex:1;align-items:center;justify-content:center;gap:.25rem;min-height:44px;min-width:0;border-bottom:1px solid var(--site-border);text-decoration:none;color:var(--site-muted);font:.8rem/1.2 "Pixelify Sans",monospace;text-align:center;overflow-wrap:anywhere}
+.notes-filters>a[aria-current=page]{border-bottom:2px solid var(--site-accent);color:var(--site-fg)}
+.notes-filters>a span{color:var(--site-muted);font-variant-numeric:tabular-nums}
+
+.notes-filters[hidden]{display:none}

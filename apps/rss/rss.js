@@ -26,8 +26,8 @@ function updateChrome(){
  const unreadCount=data.unread??data.feeds.reduce((n,f)=>n+f.unread,0);
  $("nav-unread").textContent=unreadCount?String(unreadCount):"";
  $("nav-saved").textContent=data.bookmarks?String(data.bookmarks):"";
- $("nav-reader").setAttribute("aria-label","Reader, "+unreadCount+" unread");
- $("nav-saved").parentElement.setAttribute("aria-label","Saved, "+(data.bookmarks||0)+" articles");
+ $("nav-reader").setAttribute("aria-label",tr("Reader")+", "+unreadCount+" "+tr("unread"));
+ $("nav-saved").parentElement.setAttribute("aria-label",tr("Saved")+", "+(data.bookmarks||0)+" "+tr("articles"));
  document.body.dataset.rssLayout=data.preferences.layout?"expanded":"compact";
  if($("sort"))$("sort").value=sort;
  const path=reading||view==="article"?"/rss/":"/rss/"+view+"/";
@@ -54,7 +54,7 @@ function iconAction(kind,label,fn){
 }
 async function copyArticleLink(url){
  try{if(!navigator.clipboard?.writeText)throw Error("Clipboard unavailable");await navigator.clipboard.writeText(url);status("Link copied");}
- catch{prompt("Copy article link",url);}
+ catch{prompt(tr("Copy article link"),url);}
 }
 async function shareArticle(i,url){
  if(!navigator.share)return copyArticleLink(url);
@@ -127,8 +127,8 @@ function holdContext(node,openMenu,hint){
  let press=null,timer=0,held=false,suppressUntil=0;
  const stop=()=>{clearTimeout(timer);timer=0;press=null;};
  const open=()=>{const modal=[...document.querySelectorAll("dialog[open]")].at(-1);if(!modal||modal.contains(node))openMenu();};
- node.classList.add("rss-hold-folder");node.setAttribute("aria-haspopup","dialog");
- node.title=hint;
+ node.classList.add("rss-hold-folder");
+ node.title=tr(hint);
  node.addEventListener("pointerdown",e=>{
   if(!e.isPrimary||e.button!==0)return;
   stop();held=false;suppressUntil=0;press={id:e.pointerId,x:e.clientX,y:e.clientY};
@@ -141,14 +141,18 @@ function holdContext(node,openMenu,hint){
  node.addEventListener("keydown",e=>{if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")){e.preventDefault();open();}});
  return node;
 }
-function holdFolder(node,c){return holdContext(node,()=>folderOptions(c),"Tap to open · Hold for folder options");}
+function openFolderMenu(menu){
+ if(!menu?.isConnected)return;
+ menu.open=true;menu.firstElementChild.focus({preventScroll:true});
+}
+function holdFolder(node,getMenu){return holdContext(node,()=>openFolderMenu(getMenu()),"Tap to open · Hold for folder options");}
 function categoryLink(cat,sub,counts){
- const row=el("div",undefined,"rss-category-row"+(sub?" sub":"")),c={category:cat,subcategory:sub||""};
+ const row=el("div",undefined,"rss-category-row"+(sub?" sub":"")),c=data.categories.find(x=>x.category===cat&&x.subcategory===(sub||""));
  const link=el("a",undefined,"rss-folder-name");link.href=categoryURL(cat,sub);
  link.setAttribute("aria-label","Open "+folderPath(c));
  link.append(AppIcons.svg("folder"),el("span",sub||cat));
  const end=el("span",undefined,"rss-folder-open");end.append(el("span",String(unread?counts.unread:counts.total)),AppIcons.svg("chevron-right"));link.append(end);
- row.append(holdFolder(link,c));return row;
+ const menu=folderMenu(c);row.append(holdFolder(link,()=>menu),menu);return row;
 }
 function countsFor(cat,sub){
  const row=data.categories.find(c=>c.category===cat&&c.subcategory===(sub||""));
@@ -166,6 +170,8 @@ async function renderReader(){
  if(view==="category"){
   if(!data.categories.some(c=>sameFolder(c,currentFolder))){location.replace(currentFolder.subcategory&&data.categories.some(c=>c.category===currentFolder.category&&!c.subcategory)?categoryURL(currentFolder.category):"/rss/");return;}
   $("category-title").textContent=[scope.category,scope.subcategory].filter(Boolean).join(" / ")||"Category";
+  const current=data.categories.find(c=>sameFolder(c,currentFolder));
+  $("category-menu").replaceChildren(folderMenu(current));
   const nav=$("category-links");nav.replaceChildren();
   const up=$("folder-up");up.href="subcategory" in scope?categoryURL(scope.category):"/rss/";
   up.setAttribute("aria-label","subcategory" in scope?"Back to "+scope.category:"Back to folders");up.title=up.getAttribute("aria-label");
@@ -318,25 +324,24 @@ async function removeFolder(c){
  if(await AppUI.ask("Feeds in "+(c.subcategory||c.category)+" will move to "+target+". Subscriptions, articles and bookmarks will be kept. Rules attached to deleted folders will be removed.",null,{title:"Delete folder",confirmLabel:"Delete"}))
   await catAction("remove",c);
 }
-function folderOptions(c){
- const dialog=el("dialog");dialog.className="rss-folder-dialog";dialog.setAttribute("aria-label","Folder options");
- const head=el("div",undefined,"app-dialog-head"),title=el("h2",[c.category,c.subcategory].filter(Boolean).join(" / "));
- const close=btn("",()=>dialog.close(),"xmark","Close folder options");head.append(title,close);dialog.append(head);
- const actions=el("div",undefined,"rss-folder-options");
+function folderMenu(c){
  const siblings=data.categories.filter(x=>c.subcategory?x.category===c.category&&x.subcategory:!x.subcategory);
- const idx=siblings.findIndex(x=>x.category===c.category&&x.subcategory===c.subcategory);
- const subscriptions=btn("",()=>{dialog.close();showSubscriptions(c);},"rss","Subscriptions");
- AppIcons.set(subscriptions,"rss","Subscriptions",true);actions.append(subscriptions);
+ const idx=siblings.findIndex(x=>sameFolder(x,c));
+ const buttons=[];
  for(const [icon,label,fn,disabled] of [
+  ["rss","Subscriptions",()=>showSubscriptions(c),false],
   ["gear","Filter rules",()=>{location.href=ruleLink("folder",c.id);},false],
   ["pen","Rename folder",()=>renameFolder(c),false],
   ["arrow-up","Move up",()=>catAction("move",c,{direction:-1}),idx<=0],
   ["arrow-down","Move down",()=>catAction("move",c,{direction:1}),idx<0||idx===siblings.length-1],
   ["trash-can","Delete folder",()=>removeFolder(c),!c.subcategory&&c.category==="Uncategorized"]
  ]){
-  const button=btn("",()=>{dialog.close();return fn();},icon,label);AppIcons.set(button,icon,label,true);button.disabled=disabled;actions.append(button);
+  const button=btn("",fn,icon,label);AppIcons.set(button,icon,label,true);button.disabled=disabled;buttons.push(button);
  }
- dialog.append(actions);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+ const menu=AppUI.menu("Folder actions",buttons);
+ menu.classList.add("rss-folder-menu","row-menu");menu.dataset.folderId=String(c.id);
+ menu.firstElementChild.setAttribute("aria-label",tr("Folder actions")+": "+folderPath(c));
+ return menu;
 }
 function showSubscriptions(c){
  const dialog=el("dialog");dialog.className="rss-subscriptions-dialog";dialog.setAttribute("aria-label","Subscriptions");
@@ -362,7 +367,7 @@ function feedRow(f){
  label.append(AppIcons.svg("rss"),el("span",f.title));
  if(f.error||f.failures)label.append(el("small","!", "rss-feed-health failed"));
  else label.append(el("small",String(f.total)));
- row.append(holdContext(label,()=>feedOptions(f),"Tap to edit · Hold for feed options"));return row;
+ const more=btn("",()=>feedOptions(f),"ellipsis","Feed options");more.classList.add("rss-feed-more");more.setAttribute("aria-label",tr("Feed options")+": "+f.title);row.append(holdContext(label,()=>feedOptions(f),"Tap to edit · Hold for feed options"),more);return row;
 }
 function feedOptions(f){
  const dialog=el("dialog");dialog.setAttribute("aria-label","Feed options");
@@ -533,10 +538,10 @@ if(reading){
 }
 if(reading){
  $("new-folder").onclick=()=>newFolder().catch(e=>status(e.message));
- if(view==="category"){const heading=$("category-title");heading.tabIndex=0;holdFolder(heading,currentFolder);window.peaAppBack=()=>{location.replace(scope.subcategory?categoryURL(scope.category):"/rss/");return true;};}
+ if(view==="category"){const heading=$("category-title");heading.tabIndex=0;holdFolder(heading,()=>$("category-menu").firstElementChild);window.peaAppBack=()=>{location.replace(scope.subcategory?categoryURL(scope.category):"/rss/");return true;};}
  $("unread").onclick=()=>setUnread(!unread);
  $("refresh-feeds").onclick=()=>refresh(data.feeds.filter(f=>view!=="category"||f.category===scope.category&&(!("subcategory" in scope)||f.subcategory===scope.subcategory))).catch(e=>status(e.message));
- $("mark-all").onclick=async()=>{try{if(confirm(view==="category"?"Mark this category as read?":"Mark all articles as read?")){await api("mark_all",scope);await load();}}catch(e){status(e.message);}};
+ $("mark-all").onclick=async()=>{try{if(confirm(tr(view==="category"?"Mark this category as read?":"Mark all articles as read?"))){await api("mark_all",scope);await load();}}catch(e){status(e.message);}};
 }
 if(view==="article"){
  const panel=$("article-detail");let start=null;
@@ -571,7 +576,7 @@ if($("feed-dialog")){
     const f=discovered.feeds[Number($("discovered-feeds").value||0)]||discovered.feeds[0];url=f.url;name=name||f.title||"";
    }
    const destination=editing?JSON.parse($("feed-destination").value):[feedTarget.category,feedTarget.subcategory];
-   if(editing&&url!==originalUrl&&!confirm("Changing the feed URL removes articles from the old URL, including saved articles. Continue?"))return;
+   if(editing&&url!==originalUrl&&!confirm(tr("Changing the feed URL removes articles from the old URL, including saved articles. Continue?")))return;
    const d=await api("feed",{id:editing,url,title:name,category:destination[0],subcategory:destination[1]});
    $("feed-dialog").close();await load();if(!editing||url!==originalUrl)await refresh(data.feeds.filter(f=>f.id===d.id));
    if(!subscriptionsTarget&&!editing&&view==="reader")location.href=categoryURL(...destination);
@@ -579,8 +584,6 @@ if($("feed-dialog")){
  };
 }
 if(view==="settings"){
- $("data-actions").onclick=()=>$("rss-data-dialog").showModal();
- $("close-data-dialog").onclick=()=>$("rss-data-dialog").close();
  $("export").onclick=async()=>{try{const d=await api("export",{});await AppUI.download(new Blob([d.xml],{type:"text/x-opml"}),"subscriptions.opml");}catch(e){status(e.message);}};
  const ruleDialog=$("rule-dialog"),ruleAlerts=$("rss-alert-controls");let savingRule=false;
  const initialScope=params.get("rule_scope"),initialTarget=Number(params.get("rule_target"));
@@ -613,9 +616,12 @@ if(view==="settings"){
   try{await api("rule",rule);ruleScopeView=scope;e.target.reset();ruleDialog.close();await load();}
   catch(err){status(err.message);}finally{savingRule=false;for(const field of fields)field.disabled=false;}
  };
- $("backup").onclick=async()=>{try{await LocalBackup.save("RSS");}catch(e){status(e.message);}};
- $("restore").onclick=()=>$("backup-file").click();
- $("backup-file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(!confirm("Replace the RSS database with this backup? A local recovery copy will be kept."))return;status("Restoring…");const d=await LocalBackup.restore("RSS",f);await load();status(d.feeds+" feeds · "+d.articles+" articles restored");}catch(err){status(err.message);}finally{e.target.value="";}};
+ let workingBackup=false;
+ const backupBusy=value=>{workingBackup=value;$("backup").disabled=$("restore").disabled=$("export").disabled=$("import").disabled=value;};
+ const backupReport=text=>{const out=$("data-status");out.textContent=tr(text);out.hidden=!text;};
+ $("backup").onclick=async()=>{if(workingBackup)return;try{backupBusy(true);backupReport("Preparing backup…");const saved=await LocalBackup.save("RSS");backupReport(saved?(window.PeaNative?.beginExport?"Backup exported.":"Backup download started."):"Export cancelled.");}catch(e){backupReport(e.message);}finally{backupBusy(false);}};
+ $("restore").onclick=()=>{if(!workingBackup)$("backup-file").click();};
+ $("backup-file").onchange=async e=>{const f=e.target.files[0];if(!f||workingBackup)return;backupBusy(true);try{if(!await AppUI.ask("Replace the RSS database with this backup? A local recovery copy will be kept.",null,{title:"Restore backup",confirmLabel:"Restore"}))return;backupReport("Restoring…");const d=await LocalBackup.restore("RSS",f);await load();backupReport(d.feeds+" "+tr("feeds")+" · "+d.articles+" "+tr("articles restored"));}catch(err){backupReport(err.message);}finally{backupBusy(false);e.target.value="";}};
  $("import").onclick=()=>$("opml-file").click();
  $("opml-file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>1024*1024)throw Error("OPML must be under 1 MiB");const d=await api("import",{xml:await f.text()});await load();status(d.added+" added · "+d.existing+" existing · "+d.skipped+" skipped");}catch(err){status(err.message);}finally{e.target.value="";}};
 }

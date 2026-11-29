@@ -16,7 +16,7 @@ final class NativeExport {
     private File file;
     private OutputStream output;
     private long total,written;
-    private boolean picking,copying,destroyed;
+    private boolean picking,pickerLaunched,copying,destroyed;
     NativeExport(MainActivity activity) {
         owner=activity;
         cache=new File(activity.getCacheDir(),"pea-export");
@@ -54,37 +54,37 @@ final class NativeExport {
             owner.runOnUiThread(()->{
                 synchronized(NativeExport.this){
                     if(!matches(id)||!picking)return;
-                    try{owner.chooseExport(i);}catch(RuntimeException e){report(false,"Unable to open the document picker.");}
+                    try{pickerLaunched=true;owner.chooseExport(i);}catch(RuntimeException e){report(false,"Unable to open the document picker.");}
                 }
             });
             return true;
         }catch(IOException|RuntimeException e){clean();return false;}
     }
     synchronized void complete(Uri uri){
-        if(!picking||token==null)return;
-        picking=false;
+        if(!picking||!pickerLaunched||token==null)return;
+        picking=pickerLaunched=false;
         if(uri==null){report(false,"Export cancelled.");return;}
         copying=true;File source=file;
         new Thread(()->{
             boolean ok=false;
-            try(InputStream in=new BufferedInputStream(new FileInputStream(source),256*1024);
-                OutputStream out=owner.getContentResolver().openOutputStream(uri,"w")){
-                if(out==null)throw new IOException();
-                byte[] buf=new byte[256*1024];int n;
-                while((n=in.read(buf))!=-1)out.write(buf,0,n);
-                out.flush();ok=true;
+            try{
+                ExportCopy.copy(source,()->owner.getContentResolver().openOutputStream(uri,"w"));
+                ok=true;
             }catch(IOException|RuntimeException ignored){}
             synchronized(NativeExport.this){report(ok,ok?"Saved.":"Unable to write the selected document.");}
         },"pea-export").start();
     }
-    synchronized void cancel(String id){if(matches(id)&&!copying&&!picking)clean();}
+    synchronized void cancel(String id){if(matches(id)&&!copying&&!pickerLaunched)clean();}
+    // Native navigation is a second cleanup path if WebView never dispatches
+    // pagehide. Do not abandon an already launched SAF picker or active copy.
+    synchronized void cancelPreparation(){if(!copying&&!pickerLaunched)clean();}
     synchronized void destroy(){destroyed=true;if(!copying)clean();}
     private boolean matches(String id){return token!=null&&token.equals(id);}
     private void report(boolean ok,String message){String id=token;clean();if(id!=null&&!destroyed)owner.exportResult(id,ok,message);}
     private void clean(){
-        if(output!=null)try{output.close();}catch(IOException ignored){}
+        if(output!=null)try{output.close();}catch(IOException|RuntimeException ignored){}
         output=null;
         if(file!=null)file.delete();
-        file=null;token=name=mime=null;total=written=0;picking=copying=false;
+        file=null;token=name=mime=null;total=written=0;picking=pickerLaunched=copying=false;
     }
 }

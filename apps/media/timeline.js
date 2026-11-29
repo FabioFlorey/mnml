@@ -195,7 +195,7 @@
   const open=document.getElementById("open-"+kind),replace=document.getElementById("replace-"+kind),close=document.getElementById("close-"+kind);
   const start=$("start"),end=$("end");
   const undo=$("undo"),redo=$("redo"),save=$("save");
-  let current=null,exported=null,exportedCues="[]",original="",url=null,previous=[],next=[],request=null,ready=false,epoch=0,mode="trim",duration=0,stopAt=null;
+  let savingExport=false,current=null,exported=null,exportedCues="[]",original="",url=null,previous=[],next=[],request=null,ready=false,epoch=0,mode="trim",duration=0,stopAt=null;
   const video=kind==="video",gradeCanvas=video?$("grade-preview"):null,gradePlayback=video?$("grade-playback"):null;
   let gradeFrame=0,lastPaint=0,trimFrame=0,resumeSelection=null,cancelLoad=null,fitBeforeSubtitles=null,suspended=false,suspendedTime=0,restoring=false;
   const film=video?createFilmstrip(player,{start,end},{duration:()=>duration,ready:()=>ready,busy:()=>!!request,stop}):null;
@@ -289,7 +289,7 @@
    if(video)$("extract-audio").disabled=disabled;
    undo.disabled=disabled||(!previous.length&&!colors?.pending()&&!captionUndo());
    redo.disabled=disabled||!!colors?.pending()||(!next.length&&!captionRedo());
-   save.disabled=disabled||!current;
+   save.disabled=disabled||!current||savingExport;
    if(colors){
     colors.setLocked(disabled);subtitles.setLocked(disabled);
     $("grade-play").disabled=$("grade-stop").disabled=$("grade-seek").disabled=disabled;
@@ -390,13 +390,14 @@
     request=null;controls();throw error;
    }
   }
-  async function exportSubtitles(){
-   if(!subtitles?.pending())return current.blob;
-   const payload=subtitles.payload();if(!payload)return null;
-   const token=epoch,controller=new AbortController();stop();request=controller;controls();message("Rendering subtitles…");
-   try{const blob=await postMedia("kind=video&op=subtitles",new Blob([payload,current.blob],{type:"application/octet-stream"}),controller.signal);if(token!==epoch)return null;if(!blob.size||blob.type!=="video/mp4")throw Error("Invalid video output.");message("");return blob;}
+  async function exportSubtitles(item,cues,token){
+   if(!cues.length)return item.blob;
+   const data=new TextEncoder().encode(JSON.stringify(MediaSubtitles.normalize(cues,duration))),header=new Uint8Array(4);
+   new DataView(header.buffer).setUint32(0,data.length,false);
+   const controller=new AbortController();stop();request=controller;controls();message("Rendering subtitles…");
+   try{const blob=await postMedia("kind=video&op=subtitles",new Blob([header,data,item.blob],{type:"application/octet-stream"}),controller.signal);if(token!==epoch)return null;if(!blob.size||blob.type!=="video/mp4")throw Error("Invalid video output.");message("");return blob;}
    catch(error){if(token===epoch)message(error.message||"Unable to export subtitles.");return null;}
-   finally{if(token===epoch){request=null;controls();}}
+   finally{if(token===epoch&&request===controller){request=null;controls();}}
   }
   async function switchTool(tool){
    if(tool===mode||!ready||request)return;
@@ -679,20 +680,26 @@
   });
   redo.addEventListener("click",()=>{if(colors?.pending()||audioEffects?.pending())return;if(captionRedo())subtitles.redo();else travel(next,previous);});
   save.addEventListener("click",async()=>{
-   if(!ready||request||!current)return;
-   if(mode==="trim"&&pending()){
-    const token=epoch;
-    if(!await applyTrim()||epoch!==token)return;
-   }
-   if(colors?.pending()){
-    const token=epoch;if(!await applyGrade()||epoch!==token)return;
-   }
-   if(audioEffects?.pending()){
-    const token=epoch;if(!await audioEffects.apply()||epoch!==token)return;
-   }
-   const token=epoch,blob=video?await exportSubtitles():current.blob;
-   if(!blob||epoch!==token)return;
-   try{if(await AppUI.download(blob,subtitles?.pending()?original.replace(/\.[^.]+$/,"")+"-edited.mp4":current.name)&&epoch===token){exported=new WeakRef(current);exportedCues=JSON.stringify(subtitles?.snapshot()||[]);}}catch(error){status.textContent=error.message;}
+   if(!ready||request||!current||savingExport)return;
+   savingExport=true;controls();
+   const token=epoch;
+   try{
+    if(mode==="trim"&&pending()&&(!await applyTrim()||epoch!==token))return;
+    if(colors?.pending()&&(!await applyGrade()||epoch!==token))return;
+    if(audioEffects?.pending()&&(!await audioEffects.apply()||epoch!==token))return;
+    // Capture the exact immutable media object, caption values and filename
+    // before rendering or opening the document picker. New edits are allowed
+    // during the picker, but are never marked saved by this export.
+    const item=current,cues=subtitles?subtitles.snapshot():[];
+    if(!item||!cues||epoch!==token)return;
+    const captionRevision=JSON.stringify(cues),filename=cues.length?original.replace(/\.[^.]+$/,"")+"-edited.mp4":item.name;
+    const blob=video?await exportSubtitles(item,cues,token):item.blob;
+    if(!blob||epoch!==token)return;
+    if(await AppUI.download(blob,filename)&&epoch===token){
+     exported=new WeakRef(item);exportedCues=captionRevision;
+    }
+   }catch(error){if(epoch===token)message(error.message);}
+   finally{savingExport=false;controls();}
   });
   MediaPreviewLifecycle[kind]=active=>{
    if(!active){

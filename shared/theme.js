@@ -61,7 +61,7 @@ const PeaAppearance=(()=>{
   const cycle=themes(),next=cycle[(cycle.indexOf(active)+1)%cycle.length];
   if(button)AppIcons.set(button,icons[next],"Switch to "+next+" theme");
   const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=p.background;
-  window.PeaNative?.setTheme?.(active,p.background,luminance(p.background)>.179);
+  window.PeaNative?.setTheme?.(active,p.background,luminance(p.background)>.179,p.accent,document.documentElement.lang==="it"?"it":"en");
   window.dispatchEvent(new CustomEvent("pea-appearance"));
  }
  function select(t){active=themes().includes(t)?t:"dark";try{localStorage.setItem(THEME,active);}catch{}apply();}

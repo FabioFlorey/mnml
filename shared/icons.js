@@ -5,11 +5,27 @@ const paths={"sun":[512,512,"M361.5 1.2c5 2.1 8.6 6.6 9.6 11.9L391 121l107.9 19.
 // Local QR code symbol.
 paths.qrcode=[24,24,"M1 1h9v9H1zm2 2v5h5V3zm1 1h3v3H4zM14 1h9v9h-9zm2 2v5h5V3zm1 1h3v3h-3zM1 14h9v9H1zm2 2v5h5v-5zm1 1h3v3H4zM12 12h4v4h-4zm6 0h5v3h-5zm-6 6h3v5h-3zm5-1h3v3h-3zm3 3h3v3h-3zm1-4h2v3h-2z"];
 paths.barcode=[24,24,"M1 3h2v18H1zm4 0h1v18H5zm3 0h3v18H8zm5 0h1v18h-1zm3 0h2v18h-2zm4 0h1v18h-1zm2 0h1v18h-1z"];
+// Distinct action symbols: scan frame, near-field radio, local save.
+// Shared compass identity, used by the launcher, tab and tool row.
+paths.compass=[24,24,"M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 2a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm5.8 3.2-3.1 8.5-8.5 3.1 3.1-8.5zm-6.9 5.2-1.6 4.3 4.3-1.6z"];
+paths.scan=[24,24,"M1 1h7v2H3v5H1zm15 0h7v7h-2V3h-5zM1 16h2v5h5v2H1zm20 0h2v7h-7v-2h5zM5 11h14v2H5z"];
+paths.nfc=[24,24,"M3 4h3v16H3zm5 2a8.5 8.5 0 0 1 0 12l-1.5-1.5a6.4 6.4 0 0 0 0-9zM12 3a12.7 12.7 0 0 1 0 18l-1.5-1.5a10.6 10.6 0 0 0 0-15zM16 0a17 17 0 0 1 0 24l-1.5-1.5a14.9 14.9 0 0 0 0-21z"];
+paths.save=[24,24,"M3 1h14l6 6v14a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zm2 2v7h12V3zm10 1h-3v5h3zm-9 9v8h12v-8z"];
+paths.inspect=[24,24,"M12 4C6.5 4 2.4 8.3 0 12c2.4 3.7 6.5 8 12 8s9.6-4.3 12-8c-2.4-3.7-6.5-8-12-8zm0 2c4.2 0 7.7 3.1 9.5 6-1.8 2.9-5.3 6-9.5 6s-7.7-3.1-9.5-6C4.3 9.1 7.8 6 12 6zm0 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"];
 paths.gamepad=[24,24,"M6 5h12c2.4 0 4 2.2 4.5 5.2l1 5.2c.7 3.8-2.5 5.4-5.2 2.8L15 15H9l-3.3 3.2C3 20.8-.2 19.2.5 15.4l1-5.2C2 7.2 3.6 5 6 5zm-.5 3v2.5H3v2h2.5V15h2v-2.5H10v-2H7.5V8zm11 1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm3 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"];
 paths.monochrome=[24,24,"M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 2v18a9 9 0 0 1 0-18z"];
 const ns="http://www.w3.org/2000/svg";
 function svg(name){const icon=paths[name];if(!icon)throw Error("Unknown icon "+name);const s=document.createElementNS(ns,"svg");s.setAttribute("class","fa-icon fa-"+name);s.setAttribute("viewBox","0 0 "+icon[0]+" "+icon[1]);s.setAttribute("aria-hidden","true");s.setAttribute("focusable","false");for(const d of [].concat(icon[2])){const p=document.createElementNS(ns,"path");p.setAttribute("fill","currentColor");p.setAttribute("d",d);s.append(p);}return s;}
 function set(node,name,label,withText=false){if(!node)return node;label=typeof PeaLanguage==="undefined"?label:PeaLanguage.t(label);node.classList.add(withText?"icon-label":"icon-only");node.classList.remove(withText?"icon-only":"icon-label");if(node.getAttribute("aria-hidden")!=="true"){node.title=label;node.setAttribute("aria-label",label);}node.replaceChildren(svg(name));if(withText)node.append(document.createTextNode(label));return node;}
-function apply(root=document){for(const n of root.querySelectorAll("[data-fa]")){const label=n.dataset.faLabel||n.getAttribute("aria-label")||n.textContent.trim();const keep=[...n.children].filter(c=>c.hasAttribute("data-icon-count"));set(n,n.dataset.fa,label,n.hasAttribute("data-fa-text"));n.append(...keep);}}
+function apply(root=document){for(const n of root.querySelectorAll("[data-fa]")){
+ const label=n.dataset.faLabel||n.getAttribute("aria-label")||n.textContent.trim();
+ const keep=[...n.children].filter(c=>c.hasAttribute("data-icon-count"));
+ if(n.hasAttribute("data-nav-label")){
+  set(n,n.dataset.fa,label);
+  n.classList.remove("icon-only");n.classList.add("icon-label");
+  const text=document.createElement("span");text.className="nav-label";text.textContent=typeof tr==="function"?tr(n.dataset.navLabel):n.dataset.navLabel;n.append(text);
+ }else set(n,n.dataset.fa,label,n.hasAttribute("data-fa-text"));
+ n.append(...keep);
+}}
 return {svg,set,apply};})();
 AppIcons.apply();

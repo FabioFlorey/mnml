@@ -91,3 +91,39 @@ main>section{padding-top:.65rem}
 .instrument-trace .history-chart{margin:.25rem 0}
 
 main>.app-nav[data-columns="2"]{--nav-columns:2;grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* Instrument-first view: the object owns the stage, telemetry follows it. */
+#instrument-view>.section-title{margin-bottom:.2rem}
+#instrument-view>.section-title button{border:0;background:transparent;color:var(--site-fg)}
+#instrument-headline{font-size:clamp(1.75rem,7vw,2.65rem);line-height:1.15;color:var(--site-fg);margin:.35rem 0 .1rem;font-variant-numeric:tabular-nums}
+#instrument-graphic{max-height:min(350px,48dvh);margin:.1rem auto .3rem}
+#instrument-status{text-align:center;min-height:1.2em;margin:.2rem 0 .65rem}
+#instrument-view[data-reading-state=live] #instrument-status{color:var(--site-fg)}
+#instrument-view[data-reading-state=paused] #instrument-status{border-block:1px solid var(--site-border);padding:.35rem;color:var(--site-fg)}
+#instrument-view[data-reading-state=paused] :is(#instrument-graphic,#instrument-graphs-primary,#instrument-headline){opacity:.58}
+#instrument-view[data-reading-state=waiting] #instrument-headline{color:var(--site-muted)}
+#instrument-graphic .instrument-case{stroke-width:1.6}
+#instrument-graphic .instrument-rear{opacity:.55;stroke-width:1}
+.compass-index{fill:var(--site-fg);stroke:var(--site-fg);stroke-width:1.1;stroke-linejoin:round}
+.compass-north-tip{fill:var(--site-accent);stroke:var(--site-accent);stroke-width:1.2}
+.compass-letter{font-size:15px}
+.level-bubble{fill:var(--site-accent);fill-opacity:.12;stroke:var(--site-accent);stroke-width:2.5}
+.orientation-screen{fill:var(--site-fg);fill-opacity:.06;stroke:var(--site-fg);stroke-width:1.3}
+.orientation-screen-hidden{fill:none;stroke:var(--site-muted);stroke-width:1;stroke-dasharray:3 4;opacity:.55}
+.orientation-top{stroke:var(--site-accent);stroke-width:3;stroke-linecap:round}
+#instrument-graphs-primary:empty{display:none}
+#instrument-graphs-primary .instrument-trace{border:0;margin:0;padding:0}
+#instrument-graphs-primary .history-chart{max-height:180px}
+#instrument-view[data-tool=vibration] #instrument-graphs-primary{margin-bottom:.65rem}
+@media(max-height:500px) and (orientation:landscape){#instrument-graphic{max-height:54dvh}}
+
+.measurement-details{margin:.65rem 0;border-top:1px solid var(--site-border)}
+.measurement-details>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;color:var(--site-fg);font:.9rem "Pixelify Sans",monospace;cursor:pointer;list-style:none}
+.measurement-details>summary::-webkit-details-marker{display:none}
+.measurement-details>summary::after{content:"+";color:var(--site-muted)}
+.measurement-details[open]>summary::after{content:"−"}
+#instrument-primary-label{text-align:center;margin:.15rem 0 .45rem}
+#instrument-primary-label:empty{display:none}
+#sensor-device{text-align:center}
+#sensor-headline{text-align:center}
+#sensor-diagnostics #sensor-specs{border-top:1px solid var(--site-border);padding-top:.45rem}

@@ -18,7 +18,7 @@ mnml is a local-first Android app suite with a compact, monochrome-friendly inte
 
 ## Current development snapshot
 
-Version **0.79**. [Download the signed APK](https://github.com/FabioFlorey/mnml/releases/tag/v0.79). Italian localization covers the main interfaces; some advanced explanations and native messages remain in English. ARM64, Android 10 (API 29) or later; the bundled native speech engine requires compatible CPU instructions. Network access is used for explicitly requested online features and enabled RSS refreshes. There is no analytics or cloud account requirement.
+Version **0.83**. [Download the signed APK](https://github.com/FabioFlorey/mnml/releases/tag/v0.83). Italian localization covers the main interfaces; some advanced explanations and native messages remain in English. ARM64, Android 10 (API 29) or later; the bundled native speech engine requires compatible CPU instructions. Network access is used for explicitly requested online features and enabled RSS refreshes. There is no analytics or cloud account requirement.
 
 ## Build from source
 

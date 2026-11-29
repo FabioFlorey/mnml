@@ -36,7 +36,7 @@
 <section class="media-panel" id="images" aria-labelledby="images-title">
 <h2 id="images-title" class="media-sr">Images</h2>
 <div class="media-stage image-stage">
-<div class="studio-sources"><button id="open-image" class="media-import" type="button" data-fa="file-import" data-fa-label="Open image file">File</button><button id="direct-image" class="media-import" type="button" data-fa="image" data-fa-label="Take photo">Take photo</button></div><input id="image-capture-file" type="file" accept="image/*" capture="environment" hidden>
+<div class="studio-sources"><button id="open-image" class="media-import" type="button" data-fa="file-import" data-fa-label="Open image file" data-nav-label="Open image">File</button><button id="direct-image" class="media-import" type="button" data-fa="image" data-fa-label="Take photo" data-nav-label="Take photo">Take photo</button></div><input id="image-capture-file" type="file" accept="image/*" capture="environment" hidden>
 <canvas id="crop-preview" tabindex="0" aria-label="Image editing preview" hidden></canvas>
 </div>
 <div id="image-tools" hidden>
@@ -82,7 +82,7 @@
 <section class="media-panel" id="video" aria-labelledby="video-title" hidden>
 <h2 id="video-title" class="media-sr">Video</h2>
 <div class="media-stage">
-<div class="studio-sources"><button id="open-video" class="media-import" type="button" data-fa="file-import" data-fa-label="Open video file">File</button><button id="direct-video" class="media-import" type="button" data-fa="video" data-fa-label="Record video">Record video</button></div><input id="video-capture-file" type="file" accept="video/*" capture="environment" hidden>
+<div class="studio-sources"><button id="open-video" class="media-import" type="button" data-fa="file-import" data-fa-label="Open video file" data-nav-label="Open video">File</button><button id="direct-video" class="media-import" type="button" data-fa="video" data-fa-label="Record video" data-nav-label="Record video">Record video</button></div><input id="video-capture-file" type="file" accept="video/*" capture="environment" hidden>
 <video id="video-preview" playsinline preload="auto" hidden></video>
 <canvas id="video-grade-preview" aria-label="Graded video preview" hidden></canvas>
 <div id="video-sub-overlay" class="subtitle-overlay" hidden><span></span></div>
@@ -152,7 +152,7 @@
 <section class="media-panel" id="audio" aria-labelledby="audio-title" hidden>
 <h2 id="audio-title" class="media-sr">Audio</h2>
 <div class="media-stage">
-<div class="studio-sources"><button id="open-audio" class="media-import" type="button" data-fa="file-import" data-fa-label="Open audio file">File</button><button id="direct-audio" class="media-import" type="button" data-fa="microphone" data-fa-label="Record audio">Record audio</button></div>
+<div class="studio-sources"><button id="open-audio" class="media-import" type="button" data-fa="file-import" data-fa-label="Open audio file" data-nav-label="Open audio">File</button><button id="direct-audio" class="media-import" type="button" data-fa="microphone" data-fa-label="Record audio" data-nav-label="Record audio">Record audio</button></div>
 <audio id="audio-preview" preload="metadata" hidden></audio>
 <div id="audio-wave" class="audio-wave" hidden>
 <div class="filmstrip-wrap"><div id="audio-wave-track" class="filmstrip wave-track" tabindex="0" role="group" aria-label="Audio waveform timeline; arrow keys scrub">

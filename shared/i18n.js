@@ -1202,4 +1202,74 @@ Media download interrupted. Retry the edit.|Download del media interrotto. Ripro
 Unable to read the selected file. Choose a locally available copy.|Impossibile leggere il file selezionato. Scegli una copia disponibile in locale.
 Output:|Risultato:
 `);
+PeaLanguage.add(`
+Another export is in progress.|È già in corso un'esportazione.
+Unable to start export.|Impossibile avviare l'esportazione.
+Unable to prepare export.|Impossibile preparare l'esportazione.
+Unable to open export.|Impossibile aprire l'esportazione.
+Unable to open the document picker.|Impossibile aprire il selettore documenti.
+Export cancelled.|Esportazione annullata.
+Unable to write the selected document.|Impossibile scrivere il documento selezionato.
+Copy article link|Copia link articolo
+Mark this category as read?|Segnare questa categoria come letta?
+Mark all articles as read?|Segnare tutti gli articoli come letti?
+Changing the feed URL removes articles from the old URL, including saved articles. Continue?|Cambiare l'URL del feed rimuove gli articoli del vecchio URL, inclusi quelli salvati. Continuare?
+Replace the RSS database with this backup? A local recovery copy will be kept.|Sostituire il database RSS con questo backup? Verrà conservata una copia di recupero locale.
+Subpage title|Titolo sottopagina
+Find a note to link|Cerca una nota da collegare
+Template name|Nome modello
+Image URL (or leave empty to attach a file)|URL immagine (o lascia vuoto per allegare un file)
+Video or YouTube URL|URL video o YouTube
+Web URL|URL web
+Audio title|Titolo audio
+Replace current subtitles with automatic transcription?|Sostituire i sottotitoli correnti con la trascrizione automatica?
+Delete this saved item?|Eliminare questo elemento salvato?
+Discard the current NDEF draft?|Scartare la bozza NDEF corrente?
+Format an unformatted tag? Existing data may be lost.|Formattare il tag non formattato? I dati esistenti potrebbero andare persi.
+`);
+PeaLanguage.add(`
+Note filters|Filtri note
+Read tag|Leggi tag
+Subscriptions|Iscrizioni
+Subscriptions (OPML)|Iscrizioni (OPML)
+Tap to open · Hold for folder options|Tocca per aprire · tieni premuto per le opzioni cartella
+Tap to edit · Hold for feed options|Tocca per modificare · tieni premuto per le opzioni feed
+Folder actions|Azioni cartella
+Feed options|Opzioni feed
+Inspect saved tag|Ispeziona tag salvato
+Preparing backup…|Preparazione backup…
+Backup exported.|Backup esportato.
+Backup download started.|Download backup avviato.
+Restoring…|Ripristino…
+notes restored|note ripristinate
+feeds|feed
+articles restored|articoli ripristinati
+articles|articoli
+unread|non letti
+Resolve recovery drafts and unsaved recordings before restoring|Risolvi le bozze recuperate e le registrazioni non salvate prima del ripristino
+`);
+PeaLanguage.add(`
+Paused · no reading|In pausa · nessuna lettura
+Compass with magnetic north needle and fixed heading index|Bussola con ago del nord magnetico e indice fisso
+Compass case and fixed index; heading unavailable|Cassa della bussola e indice fisso; direzione non disponibile
+Level bubble, central scale ±10 degrees|Bolla della livella, scala centrale ±10 gradi
+Level housing; waiting for gravity|Cassa della livella; in attesa della gravità
+Phone outline; orientation unavailable|Sagoma del telefono; orientamento non disponibile
+Device orientation wireframe|Modello a filo dell'orientamento del dispositivo
+Spectrum axes; waiting for audio|Assi dello spettro; in attesa dell'audio
+Live spectrum amplitude dBFS versus frequency|Spettro in tempo reale: ampiezza dBFS per frequenza
+Accent = used in fix|Accento = usato per la posizione
+Hz · logarithmic|Hz · logaritmico
+Low magnetic accuracy|Precisione magnetica bassa
+Relative|Relativo
+Magnetic|Magnetico
+Up|Alto
+Open image|Apri immagine
+Open video|Apri video
+Open audio|Apri audio
+`);
+PeaLanguage.add(`
+Details|Dettagli
+Resume measurement|Riprendi misura
+`);
 PeaLanguage.applyStatic();

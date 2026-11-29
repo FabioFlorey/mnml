@@ -92,11 +92,11 @@ final class MonitorInstruments {
             if(!allowed("gps")){stop();cb.update(status("Permission required"));return;}
             JSONObject o=status("Waiting for satellite fix");
             try{if(!locations.isProviderEnabled(LocationManager.GPS_PROVIDER)){fix=null;put(o,"state","Enable device location");}}catch(RuntimeException ignored){}
-            if(satellites>=0&&SystemClock.elapsedRealtime()-skyTime<10000){put(o,"satellites",satellites);put(o,"used",used);put(o,"sky",sky);}
+            if(satellites>=0&&SystemClock.elapsedRealtime()-skyTime<10000){put(o,"skySampleMs",skyTime);put(o,"skyAgeMs",SystemClock.elapsedRealtime()-skyTime);put(o,"satellites",satellites);put(o,"used",used);put(o,"sky",sky);}
             Location l=fix;
             if(l!=null){
                 long age=Math.max(0,(SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos())/1000000);
-                put(o,"state",age>10000?"Stale fix":"Fix");put(o,"ageMs",age);
+                put(o,"state",age>10000?"Stale fix":"Fix");put(o,"ageMs",age);put(o,"sampleMs",l.getElapsedRealtimeNanos()/1e6);
                 put(o,"latitude",l.getLatitude());put(o,"longitude",l.getLongitude());
                 if(l.hasAccuracy())put(o,"accuracy",l.getAccuracy());
                 if(l.hasAltitude())put(o,"altitude",l.getAltitude());
@@ -115,7 +115,7 @@ final class MonitorInstruments {
         private AudioRecord record;
         SoundSession(int token,boolean spectrum){this.token=token;this.spectrum=spectrum;}
         synchronized void cancel(){cancelled=true;if(record!=null)try{record.stop();}catch(RuntimeException ignored){}}
-        void emit(JSONObject value){if(!cancelled)ui.post(()->{if(!cancelled&&generation==token&&sound==this&&callback!=null)callback.update(value);});}
+        void emit(JSONObject value){if(!cancelled)ui.post(()->{if(!cancelled&&generation==token&&sound==this&&callback!=null){if(value.has("sampleMs"))put(value,"ageMs",Math.max(0,SystemClock.elapsedRealtimeNanos()/1e6-value.optDouble("sampleMs")));callback.update(value);}});}
         @Override public void run(){
             AudioRecord r=null;short[] buffer=new short[1600],fft=spectrum?new short[InstrumentSpectrum.SIZE]:null;int fftAt=0,fftCount=0; // 100 ms at 16 kHz.
             try{
@@ -139,6 +139,7 @@ final class MonitorInstruments {
                     count+=n;Arrays.fill(buffer,(short)0);
                     if(SystemClock.elapsedRealtime()-start>=250&&count>0){
                         JSONObject o=status(sum==0?"No signal or muted":"Reading");
+                        put(o,"sampleMs",SystemClock.elapsedRealtimeNanos()/1e6);
                         put(o,"rmsDbfs",sum>0?Math.max(-120,10*Math.log10(sum/count)):null);
                         put(o,"peakDbfs",peak>0?Math.max(-120,20*Math.log10(peak)):null);
                         put(o,"clipped",clipped);put(o,"source",raw?"Unprocessed":"Microphone");

@@ -722,3 +722,66 @@ Monitor is now Device and Studio is now Media Studio, including the
 launcher, headers, wallpaper settings and relevant dialog labels.
 App names stay consistent across English and Italian. Routes, internal
 IDs, preferences and stored data are unchanged.
+
+## Export reliability (v0.80)
+Native SAF copy succeeds only after destination close, not just flush.
+The JavaScript export token is registered before the first chunk; page
+exit cancels preparation, with native navigation as a second cleanup
+path. Already-open pickers and destination copies finish independently.
+Media Studio captures media identity, captions and filename before export
+and only marks that snapshot saved. The save button prevents overlapping
+exports in the same editor. Native confirmation and prompt labels follow
+the selected language and native dialogs use the active palette. Android
+controls retain their platform layout. Isolated Notes fixtures load the
+real language helper.
+
+## Consistent navigation and data management (v0.81)
+Notes and RSS primary destinations have visible labels, with the shared
+accent underline. Notes All/Pinned/Unfiled filters and counts live in the
+list, not the destination bar. Folder/tag views keep their own scope.
+RSS folders and current-folder headers use the shared ellipsis menu;
+hold and keyboard context shortcuts open the same menu. Feed details
+remain available through a visible ellipsis and hold. Folder rule
+shortcuts use the actual stable folder ID. Codes uses a scan-frame icon
+and visible Scan/Generate/Cards labels. NFC uses a near-field symbol
+and Read tag, and a save icon for saved tags and messages. The magnifier
+is reserved for search in these views. Notes and RSS both expose Backup
+and restore directly in their own Settings; OPML is a distinct section.
+Backup formats, recovery protections, and stored user data are unchanged.
+
+## Instrument-first visual design (v0.82)
+The compass symbol is shared by the launcher, Instruments tab and
+Compass row. Launcher app glyphs use foreground color and navigation
+arrows are muted. Opening an instrument focuses its stage, with Back
+returning to the two-tab instrument catalog. Headline readings precede
+the visualization, status and telemetry follow it. Compass housing and
+fixed index are visible without data; the measured heading alone drives
+the oblique dial and north tip. No guessed heading or needle is shown.
+Paused readings are labeled and muted, resume clears old samples. Level
+has a housing and target, with the bubble only on a valid gravity reading.
+Orientation projects the actual quaternion with visible screen and top
+markers, solid front edges and dashed rear edges. No-data orientation
+is a neutral phone outline. Fix SVG hidden-attribute handling so graphics
+really render. Spectrum and GPS have empty axes/sky outlines while waiting;
+Vibration puts the measured 20-second trace first. Motion, vibration and
+spectrum have distinct glyphs. Media Studio source tiles use visible
+labels. The compass uses a deliberately fixed viewing angle; it is not
+a phone-tilt-driven 3D simulation. Hardware measurements are unchanged.
+
+## Instrument lifecycle and sample-driven traces (v0.83)
+Foreground return leaves open instruments stopped; Resume is explicit.
+An open raw inspector can reopen in stopped mode after foreground return,
+without activating its sensor. The inventory remains passive. Permission
+requests that background the activity also require Resume on return.
+Native sensor, GPS fix/sky and audio window timestamps identify distinct
+measurements. Traces record only new observed sample identities, retain
+their actual sample time, separate series by source, break on missing data
+and time gaps, and expire after 20 seconds. They sample the latest native
+publication, not every hardware callback. Fixed physical scale floors
+expand as needed and never shrink during a session. No data are saved.
+Secondary charts, driver specifications and explanations sit in Details;
+only primary traces render while Details is closed. Compass, Level,
+Orientation, Spectrum and GPS keep their task-specific visuals. Italian
+measurement-specific labels, cardinal directions and decimal separators
+are independent of Notes document terminology. Extended sensor help may
+still contain English.

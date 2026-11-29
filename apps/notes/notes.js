@@ -140,12 +140,20 @@ function collection(label,count,href){
 }
 function collections(){
  const out=$("note-scope");if(!out)return;
- const current=view==="list"?(params.has("folder")||params.has("tag")?"folders":scope):view;
+ const scopedFolder=params.has("folder")||params.has("tag");
+ const current=view==="list"?(scopedFolder?"folders":"all"):view;
  for(const a of out.querySelectorAll("[data-note-view]")){
-  const key=a.dataset.noteView,label=a.dataset.faLabel;
-  if(key===current)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
-  const count=$("scope-"+key);
-  if(count){const n={all:state.active,pinned:state.pinned,unfiled:state.unfiled}[key];count.textContent=Number.isInteger(n)&&n?String(n):"";a.setAttribute("aria-label",label+(Number.isInteger(n)?", "+n:""));a.title=label+(Number.isInteger(n)?" ("+n+")":"");}
+  if(a.dataset.noteView===current)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
+ }
+ const filters=$("note-filters");
+ if(!filters)return;
+ // Folder/tag views retain their scope and do not imply a global filter.
+ filters.hidden=scopedFolder;
+ for(const a of filters.querySelectorAll("[data-note-filter]")){
+  const key=a.dataset.noteFilter,n={all:state.active,pinned:state.pinned,unfiled:state.unfiled}[key];
+  if(key===scope&&!scopedFolder)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
+  $("scope-"+key).textContent=Number.isInteger(n)?" "+n:"";
+  a.setAttribute("aria-label",tr({all:"All notes",pinned:"Pinned notes",unfiled:"Unfiled notes"}[key])+(Number.isInteger(n)?", "+n:""));
  }
 }
 function actionMenu(label,buttons){
@@ -281,10 +289,10 @@ async function templates(){
  for(const t of d.templates){
   const row=el("div",undefined,"collection-row"),use=el("button",t.name,"template-use");
   use.type="button";use.onclick=()=>{
-   if(!ready||((currentBlocks.length||$("title").value)&&!confirm("Replace the editor text with this template?")))return;
+   if(!ready||((currentBlocks.length||$("title").value)&&!confirm(tr("Replace the editor text with this template?"))))return;
    $("title").value=t.title;currentBlocks=structuredClone(t.blocks);for(const b of currentBlocks)if(b.type==="reminder"){b.id=crypto.randomUUID();b.enabled=false;}NoteBlocks.load(currentBlocks);changed();$("page-menu").close();
   };
-  const remove=button("DELETE",async()=>{if(confirm("Delete template?")){await api("template",{id:t.id,remove:true});await templates();}});
+  const remove=button("DELETE",async()=>{if(confirm(tr("Delete template?"))){await api("template",{id:t.id,remove:true});await templates();}});
   remove.title="Delete template";remove.setAttribute("aria-label","Delete template "+t.name);
   row.append(use,remove);out.append(row);
  }
@@ -294,7 +302,7 @@ async function revisionList(){
  const d=await api("history",{id:note.id});out.replaceChildren();if(!d.revisions.length)out.append(el("p",tr("No previous versions."),"notes-muted"));
  for(const r of d.revisions){
   const row=el("div",undefined,"folder-row");row.append(el("strong","Version "+r.revision+" · "+stamp(r.updated)),el("p",r.preview,"notes-muted"));
-  row.append(button("RESTORE",async()=>{if(!confirm("Restore this version? The current version will be kept in history."))return;await requireSaved();setFields(await api("revision",{id:note.id,revision:r.revision,current:note.revision,restore:true}));await NotesLocal.put("cache","note:"+note.id,note);status("RESTORED");out.hidden=true;}));out.append(row);
+  row.append(button("RESTORE",async()=>{if(!confirm(tr("Restore this version? The current version will be kept in history.")))return;await requireSaved();setFields(await api("revision",{id:note.id,revision:r.revision,current:note.revision,restore:true}));await NotesLocal.put("cache","note:"+note.id,note);status("RESTORED");out.hidden=true;}));out.append(row);
  }
 }
 function neighbors(){
@@ -314,7 +322,7 @@ async function pageRelations(){
  out.hidden=!out.childElementCount;
 }
 async function createChild(row){
- const title=prompt("Subpage title");if(title===null)return;
+ const title=prompt(tr("Subpage title"));if(title===null)return;
  const id=crypto.randomUUID(),child=await api("save",{id,revision:0,title:title.trim(),blocks:[],folder:$("folder").value,tags:[],assets:[]});
  NoteBlocks.child(child.id,child.display_title,row);
  await requireSaved();await pageRelations();
@@ -405,7 +413,7 @@ try{const back=sessionStorage.getItem("notes-return");if(back&&back.startsWith("
  }catch(e){status(e.message||"Clipboard access denied");}};
 $("image-file").onchange=async e=>{try{await addImages([...e.target.files]);}catch(err){status(err.message);}finally{e.target.value="";}};
  $("link").onclick=async()=>{try{
-  const q=prompt("Find a note to link");if(!q?.trim())return;
+  const q=prompt(tr("Find a note to link"));if(!q?.trim())return;
   const r=await api("list",{q:q.trim(),limit:20});
   if(!r.notes.length)throw Error("No matching notes");
   const n=r.notes.length===1?r.notes[0]:r.notes[Number(prompt(r.notes.map((n,i)=>(i+1)+". "+n.display_title).join("\n")))-1];
@@ -415,7 +423,7 @@ $("image-file").onchange=async e=>{try{await addImages([...e.target.files]);}cat
  $("pin").onclick=async()=>{try{await requireSaved();note=await api("pin",{id:note.id,pinned:!note.pinned});AppIcons.set($("pin"),"thumbtack",note.pinned?"Unpin":"Pin",true);$("pin").setAttribute("aria-pressed",String(!!note.pinned));}catch(e){status(e.message);}};
  $("duplicate").onclick=async()=>{try{await requireSaved();const n=await api("duplicate",{id:note.id,newid:crypto.randomUUID()});location.href="/notes/edit/?id="+n.id;}catch(e){status(e.message);}};
  $("history").onclick=()=>revisionList().catch(e=>status(e.message));
- $("save-template").onclick=async()=>{const name=prompt("Template name");if(name?.trim())try{await api("template",{name,title:$("title").value,blocks:structuredClone(currentBlocks)});await templates();status("TEMPLATE SAVED");}catch(e){status(e.message);}};
+ $("save-template").onclick=async()=>{const name=prompt(tr("Template name"));if(name?.trim())try{await api("template",{name,title:$("title").value,blocks:structuredClone(currentBlocks)});await templates();status("TEMPLATE SAVED");}catch(e){status(e.message);}};
  $("delete").onclick=async()=>{
   const id=note.id;ready=false;clearTimeout(timer);
   try{
@@ -448,24 +456,23 @@ async function settings(){
   const field=$(key);field.value=AppUI.number(key,fallback,1,max);
   field.onchange=()=>{const value=field.valueAsNumber;if(!field.checkValidity()||!Number.isInteger(value)){field.value=AppUI.number(key,fallback,1,max);status("Enter a whole number between 1 and "+max+".");return;}try{localStorage.setItem(key,String(value));status("");}catch{status("Unable to save setting.");}};
  }
+ dataActions();
  $("font-size").value=document.body.dataset.noteFont||"normal";
  $("font-size").onchange=()=>{document.body.dataset.noteFont=$("font-size").value;try{localStorage.setItem("notes-font",$("font-size").value);}catch{}};
 }
 function dataActions(){
- const dialog=$("notes-data-dialog");if(!dialog)return;
- const report=t=>{const out=$("data-status");out.textContent=t;out.hidden=!t;};
- const busy=value=>{$("backup").disabled=$("restore-backup").disabled=value;};
- $("data-actions").onclick=()=>{report("");dialog.showModal();};
- $("close-data-dialog").onclick=()=>dialog.close();
+ if(!$("backup"))return;
+ const report=t=>{const out=$("data-status");out.textContent=tr(t);out.hidden=!t;};
+ let working=false;const busy=value=>{working=value;$("backup").disabled=$("restore-backup").disabled=value;};
  $("restore-backup").onclick=()=>$("restore-file").click();
- $("restore-file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{
+ $("restore-file").onchange=async e=>{const f=e.target.files[0];if(!f||working)return;busy(true);try{
   if((await NotesLocal.all("drafts")).length||(await NotesLocal.recordingEntries()).some(x=>x.parts))throw Error("Resolve recovery drafts and unsaved recordings before restoring");
-  if(!confirm("Replace all notes, folders, images and history with this backup? Export your current backup first."))return;
+  if(!await AppUI.ask("Replace all notes, folders, images and history with this backup? Export your current backup first.",null,{title:"Restore backup",confirmLabel:"Restore"}))return;
   busy(true);report("Restoring…");const result=await LocalBackup.restore("Notes",f);
-  await NotesLocal.clear("cache");await syncAudio();await loadState();await list(true);await recoveries();
-  report(result.notes+" notes restored");
+  await NotesLocal.clear("cache");await syncAudio();await loadState();
+  report(result.notes+" "+tr("notes restored"));
  }catch(err){report(err.message);}finally{busy(false);e.target.value="";}};
- $("backup").onclick=async()=>{try{busy(true);report("Preparing backup…");await LocalBackup.save("Notes");report("");}catch(e){report(e.message);}finally{busy(false);}};
+ $("backup").onclick=async()=>{if(working)return;try{busy(true);report("Preparing backup…");const saved=await LocalBackup.save("Notes");report(saved?(window.PeaNative?.beginExport?"Backup exported.":"Backup download started."):"Export cancelled.");}catch(e){report(e.message);}finally{busy(false);}};
 }
 let reminderTestPending=false;
 async function reminderView(){
@@ -519,7 +526,7 @@ async function folderView(){
   else if(scope==="unfiled")document.querySelector("h1").textContent=tr("Unfiled");
   if($("search")){$("search").value=params.get("q")||"";let debounce;$("search").oninput=()=>{clearTimeout(debounce);debounce=setTimeout(()=>list(true).catch(e=>status(e.message)),200);};}
   $("sort").onchange=()=>list(true).catch(e=>status(e.message));$("more").onclick=()=>list(false).catch(e=>status(e.message));
-  dataActions();await list();await recoveries(true);await loadState();await list();
+  await list();await recoveries(true);await loadState();await list();
   const sync=async()=>{await loadState();if(!offline){await recoveries(true);await loadState();await list();}};
   window.addEventListener("online",()=>sync().catch(()=>{}));setInterval(()=>{if(!document.hidden&&offline)sync().catch(()=>{});},20000);
  }else if(view==="edit"){await loadState();await editor();}else if(view==="folders")await folderView();else if(view==="reminders"){await loadState();await reminderView();setInterval(()=>{if(!document.hidden&&!document.querySelector(".row-menu[open]"))reminderView().catch(e=>status(e.message));},30000);}else await settings();

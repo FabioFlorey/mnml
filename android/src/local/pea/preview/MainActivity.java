@@ -41,7 +41,8 @@ public final class MainActivity extends Activity {
     }
     private static final int PICK_IMAGE=11, SAVE_IMAGE=12, CAMERA=13;
     private volatile String currentPath="";
-    private String currentTheme="dark";
+    private String currentTheme="dark", currentLanguage="en";
+    private int dialogBackground=0xff111111,dialogForeground=Color.WHITE,dialogAccent=0xffff5ca8;
     private boolean backPending;
     private android.window.OnBackInvokedCallback backCallback;
     private String pendingPath;
@@ -126,13 +127,13 @@ public final class MainActivity extends Activity {
                 Uri uri=request.getUrl();
                 if(request.isForMainFrame()&&request.hasGesture()&&!trusted(uri)&&
                         ("https".equals(uri.getScheme())||"http".equals(uri.getScheme()))&&uri.getHost()!=null&&uri.getUserInfo()==null){
-                    dialogBuilder()
-                        .setMessage("Open this link in your browser?\n"+uri)
-                        .setNegativeButton("Cancel",null)
-                        .setPositiveButton("Open",(dialog,which)->{
+                    showThemed(dialogBuilder()
+                        .setMessage(local("Open this link in your browser?","Aprire questo link nel browser?")+"\n"+uri)
+                        .setNegativeButton(local("Cancel","Annulla"),null)
+                        .setPositiveButton(local("Open","Apri"),(dialog,which)->{
                             try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}
-                            catch(RuntimeException e){Toast.makeText(MainActivity.this,"Browser unavailable",Toast.LENGTH_SHORT).show();}
-                        }).show();
+                            catch(RuntimeException e){Toast.makeText(MainActivity.this,local("Browser unavailable","Browser non disponibile"),Toast.LENGTH_SHORT).show();}
+                        }).create());
                 }
                 return true;
             }
@@ -140,6 +141,7 @@ public final class MainActivity extends Activity {
                 return trusted(request.getUrl())?null:blocked(403,"Forbidden");
             }
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon) {
+                export.cancelPreparation();
                 tetrisTilt.stop();
                 diceShake.stop();
                 monitorSensors.stop();
@@ -154,8 +156,8 @@ public final class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onJsPrompt(WebView view,String url,String message,String value,JsPromptResult result){return jsPrompt(url,message,value,result);}
             @Override public boolean onJsConfirm(WebView view,String url,String message,JsResult result){return jsConfirm(url,message,result);}
-            @Override public boolean onJsAlert(WebView view,String url,String message,JsResult result){if(!trusted(Uri.parse(url))){result.cancel();return true;}dialogBuilder().setMessage(message).setPositiveButton("OK",(d,w)->result.confirm()).setOnCancelListener(d->result.confirm()).show();return true;}
-            @Override public boolean onJsBeforeUnload(WebView view,String url,String message,JsResult result){return jsConfirm(url,"Leave this screen? Unsaved changes may be lost.",result);}
+            @Override public boolean onJsAlert(WebView view,String url,String message,JsResult result){if(!trusted(Uri.parse(url))){result.cancel();return true;}showThemed(dialogBuilder().setMessage(message).setPositiveButton(local("OK","Conferma"),(d,w)->result.confirm()).setOnCancelListener(d->result.confirm()).create());return true;}
+            @Override public boolean onJsBeforeUnload(WebView view,String url,String message,JsResult result){return jsConfirm(url,local("Leave this screen? Unsaved changes may be lost.","Uscire da questa schermata? Le modifiche non salvate potrebbero andare perse."),result);}
             @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> cb,FileChooserParams params) {
                 if(!validPage()){cb.onReceiveValue(null);return true;}
                 String armed=armedCapture;armedCapture="";
@@ -394,7 +396,12 @@ public final class MainActivity extends Activity {
         });}
         @JavascriptInterface public boolean armMediaCapture(String kind,long bytes,int seconds){if(!"/media/".equals(currentPath)||(!"image".equals(kind)&&!"video".equals(kind)))return false;captureBytes=bytes;captureSeconds=seconds;captureUntil=android.os.SystemClock.elapsedRealtime()+5000;armedCapture=kind;return true;}
         @JavascriptInterface public void releaseMediaCapture(String name){runOnUiThread(()->{if(capture!=null&&CaptureProvider.validName(name))capture.release(name);});}
-        @JavascriptInterface public void setTheme(String theme,String background,boolean light){runOnUiThread(()->{if(!validPage())return;currentTheme=light?"light":"dark";int color;try{color=Color.parseColor(background);}catch(RuntimeException e){color=Color.BLACK;}web.setBackgroundColor(color);android.view.View root=(android.view.View)web.getParent();if(root!=null)root.setBackgroundColor(color);if(android.os.Build.VERSION.SDK_INT>=30){android.view.WindowInsetsController controller=getWindow().getInsetsController();if(controller==null)return;int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;controller.setSystemBarsAppearance(light?mask:0,mask);}}); }
+        @JavascriptInterface public void setTheme(String theme,String background,boolean light,String accent,String language){runOnUiThread(()->{if(!validPage())return;currentTheme=light?"light":"dark";currentLanguage="it".equals(language)?"it":"en";
+            int color=hexColor(background,light?0xfff5f5f5:0xff111111);
+            dialogBackground=color;dialogForeground=light?Color.BLACK:Color.WHITE;
+            dialogAccent=hexColor(accent,dialogForeground);
+            if(contrastRatio(dialogAccent,dialogBackground)<4.5)dialogAccent=dialogForeground;
+            web.setBackgroundColor(color);android.view.View root=(android.view.View)web.getParent();if(root!=null)root.setBackgroundColor(color);if(android.os.Build.VERSION.SDK_INT>=30){android.view.WindowInsetsController controller=getWindow().getInsetsController();if(controller==null)return;int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;controller.setSystemBarsAppearance(light?mask:0,mask);}}); }
         @JavascriptInterface public String beginExport(String name,String mime,long size){return validExportPage()?export.begin(name,mime,size):"";}
         @JavascriptInterface public boolean appendExport(String token,String chunk){return validExportPage()&&export.append(token,chunk);}
         @JavascriptInterface public boolean finishExport(String token){return validExportPage()&&export.finish(token);}
@@ -624,12 +631,48 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();resumed=true;AndroidSystem.setActive(true);AndroidSystem.setNotesRecording("/notes/edit/".equals(currentPath));if(web!=null){web.onResume();if(onPage("/monitor/")||onPage("/instruments/"))web.evaluateJavascript("window.peaMonitorForeground&&window.peaMonitorForeground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceForeground&&window.peaDiceForeground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssForeground&&window.peaRssForeground()",null);if(notesReminderPage())web.evaluateJavascript("window.peaReminderCapabilities&&window.peaReminderCapabilities()",null);if(onPage("/rss/settings/"))web.evaluateJavascript("window.peaRssNotificationPermission&&window.peaRssNotificationPermission()",null);}if(sessionToken!=null)new Thread(()->{try{EmbeddedRuntime.reschedule(getApplicationContext());}catch(Throwable e){android.util.Log.w("PEA","Reschedule failed",e);}},"pea-reschedule").start();}
     @Override protected void onPause(){resumed=false;clearNotesAwake();AndroidSystem.setNotesRecording(false);AndroidSystem.setActive(false);if(tetrisTilt!=null)tetrisTilt.stop();if(diceShake!=null)diceShake.stop();if(monitorSensors!=null)monitorSensors.stop();if(monitorInstruments!=null)monitorInstruments.stop();if(onPage("/monitor/")||onPage("/instruments/"))web.evaluateJavascript("window.peaMonitorBackground&&window.peaMonitorBackground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceBackground&&window.peaDiceBackground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssBackground&&window.peaRssBackground()",null);if(tetrisPage())web.evaluateJavascript("window.peaTetrisBackground&&window.peaTetrisBackground()",null);stop(false);event("suspended","");if(web!=null)web.onPause();super.onPause();}
+    private String local(String en,String it){return "it".equals(currentLanguage)?it:en;}
+    private static int hexColor(String value,int fallback){
+        if(value==null||!value.matches("#[0-9a-fA-F]{6}"))return fallback;
+        return Color.parseColor(value);
+    }
+    private static double contrastRatio(int a,int b){
+        double x=Color.luminance(a),y=Color.luminance(b);
+        return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+    }
+    private void styleDialogText(android.view.View view){
+        if(view instanceof android.widget.Button){
+            ((android.widget.Button)view).setTextColor(dialogAccent);
+        }else if(view instanceof android.widget.TextView){
+            android.widget.TextView text=(android.widget.TextView)view;
+            text.setTextColor(dialogForeground);
+            if(view instanceof android.widget.EditText){
+                text.setHintTextColor(dialogForeground);
+                text.setBackgroundTintList(android.content.res.ColorStateList.valueOf(dialogAccent));
+            }
+        }
+        if(view instanceof android.view.ViewGroup){
+            android.view.ViewGroup group=(android.view.ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++)styleDialogText(group.getChildAt(i));
+        }
+    }
+    private void showThemed(android.app.AlertDialog dialog){
+        dialog.show();
+        android.view.Window window=dialog.getWindow();
+        if(window!=null){
+            float dp=getResources().getDisplayMetrics().density;
+            android.graphics.drawable.GradientDrawable surface=new android.graphics.drawable.GradientDrawable();
+            surface.setColor(dialogBackground);surface.setCornerRadius(4*dp);
+            window.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(surface,(int)(16*dp)));
+            styleDialogText(window.getDecorView());
+        }
+    }
     private android.app.AlertDialog.Builder dialogBuilder(){
         return new android.app.AlertDialog.Builder(this,"light".equals(currentTheme)?android.R.style.Theme_Material_Light_Dialog_Alert:android.R.style.Theme_Material_Dialog_Alert);
     }
     private boolean jsConfirm(String url,String message,JsResult result){
         if(!trusted(Uri.parse(url))){result.cancel();return true;}
-        dialogBuilder().setTitle("Confirm").setMessage(message).setNegativeButton("Cancel",(d,w)->result.cancel()).setPositiveButton("OK",(d,w)->result.confirm()).setOnCancelListener(d->result.cancel()).show();
+        showThemed(dialogBuilder().setTitle(local("Confirm","Conferma")).setMessage(message).setNegativeButton(local("Cancel","Annulla"),(d,w)->result.cancel()).setPositiveButton(local("OK","Conferma"),(d,w)->result.confirm()).setOnCancelListener(d->result.cancel()).create());
         return true;
     }
     private boolean jsPrompt(String url,String message,String value,JsPromptResult result){
@@ -640,8 +683,8 @@ public final class MainActivity extends Activity {
         FrameLayout content=new FrameLayout(builder.getContext());
         int inset=(int)(24*getResources().getDisplayMetrics().density);content.setPadding(inset,0,inset,0);content.addView(input,new FrameLayout.LayoutParams(-1,-2));
         android.app.AlertDialog dialog=builder.setTitle(message).setView(content)
-          .setNegativeButton("Cancel",(d,w)->result.cancel()).setPositiveButton("OK",(d,w)->result.confirm(input.getText().toString())).setOnCancelListener(d->result.cancel()).create();
-        input.requestFocus();dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);dialog.show();return true;
+          .setNegativeButton(local("Cancel","Annulla"),(d,w)->result.cancel()).setPositiveButton(local("OK","Conferma"),(d,w)->result.confirm(input.getText().toString())).setOnCancelListener(d->result.cancel()).create();
+        input.requestFocus();dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);showThemed(dialog);return true;
     }
     private void navigateBack(){
         if(web==null||backPending)return;

@@ -35,6 +35,13 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  await send("Page.addScriptToEvaluateOnNewDocument",{source:"window.sensorCalls=[];window.rawSensorCalls=[];window.toolCalls=[];window.toolPermissions=[];window.toolAllowed=false;window.activityAllowed=false;window.permissionRequests=0;window.PeaNative={setMonitorSensors:(on,token)=>sensorCalls.push({on,token}),selectMonitorSensor:(id,on)=>rawSensorCalls.push({id,on}),monitorActivityAllowed:()=>activityAllowed,requestMonitorActivity:()=>permissionRequests++,setMonitorTool:(tool,token)=>toolCalls.push({tool,token}),monitorToolAllowed:()=>toolAllowed,requestMonitorToolPermission:tool=>toolPermissions.push(tool)};"});
  await send("Emulation.setDeviceMetricsOverride",{width:393,height:873,deviceScaleFactor:2.75,mobile:true});
  await send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:5});
+ await send("Page.navigate",{url:origin+"/"});
+ await until("!!document.querySelector('.app-index a[href=\"/instruments/\"] .fa-compass')","Shared compass launcher glyph");
+ for(const theme of ["dark","light","monochrome"]){
+  await ev("PeaAppearance.select("+JSON.stringify(theme)+")");
+  assert.equal(await ev(`(()=>{const root=document.documentElement,style=getComputedStyle(root),sample=document.createElement("span");document.body.append(sample);const rgb=v=>{sample.style.color=v;return getComputedStyle(sample).color;};const fg=rgb(style.getPropertyValue("--site-fg").trim()),muted=rgb(style.getPropertyValue("--site-muted").trim());sample.remove();return [...document.querySelectorAll(".app-index>a")].every(a=>getComputedStyle(a.querySelector(".app-name .fa-icon")).color===fg&&getComputedStyle(a.querySelector(":scope>span:last-child .fa-icon")).color===muted);})()`),true,"Launcher identity vs arrow "+theme);
+ }
+ await ev("PeaAppearance.select('dark')");
  await send("Page.navigate",{url:origin+"/monitor/"});
  await until("typeof peaMonitorSensors==='undefined'&&document.querySelector('#device-model')?.textContent==='Synthetic phone'","Monitor initialized");
  const hold=async(selector,ms=650,move=false)=>{
@@ -90,6 +97,13 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
   await sleep(250);await ev("peaMonitorSensors(sensorCalls.at(-1).token,"+JSON.stringify(fixture)+")");
  }
  assert.ok(await ev("scopeSamples.length>=4"));
+ const scopeCount=await ev("scopeSamples.length");
+ const scopeScale=await ev("scopeBounds");
+ await ev("peaMonitorSensors(sensorCalls.at(-1).token,"+JSON.stringify(fixture)+")");
+ assert.equal(await ev("scopeSamples.length"),scopeCount);
+ assert.deepEqual(await ev("scopeBounds"),scopeScale);
+ assert.equal(await ev("document.querySelector('#sensor-diagnostics').open"),false);
+
  assert.ok(await ev("document.querySelectorAll('#sensor-chart .history-line').length>0"));
  assert.match(await ev("document.querySelector('#sensor-components').textContent"),/Magnitude/);
  assert.equal(await ev("document.querySelector('.sensor-group:last-child').open"),false);
@@ -97,6 +111,14 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  assert.deepEqual(await ev("rawSensorCalls.at(-1)"),{id:1,on:false});
  assert.equal(await ev("document.querySelector('#sensor-inspector').open"),true);
  assert.match(await ev("document.querySelector('#sensor-device').textContent"),/Paused/);
+ const rawBeforeBackground=await ev("rawSensorCalls.length");
+ await ev("peaMonitorBackground();peaMonitorForeground()");
+ await ev("peaMonitorSensors(sensorCalls.at(-1).token,"+JSON.stringify(fixture)+")");
+ await until("document.querySelector('#sensor-inspector').open","Inspector restored stopped");
+ assert.equal(await ev("rawSensorCalls.length"),rawBeforeBackground);
+ assert.equal(await ev("sensorEnabled"),false);
+ assert.equal(await ev("scopeSamples.length"),0);
+ assert.match(await ev("document.querySelector('#sensor-device').textContent"),/resume to measure/);
  await ev("document.querySelector('#sensor-freeze').click()");
  assert.deepEqual(await ev("rawSensorCalls.at(-1)"),{id:1,on:true});
  await ev("peaMonitorSensors(sensorCalls.at(-1).token,"+JSON.stringify(fixture)+")");
@@ -115,30 +137,95 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  assert.equal(await ev("sensorCalls.at(-1).on"),false);
  console.log("PASS: focused panels, touch hold, scroll cancellation, live grouped sensor inspector and scope, optional step permission, pause/resume, responsive layout and Back");
  const openTool=async id=>{await ev("document.querySelector('[data-tool="+id+"]').click()");assert.equal(await ev("document.querySelector('#instrument-view').hidden"),false);};
- const sample=(type,values,extra={})=>({id:1,type:"android.sensor."+type,name:type,state:"Reading",mode:0,ageMs:20,primary:true,accuracy:3,values,...extra});
+ let sampleSequence=0;
+ const sample=(type,values,extra={})=>({samples:++sampleSequence,id:1,type:"android.sensor."+type,name:type,state:"Reading",mode:0,ageMs:20,primary:true,accuracy:3,values,...extra});
  const sensors=async(list,rotation=0)=>ev("peaMonitorToolSensors(toolCalls.at(-1).token,"+JSON.stringify(list)+","+rotation+")");
- const back=async()=>{await ev("peaBack()");assert.equal(await ev("document.querySelector('#instrument-menu').hidden"),false);assert.equal(await ev("instrumentTraces.size===0&&toolSnapshot===null&&document.querySelector('#instrument-graphs').childElementCount===0&&compassFrame===0"),true);};
+ const back=async()=>{await ev("peaBack()");assert.equal(await ev("document.querySelector('#instrument-menu').hidden"),false);assert.equal(await ev("instrumentTraces.size===0&&toolSnapshot===null&&document.querySelector('#instrument-graphs').childElementCount===0&&document.querySelector('#instrument-graphs-primary').childElementCount===0&&compassFrame===0&&document.querySelector('#instrument-nav').hidden===false"),true);};
  await ev("document.querySelector('.quicknav a[href=\"#instruments-section\"]').click()");
  assert.equal(await ev("document.querySelectorAll('#instrument-list button').length"),12);
  assert.equal(await ev("toolCalls.some(c=>c.tool)"),false);
  await openTool("compass");
  assert.equal(await ev("toolCalls.at(-1).tool"),"compass");
+ assert.equal(await ev("!!document.querySelector('#instrument-nav .fa-compass')&&!!document.querySelector('[data-tool=compass] .fa-compass')"),true);
+ assert.equal(await ev("document.querySelector('#instrument-nav').hidden"),true);
+ const idleCompass="!document.querySelector('#instrument-graphic').hasAttribute('hidden')&&!!document.querySelector('.compass-index')&&document.querySelector('.compass-dial').getAttribute('visibility')==='hidden'&&document.querySelector('#instrument-headline').textContent===''&&compassFrame===0";
+ assert.equal(await ev(idleCompass),true,"Waiting compass is visible without invented heading");
+ assert.equal(await ev("document.querySelector('#instrument-view').dataset.readingState"),"waiting");
+ await sensors([]);assert.equal(await ev(idleCompass),true,"No sensor data");
+
  await sensors([sample("gravity",[0,0,9.8]),sample("magnetic_field",[0,40,-20])]);
- assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"0° N");
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"0° North");
  assert.ok(await ev("document.querySelectorAll('#instrument-graphic line').length>72"));
  await sensors([sample("gravity",[0,0,9.8]),sample("magnetic_field",[0,40,-20])],1);
- assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"270° W");
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"270° West");
+ assert.equal(await ev("document.querySelector('.compass-dial').getAttribute('visibility')"),"visible");
+ assert.equal(await ev("getComputedStyle(document.querySelector('.compass-north-tip')).fill"),"rgb(255, 92, 168)");
+ assert.ok(await ev("document.querySelectorAll('#instrument-graphic .instrument-rear').length>0"));
+ await ev("document.querySelector('#instrument-toggle').click()");
+ assert.equal(await ev("document.querySelector('#instrument-view').dataset.readingState"),"paused");
+ assert.match(await ev("document.querySelector('#instrument-status').textContent"),/Paused/);
+ assert.equal(await ev("compassFrame===0&&document.querySelector('#instrument-headline').textContent==='270° West'"),true);
+ await ev("document.querySelector('#instrument-toggle').click()");
+ assert.equal(await ev(idleCompass),true,"Restart clears last heading");
+ await sensors([sample("gravity",[0,9.81,0]),sample("magnetic_field",[0,40,-20])]);
+ assert.equal(await ev(idleCompass),true,"Vertical heading unavailable");
+ await sensors([sample("rotation_vector",[0,0,0,1])]);
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"0° North");
+ await sensors([sample("rotation_vector",[0,0,0,1],{ageMs:6000})]);
+ assert.equal(await ev(idleCompass),true,"Stale reading hides needle");
+ const repeated=sample("rotation_vector",[0,0,0,1],{sampleMs:100000,ageMs:20});
+ await sensors([repeated]);
+ const headingCount=await ev("instrumentTraces.get('Heading').points[0].length");
+ for(let i=0;i<4;i++){await sleep(100);await sensors([{...repeated,ageMs:20+i*100}]);}
+ assert.equal(await ev("instrumentTraces.get('Heading').points[0].length"),headingCount,"Republished readings are not samples");
+ await sensors([{...repeated,sampleMs:100500,samples:repeated.samples+1,ageMs:20}]);
+ assert.equal(await ev("instrumentTraces.get('Heading').points[0].length"),headingCount+1,"Equal value, distinct sample");
+ assert.deepEqual(await ev("instrumentTraces.get('Heading').bounds"),[0,360]);
+ const t0=await ev("instrumentTraces.get('Heading').points[0].at(-1).t");
+ await sensors([]);
+ await sleep(120);
+ await sensors([{...repeated,sampleMs:100620,samples:repeated.samples+2,ageMs:0}]);
+ assert.equal(await ev("instrumentTraces.get('Heading').points[0].at(-1).breakBefore"),true,"Missing observations break the trace");
+ assert.ok(await ev("instrumentTraces.get('Heading').points[0].at(-1).t")>=t0);
+
+ assert.equal(await ev("document.querySelector('#instrument-details').open"),false);
+ await ev("document.querySelector('#instrument-details').open=true");await sleep(100);
+ assert.ok(await ev("!!document.querySelector('#instrument-graphs path.history-line')"));
+ const beforeSuspend=await ev("toolCalls.at(-1).token");
+ await ev("peaMonitorBackground();peaMonitorForeground()");
+ assert.equal(await ev("toolCalls.at(-1).tool"),"");
+ assert.equal(await ev("!toolActive&&traceTimer===0&&instrumentTraces.size===0"),true);
+ await ev("peaMonitorToolSensors("+beforeSuspend+","+JSON.stringify([repeated])+",0)");
+ assert.equal(await ev(idleCompass),true);
+ await ev("document.querySelector('#instrument-toggle').click()");
+ assert.equal(await ev("toolCalls.at(-1).tool"),"compass");
+ await sensors([sample("rotation_vector",[0,0,0,1])]);
+ for(const [width,height] of [[320,480],[393,873],[873,393],[1280,900]]){
+  await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<600});await sleep(75);
+  assert.equal(await ev(`(()=>{const svg=document.querySelector("#instrument-graphic"),h=document.querySelector("#instrument-headline"),r=svg.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth&&h.getBoundingClientRect().bottom<=r.top+1&&document.documentElement.scrollWidth<=innerWidth+1})()`),true,"Compass layout "+width);
+ }
+
  await back();
  await openTool("magnetic");await sensors([sample("magnetic_field",[30,40,0])]);
  await ev("document.querySelector('#instrument-zero').click()");
  await sensors([sample("magnetic_field",[0,80,0])]);
  assert.match(await ev("document.querySelector('#instrument-readings').textContent"),/\+30 µT/);
  await back();
- await openTool("level");await sensors([sample("gravity",[0,0,9.81])]);
+ await openTool("level");assert.equal(await ev("!document.querySelector('#instrument-graphic').hasAttribute('hidden')&&!document.querySelector('.level-bubble')"),true);await sensors([sample("gravity",[0,0,9.81])]);
  assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"0°");
+ assert.equal(await ev("document.querySelector('.level-bubble').getAttribute('cx')"),"160");
+ await sensors([sample("gravity",[1,0,9.81])]);
+ assert.ok(await ev("Number(document.querySelector('.level-bubble').getAttribute('cx'))>160"));
+ await sensors([]);assert.equal(await ev("!document.querySelector('#instrument-graphic').hasAttribute('hidden')&&!document.querySelector('.level-bubble')"),true);
+
  await back();
  await openTool("orientation");await sensors([sample("rotation_vector",[0,0,0,1])]);
  assert.ok(await ev("document.querySelector('#instrument-graphic').childElementCount>=12"));
+ assert.equal(await ev("!!document.querySelector('.orientation-screen')&&!!document.querySelector('.orientation-top')"),true,"Visible screen and top marker");
+ await sensors([sample("rotation_vector",[1,0,0,0])]);
+ assert.equal(await ev("!!document.querySelector('.orientation-screen-hidden')"),true,"Rear-facing screen is dashed");
+ await sensors([]);assert.equal(await ev("!document.querySelector('#instrument-graphic').hasAttribute('hidden')&&!document.querySelector('.orientation-screen')&&!document.querySelector('.orientation-screen-hidden')"),true);
+
  await back();
  await openTool("altitude");await sensors([sample("pressure",[1013.25],{mode:1})]);await sensors([sample("pressure",[1000],{mode:1})]);
  assert.match(await ev("document.querySelector('#instrument-headline').textContent"),/^\+/);
@@ -148,6 +235,14 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  await openTool("motion");await sensors([sample("accelerometer",[0,0,9.80665]),sample("linear_acceleration",[0,3,4]),sample("gyroscope",[0,0,Math.PI])]);
  assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"1 g");
  assert.match(await ev("document.querySelector('#instrument-readings').textContent"),/180.00 °\/s/);
+ const a=sample("accelerometer",[0,0,9.80665]),g=sample("gyroscope",[0,0,Math.PI]);
+ await sensors([a,g]);
+ const gCount=await ev("instrumentTraces.get('G-force').points[0].length");
+ const gyroCount=await ev("instrumentTraces.get('Angular velocity').points[0].length");
+ await sensors([a,sample("gyroscope",[0,0,Math.PI])]);
+ assert.equal(await ev("instrumentTraces.get('G-force').points[0].length"),gCount,"Gyroscope updates must not refresh accelerometer points");
+ assert.equal(await ev("instrumentTraces.get('Angular velocity').points[0].length"),gyroCount+1);
+
  await back();
  await openTool("environment");await sensors([sample("light",[200],{mode:1}),sample("proximity",[5],{mode:1,range:5})]);
  assert.match(await ev("document.querySelector('#instrument-readings').textContent"),/200 lx/);
@@ -175,7 +270,7 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  assert.equal(await ev("document.querySelector('#instrument-readings').textContent"),"");
  await back();
  await openTool("sound");assert.equal(await ev("toolCalls.at(-1).tool"),"sound");
- for(let i=0;i<5;i++)await ev("peaMonitorTool(toolCalls.at(-1).token,{state:'Reading',rmsDbfs:-30,peakDbfs:-20,clipped:false,source:'Unprocessed'})");
+ for(let i=0;i<5;i++)await ev("peaMonitorTool(toolCalls.at(-1).token,{state:'Reading',sampleMs:performance.now(),ageMs:0,rmsDbfs:-30,peakDbfs:-20,clipped:false,source:'Unprocessed'})");
  assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"-30.0 dBFS");
  assert.equal(await ev("document.querySelector('#instrument-calibrate').hidden"),false);
  await ev("document.querySelector('#instrument-calibrate').click()");
@@ -193,14 +288,35 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"0.400 m/s²");
  assert.match(await ev("document.querySelector('#instrument-readings').textContent"),/98.0 Hz/);
  assert.equal(await ev("instrumentTraces.size"),2);
+ assert.equal(await ev("!!document.querySelector('#instrument-graphs-primary .history-chart')&&document.querySelector('#instrument-graphic').hasAttribute('hidden')"),true,"Vibration trace is primary");
+ assert.equal(await ev("new Set(['motion','vibration','spectrum'].map(id=>document.querySelector('[data-tool='+id+'] svg path').getAttribute('d'))).size"),3);
+
  await back();
  await openTool("spectrum");assert.equal(await ev("toolCalls.at(-1).tool"),"spectrum");
- for(let i=0;i<5;i++){await ev("peaMonitorTool(toolCalls.at(-1).token,{state:'Reading',rmsDbfs:-30,peakDbfs:-20,peakHz:440,spectralPeakDb:-25,spectrum:Array(72).fill(-60),clipped:false})");await sleep(100);}
+ for(let i=0;i<5;i++){await ev("peaMonitorTool(toolCalls.at(-1).token,{state:'Reading',sampleMs:performance.now(),ageMs:0,rmsDbfs:-30,peakDbfs:-20,peakHz:440,spectralPeakDb:-25,spectrum:Array(72).fill(-60),clipped:false})");await sleep(100);}
  assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"440.0 Hz");
  assert.ok(await ev("document.querySelectorAll('#instrument-graphic line').length>=72"));
- assert.ok(await ev("document.querySelectorAll('#instrument-graphs path.history-line').length>0"));
+ await ev("document.querySelector('#instrument-details').open=true");await sleep(100);assert.ok(await ev("document.querySelectorAll('#instrument-graphs path.history-line').length>0"));
  await back();
  assert.equal(await ev("peaAppBack()"),false);
+ await ev("localStorage.setItem('mnml-language','it')");
+ await send("Page.reload");await until("typeof peaMonitorToolSensors==='function'&&document.documentElement.lang==='it'","Italian instruments");
+ await openTool("compass");
+ await sensors([sample("gravity",[0,0,9.81]),sample("magnetic_field",[40,0,0],{accuracy:1})]);
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"270° Ovest");
+ assert.equal(await ev("document.querySelector('#instrument-status').textContent"),"Precisione bassa");
+ assert.equal(await ev("document.querySelector('#instrument-details').open"),false);
+ await ev("document.querySelector('#instrument-details').open=true");await sleep(100);
+ const italian=await ev("document.querySelector('#instrument-details').textContent");
+ assert.match(italian,/Direzione · °/);assert.match(italian,/Ora/);assert.match(italian,/Nord magnetico/);assert.match(italian,/Gravità \+ magnetometro/);
+ assert.equal(await ev("document.querySelector('.compass-dial').textContent.includes('O')&&!document.querySelector('.compass-dial').textContent.includes('W')"),true);
+ assert.equal(await ev("tr('Heading')"),"Titolo","Notes terminology stays intact");
+ await back();
+ await openTool("level");await sensors([sample("gravity",[-.36,0,9.81])]);
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"2,1° a sinistra");
+ assert.equal(await ev("document.querySelector('#instrument-details summary').textContent"),"Dettagli");
+ await back();
+ console.log("PASS: live Italian compass/level, contextual terminology, decimal comma and directions");
  console.log("PASS: all twelve automatic permission-gated instruments, compass rotation and gauges, reference zeroing, calibration, clipping, stale callback rejection, responsive layouts and Back");
 }finally{
  ws?.close();for(const p of [browser,server])if(p){p.kill();await new Promise(r=>{if(p.exitCode!==null||p.signalCode!==null)r();else p.once("exit",r);});}

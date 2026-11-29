@@ -266,3 +266,6 @@ button.video-fit.icon-only{position:absolute;z-index:4;right:.3rem;top:.3rem;dis
 .studio-app .media-actions .app-menu-panel button:disabled{opacity:.5}
 .studio-app #crop-apply{min-width:44px;border:0;background:transparent;color:var(--site-fg)}
 @media(max-width:350px){.studio-app .studio-setting-selector button{font-size:.7rem;padding:.2rem .3rem}.studio-app .settings-row:has(.studio-setting-selector){flex-wrap:wrap}}
+
+.studio-sources button.media-import{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.65rem;min-width:0;padding:.3rem}
+.studio-sources .nav-label{font:.83rem/1.2 "Pixelify Sans",monospace;text-align:center;white-space:normal;overflow-wrap:anywhere;max-width:100%}

@@ -183,3 +183,12 @@ body[data-rss-view=reader] .rss-category-actions,body[data-rss-view=category] .r
 #rule-choice-list{display:grid;gap:.2rem;max-height:62dvh;overflow-y:auto}
 .rss-choice-option{display:flex;align-items:center;justify-content:space-between;min-height:44px;gap:.5rem;text-align:left;overflow-wrap:anywhere;border:0;border-bottom:1px solid var(--site-border)}
 .rss-choice-option[aria-pressed=true]{border-bottom-color:var(--site-accent);color:var(--site-fg)}
+
+.rss-folder-menu>summary,.rss-feed-more{border:0;background:transparent;color:var(--site-muted);min-width:44px;min-height:44px;padding:0}
+.rss-folder-menu>summary:hover,.rss-folder-menu>summary:focus-visible,.rss-feed-more:hover{color:var(--site-fg)}
+.rss-folder-menu .app-menu-panel{background:var(--site-bg);border:1px solid var(--site-border)}
+.rss-folder-heading #category-menu{flex:none}
+.rss-folder-heading{flex:1}
+.rss-folder-heading h1{flex:1}
+.rss-category-row .rss-folder-open{min-width:0}
+.rss-library-row .rss-feed-more{flex:none}

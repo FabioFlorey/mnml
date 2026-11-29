@@ -108,7 +108,7 @@ const MediaSubtitles=(()=>{
   });
   $("auto").addEventListener("click",async()=>{
    if(!valid())return;
-   if((cues.length||draftDirty)&&!confirm("Replace current subtitles with automatic transcription?"))return;
+   if((cues.length||draftDirty)&&!confirm(tr("Replace current subtitles with automatic transcription?")))return;
    const token=callbacks.token();
    report("Transcribing speech locally…");
    try{

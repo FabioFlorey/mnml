@@ -15,17 +15,26 @@ const AppUI=(()=>{
    if(nativeExport)throw Error("Another export is in progress.");
    const token=PeaNative.beginExport(name,blob.type||"application/octet-stream",blob.size);
    if(!token)throw Error("Unable to start export.");
+   // Register immediately, before the first asynchronous Blob read.
+   // A single owner protects preparation as well as picker completion.
+   const pending={token,phase:"preparing",resolve:null,reject:null};
+   nativeExport=pending;
    try{
     for(let offset=0;offset<blob.size;offset+=262144){
      const bytes=new Uint8Array(await blob.slice(offset,offset+262144).arrayBuffer());
+     if(nativeExport!==pending)return false;
      let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
      if(!PeaNative.appendExport(token,btoa(binary)))throw Error("Unable to prepare export.");
     }
+    if(nativeExport!==pending)return false;
     return await new Promise((resolve,reject)=>{
-     nativeExport={token,resolve,reject};
-     if(!PeaNative.finishExport(token)){nativeExport=null;reject(Error("Unable to open export."));}
+     pending.phase="waiting";pending.resolve=resolve;pending.reject=reject;
+     if(!PeaNative.finishExport(token))reject(Error("Unable to open export."));
     });
-   }catch(error){PeaNative.cancelExport(token);throw error;}
+   }catch(error){
+    if(nativeExport!==pending&&pending.phase==="abandoned")return false;
+    PeaNative.cancelExport(token);throw error;
+   }finally{if(nativeExport===pending)nativeExport=null;}
   }
   const url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
@@ -33,11 +42,15 @@ const AppUI=(()=>{
  }
  if(typeof window!=="undefined"){
   window.peaDownloadComplete=(token,ok,message)=>{
-   if(nativeExport?.token!==token)return;
+   if(nativeExport?.token!==token||nativeExport.phase!=="waiting")return;
    const pending=nativeExport;nativeExport=null;
    if(ok)pending.resolve(true);else if(message==="Export cancelled.")pending.resolve(false);else pending.reject(Error(message));
   };
-  window.addEventListener("pagehide",()=>{if(nativeExport){PeaNative.cancelExport(nativeExport.token);nativeExport=null;}});
+  window.addEventListener("pagehide",()=>{
+   const pending=nativeExport;if(!pending)return;
+   nativeExport=null;pending.phase="abandoned";
+   try{PeaNative.cancelExport(pending.token);}finally{pending.resolve?.(false);}
+  });
  }
  function offerOriginal(dialog,status,blob,name){
   const link=document.createElement("a"),url=URL.createObjectURL(blob);
@@ -92,12 +105,12 @@ const AppUI=(()=>{
   return new Promise(resolve=>{
    const dialog=document.createElement("dialog"),form=document.createElement("form"),head=document.createElement("div"),heading=document.createElement("h2"),close=document.createElement("button"),body=document.createElement("div"),actions=document.createElement("div"),ok=document.createElement("button");
    dialog.className="app-question";dialog.setAttribute("aria-label",title||message);
-   head.className="app-dialog-head";heading.textContent=title||(value===null?"Confirm":message);
+   head.className="app-dialog-head";heading.textContent=title||(value===null?(typeof tr==="function"?tr("Confirm"):"Confirm"):message);
    close.type="button";AppIcons.set(close,"xmark","Cancel");close.onclick=()=>dialog.close();
    head.append(heading,close);form.append(head);
    let input=null;
    if(value!==null){
-    const label=document.createElement("label");label.className="app-field";label.textContent=title?message:"Name";
+    const label=document.createElement("label");label.className="app-field";label.textContent=title?message:(typeof tr==="function"?tr("Name"):"Name");
     input=document.createElement("input");input.type="text";input.maxLength=maxLength;input.autocomplete="off";input.value=value;label.append(input);form.append(label);
    }else{body.textContent=message;body.className="app-question-message";form.append(body);}
    actions.className="action-group app-question-actions";ok.type="submit";AppIcons.set(ok,"check",confirmLabel,true);actions.append(ok);form.append(actions);dialog.append(form);document.body.append(dialog);

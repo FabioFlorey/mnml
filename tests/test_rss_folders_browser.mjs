@@ -73,31 +73,35 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  assert.equal(await ev("!!document.querySelector('[aria-label=\"Open Tech / Science\"]')"),false);
  await tap('[aria-label="Open Tech"]');
  await until("!!document.querySelector('[aria-label=\"Open Tech / Science\"]')","Only immediate subfolders");
+ await tap('[aria-label="Folder actions: Tech / Science"]');
+ await until("!!document.querySelector('.rss-folder-menu[open]')","Visible folder menu");
+ assert.equal(await ev("document.querySelector('.rss-folder-menu[open] [aria-label=Subscriptions]').textContent.trim()"),"Subscriptions");
+ await ev("peaBack()");await until("!document.querySelector('.rss-folder-menu[open]')","Back closes visible menu");
  await tap('[aria-label="Open Tech / Science"]',650);
- await until("!!document.querySelector('.rss-folder-dialog[open]')","Hold opens folder options");
- assert.equal(await ev("document.querySelector('.rss-folder-dialog h2').textContent"),"Tech / Science");
- await ev("document.querySelector('.rss-folder-dialog [aria-label=\"Delete folder\"]').click()");
+ await until("!!document.querySelector('.rss-folder-menu[open]')","Hold opens folder options");
+ assert.equal(await ev("document.querySelector('.rss-folder-menu[open] summary').getAttribute('aria-label')"),"Folder actions: Tech / Science");
+ await ev("document.querySelector('.rss-folder-menu[open] [aria-label=\"Delete folder\"]').click()");
  await until("!!document.querySelector('.app-question[open]')","Delete confirmation");
  assert.match(await ev("document.querySelector('.app-question-message').textContent"),/will move to Tech/);
  await ev("document.querySelector('.app-question [aria-label=Cancel]').click()");
  await until("!document.querySelector('.app-question')","Cancel");
  assert.equal(await ev("document.querySelectorAll('.rss-folder-name').length"),1);
  await tap('[aria-label="Open Tech / Science"]',650);
- await until("!!document.querySelector('.rss-folder-dialog[open]')","Reopen");
- await ev("document.querySelector('.rss-folder-dialog [aria-label=\"Delete folder\"]').click()");
+ await until("!!document.querySelector('.rss-folder-menu[open]')","Reopen");
+ await ev("document.querySelector('.rss-folder-menu[open] [aria-label=\"Delete folder\"]').click()");
  await until("!!document.querySelector('.app-question[open]')","Confirm removal");
  await ev("document.querySelector('.app-question button[type=submit]').click()");
  await until("!document.querySelector('[aria-label=\"Open Tech / Science\"]')","Subfolder removed");
  assert.equal(await ev("document.querySelector('#category-title').textContent"),"Tech");
  await tap("#category-title",650);
- await until("!!document.querySelector('.rss-folder-dialog[open]')","Current folder options");
- await ev("document.querySelector('.rss-folder-dialog [aria-label=\"Rename folder\"]').click()");
+ await until("!!document.querySelector('.rss-folder-menu[open]')","Current folder options");
+ await ev("document.querySelector('.rss-folder-menu[open] [aria-label=\"Rename folder\"]').click()");
  await until("!!document.querySelector('.app-question input')","Rename");
  await ev("document.querySelector('.app-question input').value='Research & News';document.querySelector('.app-question button[type=submit]').click()");
  await until("document.querySelector('#category-title')?.textContent==='Research & News'","Rename current route");
  await tap("#category-title",650);
- await until("!!document.querySelector('.rss-folder-dialog[open]')","Renamed folder options");
- await ev("document.querySelector('.rss-folder-dialog [aria-label=\"Delete folder\"]').click()");
+ await until("!!document.querySelector('.rss-folder-menu[open]')","Renamed folder options");
+ await ev("document.querySelector('.rss-folder-menu[open] [aria-label=\"Delete folder\"]').click()");
  await until("!!document.querySelector('.app-question[open]')","Delete parent");
  await ev("document.querySelector('.app-question button[type=submit]').click()");
  await until("location.pathname==='/rss/'&&!!document.querySelector('[aria-label=\"Open Uncategorized\"]')","Parent removed and fallback created");
@@ -108,11 +112,11 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
   await sleep(120);
   // Touch was exercised above; desktop keyboard context menu remains available.
   await ev("document.querySelector('[aria-label=\"Open Uncategorized\"]').dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true}))");
-  await until("!!document.querySelector('.rss-folder-dialog[open]')","Responsive options");
-  assert.equal(await ev("document.querySelector('.rss-folder-dialog [aria-label=\"Delete folder\"]').disabled"),true);
+  await until("!!document.querySelector('.rss-folder-menu[open]')","Responsive options");
+  assert.equal(await ev("document.querySelector('.rss-folder-menu[open] [aria-label=\"Delete folder\"]').disabled"),true);
   assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true);
   await ev("peaBack()");
-  await until("!document.querySelector('.rss-folder-dialog')","Back closes");
+  await until("!document.querySelector('.rss-folder-menu[open]')","Back closes");
  }
  await send("Page.navigate",{url:origin+"/rss/manage/"});
  await until("location.pathname==='/rss/'&&!!document.querySelector('[aria-label=\"Open Uncategorized\"]')","Legacy Manage redirects to reader");
@@ -139,8 +143,8 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  assert.equal(added.category,"Technology");assert.equal(added.subcategory,"Software Development");assert.equal(added.url,"https://example.org/other.xml");
  const subscriptions=async selector=>{
   await ev(`document.querySelector(${JSON.stringify(selector)}).dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true}))`);
-  await until("!!document.querySelector('.rss-folder-dialog[open]')","Folder options");
-  await ev("document.querySelector('.rss-folder-dialog [aria-label=Subscriptions]').click()");
+  await until("!!document.querySelector('.rss-folder-menu[open]')","Folder options");
+  await ev("document.querySelector('.rss-folder-menu[open] [aria-label=Subscriptions]').click()");
   await until("!!document.querySelector('.rss-subscriptions-dialog[open]')","Subscriptions in place");
  };
  await subscriptions("#category-title");
@@ -169,14 +173,11 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  assert.equal(await ev("document.querySelector('#pref-auto_extract').checked"),false);
  assert.equal(await ev("!!document.querySelector('#backup')&&!!document.querySelector('#import')"),true);
  for(const [width,height] of [[320,480],[393,873],[873,393],[1280,900]]){
-  await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<600});
-  await sleep(70);
-  assert.equal(await ev("(()=>{const buttons=[...document.querySelectorAll('#data-toolbar button')];return buttons.length===3&&buttons.every(b=>b.getBoundingClientRect().top===buttons[0].getBoundingClientRect().top&&b.getBoundingClientRect().height>=44&&b.textContent.trim()==='')})()"),true,"Data toolbar single row "+width);
+  await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<600});await sleep(70);
+  assert.equal(await ev("(()=>{const buttons=[...document.querySelectorAll('#data-toolbar button')];return buttons.length===2&&buttons.every(b=>b.getBoundingClientRect().top===buttons[0].getBoundingClientRect().top&&b.getBoundingClientRect().height>=44&&b.textContent.trim().length>0)})()"),true,"Labeled backup controls "+width);
  }
- await ev("document.querySelector('#data-actions').click()");
- assert.equal(await ev("document.querySelector('#rss-data-dialog').open"),true);
- await ev("document.querySelector('#close-data-dialog').click()");
- assert.equal(await ev("document.querySelector('#rss-data-dialog').open"),false);
+ assert.equal(await ev("document.querySelector('#manage-data h2').textContent"),"Backup and restore");
+ assert.equal(await ev("document.querySelector('#data-actions')"),null);
  console.log("PASS: unified hierarchy, root only immediate folders, legacy redirect, direct additions, discovered title, subscription edit/move in place and preserved data");
  if(process.env.PEA_TEST_PYTHON){
  // Use the real rules API and simulate Android permission without touching a device database.

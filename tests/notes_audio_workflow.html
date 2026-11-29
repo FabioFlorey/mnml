@@ -46,7 +46,7 @@
   const doc=new DOMParser().parseFromString(html,"text/html");
   document.body.dataset.view="edit";document.body.append(...doc.body.children);
   history.replaceState(null,"","?id="+id);
-  for(const path of ["../shared/icons.js","../shared/ui.js","../apps/notes/media.js","../apps/notes/reminder-editor.js","../apps/notes/audio.js","../apps/notes/blocks.js","../apps/notes/notes.js"])await script(path);
+  for(const path of ["../shared/i18n.js","../shared/icons.js","../shared/ui.js","../apps/notes/media.js","../apps/notes/reminder-editor.js","../apps/notes/audio.js","../apps/notes/blocks.js","../apps/notes/notes.js"])await script(path);
   await until(()=>document.getElementById("status").textContent==="Saved");
   const root=document.getElementById("blocks"),rows=()=>[...root.querySelectorAll(".note-block")],ids=()=>rows().filter(r=>r.block.type==="audio").map(r=>r.block.asset);
   eq("initial audio",ids(),[aid,other,remote]);

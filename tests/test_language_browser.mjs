@@ -11,6 +11,13 @@ from apps.notes import backend as notes
 from apps.rss import backend as rss
 root=pathlib.Path(sys.argv[1])
 notes.DB=root/'notes.sqlite3';rss.DB=root/'rss.sqlite3'
+import uuid
+notes.action("folder",{"operation":"add","name":"Folder"})
+folder=notes.state()["folders"][0]["id"]
+n=notes.action("save",{"id":str(uuid.uuid4()),"revision":0,"title":"Pinned fixture","folder":folder,"blocks":[{"type":"text","runs":[{"text":"Save","marks":[]}]}]})
+notes.action("pin",{"id":n["id"],"pinned":True})
+notes.action("save",{"id":str(uuid.uuid4()),"revision":0,"title":"Unfiled fixture","blocks":[{"type":"text","runs":[{"text":"Close","marks":[]}]}]})
+
 rss.action("preferences",{"foreground":0,"background":0,"images":0})
 rss.save_feed({"url":"https://example.invalid/feed","title":"Settings","category":"Folder"})
 with rss.db() as c:c.execute("INSERT INTO items(feed_id,guid,title,url,summary,published,added) SELECT id,'example','Save','https://example.invalid/article','Close',1,1 FROM feeds")
@@ -46,6 +53,41 @@ try{
  assert.equal(await ev("document.documentElement.lang"),"it");
  assert.equal(await ev("document.querySelector('[data-language=it]').getAttribute('aria-pressed')"),"true");
  assert.equal(await ev("document.querySelector('h2').textContent"),"Lingua");
+ const themeCalls=await ev(`(()=>{const calls=[];window.PeaNative={setTheme:(...args)=>calls.push(args)};PeaAppearance.savePalette("#243544","#ffe080");PeaAppearance.select("monochrome");PeaAppearance.reset();delete window.PeaNative;return calls})()`);
+ assert.ok(themeCalls.some(args=>args[0]==="custom"&&args[1]==="#243544"&&args[2]===false&&args[3]==="#ffe080"&&args[4]==="it"),"Custom native dialog appearance payload");
+ assert.ok(themeCalls.some(args=>args[0]==="monochrome"&&args[1]==="#000000"&&args[3]==="#ffffff"&&args[4]==="it"),"Monochrome native dialog appearance payload");
+ assert.equal(await ev("tr('Mark all articles as read?')"),"Segnare tutti gli articoli come letti?");
+
+ const navLayout=async(lang)=>{
+  await send("Emulation.setDeviceMetricsOverride",{width:320,height:640,deviceScaleFactor:1,mobile:true});
+  for(const [path,count] of [["/notes/",5],["/notes/folders/",5],["/notes/reminders/",5],["/notes/search/",5],["/notes/settings/",5],["/rss/",5],["/rss/category/?category=Folder",5],["/rss/settings/",5],["/codes/",3],["/nfc/",4]]){
+   await go(path);
+   await ev("document.fonts.ready.then(()=>true)");
+   assert.equal(await ev("document.documentElement.lang"),lang,path);
+   assert.equal(await ev(`(()=>{const links=[...document.querySelectorAll("main>.nav-labeled>a")];return links.length===${count}&&links.every(a=>{const label=a.querySelector(".nav-label"),r=a.getBoundingClientRect(),t=label?.getBoundingClientRect();return t&&label.textContent.trim()&&r.height>=44&&r.width>=44&&t.width>0&&t.left>=r.left-.5&&t.right<=r.right+.5&&t.bottom<=r.bottom-.5&&label.scrollWidth<=label.clientWidth+1&&getComputedStyle(label).visibility==="visible"})&&document.documentElement.scrollWidth<=innerWidth+1})()`),true,"Readable labeled navigation "+lang+" "+path);
+  }
+  await go("/notes/?scope=pinned");
+  await until("document.querySelectorAll('#note-list .note-row').length===1","Pinned fixture list");
+  assert.equal(await ev("document.querySelector('#note-scope [aria-current=page]').dataset.noteView"),"all");
+  assert.equal(await ev("document.querySelector('#note-filters [aria-current=page]').dataset.noteFilter"),"pinned");
+  assert.match(await ev("document.querySelector('#note-list').textContent"),/Pinned fixture/);
+  await ev("document.querySelector('[data-note-filter=unfiled]').click()");
+  await until("new URLSearchParams(location.search).get('scope')==='unfiled'&&document.querySelector('#note-list')?.textContent.includes('Unfiled fixture')","Unfiled filter");
+  assert.equal(await ev("document.querySelector('#note-list .note-row').textContent.includes('Pinned fixture')"),false);
+  assert.equal(await ev("document.querySelector('#backup')"),null,"No backup action on list");
+  await go("/notes/folders/");
+  await until("!!document.querySelector('#folder-links a')","Folder link");
+  await ev("document.querySelector('#folder-links a').click()");
+  await until("new URLSearchParams(location.search).has('folder')&&!!document.querySelector('#note-list .note-row')","Folder view");
+  assert.equal(await ev("document.querySelector('#note-filters').hidden"),true);
+  assert.equal(await ev("document.querySelector('#note-scope [aria-current=page]').dataset.noteView"),"folders");
+  await go("/codes/");
+  assert.equal(await ev("!!document.querySelector('.code-nav a[href=\"#scan\"] .fa-scan')&&!!document.querySelector('#source-camera .nav-label')"),true);
+  await go("/nfc/");
+  assert.equal(await ev("!!document.querySelector('#read-start .fa-nfc')&&!!document.querySelector('#read-save .fa-save')&&!!document.querySelector('#save-message .fa-save')&&!document.querySelector('.fa-folder-plus')"),true);
+  console.log("PASS: 320 px labeled primary navigation, list filters, folder scopes and icon semantics "+lang);
+ };
+ await navLayout("it");
  const localizedPages=[
   ["/","document.querySelector('a[href=\"/monitor/\"] .app-name').textContent.trim()","Device"],
   ["/","document.querySelector('a[href=\"/media/\"] .app-name').textContent.trim()","Media Studio"],
@@ -59,6 +101,8 @@ try{
   ["/games/dice/","document.querySelector('#dice-mode-label').textContent","Moneta"],
   ["/games/tetris/","document.querySelector('#tetris-state').textContent","Pronto"],
   ["/media/#images","document.querySelector('#open-image').getAttribute('aria-label')","Apri file immagine"],
+  ["/media/#images","document.querySelector('#open-image .nav-label').textContent","Apri immagine"],
+  ["/media/#images","document.querySelector('#direct-image .nav-label').textContent","Scatta foto"],
   ["/notes/","document.querySelector('header .brand').textContent","note_"],
   ["/rss/","document.querySelector('a[href=\"/rss/settings/\"]').getAttribute('aria-label')","Impostazioni"],
   ["/rss/settings/","document.querySelector('[data-scope=general]').textContent","Generale"],
@@ -94,6 +138,28 @@ try{
  await until("typeof PeaLanguage!=='undefined'&&PeaLanguage.current()==='en'&&document.readyState==='complete'","Restore English");
  assert.equal(await ev("document.querySelector('h2').textContent"),"Language");
  assert.equal(await ev("document.documentElement.lang"),"en");
+ await navLayout("en");
+ // Real isolated database export and restore via the relocated settings actions.
+ // Capture the downloadable blob instead of touching the OS file picker.
+ await go("/notes/settings/");
+ await until("!!document.querySelector('#backup').onclick","Notes settings initialized");
+ assert.equal(await ev("document.querySelector('#manage-data h2').textContent"),"Backup and restore");
+ await ev("window.backupBlob=null;AppUI.download=async(blob,name)=>{backupBlob=blob;window.backupName=name;return true};document.querySelector('#backup').click()");
+ await until("!!window.backupBlob&&!document.querySelector('#backup').disabled","Notes backup generated");
+ assert.equal(await ev("backupName"),"notes-backup.json");
+ assert.equal(await ev("backupBlob.type"),"application/json");
+ const restored=await ev(`(async()=>{const backup=JSON.parse(await backupBlob.text());return backup.tables.notes.length})()`);
+ assert.equal(restored,2);
+ // A synthetic unsaved draft must block destructive restoration.
+ await ev(`(async()=>{await NotesLocal.put("drafts","test-draft",{key:"test-draft",savedAt:Date.now(),payload:{id:"synthetic",title:"Draft",blocks:[],assets:[]}});const t=new DataTransfer();t.items.add(new File([backupBlob],"notes-backup.json",{type:"application/json"}));const f=document.querySelector("#restore-file");f.files=t.files;f.dispatchEvent(new Event("change"))})()`);
+ await until("document.querySelector('#data-status').textContent.includes('Resolve recovery drafts')","Draft protection");
+ assert.equal(await ev("!!document.querySelector('.app-question[open]')"),false);
+ await ev(`(async()=>{await NotesLocal.clear("drafts");const t=new DataTransfer();t.items.add(new File([backupBlob],"notes-backup.json",{type:"application/json"}));const f=document.querySelector("#restore-file");f.files=t.files;f.dispatchEvent(new Event("change"))})()`);
+ await until("!!document.querySelector('.app-question[open]')","Restore confirmation");
+ await ev("document.querySelector('.app-question button[type=submit]').click()");
+ await until("document.querySelector('#data-status').textContent.includes('2 notes restored')&&!document.querySelector('#restore-backup').disabled","Restore completed in Settings");
+ assert.equal(await ev("document.body.dataset.view"),"settings");
+ console.log("PASS: actual Notes backup round trip through Settings and recovery-draft protection");
  // Other screens must carry the same preference without extra app settings.
  for(const path of ["/notes/edit/","/notes/folders/","/notes/reminders/","/notes/search/","/notes/settings/","/rss/bookmarks/","/rss/history/","/rss/category/?category=Folder"]){await go(path);assert.equal(await ev("document.documentElement.lang"),"en");}
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);

@@ -63,3 +63,6 @@
 .format-chevron{color:var(--site-muted)}
 #code-format-dialog{--dialog-width:32rem}
 #code-format-gallery canvas{image-rendering:pixelated;background:#fff}
+
+.code-scan-actions button{flex-direction:column;gap:.7rem}
+.code-scan-actions .nav-label{font:.9rem "Pixelify Sans",monospace}

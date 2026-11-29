@@ -42,6 +42,26 @@ const sensorTypes={
  heading:["Heading","°","Heading Error","Heading and estimated heading accuracy in degrees.","Direction estimation.","Heading wraps around 360°; smaller estimated error is better. Direction itself has no good/bad value."],
  dynamic_sensor_meta:["Dynamic sensor metadata","","","Framework metadata about dynamic sensor availability.","Identifies sensor connections and disconnections.","Not a physical measurement; some devices do not expose event data to ordinary apps."]
 };
+const italianMeasurement=()=>typeof PeaLanguage!=="undefined"&&PeaLanguage.current()==="it";
+const measurementLabels={
+ "Right":"a destra","Left":"a sinistra","Forward tilt direction":"in avanti","Backward":"indietro","GNSS sky plot: horizon outside, zenith at centre":"Mappa del cielo GNSS: orizzonte esterno, zenit al centro","Relative barometric altitude":"Quota barometrica relativa","Digital microphone amplitude, dBFS":"Ampiezza digitale microfono, dBFS","Magnetic field direction relative to phone axes":"Direzione del campo magnetico rispetto agli assi del telefono","Sensor":"Sensore","Relative yaw":"Imbardata relativa","Azimuth":"Azimut","Error":"Errore","Yaw":"Imbardata","Light":"Luce","Reading":"Misurazione","In use":"In uso","GPS position":"Posizione GPS","Lateral tilt":"Inclinazione laterale","Microphone":"Microfono","Heading":"Direzione","Magnetic":"Nord magnetico","Magnetic heading":"Direzione magnetica","Gravity + magnetometer":"Gravità + magnetometro",
+ "now":"Ora","Low magnetic accuracy":"Precisione bassa","Level":"Livella","Relative":"Relativo","Side":"Laterale","Forward":"Longitudinale",
+ "Face up":"Schermo in alto","Face down":"Schermo in basso","Type":"Tipo","Mode":"Modalità","Range":"Campo di misura","Resolution":"Risoluzione","Nominal power":"Consumo nominale","Samples":"Campioni",
+ "No contact":"Nessun contatto","Unreliable":"Inaffidabile","Low":"Bassa","Medium":"Media","High":"Alta","Magnitude":"Modulo",
+ "G-force":"Forza G","Field axes":"Assi del campo","Elevation change":"Variazione di quota","Pressure altitude":"Quota barometrica","Relative altitude":"Quota relativa","Estimate":"Stima",
+ "Azimuth / relative yaw":"Azimut / imbardata relativa","Azimuth / yaw":"Azimut / imbardata","Pitch":"Beccheggio","Roll":"Rollio","Angular velocity":"Velocità angolare","Calibrated":"Calibrata","Uncalibrated":"Non calibrata",
+ "Peak G-force":"Picco forza G","Peak linear acceleration":"Picco accelerazione lineare","Peak rotation speed":"Picco velocità di rotazione","Acceleration axes":"Assi accelerazione","Vibration RMS":"RMS vibrazione","Vibration peak":"Picco vibrazione","Sample rate":"Frequenza di campionamento",
+ "Air temperature":"Temperatura dell’aria","Position":"Posizione","Position uncertainty":"Incertezza di posizione","Horizontal":"Orizzontale","Vertical":"Verticale","Vertical accuracy":"Precisione verticale","GPS altitude":"Quota GPS","Ellipsoid height":"Altezza ellissoidica","Visible":"Visibili","Used":"Usati","Sound amplitude":"Ampiezza sonora","Strongest bin":"Componente più intensa","Unprocessed":"Non elaborato",
+ "Waiting for satellite fix":"In attesa della posizione satellitare","Stale fix":"Posizione non aggiornata","Enable device location":"Attiva la posizione del dispositivo","GPS unavailable":"GPS non disponibile","Microphone unavailable":"Microfono non disponibile","Microphone interrupted":"Microfono interrotto","No signal or muted":"Nessun segnale o microfono silenziato","Waiting for event":"In attesa di un evento","Android sensor access unavailable":"Accesso ai sensori Android non disponibile","Unavailable / waiting":"Non disponibile / in attesa","Event-driven":"Su evento","No":"No","recent 20 seconds":"Ultimi 20 secondi","Resume measurement":"Riprendi misura","Stopped · resume to measure":"Fermo · riprendi per misurare","Primary reading":"Misura principale","Details":"Dettagli",
+ "Near":"Vicino","Far":"Lontano","Stale":"Non aggiornato","Last event":"Ultimo evento","Last update":"Ultimo aggiornamento","last sample":"ultimo campione","ago":"fa","steps":"passi","steps/min":"passi/min","count":"numero","Up":"Alto","Ref":"Rif."
+};
+const mText=value=>italianMeasurement()&&Object.hasOwn(measurementLabels,value)?measurementLabels[value]:readingText(value);
+const mNumber=value=>italianMeasurement()?String(value).replace(/(\d)\.(\d)/g,"$1,$2"):String(value);
+function cardinal(angle,long=false){
+ const i=Math.round(angle/45)%8;
+ if(italianMeasurement())return (long?["Nord","Nord-est","Est","Sud-est","Sud","Sud-ovest","Ovest","Nord-ovest"]:["N","NE","E","SE","S","SO","O","NO"])[i];
+ return (long?["North","Northeast","East","Southeast","South","Southwest","West","Northwest"]:["N","NE","E","SE","S","SW","W","NW"])[i];
+}
 const sensorType=s=>typeof s.type==="string"&&s.type.startsWith("android.sensor.")?sensorTypes[s.type.slice(15)]:null;
 const sensorNumber=v=>finite(v)?Number(v.toPrecision(6)).toString():"—";
 function sensorValue(s){
@@ -49,15 +69,15 @@ function sensorValue(s){
  const type=sensorType(s),unit=type?.[1]||"",labels=type?.[2]?.split(" ")||[];
  return s.values.map((v,i)=>{
   let u=unit;if(labels[i]==="Error"&&s.type!=="android.sensor.heading")u="rad";
-  return (labels[i]?labels[i]+" ":"")+sensorNumber(v)+(u?" "+u:"");
+  return (labels[i]?mText(labels[i])+" ":"")+sensorNumber(v)+(u?" "+u:"");
  }).join(" · ")||"Event";
 }
 function sensorAge(s){
  if(!Array.isArray(s.values)||!finite(s.ageMs))return "";
- if(s.mode===0&&s.ageMs>5000)return "Stale · "+Math.floor(s.ageMs/1000)+"s";
- if(s.state!=="Reading")return s.state+" · last sample "+Math.floor(s.ageMs/1000)+"s ago";
- if(s.mode===2||s.mode===3)return "Last event · "+Math.floor(s.ageMs/1000)+"s ago";
- if(s.mode===1&&s.ageMs>=1000)return "Last update · "+Math.floor(s.ageMs/1000)+"s ago";
+ if(s.mode===0&&s.ageMs>5000)return mText("Stale")+" · "+Math.floor(s.ageMs/1000)+" s";
+ if(s.state!=="Reading")return mText(s.state)+" · "+mText("last sample")+" "+Math.floor(s.ageMs/1000)+" s "+mText("ago");
+ if(s.mode===2||s.mode===3)return mText("Last event")+" · "+Math.floor(s.ageMs/1000)+" s "+mText("ago");
+ if(s.mode===1&&s.ageMs>=1000)return mText("Last update")+" · "+Math.floor(s.ageMs/1000)+" s "+mText("ago");
  return "";
 }
 const accuracyNames={[-1]:"No contact",0:"Unreliable",1:"Low",2:"Medium",3:"High"};
@@ -94,7 +114,7 @@ const vectors=new Set(["accelerometer","gyroscope","magnetic_field","gravity","l
 const rotations=new Set(["rotation_vector","game_rotation_vector","geomagnetic_rotation_vector"]);
 const shortNames={accelerometer:"Accelerometer",gyroscope:"Gyroscope",magnetic_field:"Magnetometer",gravity:"Gravity",linear_acceleration:"Linear acceleration",light:"Light",pressure:"Pressure",proximity:"Proximity",rotation_vector:"Rotation",game_rotation_vector:"Game rotation",geomagnetic_rotation_vector:"Geomagnetic rotation",step_counter:"Steps",step_detector:"Step detector"};
 function sensorGroup(s){if(s.primary===false)return "Advanced";return sensorGroups.find(g=>groupTypes[g]?.includes(sensorKey(s)))||"Advanced";}
-function sensorName(s){const label=shortNames[sensorKey(s)]||sensorType(s)?.[0];return label?readingText(label):s.name;}
+function sensorName(s){const label=shortNames[sensorKey(s)]||sensorType(s)?.[0];return label?mText(label):s.name;}
 function rounded(v,d=2){return finite(v)?Number(v.toFixed(d)).toString():"—";}
 function magnitude(s){return vectors.has(sensorKey(s))&&s.values?.length>=3&&s.values.slice(0,3).every(finite)?Math.hypot(...s.values.slice(0,3)):null;}
 function rotationAngles(s){
@@ -105,11 +125,11 @@ function rotationAngles(s){
  return [((Math.atan2(2*(x*y-z*w),1-2*(x*x+z*z))*deg)+360)%360,Math.asin(Math.max(-1,Math.min(1,-2*(y*z+x*w))))*deg,Math.atan2(-2*(x*z-y*w),1-2*(x*x+y*y))*deg];
 }
 function sensorSummary(s){
- if(!s.values?.length)return sensorValue(s);
+ if(!s.values?.length)return mText(sensorValue(s));
  const key=sensorKey(s),mag=magnitude(s),unit=sensorType(s)?.[1]||"",v=s.values[0];
- if(s.mode===2||s.mode===3)return "Event"+(finite(s.samples)?" · "+s.samples:"");
+ if(s.mode===2||s.mode===3)return mText("Event")+(finite(s.samples)?" · "+s.samples:"");
  if(finite(mag))return rounded(mag)+" "+unit;
- if(key==="proximity"&&finite(v)&&finite(s.range))return (v===0?"Near · ":v>=s.range?"Far · ":"")+rounded(v)+" cm";
+ if(key==="proximity"&&finite(v)&&finite(s.range))return (v===0?mText("Near")+" · ":v>=s.range?mText("Far")+" · ":"")+rounded(v)+" cm";
  const angles=rotationAngles(s);
  if(angles)return (key==="game_rotation_vector"?"Yaw ":"Az ")+rounded(angles[0],0)+"° · P "+rounded(angles[1],0)+"° · R "+rounded(angles[2],0)+"°";
  if(key==="device_orientation"&&Number.isInteger(v)&&v>=0&&v<=3)return ["0°","90°","180°","270°"][v];
@@ -124,14 +144,14 @@ function sensorComponents(s){
  const angles=rotationAngles(s);if(angles)rows.unshift(...angles.map((v,i)=>[["Azimuth / relative yaw","Pitch","Roll"][i],rounded(v,1)+"°"]));
  return rows;
 }
-let sensorEnabled=true,sensorForeground=true,sensorToken=0,sensorActive=false,sensorRows=new Map(),groupNodes=new Map(),selectedSensor=null,scopeSamples=[],scopeLast=null,resumeSensor=null;
+let scopeGap=false,sensorEnabled=true,sensorForeground=true,sensorToken=0,sensorActive=false,sensorRows=new Map(),groupNodes=new Map(),selectedSensor=null,scopeSamples=[],scopeLast=null,resumeSensor=null,scopeBounds=null;
 function groupNode(group){
  let g=groupNodes.get(group);if(g)return g;
  const details=document.createElement("details"),summary=document.createElement("summary"),title=document.createElement("span"),count=document.createElement("small"),list=document.createElement("dl");
- details.className="sensor-group";details.open=group!=="Advanced";title.textContent=readingText(group);summary.append(title,count);details.append(summary,list);
+ details.className="sensor-group";details.open=group!=="Advanced";title.textContent=mText(group);summary.append(title,count);details.append(summary,list);
  $("sensor-details").append(details);g={details,list,count};groupNodes.set(group,g);return g;
 }
-const sensorIdentity=s=>JSON.stringify([s.id,s.type,s.name,s.vendor,s.wakeUp]);
+const sensorIdentity=s=>JSON.stringify([s.type,s.name,s.vendor,s.wakeUp,s.primary]);
 const sensorMetaHelp={
  Type:["Android sensor type identifier, which identifies the measurement contract rather than a specific chip.","Distinguishes framework-standard types from manufacturer-specific types.","Vendor identifiers have no standardized numerical interpretation."],
  Mode:["How Android delivers measurements: continuous, on change, one-shot or special event.","Determines whether a reading should update continuously or only when something changes.","A long gap is normal for an unchanged or event-driven sensor, but may be stale for continuous sensors."],
@@ -146,13 +166,13 @@ const sensorMetaHelp={
  Roll:["Tilt around the device's Y axis in Android's orientation convention, derived from the rotation vector.","Describes side-to-side tilt.","No preferred value; Euler angles become ambiguous near extreme tilt."]
 };
 function inspectorRows(id,items,s){
- rows(id,items,(div,k,dd)=>markHelp(div,"sensor",k,()=>dd.textContent,()=>{
+ rows(id,items,(div,k,dd)=>{div.firstElementChild.textContent=mText(k);markHelp(div,"sensor",mText(k),()=>dd.textContent,()=>{
   const current=sensorRows.get(selectedSensor)?.s||s,details=sensorExplanation(current);
   if(sensorMetaHelp[k])return {body:sensorMetaHelp[k]};
   if(["X","Y","Z"].includes(k)&&vectors.has(sensorKey(current)))return {body:["The "+k+" component along the phone's natural device coordinate axis.",details.body[1],details.body[2]]};
   if(k.startsWith("Bias-"))return {body:["Estimated calibration bias on the "+k.slice(5)+" axis, reported alongside the uncalibrated measurement.","Helps compare corrected and uncorrected sensor measurements.","Bias depends on hardware and environment; no universal ideal per-axis value."]};
   return details;
- }));
+ });});
 }
 function graphComponents(s){
  if(!sensorType(s)||s.mode>1||["step_counter","device_orientation","proximity","low_latency_offbody_detect"].includes(sensorKey(s)))return [];
@@ -160,47 +180,90 @@ function graphComponents(s){
  const labels=sensorType(s)[2].split(" ");
  return Array.from({length:n},(_,i)=>({label:labels[i]||sensorName(s),value:s.values?.[i]}));
 }
-function updateScope(s,record){
- const series=graphComponents(s),now=performance.now(),pointTime=now-Math.max(0,s.ageMs||0);
- $("sensor-scope").hidden=!series.length;
- if(!series.length)return;
- if(record&&s.state==="Reading"&&finite(s.ageMs)&&s.ageMs<5000&&series.some(x=>finite(x.value))&&scopeLast!==(s.samples??pointTime)){
-  scopeLast=s.samples??pointTime;scopeSamples.push({t:pointTime,v:series.map(x=>x.value)});scopeSamples=scopeSamples.filter(p=>p.t>=now-20000).slice(-80);
+// A timestamp identifies an actual Android sensor callback. Sample counts
+// are a compatibility fallback for older bridge fixtures, never publish time.
+let sampleClockOffset=null;
+function sampleStamp(s,now=performance.now()){
+ if(!s||s.state&&s.state!=="Reading"&&s.state!=="Fix"||!finite(s.ageMs)||s.ageMs<0)return null;
+ const native=finite(s.sampleMs)?s.sampleMs:null;
+ if(native===null&&!finite(s.samples))return null;
+ const estimated=now-s.ageMs;
+ if(native!==null&&sampleClockOffset===null)sampleClockOffset=estimated-native;
+ return {key:[s.type||"",s.id??"",native??("count:"+s.samples)].join(":"),t:native===null?estimated:Math.min(now,native+sampleClockOffset),age:s.ageMs};
+}
+function combinedStamp(sources,now){
+ if(!sources?.length)return null;
+ const stamps=sources.map(s=>sampleStamp(s,now));
+ if(stamps.some(x=>!x))return null;
+ return {key:stamps.map(x=>x.key).join("|"),t:Math.max(...stamps.map(x=>x.t)),age:Math.max(...stamps.map(x=>x.age))};
+}
+// Scale starts at a physically meaningful interval and expands only when
+// necessary. Never zoom in on small fluctuations as old samples expire.
+function stableBounds(previous,base,values){
+ let [lo,hi]=previous||base;
+ if(!finite(lo)||!finite(hi)||lo>=hi){lo=0;hi=1;}
+ if(values.length){
+  const min=Math.min(...values),max=Math.max(...values);
+  if(min<lo||max>hi){
+   const span=Math.max(hi-lo,max-min,Math.abs(min-lo),Math.abs(max-hi));
+   const step=10**Math.floor(Math.log10(Math.max(span/4,1e-9)));
+   lo=Math.min(lo,Math.floor(min/step)*step);hi=Math.max(hi,Math.ceil(max/step)*step);
+  }
  }
- const points=scopeSamples.filter(p=>p.t>=now-20000);
- const values=points.flatMap(p=>p.v.filter(finite));
- let low=values.length?Math.min(...values):0,high=values.length?Math.max(...values):1;
- if(vectors.has(sensorKey(s))||rotations.has(sensorKey(s))){low=Math.min(low,0);high=Math.max(high,0);}
- const padding=Math.max((high-low)*.08,Math.abs(high)*.005,.001);
- low-=padding;high+=padding;
+ return [lo,hi];
+}
+function rawBounds(s){
+ const key=sensorKey(s);
+ if(rotations.has(key))return [-1,1];
+ if(["accelerometer","gravity","linear_acceleration","accelerometer_uncalibrated"].includes(key))return [-20,20];
+ if(key.startsWith("magnetic_field"))return [-100,100];
+ if(key.startsWith("gyroscope"))return [-10,10];
+ if(key==="pressure")return [900,1100];
+ if(key==="ambient_temperature")return [-20,60];
+ if(key==="relative_humidity")return [0,100];
+ if(key==="heading"||key==="orientation")return [-180,360];
+ if(finite(s.range)&&s.range>0)return vectors.has(key)?[-s.range,s.range]:[0,s.range];
+ return vectors.has(key)?[-10,10]:[0,10];
+}
+function updateScope(s,record){
+ const series=graphComponents(s),now=performance.now(),stamp=sampleStamp(s,now);
+ $("sensor-scope").hidden=!series.length;
+ if(!series.length){if(record)scopeGap=true;return;}
+ if(record&&stamp&&stamp.age<5000&&series.some(x=>finite(x.value))&&scopeLast!==stamp.key){
+  scopeLast=stamp.key;scopeSamples.push({t:stamp.t,v:series.map(x=>x.value),breakBefore:scopeGap});scopeGap=false;
+ }
+ if(record&&(!stamp||stamp.age>=5000))scopeGap=true;
+ scopeSamples=scopeSamples.filter(p=>p.t>=now-20000).slice(-80);
+ const points=scopeSamples,values=points.flatMap(p=>p.v.filter(finite));
+ const [low,high]=scopeBounds=stableBounds(scopeBounds,rawBounds(s),values);
  const X=t=>48+(t-(now-20000))/20000*268,Y=v=>116-(v-low)/(high-low)*104;
  const nodes=[];
- for(const v of [high,(low+high)/2,low]){const y=Y(v);nodes.push(svgNode("line",{x1:48,y1:y,x2:316,y2:y,class:"ping-grid"}),textNode(0,y+3,Number(v.toPrecision(3))));}
- for(const [x,label,anchor] of [[48,"-20s","start"],[182,"-10s","middle"],[316,"now","end"]])nodes.push(textNode(x,138,label,anchor));
+ for(const v of [high,(low+high)/2,low]){const y=Y(v);nodes.push(svgNode("line",{x1:48,y1:y,x2:316,y2:y,class:"ping-grid"}),textNode(0,y+3,mNumber(Number(v.toPrecision(3)))));}
+ for(const [x,label,anchor] of [[48,"-20s","start"],[182,"-10s","middle"],[316,"now","end"]])nodes.push(textNode(x,138,mText(label),anchor));
  series.forEach((c,i)=>{
-  let prev=null;for(const p of points){if(!finite(p.v[i])){prev=null;continue;}const x=X(p.t),y=Y(p.v[i]);if(prev&&p.t-prev.t<1500)nodes.push(svgNode("line",{x1:X(prev.t),y1:Y(prev.v[i]),x2:x,y2:y,class:"history-line series-"+i}));nodes.push(svgNode("circle",{cx:x,cy:y,r:1.6,class:"history-dot series-"+i}));prev=p;}
+  let prev=null;for(const p of points){if(!finite(p.v[i])){prev=null;continue;}const x=X(p.t),y=Y(p.v[i]);if(prev&&!p.breakBefore&&p.t-prev.t<1500)nodes.push(svgNode("line",{x1:X(prev.t),y1:Y(prev.v[i]),x2:x,y2:y,class:"history-line series-"+i}));nodes.push(svgNode("circle",{cx:x,cy:y,r:1.6,class:"history-dot series-"+i}));prev=p;}
  });
  $("sensor-chart").replaceChildren(...nodes);
  $("sensor-scale").textContent=sensorType(s)?.[1]||"";
  const legend=$("sensor-legend"),sig=series.map(x=>x.label).join("|");
- if(legend.dataset.sig!==sig){legend.dataset.sig=sig;legend.replaceChildren(...series.map((c,i)=>{const span=document.createElement("span");span.className="legend series-"+i;span.textContent=readingText(c.label);return span;}));}
+ if(legend.dataset.sig!==sig){legend.dataset.sig=sig;legend.replaceChildren(...series.map((c,i)=>{const span=document.createElement("span");span.className="legend series-"+i;span.textContent=mText(c.label);return span;}));}
 }
 function updateInspector(s,record=true){
- $("sensor-title").textContent=sensorName(s);$("sensor-headline").textContent=sensorSummary(s);
- $("sensor-device").textContent=[s.name,s.vendor,!sensorEnabled?"Paused":sensorAge(s)].filter(Boolean).join(" · ");
- inspectorRows("sensor-components",sensorComponents(s),s);
- inspectorRows("sensor-specs",[["Type",s.type],["Mode",["Continuous","On change","One-shot","Event-driven"][s.mode]],["Accuracy",accuracyNames[s.accuracy]],["Range",finite(s.range)?sensorNumber(s.range)+(sensorType(s)?.[1]?" "+sensorType(s)[1]:""):null],["Resolution",finite(s.resolution)?sensorNumber(s.resolution):null],["Nominal power",finite(s.power)?rounded(s.power,3)+" mA":null],["Samples",s.samples]],s);
+ $("sensor-title").textContent=sensorName(s);$("sensor-headline").textContent=sensorEnabled?mNumber(sensorSummary(s)):"";
+ $("sensor-device").textContent=!sensorEnabled?mText("Stopped · resume to measure"):sensorAge(s)||mText(s.state||"Waiting");
+ inspectorRows("sensor-components",sensorComponents(s).map(([k,v])=>[k,mNumber(v)]),s);
+ inspectorRows("sensor-specs",[["Sensor",s.name],["Manufacturer",s.vendor],["Type",s.type],["Mode",mText(["Continuous","On change","One-shot","Event-driven"][s.mode])],["Accuracy",mText(accuracyNames[s.accuracy])],["Range",finite(s.range)?sensorNumber(s.range)+(sensorType(s)?.[1]?" "+sensorType(s)[1]:""):null],["Resolution",finite(s.resolution)?sensorNumber(s.resolution):null],["Nominal power",finite(s.power)?rounded(s.power,3)+" mA":null],["Samples",s.samples]],s);
  updateScope(s,record&&sensorActive);
 }
-function openSensor(row,request=true){
- selectedSensor=row.s.id;scopeSamples=[];scopeLast=null;
+function openSensor(row,request=true,enabled=true){
+ selectedSensor=row.s.id;scopeSamples=[];scopeLast=null;scopeBounds=null;scopeGap=false;sampleClockOffset=null;
  const p=$("sensor-description");p.textContent=sensorExplanation(row.s).body.map(readingText).join(" ");
- const dialog=$("sensor-inspector");document.body.append(dialog);sensorEnabled=true;
- AppIcons.set($("sensor-freeze"),"pause","Pause sensor");updateInspector(row.s,false);dialog.showModal();
+ const dialog=$("sensor-inspector");document.body.append(dialog);sensorEnabled=enabled;$("sensor-diagnostics").open=false;
+ AppIcons.set($("sensor-freeze"),enabled?"pause":"play",enabled?"Pause sensor":"Resume sensor");updateInspector(row.s,false);dialog.showModal();
  const needsSteps=["step_counter","step_detector"].includes(sensorKey(row.s))&&!window.PeaNative?.monitorActivityAllowed?.();
  $("sensor-inspector-permission").hidden=!needsSteps;
- window.PeaNative?.selectMonitorSensor?.(selectedSensor,true);
- if(needsSteps&&request)window.PeaNative?.requestMonitorActivity?.();
+ if(enabled)window.PeaNative?.selectMonitorSensor?.(selectedSensor,true);
+ if(needsSteps&&request&&enabled)window.PeaNative?.requestMonitorActivity?.();
 }
 function renderSensors(list){
  const seen=new Set(),counts=new Map();let received=0;
@@ -216,22 +279,22 @@ function renderSensors(list){
    div.monitorInspect=()=>openSensor(row);groupNode(group).list.append(div);
    div.addEventListener("click",()=>{if(!div.monitorHeld&&!$("monitor-help").open&&!$("sensor-inspector").open)openSensor(row);});
   }
-  if(selectedSensor!==s.id||!$("sensor-inspector").open)s={...s,values:null,ageMs:null,samples:0,state:"Open to measure"};
-  row.s=s;row.dt.textContent=s.primary===false||group==="Advanced"?s.name:sensorName(s);row.value.textContent=selectedSensor===s.id&&$("sensor-inspector").open?sensorSummary(s):sensorType(s)?.[1]||["Continuous","On change","One-shot","Event"][s.mode]||"Open";const xyz=vectors.has(sensorKey(s))&&s.values?.length>=3?"X "+rounded(s.values[0])+" · Y "+rounded(s.values[1])+" · Z "+rounded(s.values[2]):"";
-  row.age.textContent=selectedSensor===s.id&&$("sensor-inspector").open?[xyz,sensorAge(s)].filter(Boolean).join(" · "):"";row.age.hidden=!row.age.textContent;
+  if(selectedSensor!==s.id||!$("sensor-inspector").open||!sensorEnabled)s={...s,values:null,ageMs:null,samples:0,state:"Open to measure"};
+  row.s=s;row.dt.textContent=s.primary===false||group==="Advanced"?s.name:sensorName(s);row.value.textContent=selectedSensor===s.id&&$("sensor-inspector").open&&sensorEnabled?mNumber(sensorSummary(s)):sensorType(s)?.[1]||mText(["Continuous","On change","One-shot","Event"][s.mode]||"Open");const xyz=vectors.has(sensorKey(s))&&s.values?.length>=3?"X "+rounded(s.values[0])+" · Y "+rounded(s.values[1])+" · Z "+rounded(s.values[2]):"";
+  row.age.textContent=selectedSensor===s.id&&$("sensor-inspector").open&&sensorEnabled?[xyz,sensorAge(s)].filter(Boolean).join(" · "):"";row.age.hidden=!row.age.textContent;
   if(Array.isArray(s.values))received++;
   if(selectedSensor===s.id&&$("sensor-inspector").open&&sensorEnabled)updateInspector(s);
  }
  for(const [id,row] of sensorRows)if(!seen.has(id)){row.div.remove();sensorRows.delete(id);if(selectedSensor===id&&$("sensor-inspector").open)$("sensor-inspector").close();}
  for(const group of sensorGroups){const g=groupNodes.get(group);if(g){g.details.hidden=!counts.has(group);g.count.textContent=String(counts.get(group)||0);}}
   $("sensor-status").textContent=list.length?list.length+" "+readingText("available · tap to measure"):readingText("No sensors exposed");
- if(resumeSensor){const row=[...sensorRows.values()].find(r=>sensorIdentity(r.s)===resumeSensor);resumeSensor=null;if(row)openSensor(row,false);}
+ if(resumeSensor){const matches=[...sensorRows.values()].filter(r=>sensorIdentity(r.s)===resumeSensor);resumeSensor=null;if(matches.length===1)openSensor(matches[0],false,false);}
  const steps=list.some(s=>["step_detector","step_counter"].includes(sensorKey(s)));
  $("sensor-permission").hidden=!(steps&&window.PeaNative?.requestMonitorActivity&&!window.PeaNative?.monitorActivityAllowed?.());
 }
 function resetSensors(message){
  if($("monitor-help").open&&(!sensorForeground||document.hidden))$("monitor-help").close();
- sensorRows.clear();groupNodes.clear();scopeSamples=[];scopeLast=null;selectedSensor=null;
+ sensorRows.clear();groupNodes.clear();scopeSamples=[];scopeLast=null;scopeBounds=null;scopeGap=false;sampleClockOffset=null;selectedSensor=null;
  $("sensor-chart").replaceChildren();$("sensor-components").replaceChildren();$("sensor-specs").replaceChildren();$("sensor-headline").textContent="";$("sensor-device").textContent="";
  if($("sensor-inspector").open)$("sensor-inspector").close();
  $("sensor-details").replaceChildren();$("sensor-status").textContent=readingText(message);
@@ -252,8 +315,8 @@ window.peaMonitorSensors=(token,list)=>{
  if(!sensorActive||token!==sensorToken||document.hidden||!sensorForeground||!Array.isArray(list))return;
  renderSensors(list);
 };
-window.peaMonitorForeground=()=>{sensorForeground=true;syncSensors(true);if(tool&&toolWanted&&hasToolPermission(tool))startTool(false);};
-window.peaMonitorBackground=()=>{sensorForeground=false;if($("monitor-help").open)$("monitor-help").close();stopTool(true);syncSensors(true);};
+window.peaMonitorForeground=()=>{sensorForeground=true;syncSensors();};
+window.peaMonitorBackground=()=>{sensorForeground=false;if($("monitor-help").open)$("monitor-help").close();suspendTool();syncSensors(true);};
 const instruments={
  compass:{title:"Compass",icon:"compass",hint:"Magnetic north",note:"Tilt-compensated magnetic heading. Hold the phone away from magnets and steel; rotate it in a figure-eight if accuracy is low. Not a true-north navigation instrument."},
  magnetic:{title:"Magnetic field",icon:"magnet",hint:"Field strength · metal detection",note:"Detects changes in the local magnetic field, including nearby ferromagnetic objects and magnets. Zero away from the object, then approach it. Cannot identify metals, detect all metals or estimate depth."},
@@ -261,29 +324,31 @@ const instruments={
  orientation:{title:"3D orientation",icon:"cube",hint:"Attitude · rotation",note:"Wireframe follows the Android orientation quaternion. Magnetic orientation is north-referenced; game rotation has an arbitrary heading that can drift."},
  altitude:{title:"Altimeter",icon:"altitude",hint:"Pressure · elevation change",note:"Pressure altitude assumes standard atmosphere (1013.25 hPa), not local sea-level pressure. Zero at a known point for relative change; weather and indoor pressure affect accuracy."},
  motion:{title:"Motion",icon:"motion",hint:"G-force · acceleration · rotation",note:"Includes gravity in G-force; linear acceleration excludes gravity. Peaks are maxima of displayed samples, not guaranteed maximum instantaneous forces. No drift-prone displacement integration."},
- vibration:{title:"Vibration",icon:"motion",hint:"RMS · peak · sample rate",note:"Measures gravity-removed acceleration over the last second using native sensor callbacks. Useful for comparing vibration on surfaces or machines; not a calibrated seismometer. Do not place the phone on hazardous moving machinery."},
- spectrum:{title:"Spectrum",icon:"motion",hint:"Frequency · spectral peak",note:"Live windowed FFT of microphone samples (31 Hz–8 kHz, nominal 7.8 Hz bin spacing). Strongest spectral component, not necessarily fundamental pitch. Values are digital dBFS, not acoustic SPL. Audio is never recorded."},
+ vibration:{title:"Vibration",icon:"vibration",hint:"RMS · peak · sample rate",note:"Measures gravity-removed acceleration over the last second using native sensor callbacks. Useful for comparing vibration on surfaces or machines; not a calibrated seismometer. Do not place the phone on hazardous moving machinery."},
+ spectrum:{title:"Spectrum",icon:"spectrum",hint:"Frequency · spectral peak",note:"Live windowed FFT of microphone samples (31 Hz–8 kHz, nominal 7.8 Hz bin spacing). Strongest spectral component, not necessarily fundamental pitch. Values are digital dBFS, not acoustic SPL. Audio is never recorded."},
  environment:{title:"Environment",icon:"sun",hint:"Light · proximity · climate",note:"Only real Android-exposed environment sensors are shown. Battery temperature is not ambient temperature; most phones lack a dedicated air thermometer or humidity sensor."},
  activity:{title:"Activity",icon:"steps",hint:"Steps · significant motion",note:"Steps since reboot are reported by Android's step counter. Session steps are the difference from the first observed count; significant motion is an event, not continuous speed."},
  gps:{title:"GPS",icon:"gps",hint:"Position · speed · altitude",note:"Uses the Android satellite location provider. Requires precise location permission and an outdoor sky view. Altitude is above the WGS84 ellipsoid, not necessarily mean sea level. No position history or network upload."},
  sound:{title:"Sound level",icon:"microphone",hint:"RMS · peak · decibels",note:"Unweighted digital amplitude in dBFS (0 dBFS is full scale). Not calibrated dB SPL or dBA. Optional reference calibration gives an approximate SPL estimate for the same microphone/gain conditions; not suitable for safety or occupational noise assessments."}
 };
-let tool=null,toolActive=false,toolToken=0,toolSnapshot=null,toolReference=null,toolPeaks={},toolCalibration=null,toolSoundSamples=[],toolRotation=0,toolWanted=false,toolPermissionPending=false;
+let traceTimer=0,tracePausedAt=null,tool=null,toolActive=false,toolToken=0,toolSnapshot=null,toolReference=null,toolPeaks={},toolCalibration=null,toolSoundSamples=[],toolRotation=0,toolWanted=false,toolPermissionPending=false;
 const privateTool=t=>t==="gps"||t==="sound"||t==="spectrum";
 const hasToolPermission=t=>privateTool(t)?!!window.PeaNative?.monitorToolAllowed?.(t):t==="activity"?!!window.PeaNative?.monitorActivityAllowed?.():true;
 const instrumentIconPaths={
- compass:"M160 12 A148 148 0 1 1 159.9 12 M160 36 L160 58 M284 160 L262 160 M160 284 L160 262 M36 160 L58 160 M192 92 L176 176 L92 228 L144 144 Z",
+
  magnet:"M65 45 V176 A95 95 0 0 0 255 176 V45 H192 V176 A32 32 0 0 1 128 176 V45 Z M65 94 H128 M192 94 H255",
  level:"M25 92 H295 V228 H25 Z M160 115 A45 45 0 1 1 159.9 115 M100 92 V228 M220 92 V228",
  cube:"M160 22 L286 90 V230 L160 298 L34 230 V90 Z M34 90 L160 158 L286 90 M160 158 V298 M160 22 V158",
  altitude:"M25 260 L124 108 L170 172 L215 75 L295 260 Z M160 25 V100 M135 50 L160 25 L185 50",
- motion:"M15 160 H65 L105 68 L154 255 L204 96 L245 160 H305",
+ motion:"M160 160 L160 20 M125 55 L160 20 L195 55 M160 160 L296 215 M250 230 L296 215 L279 170 M160 160 L24 215 M40 170 L24 215 L70 230 M160 160 A25 25 0 1 0 160.1 160",
+ vibration:"M12 160 H42 L62 75 L87 245 L112 75 L137 245 L162 75 L187 245 L212 75 L237 245 L262 160 H308",
+ spectrum:"M18 275 H302 M40 275 V213 M80 275 V135 M120 275 V60 M160 275 V104 M200 275 V168 M240 275 V198 M280 275 V236",
  steps:"M85 35 A32 55 -20 1 1 84.9 35 M220 128 A32 55 20 1 1 219.9 128 M70 158 L105 148 M207 250 L242 260",
  gps:"M160 16 A144 144 0 1 1 159.9 16 M160 68 A92 92 0 1 1 159.9 68 M160 5 V95 M160 225 V315 M5 160 H95 M225 160 H315"
 };
 function instrumentIcon(name){
  if(!instrumentIconPaths[name])return AppIcons.svg(name);
- const svg=svgNode("svg",{viewBox:"0 0 320 320",class:"instrument-icon","aria-hidden":"true"});
+ const svg=svgNode("svg",{viewBox:"0 0 320 320",class:"instrument-icon","data-icon":name,"aria-hidden":"true"});
  svg.append(svgNode("path",{d:instrumentIconPaths[name],fill:"none",stroke:"currentColor","stroke-width":14,"stroke-linejoin":"round","stroke-linecap":"round"}));return svg;
 }
 function toolSensor(list,key){
@@ -324,85 +389,116 @@ function pressureAltitude(p,reference=1013.25){return finite(p)&&p>0&&finite(ref
 function magneticDifference(v,ref){return v&&finite(ref)?Math.hypot(...v)-ref:null;}
 function direction(angle){return ["N","NE","E","SE","S","SW","W","NW"][Math.round(angle/45)%8];}
 function graphic(nodes,label){
- cancelCompass();const svg=$("instrument-graphic");svg.setAttribute("viewBox","0 0 320 210");svg.hidden=!nodes.length;svg.setAttribute("aria-label",label);svg.replaceChildren(...nodes);
+ cancelCompass();const svg=$("instrument-graphic");svg.setAttribute("viewBox","0 0 320 210");svg.toggleAttribute("hidden",!nodes.length);svg.setAttribute("aria-label",mText(label));svg.replaceChildren(...nodes);
 }
 const gLine=(x1,y1,x2,y2,accent=false)=>svgNode("line",{x1,y1,x2,y2,class:accent?"instrument-accent":"instrument-line"});
 const gCircle=(cx,cy,r,accent=false)=>svgNode("circle",{cx,cy,r,class:accent?"instrument-accent":"instrument-line"});
 function gText(x,y,value,accent=false){const n=svgNode("text",{x,y,"text-anchor":"middle",class:accent?"instrument-text accent":"instrument-text"});n.textContent=value;return n;}
-// A transparent physical compass: stationary case, raised dial and
-// north/south needle. The dial turns in its own plane, with rear housing
-// edges dashed just as in the Chance and Tetris wireframes.
-let compassDial=null,compassAngle=0,compassTarget=0,compassFrame=0,compassClock=0;
+// Stationary case and sight index exist independently of sensor readings.
+// The fixed oblique view keeps the scale legible; only the measured heading
+// drives the rotating rose. No default north reading is ever displayed.
+let compassDial=null,compassValid=false,compassAngle=0,compassTarget=0,compassFrame=0,compassClock=0;
 function cancelCompass(finish=false){
  if(compassFrame&&typeof cancelAnimationFrame==="function")cancelAnimationFrame(compassFrame);
  compassFrame=0;compassClock=0;
- if(finish&&compassDial){compassAngle=compassTarget;applyCompassAngle();}
- else compassDial=null;
+ if(finish&&compassDial&&compassValid){compassAngle=compassTarget;applyCompassAngle();}
+ else if(!finish){compassDial=null;compassValid=false;}
 }
 function applyCompassAngle(){
- compassDial?.setAttribute("transform","translate(160 113) scale(1 .82) rotate("+(-compassAngle)+")");
+ compassDial?.setAttribute("transform","translate(160 118) scale(1 .82) rotate("+(-compassAngle)+")");
 }
 function animateCompass(now){
  compassFrame=0;
- if(!compassDial||!toolActive||tool!=="compass"||document.hidden||!sensorForeground)return;
+ if(!compassDial||!compassValid||!toolActive||tool!=="compass"||document.hidden||!sensorForeground)return;
  const dt=compassClock?Math.min(50,now-compassClock):16;compassClock=now;
  compassAngle+=(compassTarget-compassAngle)*(1-Math.exp(-dt/65));
  if(Math.abs(compassTarget-compassAngle)<.12){compassAngle=compassTarget;compassClock=0;applyCompassAngle();return;}
  applyCompassAngle();compassFrame=requestAnimationFrame(animateCompass);
 }
-function compassGraphic(h){
- const svg=$("instrument-graphic");
+function compassGraphic(h=null){
+ const svg=$("instrument-graphic"),valid=finite(h);
  if(!compassDial){
   const ring=(rx,ry,cy,cls)=>svgNode("ellipse",{cx:160,cy,rx,ry,class:cls});
-  const nodes=[ring(126,103,127,"instrument-rear")];
-  // The visible rim and its underside form an open cylindrical case.
-  nodes.push(svgNode("path",{d:"M34 113 A126 103 0 0 0 286 113 L286 127 A126 103 0 0 1 34 127 Z",class:"instrument-case"}));
-  nodes.push(ring(126,103,113,"instrument-case"),ring(119,97.5,113,"instrument-line"),ring(111,91,113,"instrument-line"));
-  for(let i=0;i<24;i++){const a=i*Math.PI/12,x=160+126*Math.sin(a),y=113-103*Math.cos(a);
-   nodes.push(svgNode("line",{x1:x,y1:y,x2:x,y2:y+14,class:Math.cos(a)>0?"instrument-rear":"instrument-line"}));
+  const nodes=[svgNode("path",{d:"M24 134 A136 111.5 0 0 1 296 134",class:"instrument-rear"}),svgNode("path",{d:"M24 134 A136 111.5 0 0 0 296 134",class:"instrument-case"})];
+  for(let i=0;i<24;i++){
+   const a=i*Math.PI/12,x=160+136*Math.sin(a),y=118-111.5*Math.cos(a);
+   nodes.push(svgNode("line",{x1:x,y1:y,x2:x,y2:y+16,class:Math.cos(a)>0?"instrument-rear":"instrument-case"}));
   }
-  const rotor=svgNode("g",{"aria-hidden":"true"});
-  rotor.append(gCircle(0,0,105),gCircle(0,0,84),gCircle(0,0,63));
+  nodes.push(ring(136,111.5,118,"instrument-case"),ring(129,105.8,118,"instrument-line"));
+  // Neutral, unnumbered bezel marks are safe to show without a heading.
+  const bezel=svgNode("g",{transform:"translate(160 118) scale(1 .82)",class:"compass-bezel"});
+  for(let i=0;i<36;i++){const a=i*Math.PI/18,r=i%3===0?119:123;bezel.append(gLine(Math.sin(a)*r,-Math.cos(a)*r,Math.sin(a)*127,-Math.cos(a)*127));}
+  nodes.push(bezel);
+  const rotor=svgNode("g",{class:"compass-dial","aria-hidden":"true"});
+  rotor.append(gCircle(0,0,110),gCircle(0,0,86));
   for(let i=0;i<72;i++){
-   const a=i*Math.PI/36,outer=105,inner=i%18===0?91:i%6===0?94:i%2===0?97:101;
-   rotor.append(gLine(Math.sin(a)*inner,-Math.cos(a)*inner,Math.sin(a)*outer,-Math.cos(a)*outer,i===0));
+   const a=i*Math.PI/36,outer=110,inner=i%18===0?94:i%6===0?98:i%2===0?102:106;
+   rotor.append(gLine(Math.sin(a)*inner,-Math.cos(a)*inner,Math.sin(a)*outer,-Math.cos(a)*outer));
   }
   for(const [angle,label] of [[0,"N"],[45,"NE"],[90,"E"],[135,"SE"],[180,"S"],[225,"SW"],[270,"W"],[315,"NW"]]){
-   const a=angle*Math.PI/180,n=gText(Math.sin(a)*73,-Math.cos(a)*73+4,label,angle===0);
-   n.setAttribute("class","compass-letter"+(angle===0?" accent":""));rotor.append(n);
+   const a=angle*Math.PI/180,n=gText(Math.sin(a)*76,-Math.cos(a)*76+5,cardinal(angle));
+   n.setAttribute("class","compass-letter");rotor.append(n);
   }
-  for(let d=30;d<360;d+=30){
-   if(d%90===0)continue;const a=d*Math.PI/180;
-   rotor.append(gText(Math.sin(a)*91,-Math.cos(a)*91+3,String(d)));
-  }
-  for(let i=0;i<8;i++){const a=i*Math.PI/4,b=a+Math.PI/8,r=i%2?38:56;
-   rotor.append(svgNode("path",{d:"M0 0 L"+Math.sin(a)*r+" "+(-Math.cos(a)*r)+" L"+Math.sin(b)*13+" "+(-Math.cos(b)*13)+" Z",class:"instrument-rear"}));
-  }
-  // Real needle: a long accent north half, a distinct muted south half,
-  // triangular shoulders and central pivot, no filled face or shadow.
-  rotor.append(svgNode("path",{d:"M0 -61 L-12 0 L0 9 L12 0 Z M0 -61 V9",class:"compass-needle"}));
-  rotor.append(svgNode("path",{d:"M0 61 L-12 0 L0 -9 L12 0 Z M0 61 V-9",class:"instrument-case"}));
-  rotor.append(gCircle(0,0,5,true));
-  nodes.push(rotor,svgNode("path",{d:"M154 3 L160 15 L166 3",class:"compass-needle"}),gLine(160,17,160,29,true));
-  svg.setAttribute("viewBox","0 0 320 246");svg.setAttribute("aria-label","Transparent compass rose with magnetic north needle and fixed heading index");svg.hidden=false;svg.replaceChildren(...nodes);
-  compassDial=rotor;compassAngle=compassTarget=h;applyCompassAngle();
- }else{
-  compassTarget=compassAngle+((h-compassAngle+540)%360+360)%360-180;
-  if(typeof requestAnimationFrame==="function"){
-   if(!compassFrame)compassFrame=requestAnimationFrame(animateCompass);
-  }else{compassAngle=compassTarget;applyCompassAngle();}
+  for(let d=30;d<360;d+=30){if(d%90===0)continue;const a=d*Math.PI/180;rotor.append(gText(Math.sin(a)*93,-Math.cos(a)*93+3,String(d)));}
+  // Outline south and north halves; accent only the north tip.
+  rotor.append(svgNode("path",{d:"M0 -63 L-12 0 L0 7 L12 0 Z",class:"instrument-case compass-north"}));
+  rotor.append(svgNode("path",{d:"M0 -63 L-6 -31 L6 -31 Z",class:"compass-north-tip"}));
+  rotor.append(svgNode("path",{d:"M0 63 L-12 0 L0 -7 L12 0 Z",class:"instrument-line"}),gCircle(0,0,5));
+  nodes.push(rotor,svgNode("path",{d:"M153 9 L160 21 L167 9 Z",class:"compass-index"}));
+  svg.setAttribute("viewBox","0 0 320 258");svg.removeAttribute("hidden");svg.replaceChildren(...nodes);
+  compassDial=rotor;
  }
+ svg.setAttribute("aria-label",readingText(valid?"Compass with magnetic north needle and fixed heading index":"Compass case and fixed index; heading unavailable"));
+ if(!valid){cancelCompass(true);compassValid=false;compassDial.setAttribute("visibility","hidden");return;}
+ compassDial.setAttribute("visibility","visible");
+ if(!compassValid){compassValid=true;compassAngle=compassTarget=h;applyCompassAngle();return;}
+ compassTarget=compassAngle+((h-compassAngle+540)%360+360)%360-180;
+ if(typeof requestAnimationFrame==="function"&&!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches){
+  if(!compassFrame)compassFrame=requestAnimationFrame(animateCompass);
+ }else{compassAngle=compassTarget;applyCompassAngle();}
 }
-function levelGraphic(l){
- const r=80,cx=160,cy=105,scale=r/Math.sin(10*Math.PI/180),d=Math.hypot(l.x,l.y),gain=Math.min(scale,d>0?(r-12)/d:scale);
- graphic([gCircle(cx,cy,r),gCircle(cx,cy,14),gLine(cx-r,cy,cx+r,cy),gLine(cx,cy-r,cx,cy+r),gCircle(cx+l.x*gain,cy-l.y*gain,12,true)],"Level bubble, central scale ±10 degrees");
+function levelGraphic(l=null){
+ const cx=160,cy=105,r=77,bubble=12,limit=r-bubble,scale=limit/Math.sin(10*Math.PI/180);
+ const nodes=[
+  svgNode("rect",{x:28,y:23,width:264,height:180,rx:23,class:"instrument-rear"}),
+  svgNode("rect",{x:28,y:15,width:264,height:180,rx:23,class:"instrument-case"}),
+  svgNode("rect",{x:47,y:25,width:226,height:160,rx:16,class:"instrument-line"}),
+  gCircle(160,105,r),gCircle(cx,cy,scale*Math.sin(5*Math.PI/180)),gCircle(cx,cy,limit),gCircle(cx,cy,14),
+  gLine(cx-r,cy,cx+r,cy),gLine(cx,cy-r,cx,cy+r),
+  gText(cx,200,"±10°")
+ ];
+ if(l){const d=Math.hypot(l.x,l.y),gain=Math.min(scale,d>0?limit/d:scale);nodes.push(svgNode("circle",{cx:cx+l.x*gain,cy:cy-l.y*gain,r:bubble,class:"level-bubble"}));}
+ graphic(nodes,readingText(l?"Level bubble, central scale ±10 degrees":"Level housing; waiting for gravity"));
 }
 function orientationGraphic(q,relative=false){
+ if(!q){
+  graphic([svgNode("rect",{x:112,y:16,width:96,height:178,rx:9,class:"instrument-case"}),svgNode("rect",{x:120,y:31,width:80,height:148,rx:3,class:"instrument-line"}),gLine(145,23,175,23)],readingText("Phone outline; orientation unavailable"));return;
+ }
  const verts=[[-.62,-1,-.12],[.62,-1,-.12],[.62,1,-.12],[-.62,1,-.12],[-.62,-1,.12],[.62,-1,.12],[.62,1,.12],[-.62,1,.12]];
- const project=v=>[160+57*(v[0]-.48*v[1]),105-57*(v[2]+.38*v[1]+.18*v[0])];
- const p=verts.map(v=>project(rotateVector(q,v))),edges=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]],nodes=edges.map(([a,b])=>gLine(...p[a],...p[b],a>=4&&b>=4));
- const base=project([0,0,0]);for(const [v,label] of [[[1.25,0,0],relative?"X":"E"],[[0,1.25,0],relative?"Y":"N"],[[0,0,1.25],"Up"]]){const end=project(v);nodes.push(gLine(...base,...end),gText(end[0],end[1]-5,label));}
- graphic(nodes,"Device orientation wireframe");
+ const project=v=>[160+70*(v[0]-.48*v[1]),105-70*(v[2]+.38*v[1]+.18*v[0])];
+ const camera=[-.48,-1,.4664],world=verts.map(v=>rotateVector(q,v)),p=world.map(project);
+ const faces=[{v:[0,1,2,3],n:[0,0,-1]},{v:[4,5,6,7],n:[0,0,1]},{v:[0,1,5,4],n:[0,-1,0]},{v:[1,2,6,5],n:[1,0,0]},{v:[2,3,7,6],n:[0,1,0]},{v:[3,0,4,7],n:[-1,0,0]}];
+ const visible=faces.map(f=>dot(rotateVector(q,f.n),camera)>1e-6);
+ const edges=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+ const line=(a,b,cls)=>svgNode("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],class:cls});
+ const front=[],rear=[];
+ for(const [a,b] of edges){const shown=faces.some((f,i)=>visible[i]&&f.v.includes(a)&&f.v.includes(b));(shown?front:rear).push(line(p[a],p[b],shown?"instrument-case":"instrument-rear"));}
+ const points=v=>v.map(x=>project(rotateVector(q,x)).join(",")).join(" ");
+ const screen=svgNode("polygon",{points:points([[-.49,-.82,.121],[.49,-.82,.121],[.49,.77,.121],[-.49,.77,.121]]),class:visible[1]?"orientation-screen":"orientation-screen-hidden"});
+ const top=line(project(rotateVector(q,[-.34,.9,.121])),project(rotateVector(q,[.34,.9,.121])),visible[1]?"orientation-top":"instrument-rear");
+ // Distinguish the physical top even when the display is facing away.
+ const topEdge=line(p[2],p[3],visible[4]||visible[0]?"orientation-top":"instrument-rear");
+ const base=project([0,0,0]),axes=[];
+ for(const [v,label] of [[[1.25,0,0],relative?"X":"E"],[[0,1.25,0],relative?"Y":"N"],[[0,0,1.25],"Up"]]){const end=project(v);axes.push(gLine(...base,...end),gText(end[0],end[1]-5,label==="W"?cardinal(270):mText(label)));}
+ graphic([...axes,...rear,screen,...front,top,topEdge],readingText("Device orientation wireframe"));
+}
+function idleGraphic(){
+ if(tool==="compass")compassGraphic();
+ else if(tool==="level")levelGraphic();
+ else if(tool==="orientation")orientationGraphic();
+ else if(tool==="gps")satelliteGraphic([]);
+ else if(tool==="spectrum")spectrumGraphic(null);
+ else graphic([],"Instrument");
 }
 function meterGraphic(value,low,high,reference,label){
  const x=v=>20+280*Math.max(0,Math.min(1,(v-low)/(high-low)));
@@ -449,25 +545,38 @@ function toolRows(items,secondary=false){
   const aliases={"Side tilt":"Tilt","Forward tilt":"Tilt","Uncalibrated rotation":"Rotation speed","Reference":"Field change","Since reboot":"Session steps","Detected steps":"Session steps","Speed accuracy":"Horizontal accuracy","Course accuracy":"Course","Fix age":"Live status","Heading uncertainty":"Magnetic heading"};
   const types={"Pressure":"pressure","Ambient light":"light","Proximity":"proximity","Ambient temperature":"ambient_temperature","Humidity":"relative_humidity","Significant motion":"significant_motion"};
   const base=instrumentHelp[k]||instrumentHelp[aliases[k]]||(k.startsWith("Peak ")?instrumentHelp["Session peak"]:null)||sensorMetaHelp[k]||helpText[aliases[k]]||sensorTypes[types[k]]?.slice(3);
-  if(base)markHelp(div,"tool",k,()=>dd.textContent,()=>({body:base}));
+  div.firstElementChild.textContent=mText(k);if(base)markHelp(div,"tool",mText(k),()=>dd.textContent,()=>({body:base}));
  });
 }
-function toolMessage(message){$("instrument-status").textContent=readingText(message);}
-function toolDisplay(head,items=[],secondary=[]){if($("instrument-headline").textContent!==head)$("instrument-headline").textContent=head;toolRows(items);toolRows(secondary,true);}
+function toolMessage(message){
+ const status=$("instrument-status"),label=mText(message);
+ if(status.textContent!==label)status.textContent=label;
+ $("instrument-view").dataset.readingState=message.startsWith("Paused")?"paused":["Live","Reading","Fix","Low magnetic accuracy"].includes(message)?"live":"waiting";
+}
+function toolDisplay(head,items=[],secondary=[]){
+ const text=mNumber(mText(head));if($("instrument-headline").textContent!==text)$("instrument-headline").textContent=text;
+ const primary={compass:"Magnetic heading",level:"Tilt",orientation:"Azimuth",magnetic:"Field strength",altitude:"Relative altitude",motion:"G-force",vibration:"Vibration RMS",spectrum:"Spectral peak",gps:head.includes("km/h")?"Speed":"GPS position",sound:head.includes("dB SPL")?"Estimated SPL":"RMS level",activity:"Session steps",environment:items.find(([,v])=>v!=="Unavailable / waiting")?.[0]}[tool];
+ const orientationSource=tool==="orientation"&&Array.isArray(toolSnapshot)?toolSensor(toolSnapshot,"rotation_vector")||toolSensor(toolSnapshot,"game_rotation_vector")||toolSensor(toolSnapshot,"geomagnetic_rotation_vector"):null;
+ $("instrument-primary-label").textContent=head?mText(orientationSource&&sensorKey(orientationSource)==="game_rotation_vector"?"Relative yaw":primary||""):"";
+ toolRows(items.map(([k,v])=>[k,typeof v==="string"?(/^[-+]?\d/.test(v)&&k!=="Source"&&k!=="Input"?mNumber(v):mText(v)):v]));toolRows(secondary.map(([k,v])=>[k,typeof v==="string"?(/^[-+]?\d/.test(v)&&k!=="Source"&&k!=="Input"?mNumber(v):mText(v)):v]),true);
+}
 function resetToolReadings(){
  toolSnapshot=null;toolReference=null;toolPeaks={};toolCalibration=null;toolSoundSamples=[];resetInstrumentGraphs();
- toolDisplay("");graphic([],"Instrument");$("instrument-zero").hidden=true;$("instrument-calibrate").hidden=true;
+ toolDisplay("");idleGraphic();$("instrument-zero").hidden=true;$("instrument-calibrate").hidden=true;
 }
 function setToolToggle(){
- AppIcons.set($("instrument-toggle"),toolActive?"pause":"play",toolActive?"Pause instrument":"Start instrument");
+ AppIcons.set($("instrument-toggle"),toolActive?"pause":"play",toolActive?"Pause instrument":"Resume measurement");
 }
 function stopTool(clear=false){
+ if(traceTimer){clearInterval(traceTimer);traceTimer=0;}
+ tracePausedAt=performance.now();
  if(toolActive){toolActive=false;window.PeaNative?.setMonitorTool?.("",++toolToken);}
  else toolToken++;
  setToolToggle();
  if(clear){resetToolReadings();if(tool)toolMessage("Stopped");}
- else if(tool){cancelCompass(true);$("instrument-zero").hidden=true;$("instrument-calibrate").hidden=true;toolMessage("Paused · last readings");}
+ else if(tool){cancelCompass(true);$("instrument-zero").hidden=true;$("instrument-calibrate").hidden=true;toolMessage($("instrument-headline").textContent||$("instrument-readings").childElementCount?"Paused · last readings":"Paused · no reading");}
 }
+function suspendTool(){toolWanted=false;toolPermissionPending=false;stopTool(true);if(tool)toolMessage("Stopped · resume to measure");}
 function startTool(request=true){
  if(!tool||toolActive||panel!=="instruments-section"||document.hidden||!sensorForeground)return;
  if(!window.PeaNative?.setMonitorTool){toolMessage("Android instrument access unavailable");return;}
@@ -481,17 +590,17 @@ function startTool(request=true){
   return;
  }
  toolPermissionPending=false;
- resetToolReadings();toolActive=true;setToolToggle();toolMessage("Waiting for readings…");window.PeaNative.setMonitorTool(tool,++toolToken);
+ resetToolReadings();toolActive=true;tracePausedAt=null;traceTimer=setInterval(()=>drawInstrumentTraces(),250);setToolToggle();toolMessage("Waiting for readings…");window.PeaNative.setMonitorTool(tool,++toolToken);
 }
 function chooseTool(id){
  if(!instruments[id])return;
- stopTool(true);tool=id;toolWanted=true;toolPermissionPending=false;
- $("instrument-menu").hidden=true;$("instrument-view").hidden=false;
+ stopTool(true);tool=id;toolWanted=true;$("instrument-details").open=false;toolPermissionPending=false;
+ $("instrument-menu").hidden=true;$("instrument-view").hidden=false;$("instrument-nav").hidden=true;$("instrument-view").dataset.tool=tool;idleGraphic();window.scrollTo(0,0);
  $("instrument-title").textContent=readingText(id==="level"&&typeof PeaLanguage!=="undefined"&&PeaLanguage.current()==="it"?"Bubble level":instruments[id].title);$("instrument-note").textContent=readingText(instruments[id].note);
  toolMessage("Waiting for readings…");startTool();
 }
 function closeTool(){
- toolWanted=false;toolPermissionPending=false;stopTool(true);tool=null;$("instrument-menu").hidden=false;$("instrument-view").hidden=true;
+ toolWanted=false;toolPermissionPending=false;stopTool(true);tool=null;graphic([],"Instrument");$("instrument-menu").hidden=false;$("instrument-view").hidden=true;$("instrument-nav").hidden=false;
 }
 function updateToolSensors(list,rotation=0){
  toolSnapshot=list;toolRotation=rotation;
@@ -502,8 +611,8 @@ function updateToolSensors(list,rotation=0){
  toolMessage(list.length?"Live":"Sensor unavailable");
  if(tool==="compass"){
   const c=compassMeasurement(list,rotation);
-  if(c){head=(Math.round(c.heading)%360)+"° "+direction(c.heading);items=[["Magnetic heading",rounded(c.heading,1)+"°"],["Source",c.source],["Accuracy",accuracyNames[c.accuracy]],["Heading uncertainty",finite(c.error)?rounded(c.error,1)+"°":null]];compassGraphic(c.heading);if(c.accuracy===0||c.accuracy===1)toolMessage("Low magnetic accuracy");}
-  else {toolMessage(list.length?"Waiting for heading · hold top edge away from vertical":"Compass sensors unavailable");graphic([],"Compass");}
+  if(c){head=(Math.round(c.heading)%360)+"° "+cardinal(c.heading,true);items=[["Magnetic heading",rounded(c.heading,1)+"°"],["Source",mText(c.source)],["Accuracy",mText(accuracyNames[c.accuracy])],["Heading uncertainty",finite(c.error)?rounded(c.error,1)+"°":null]];compassGraphic(c.heading);if(c.accuracy===0||c.accuracy===1)toolMessage("Low magnetic accuracy");}
+  else {toolMessage(list.length?"Waiting for heading · hold top edge away from vertical":"Compass sensors unavailable");compassGraphic();}
  }else if(tool==="magnetic"){
   if(v){const strength=Math.hypot(...v),delta=magneticDifference(v,toolReference);
    head=rounded(strength,1)+" µT";items=[["Field strength",head],["Field change",finite(delta)?(delta>0?"+":"")+rounded(delta,1)+" µT":"Set reference"],["Reference",finite(toolReference)?rounded(toolReference,1)+" µT":null]];if(field.accuracy===0||field.accuracy===1)toolMessage("Low magnetic accuracy");
@@ -511,15 +620,15 @@ function updateToolSensors(list,rotation=0){
    fieldGraphic(v);
   }else toolMessage(list.length?"Waiting for magnetic field":"Magnetometer unavailable");
  }else if(tool==="level"){
-  const l=levelMeasurement(gravity,rotation);if(l){head=rounded(l.tilt,1)+"°";items=[["Tilt",head],["Side tilt",rounded(l.side,1)+"°"],["Forward tilt",rounded(l.forward,1)+"°"],["Position",l.face]];levelGraphic(l);}
-  else toolMessage("Waiting for gravity");
+  const l=levelMeasurement(gravity,rotation);if(l){head=rounded(l.tilt,1)+"°"+(l.tilt>=.1?" "+mText(Math.abs(l.side)>=Math.abs(l.forward)?(l.side>0?"Right":"Left"):(l.forward>0?"Forward tilt direction":"Backward")):"");items=[["Tilt",rounded(l.tilt,1)+"°"],["Side tilt",rounded(l.side,1)+"°"],["Forward tilt",rounded(l.forward,1)+"°"],["Position",mText(l.face)]];levelGraphic(l);}
+  else {toolMessage("Waiting for gravity");levelGraphic();}
  }else if(tool==="orientation"){
   const s=get("rotation_vector")||get("game_rotation_vector")||get("geomagnetic_rotation_vector"),q=quaternion(s);
-  if(q){const a=rotationAngles(s);head=sensorKey(s)==="game_rotation_vector"?"Relative":"Magnetic";items=[["Azimuth / relative yaw",rounded(a?.[0],1)+"°"],["Pitch",rounded(a?.[1],1)+"°"],["Roll",rounded(a?.[2],1)+"°"]];secondary=q.map((v,i)=>[["X","Y","Z","W"][i],rounded(v,4)]);orientationGraphic(q,sensorKey(s)==="game_rotation_vector");}
-  else toolMessage("Waiting for rotation");
+  if(q){const a=rotationAngles(s);head=rounded(a?.[0],1)+"°";items=[["Azimuth / relative yaw",rounded(a?.[0],1)+"°"],["Pitch",rounded(a?.[1],1)+"°"],["Roll",rounded(a?.[2],1)+"°"]];secondary=q.map((v,i)=>[["X","Y","Z","W"][i],rounded(v,4)]);orientationGraphic(q,sensorKey(s)==="game_rotation_vector");}
+  else {toolMessage("Waiting for rotation");orientationGraphic();}
  }else if(tool==="altitude"){
   if(finite(pressure)&&pressure>0){const alt=pressureAltitude(pressure);if(toolReference===null)toolReference=alt;const change=alt-toolReference;
-   head=(change>0?"+":"")+rounded(change,1)+" m";items=[["Relative altitude",head],["Pressure altitude",rounded(alt,1)+" m"],["Pressure",rounded(pressure,2)+" hPa"]];toolPeaks.vertical=slope(altitudePoints,2000,4000,performance.now(),alt);items.push(["Vertical speed",fmt(toolPeaks.vertical,2," m/s")]);$("instrument-zero").hidden=false;
+   head=(change>0?"+":"")+rounded(change,1)+" m";items=[["Relative altitude",head],["Pressure altitude",rounded(alt,1)+" m"],["Pressure",rounded(pressure,2)+" hPa"]];toolPeaks.vertical=slope(altitudePoints,2000,4000,performance.now(),sampleStamp(get("pressure"))?alt:null,sampleStamp(get("pressure")));items.push(["Vertical speed",fmt(toolPeaks.vertical,2," m/s")]);$("instrument-zero").hidden=false;
    const scale=Math.max(10,Math.ceil(Math.abs(change)/10)*10);meterGraphic(change,-scale,scale,0,"Relative barometric altitude");
   }else toolMessage("Barometer unavailable or waiting");
  }else if(tool==="motion"){
@@ -532,17 +641,17 @@ function updateToolSensors(list,rotation=0){
   $("instrument-zero").hidden=!items.some(x=>present(x[1]));if(finite(g))meterGraphic(g,0,Math.max(2,Math.ceil(g)),1,"G-force");
  }else if(tool==="vibration"){
   const s=get("linear_acceleration");
-  if(s&&finite(s.rms)){head=fmt(s.rms,3," m/s²");items=[["Vibration RMS",head],["Vibration peak",fmt(s.peak,3," m/s²")],["Sample rate",fmt(s.sampleHz,1," Hz")]];meterGraphic(s.rms,0,Math.max(1,Math.ceil(s.peak||s.rms)),null,"One-second vibration RMS");}
+  if(s&&finite(s.rms)){head=fmt(s.rms,3," m/s²");items=[["Vibration RMS",head],["Vibration peak",fmt(s.peak,3," m/s²")],["Sample rate",fmt(s.sampleHz,1," Hz")]];}
   else toolMessage("Waiting for linear acceleration");
  }else if(tool==="environment"){
-  for(const k of ["light","proximity","ambient_temperature","relative_humidity"]){const s=get(k);items.push([sensorType({type:"android.sensor."+k})[0],s?sensorSummary(s):"Unavailable / waiting"]);}
+  for(const k of ["light","ambient_temperature","relative_humidity","proximity"]){const s=get(k);items.push([sensorType({type:"android.sensor."+k})[0],s?sensorSummary(s):"Unavailable / waiting"]);if(!head&&s)head=sensorSummary(s);}
  }else if(tool==="activity"){
   const counter=scalar("step_counter"),detector=get("step_detector"),event=get("significant_motion");
-  if(finite(counter)){if(toolReference===null||counter<toolReference)toolReference=counter;head=rounded(counter-toolReference,0)+" steps";items.push(["Session steps",head],["Since reboot",rounded(counter,0)]);const rate=slope(stepPoints,5000,10000,performance.now(),counter);toolPeaks.cadence=finite(rate)?Math.max(0,rate*60):null;items.push(["Cadence",fmt(toolPeaks.cadence,0," steps/min")]);}
+  if(finite(counter)){if(toolReference===null||counter<toolReference)toolReference=counter;head=rounded(counter-toolReference,0)+" "+mText("steps");items.push(["Session steps",head],["Since reboot",rounded(counter,0)]);const rate=slope(stepPoints,5000,10000,performance.now(),sampleStamp(get("step_counter"))?counter:null,sampleStamp(get("step_counter")));toolPeaks.cadence=finite(rate)?Math.max(0,rate*60):null;items.push(["Cadence",fmt(toolPeaks.cadence,0," steps/min")]);}
   items.push(["Detected steps",detector?String(detector.samples??"—"):"Waiting"],["Significant motion",event?sensorAge(event)||"Event":"Waiting"]);
   $("instrument-zero").hidden=!finite(counter);
  }
- if(!head&&["compass","magnetic","level","orientation","altitude","motion","vibration"].includes(tool))graphic([],"Instrument");
+ if(!head&&["magnetic","altitude","motion"].includes(tool))graphic([],"Instrument");
  if(!head&&items.every(x=>!present(x[1]))&&tool==="motion")toolMessage(list.length?"Waiting for readings":"Sensor unavailable");
  toolDisplay(head,items,secondary);sensorInstrumentTraces(list,rotation);
 }
@@ -550,16 +659,16 @@ function updatePrivateTool(data){
  toolSnapshot=data;toolMessage(data.state||"Waiting");
  if(tool==="gps"){
   const valid=data.state==="Fix"||data.state==="Stale fix";
-  toolDisplay(valid?finite(data.speed)?fmt(data.speed*3.6,1," km/h"):"Fix":"",[
+  toolDisplay(valid?finite(data.speed)?fmt(data.speed*3.6,1," km/h"):mText("Fix"):"",[
    ["Latitude",valid?fmt(data.latitude,6,"°"):null],["Longitude",valid?fmt(data.longitude,6,"°"):null],["Horizontal accuracy",valid?fmt(data.accuracy,1," m"):null],
    ["GPS altitude",valid?fmt(data.altitude,1," m"):null],["Vertical accuracy",valid?fmt(data.verticalAccuracy,1," m"):null],["Speed",valid&&finite(data.speed)?fmt(data.speed*3.6,1," km/h"):null],["Speed accuracy",valid?fmt(data.speedAccuracy,2," m/s"):null],["Course",valid?fmt(data.bearing,1,"°"):null],["Course accuracy",valid?fmt(data.bearingAccuracy,1,"°"):null],
-   ["Satellites",finite(data.satellites)?data.used+" / "+data.satellites+" used":null],["Fix age",valid&&finite(data.ageMs)?fmt(data.ageMs/1000,1," s"):null]]);satelliteGraphic(data.sky);
+   ["Satellites",finite(data.satellites)?data.used+" / "+data.satellites+" "+mText("Used"):null],["Fix age",valid&&finite(data.ageMs)?fmt(data.ageMs/1000,1," s"):null]]);satelliteGraphic(data.sky);
  }else if(tool==="spectrum"){
   const peak=finite(data.peakHz)?fmt(data.peakHz,1," Hz"):null;
   toolDisplay(peak||"—",[["Spectral peak",peak],["Peak amplitude",fmt(data.spectralPeakDb,1," dBFS")],["RMS level",fmt(data.rmsDbfs,1," dBFS")],["Input",data.source],["Clipping",data.clipped?"Clipping detected":null]]);spectrumGraphic(data.spectrum);
  }else if(tool==="sound"){
   const rms=data.rmsDbfs,peak=data.peakDbfs;
-  if(finite(rms)&&!data.clipped){toolSoundSamples.push(rms);toolSoundSamples=toolSoundSamples.slice(-12);}else toolSoundSamples=[];
+  const stamp=sampleStamp(data);if(finite(rms)&&!data.clipped){if(stamp&&stamp.key!==soundStamp){soundStamp=stamp.key;toolSoundSamples.push(rms);toolSoundSamples=toolSoundSamples.slice(-12);}}else toolSoundSamples=[];
   const spl=finite(rms)&&finite(toolCalibration)&&!data.clipped?rms+toolCalibration:null;
   toolDisplay(finite(spl)?fmt(spl,1," dB SPL (est.)"):fmt(rms,1," dBFS")||"",[["RMS level",fmt(rms,1," dBFS")],["Peak level",fmt(peak,1," dBFS")],["Estimated SPL",fmt(spl,1," dB SPL")],["Input",data.source],["Clipping",data.clipped?"Clipping detected":data.state==="Reading"?"No":null]]);
   $("instrument-calibrate").hidden=toolSoundSamples.length<4||data.clipped||!finite(rms);
@@ -567,7 +676,7 @@ function updatePrivateTool(data){
  }
  privateInstrumentTraces(data);
  if(["Permission required","GPS unavailable","Microphone unavailable","Microphone interrupted","Enable device location"].includes(data.state)){
-  toolActive=false;setToolToggle();window.PeaNative?.setMonitorTool?.("",++toolToken);
+  toolActive=false;if(traceTimer){clearInterval(traceTimer);traceTimer=0;}setToolToggle();window.PeaNative?.setMonitorTool?.("",++toolToken);
  }
 }
 window.peaMonitorToolSensors=(token,list,rotation)=>{
@@ -578,56 +687,77 @@ window.peaMonitorTool=(token,data)=>{
 };
 window.peaMonitorToolPermission=()=>{toolPermissionPending=false;if(tool&&toolWanted&&!toolActive){if(hasToolPermission(tool))startTool(false);else toolMessage("Permission required · tap to retry");}};
 const TRACE_MS=20000;
-let instrumentTraces=new Map(),traceDrawTime=-Infinity,altitudePoints=[],stepPoints=[];
+let instrumentTraces=new Map(),traceDrawTime=-Infinity,altitudePoints=[],stepPoints=[],soundStamp=null;
 function resetInstrumentGraphs(){
- instrumentTraces.clear();traceDrawTime=-Infinity;altitudePoints=[];stepPoints=[];
- $("instrument-graphs").replaceChildren();
+ instrumentTraces.clear();traceDrawTime=-Infinity;altitudePoints=[];stepPoints=[];sampleClockOffset=null;soundStamp=null;
+ $("instrument-graphs").replaceChildren();$("instrument-graphs-primary").replaceChildren();
 }
-// Each graph has a single physical unit. Null readings produce gaps;
-// wrapped angular readings are not connected across the discontinuity.
+// Each trace has an independent source and timestamp. Distinct axes from
+// the same sensor share its identity; unrelated sensors never refresh it.
+const traceBounds={"°":[-180,180],"µT":[-100,100],"m/s²":[-10,10],"g":[0,4],"°/s":[0,360],"m":[-10,10],"hPa":[900,1100],"m/s":[-5,5],"lx":[0,1000],"cm":[0,10],"°C":[-20,60],"%":[0,100],"steps":[0,100],"steps/min":[0,180],"km/h":[0,120],"count":[0,40],"dBFS":[-120,0],"dB SPL":[0,120],"Hz":[0,8000]};
 function plotTrace(group,now){
- const {svg,legend,series,unit,points}=group,valid=points.flatMap(p=>p.values.filter(finite));
- if(!valid.length){group.wrap.hidden=true;return;}
- group.wrap.hidden=false;
- let lo=Math.min(...valid),hi=Math.max(...valid);
- if(group.bounds){lo=Math.min(lo,group.bounds[0]);hi=Math.max(hi,group.bounds[1]);}
- else {const pad=Math.max((hi-lo)*.12,Math.max(Math.abs(hi),Math.abs(lo))*.002,.001);lo-=pad;hi+=pad;}
- if(hi-lo<1e-8)hi=lo+1;
+ const {svg,series}=group;
+ group.points=group.points.map(points=>points.filter(p=>p.t>=now-TRACE_MS).slice(-200));
+ const valid=group.points.flatMap(points=>points.map(p=>p.v).filter(finite));
+ if(valid.length)group.bounds=stableBounds(group.bounds,group.initialBounds,valid);
+ const [lo,hi]=group.bounds||group.initialBounds;
  const X=t=>46+(t-(now-TRACE_MS))/TRACE_MS*270,Y=v=>104-(v-lo)/(hi-lo)*90,nodes=[];
- for(const n of [hi,(hi+lo)/2,lo]){const y=Y(n);nodes.push(svgNode("line",{x1:46,y1:y,x2:316,y2:y,class:"ping-grid"}),textNode(2,y+3,Number(n.toPrecision(3))));}
- for(const [x,txt,anchor] of [[46,"-20s","start"],[181,"-10s","middle"],[316,"now","end"]])nodes.push(textNode(x,123,txt,anchor));
+ for(const n of [hi,(hi+lo)/2,lo]){const y=Y(n);nodes.push(svgNode("line",{x1:46,y1:y,x2:316,y2:y,class:"ping-grid"}),textNode(2,y+3,mNumber(Number(n.toPrecision(3)))));}
+ for(const [x,txt,anchor] of [[46,"-20s","start"],[181,"-10s","middle"],[316,"now","end"]])nodes.push(textNode(x,123,mText(txt),anchor));
  series.forEach((name,i)=>{
   let path="",last=null;
-  for(const p of points){const v=p.values[i];if(!finite(v)){last=null;continue;}const x=X(p.t),y=Y(v),connect=last&&p.t-last.t<=group.gap&&(!group.wrapAngle||Math.abs(last.v-v)<=180);
+  for(const p of group.points[i]){
+   if(!finite(p.v)){last=null;continue;}
+   const x=X(p.t),y=Y(p.v),connect=last&&!p.breakBefore&&p.t-last.t<=group.gap&&(!group.wrapAngle||Math.abs(last.v-p.v)<=180);
    path+=(connect?"L":"M")+x.toFixed(2)+" "+y.toFixed(2);
    if(!connect)nodes.push(svgNode("circle",{cx:x,cy:y,r:1.5,class:"history-dot series-"+i}));
-   last={t:p.t,v};
+   last=p;
   }
   if(path)nodes.push(svgNode("path",{d:path,fill:"none",class:"history-line series-"+i}));
  });
  svg.replaceChildren(...nodes);
 }
+function defaultTrace(name){
+ return tool==="vibration"&&name==="Vibration"||tool==="activity"&&name==="Session steps"||tool==="environment"&&name==="Light";
+}
+function drawInstrumentTraces(now=performance.now(),force=false){
+ if(document.hidden||!sensorForeground||!force&&!toolActive)return;
+ if(!force&&now-traceDrawTime<240)return;
+ traceDrawTime=now;
+ for(const g of instrumentTraces.values()){
+  g.points=g.points.map(points=>points.filter(p=>p.t>=now-TRACE_MS).slice(-200));
+  if(g.primary||$("instrument-details").open)plotTrace(g,now);
+ }
+}
 function traceInstrument(specs){
  const now=performance.now();
- for(const spec of specs){
-  const [name,unit,series,values,options={}]=spec;
+ for(const [name,unit,series,values,options={}] of specs){
+  const stamps=series.map((_,i)=>combinedStamp(options.sources?.[i],now));
   let g=instrumentTraces.get(name);
-  if(!g&&!values.some(finite))continue;
+  if(!g&&!values.some((v,i)=>finite(v)&&stamps[i]))continue;
   if(!g){
-   const wrap=document.createElement("section"),title=document.createElement("h3"),svg=svgNode("svg",{viewBox:"0 0 320 128",role:"img","aria-label":name+" · recent 20 seconds",class:"history-chart"}),legend=document.createElement("div");
-   wrap.className="instrument-trace";title.textContent=readingText(name)+(unit?" · "+unit:"");
-   legend.className="history-legend";
-   for(const [i,label] of series.entries()){const span=document.createElement("span");span.className="legend series-"+i;span.textContent=readingText(label);legend.append(span);}
-   wrap.append(title,svg,legend);$("instrument-graphs").append(wrap);
-   g={wrap,svg,legend,unit,series,points:[],gap:options.gap||1500,bounds:options.bounds,wrapAngle:options.wrapAngle};instrumentTraces.set(name,g);
+   const wrap=document.createElement("section"),title=document.createElement("h3"),svg=svgNode("svg",{viewBox:"0 0 320 128",role:"img","aria-label":mText(name)+" · "+mText("recent 20 seconds"),class:"history-chart"}),legend=document.createElement("div"),primary=defaultTrace(name);
+   wrap.className="instrument-trace";title.textContent=mText(name)+(unit?" · "+mText(unit):"");legend.className="history-legend";
+   for(const [i,label] of series.entries()){const span=document.createElement("span");span.className="legend series-"+i;span.textContent=mText(label);legend.append(span);}
+   wrap.append(title,svg,legend);$(primary?"instrument-graphs-primary":"instrument-graphs").append(wrap);
+   g={wrap,svg,legend,unit,series,primary,points:series.map(()=>[]),last:series.map(()=>null),valid:series.map(()=>false),gap:options.gap||1500,initialBounds:options.bounds||traceBounds[unit]||[0,10],bounds:null,wrapAngle:options.wrapAngle};instrumentTraces.set(name,g);
   }
-  g.points.push({t:now,values:values.map(x=>finite(x)?x:null)});
-  g.points=g.points.filter(p=>p.t>=now-TRACE_MS).slice(-200);
+  for(let i=0;i<series.length;i++){
+   const stamp=stamps[i],v=values[i],points=g.points[i];
+   if(finite(v)&&stamp&&stamp.age<=(options.maxAge||5000)){
+    if(g.last[i]===stamp.key)continue;
+    // Ignore out-of-order data rather than joining time backwards.
+    if(points.length&&stamp.t<points.at(-1).t)continue;
+    g.last[i]=stamp.key;points.push({t:stamp.t,v,breakBefore:!g.valid[i]});g.valid[i]=true;
+    g.bounds=stableBounds(g.bounds,g.initialBounds,[v]);
+   }else g.valid[i]=false;
+   g.points[i]=points.filter(p=>p.t>=now-TRACE_MS).slice(-200);
+  }
  }
- if(now-traceDrawTime>=240){traceDrawTime=now;for(const g of instrumentTraces.values())plotTrace(g,now);}
+ drawInstrumentTraces(now);
 }
-function slope(points,minSpan,windowMs,now,value){
- if(finite(value))points.push({t:now,v:value});
+function slope(points,minSpan,windowMs,now,value,stamp=null){
+ if(finite(value)&&(!stamp||points.at(-1)?.key!==stamp.key))points.push({t:stamp?.t??now,v:value,key:stamp?.key});
  while(points.length&&(points[0].t<now-windowMs||points.length>160))points.shift();
  if(points.length<2||points.at(-1).t-points[0].t<minSpan)return null;
  const n=points.length,t0=points[0].t,mt=points.reduce((s,p)=>s+(p.t-t0)/1000,0)/n,mv=points.reduce((s,p)=>s+p.v,0)/n;
@@ -637,46 +767,50 @@ function slope(points,minSpan,windowMs,now,value){
 }
 function sensorInstrumentTraces(list,rotation){
  const get=k=>toolSensor(list,k),scalar=k=>{const s=get(k);return finite(s?.values?.[0])?s.values[0]:null;},mag=k=>magnitude(get(k)||{}),v=k=>vector(get(k))||[null,null,null];
+ const gravity=get("gravity")||get("accelerometer"),rotationSensor=get("rotation_vector")||get("game_rotation_vector")||get("geomagnetic_rotation_vector"),field=get("magnetic_field"),pressure=get("pressure"),linear=get("linear_acceleration"),accel=get("accelerometer"),gyro=get("gyroscope"),raw=get("gyroscope_uncalibrated"),step=get("step_counter");
+ const same=(source,n)=>Array.from({length:n},()=>[source]);
  let specs=[];
- if(tool==="compass"){const c=compassMeasurement(list,rotation);specs=[["Heading","°",["Magnetic"],[c?.heading],{bounds:[0,360],wrapAngle:true}]];}
- else if(tool==="magnetic"){const m=mag("magnetic_field");specs=[["Field strength","µT",["Magnitude","Reference"],[m,toolReference]],["Field axes","µT",["X","Y","Z"],v("magnetic_field")],["Field change","µT",["Δ"],[finite(m)&&finite(toolReference)?m-toolReference:null]]];}
- else if(tool==="level"){const l=levelMeasurement(vector(get("gravity")||get("accelerometer")),rotation);specs=[["Tilt","°",["Side","Forward","Total"],[l?.side,l?.forward,l?.tilt],{bounds:[-5,5]}]];}
- else if(tool==="orientation"){const s=get("rotation_vector")||get("game_rotation_vector")||get("geomagnetic_rotation_vector"),a=s?rotationAngles(s):null;specs=[["Orientation","°",["Azimuth / yaw","Pitch","Roll"],a||[null,null,null],{wrapAngle:true}]];}
- else if(tool==="altitude"){const p=scalar("pressure"),a=pressureAltitude(p);specs=[["Elevation change","m",["Relative"],[finite(a)&&finite(toolReference)?a-toolReference:null]],["Pressure","hPa",["Pressure"],[p]],["Vertical speed","m/s",["Estimate"],[toolPeaks.vertical]]];}
- else if(tool==="motion"){const a=mag("accelerometer"),r=mag("gyroscope"),u=mag("gyroscope_uncalibrated");specs=[["G-force","g",["Total"],[finite(a)?a/9.80665:null]],["Linear acceleration","m/s²",["X","Y","Z"],v("linear_acceleration")],["Angular velocity","°/s",["Calibrated","Uncalibrated"],[finite(r)?r*180/Math.PI:null,finite(u)?u*180/Math.PI:null]]];}
- else if(tool==="vibration"){const s=get("linear_acceleration");specs=[["Vibration","m/s²",["RMS","Peak"],[s?.rms,s?.peak]],["Acceleration axes","m/s²",["X","Y","Z"],v("linear_acceleration")]];}
- else if(tool==="environment"){specs=[["Light","lx",["Illuminance"],[scalar("light")]],["Proximity","cm",["Distance"],[scalar("proximity")]],["Air temperature","°C",["Temperature"],[scalar("ambient_temperature")]],["Humidity","%",["Relative"],[scalar("relative_humidity")],{bounds:[0,100]}]];}
- else if(tool==="activity"){const count=scalar("step_counter");specs=[["Session steps","steps",["Steps"],[finite(count)&&finite(toolReference)?Math.max(0,count-toolReference):null]],["Cadence","steps/min",["Estimate"],[toolPeaks.cadence]]];}
+ if(tool==="compass"){const c=compassMeasurement(list,rotation),q=get("rotation_vector")||get("geomagnetic_rotation_vector");specs=[["Heading","°",["Magnetic"],[c?.heading],{sources:[q?[q]:[gravity,field]],bounds:[0,360],wrapAngle:true}]];}
+ else if(tool==="magnetic"){const m=mag("magnetic_field");specs=[["Field strength","µT",["Magnitude"],[m],{sources:same(field,1),bounds:[0,100]}],["Field axes","µT",["X","Y","Z"],v("magnetic_field"),{sources:same(field,3)}],["Field change","µT",["Δ"],[finite(m)&&finite(toolReference)?m-toolReference:null],{sources:same(field,1)}]];}
+ else if(tool==="level"){const l=levelMeasurement(vector(gravity),rotation);specs=[["Tilt","°",["Side","Forward","Total"],[l?.side,l?.forward,l?.tilt],{sources:same(gravity,3),bounds:[-10,10]}]];}
+ else if(tool==="orientation"){const a=rotationSensor?rotationAngles(rotationSensor):null;specs=[["Orientation","°",["Azimuth / yaw","Pitch","Roll"],a||[null,null,null],{sources:same(rotationSensor,3),bounds:[-180,360],wrapAngle:true}]];}
+ else if(tool==="altitude"){const p=scalar("pressure"),a=pressureAltitude(p);specs=[["Elevation change","m",["Relative"],[finite(a)&&finite(toolReference)?a-toolReference:null],{sources:same(pressure,1)}],["Pressure","hPa",["Pressure"],[p],{sources:same(pressure,1)}],["Vertical speed","m/s",["Estimate"],[toolPeaks.vertical],{sources:same(pressure,1)}]];}
+ else if(tool==="motion"){const a=mag("accelerometer"),r=mag("gyroscope"),u=mag("gyroscope_uncalibrated");specs=[["G-force","g",["Total"],[finite(a)?a/9.80665:null],{sources:same(accel,1)}],["Linear acceleration","m/s²",["X","Y","Z"],v("linear_acceleration"),{sources:same(linear,3)}],["Angular velocity","°/s",["Calibrated","Uncalibrated"],[finite(r)?r*180/Math.PI:null,finite(u)?u*180/Math.PI:null],{sources:[[gyro],[raw]]}]];}
+ else if(tool==="vibration"){specs=[["Vibration","m/s²",["RMS","Peak"],[linear?.rms,linear?.peak],{sources:same(linear,2),bounds:[0,2],maxAge:1000}],["Acceleration axes","m/s²",["X","Y","Z"],v("linear_acceleration"),{sources:same(linear,3)}]];}
+ else if(tool==="environment"){specs=[["Light","lx",["Illuminance"],[scalar("light")],{sources:same(get("light"),1)}],["Air temperature","°C",["Temperature"],[scalar("ambient_temperature")],{sources:same(get("ambient_temperature"),1)}],["Humidity","%",["Relative"],[scalar("relative_humidity")],{sources:same(get("relative_humidity"),1),bounds:[0,100]}],["Proximity","cm",["Distance"],[scalar("proximity")],{sources:same(get("proximity"),1)}]];}
+ else if(tool==="activity"){const count=scalar("step_counter");specs=[["Session steps","steps",["Steps"],[finite(count)&&finite(toolReference)?Math.max(0,count-toolReference):null],{sources:same(step,1)}],["Cadence","steps/min",["Estimate"],[toolPeaks.cadence],{sources:same(step,1)}]];}
  if(specs.length)traceInstrument(specs);
 }
 function privateInstrumentTraces(data){
+ const same=(source,n)=>Array.from({length:n},()=>[source]);
  if(tool==="gps"){
-  const valid=data.state==="Fix",speed=valid&&finite(data.speed)?data.speed*3.6:null;
-  traceInstrument([["Speed","km/h",["Speed"],[speed],{gap:2500}],["Altitude","m",["Ellipsoid height"],[valid?data.altitude:null],{gap:2500}],["Position uncertainty","m",["Horizontal","Vertical"],[valid?data.accuracy:null,valid?data.verticalAccuracy:null],{gap:2500}],["Satellites","count",["Visible","Used"],[data.satellites,data.used],{gap:2500}]]);
+  const valid=data.state==="Fix",speed=valid&&finite(data.speed)?data.speed*3.6:null,fix=valid?data:null;
+  const sky=finite(data.skySampleMs)?{sampleMs:data.skySampleMs,ageMs:data.skyAgeMs,type:"sky",state:"Reading"}:null;
+  traceInstrument([["Speed","km/h",["Speed"],[speed],{sources:same(fix,1),gap:2500}],["Altitude","m",["Ellipsoid height"],[valid?data.altitude:null],{sources:same(fix,1),gap:2500}],["Position uncertainty","m",["Horizontal","Vertical"],[valid?data.accuracy:null,valid?data.verticalAccuracy:null],{sources:same(fix,2),gap:2500}],["Satellites","count",["Visible","Used"],[data.satellites,data.used],{sources:same(sky,2),gap:2500}]]);
  }else if(tool==="sound"||tool==="spectrum"){
-  const specs=[["Sound amplitude","dBFS",["RMS","Peak"],[data.rmsDbfs,data.peakDbfs],{bounds:[-80,0]}]];
-  if(tool==="spectrum")specs.push(["Spectral peak","Hz",["Strongest bin"],[data.peakHz]]);
-  if(tool==="sound"&&finite(toolCalibration))specs.push(["Estimated SPL","dB SPL",["Estimate"],[!data.clipped&&finite(data.rmsDbfs)?data.rmsDbfs+toolCalibration:null]]);
+  const specs=[["Sound amplitude","dBFS",["RMS","Peak"],[data.rmsDbfs,data.peakDbfs],{sources:same(data,2),bounds:[-120,0]}]];
+  if(tool==="spectrum")specs.push(["Spectral peak","Hz",["Strongest bin"],[data.peakHz],{sources:same(data,1)}]);
+  if(tool==="sound"&&finite(toolCalibration))specs.push(["Estimated SPL","dB SPL",["Estimate"],[!data.clipped&&finite(data.rmsDbfs)?data.rmsDbfs+toolCalibration:null],{sources:same(data,1)}]);
   traceInstrument(specs);
  }
 }
 function satelliteGraphic(list){
- if(!Array.isArray(list)){graphic([],"Satellite sky plot");return;}
- const cx=160,cy=104,r=82,nodes=[gCircle(cx,cy,r),gCircle(cx,cy,r*2/3),gCircle(cx,cy,r/3),gLine(cx-r,cy,cx+r,cy),gLine(cx,cy-r,cx,cy+r),gText(cx,13,"N"),gText(cx+r+12,cy+4,"E"),gText(cx,cy+r+16,"S"),gText(cx-r-12,cy+4,"W")];
+ if(!Array.isArray(list))list=[];
+ const cx=160,cy=104,r=82,nodes=[gCircle(cx,cy,r),gCircle(cx,cy,r*2/3),gCircle(cx,cy,r/3),gLine(cx-r,cy,cx+r,cy),gLine(cx,cy-r,cx,cy+r),gText(cx,13,"N"),gText(cx+r+12,cy+4,cardinal(90)),gText(cx,cy+r+16,"S"),gText(cx-r-12,cy+4,cardinal(270))];
  for(const p of list){if(!finite(p.azimuth)||!finite(p.elevation)||p.elevation<0||p.elevation>90)continue;const a=p.azimuth*Math.PI/180,d=r*(90-p.elevation)/90;
   const x=cx+Math.sin(a)*d,y=cy-Math.cos(a)*d;
   nodes.push(gCircle(x,y,p.used?4:2.8,p.used));}
- nodes.push(gText(cx,207,"Accent = used in fix"));
- graphic(nodes,"GNSS sky plot: horizon outside, zenith at centre");
+ nodes.push(gText(cx,207,readingText("Accent = used in fix")));
+ graphic(nodes,mText("GNSS sky plot: horizon outside, zenith at centre"));
 }
 function spectrumGraphic(bands){
- if(!Array.isArray(bands)||bands.length!==72||!bands.every(finite)){graphic([],"Spectrum");return;}
+ if(!Array.isArray(bands)||bands.length!==72||!bands.every(finite))bands=[];
  const x=i=>35+i*279/72,y=v=>174-Math.max(0,Math.min(1,(v+100)/100))*152,nodes=[];
  for(const db of [0,-25,-50,-75,-100])nodes.push(gLine(35,y(db),314,y(db)),gText(17,y(db)+3,String(db)));
  for(const f of [31.25,125,500,2000,8000]){const pos=x(Math.log(f/31.25)/Math.log(256)*72);nodes.push(gLine(pos,22,pos,174),gText(Math.max(38,Math.min(302,pos)),191,f>=1000?(f/1000)+"k":rounded(f,0)));}
  for(let i=0;i<bands.length;i++)nodes.push(gLine(x(i+.5),174,x(i+.5),y(bands[i]),true));
- nodes.push(gText(160,207,"Hz · logarithmic"));
- graphic(nodes,"Live spectrum amplitude dBFS versus frequency");
+ nodes.push(gText(160,207,readingText("Hz · logarithmic")));
+ graphic(nodes,readingText(bands.length?"Live spectrum amplitude dBFS versus frequency":"Spectrum axes; waiting for audio"));
 }
 function fieldGraphic(v){
  const n=unitVector(v);if(!n){graphic([],"Magnetic field vector");return;}
@@ -693,9 +827,10 @@ function setupInstruments(){
  const list=$("instrument-list");if(!list)return;
  for(const [id,t] of Object.entries(instruments)){
   const b=document.createElement("button"),label=document.createElement("span"),title=document.createElement("strong"),small=document.createElement("small");
-  b.type="button";b.dataset.tool=id;b.setAttribute("aria-label",readingText(id==="level"&&typeof PeaLanguage!=="undefined"&&PeaLanguage.current()==="it"?"Bubble level":t.title));title.textContent=readingText(id==="level"&&typeof PeaLanguage!=="undefined"&&PeaLanguage.current()==="it"?"Bubble level":t.title);small.textContent=readingText(t.hint);label.append(title,small);
+  b.type="button";b.dataset.tool=id;b.setAttribute("aria-label",readingText(id==="level"&&typeof PeaLanguage!=="undefined"&&PeaLanguage.current()==="it"?"Bubble level":t.title));title.textContent=mText(id==="level"&&typeof PeaLanguage!=="undefined"&&PeaLanguage.current()==="it"?"Bubble level":t.title);small.textContent=mText(t.hint);label.append(title,small);
   b.append(instrumentIcon(t.icon),label,AppIcons.svg("chevron-right"));b.addEventListener("click",()=>chooseTool(id));list.append(b);
  }
+ $("instrument-details").addEventListener("toggle",()=>{if($("instrument-details").open)drawInstrumentTraces(tracePausedAt??performance.now(),true);});
  $("instrument-back").onclick=closeTool;
  $("instrument-toggle").onclick=()=>{if(toolActive){toolWanted=false;stopTool();}else{toolPermissionPending=false;startTool();}};
  $("instrument-zero").onclick=()=>{
@@ -726,19 +861,19 @@ function setupSensorHelp(){
   sensorEnabled=!sensorEnabled;
   AppIcons.set($("sensor-freeze"),sensorEnabled?"pause":"play",sensorEnabled?"Pause sensor":"Resume sensor");
   window.PeaNative?.selectMonitorSensor?.(selectedSensor,sensorEnabled);
-  if(sensorEnabled){scopeSamples=[];scopeLast=null;$("sensor-chart").replaceChildren();$("sensor-device").textContent=tr("Waiting…");}
+  if(sensorEnabled){const row=sensorRows.get(selectedSensor);if(row&&["step_counter","step_detector"].includes(sensorKey(row.s))&&!window.PeaNative?.monitorActivityAllowed?.())window.PeaNative?.requestMonitorActivity?.();scopeSamples=[];scopeLast=null;scopeBounds=null;scopeGap=false;sampleClockOffset=null;$("sensor-chart").replaceChildren();$("sensor-headline").textContent="";$("sensor-components").replaceChildren();$("sensor-device").textContent=tr("Waiting…");}
   else $("sensor-device").textContent=tr("Paused · last reading");
  });
  $("sensor-permission").addEventListener("click",()=>window.PeaNative?.requestMonitorActivity?.());
  $("sensor-inspector-permission").addEventListener("click",()=>window.PeaNative?.requestMonitorActivity?.());
- document.addEventListener("visibilitychange",()=>{stop();if(document.hidden){if($("monitor-help").open)$("monitor-help").close();stopTool(true);}syncSensors();if(!document.hidden&&tool&&toolWanted&&hasToolPermission(tool))startTool(false);});
- window.addEventListener("pagehide",()=>{stop();sensorForeground=false;stopTool(true);syncSensors(true);});
- window.addEventListener("pageshow",()=>{sensorForeground=true;syncSensors();if(tool&&toolWanted&&hasToolPermission(tool))startTool(false);});
+ document.addEventListener("visibilitychange",()=>{stop();if(document.hidden){if($("monitor-help").open)$("monitor-help").close();suspendTool();}syncSensors();});
+ window.addEventListener("pagehide",()=>{stop();sensorForeground=false;suspendTool();syncSensors(true);});
+ window.addEventListener("pageshow",()=>{sensorForeground=true;syncSensors();});
  $("sensor-close").addEventListener("click",()=>$("sensor-inspector").close());
  $("sensor-inspector").addEventListener("close",()=>{if(!$("sensor-inspector").open){
   if(selectedSensor!==null&&sensorActive)window.PeaNative?.selectMonitorSensor?.(selectedSensor,false);
   for(const r of sensorRows.values()){r.s={...r.s,values:null,ageMs:null,samples:0,state:"Open to measure"};r.value.textContent=sensorType(r.s)?.[1]||["Continuous","On change","One-shot","Event"][r.s.mode]||"Open";r.age.textContent="";r.age.hidden=true;}
-  selectedSensor=null;scopeSamples=[];scopeLast=null;sensorEnabled=true;
+  selectedSensor=null;scopeSamples=[];scopeLast=null;scopeBounds=null;scopeGap=false;sampleClockOffset=null;sensorEnabled=true;
   $("sensor-chart").replaceChildren();$("sensor-components").replaceChildren();$("sensor-specs").replaceChildren();$("sensor-headline").textContent="";$("sensor-device").textContent="";
  }});
  for(const a of document.querySelectorAll(".quicknav a"))a.addEventListener("click",e=>{e.preventDefault();selectPanel(a.getAttribute("href").slice(1));});

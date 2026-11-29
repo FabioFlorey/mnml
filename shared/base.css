@@ -119,3 +119,20 @@ a.header-back.icon-only{min-width:44px;justify-content:center}
 .visual-card[aria-pressed=true]{border-color:var(--site-accent);color:var(--site-accent)}
 .visual-card canvas{display:block;width:100%;height:78px;object-fit:contain}
 @media(max-width:350px){.visual-gallery{gap:.25rem}.visual-card{padding:.2rem;font-size:.7rem}}
+
+/* Primary destinations: recognizable icons, short readable labels, counts. */
+main>.app-nav.nav-labeled>a{display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:60px;padding:5px 1px 5px;text-align:center;line-height:1.1}
+main>.app-nav.nav-labeled:has([data-icon-count])>a{min-height:64px;padding-bottom:15px}
+.nav-labeled .nav-label{display:block;min-width:0;max-width:100%;font:.73rem/1.1 "Pixelify Sans",monospace;overflow-wrap:anywhere}
+.nav-labeled [data-icon-count]{bottom:2px;font-size:.62rem}
+main>.app-nav.nav-labeled>a>.fa-icon{flex:none}
+html:has(main>.app-nav.nav-labeled){scroll-padding-top:calc(var(--app-header-height) + 72px)}
+@media(max-width:350px){.nav-labeled .nav-label{font-size:.66rem}}
+.backup-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+.backup-actions>button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;padding:.35rem;color:var(--site-fg);text-align:center;justify-content:center}
+.backup-actions .fa-icon{flex:none}
+
+/* App identity, not the repeated navigation arrow, carries emphasis. */
+.app-index>a>.app-name .icon-only{color:var(--site-fg)}
+.app-index>a>span:last-child:not(.app-name){color:var(--site-muted)}
+.app-index>a:is(:hover,:focus-visible)>.app-name .icon-only{color:var(--site-accent)}

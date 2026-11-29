@@ -14,7 +14,7 @@ const $=name=>ids.get("video-sub-"+name);
 assert.ok(! $("new")&&! $("import")&&! $("file"));
 $("overlay").firstElementChild=new Element();
 const player=new Element();player.currentTime=0;player.videoWidth=320;player.videoHeight=240;player.parentElement={clientWidth:320,clientHeight:240};
-const ctx=vm.createContext({document:{getElementById:id=>ids.get(id),createElement:()=>new Element()},ResizeObserver:class{observe(){}},TextEncoder,Blob,confirm:()=>true});
+const ctx=vm.createContext({document:{getElementById:id=>ids.get(id),createElement:()=>new Element()},ResizeObserver:class{observe(){}},TextEncoder,Blob,tr:x=>x,confirm:()=>true});
 vm.runInContext(fs.readFileSync(path.join(root,"../../shared/ui.js"),"utf8")+"\nglobalThis.MediaSources=AppUI;",ctx);
 vm.runInContext(fs.readFileSync(path.join(root,"subtitles.js"),"utf8")+"\nglobalThis.subtitles=MediaSubtitles;",ctx);
 (async()=>{

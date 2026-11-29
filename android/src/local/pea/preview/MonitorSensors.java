@@ -150,7 +150,7 @@ final class MonitorSensors implements SensorEventListener {
                         if(span>0)put(row,"sampleHz",(vibrationSamples.size()-1)/span);
                     }
                 }
-                put(row,"values",e.values);put(row,"ageMs",e.time<0?null:Math.max(0,(now-e.time)/1000000));put(row,"accuracy",e.accuracy);put(row,"state",e.state);list.put(row);
+                put(row,"values",e.values);put(row,"sampleMs",e.time<0?null:e.time/1e6);put(row,"ageMs",e.time<0?null:Math.max(0,(now-e.time)/1000000));put(row,"accuracy",e.accuracy);put(row,"state",e.state);list.put(row);
                 // Trigger sensors deliver one event and disarm. Re-arm at most
                 // once per second; preserve the last event and timestamp.
                 if(rearm&&(!inventory||s==selected)&&s.getReportingMode()==Sensor.REPORTING_MODE_ONE_SHOT&&!e.armed&&"Reading".equals(e.state))arm(e);
