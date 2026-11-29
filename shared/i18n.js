@@ -1540,4 +1540,116 @@ Keep raw samples for next capture|Conserva i campioni grezzi per la prossima acq
 Export result|Esporta risultato
 Invalid recording|Registrazione non valida
 `);
+PeaLanguage.add(`
+Communicator|Comunicatore
+Bluetooth mesh · Offline messages|Mesh Bluetooth · Messaggi offline
+One anonymous offline room. Exchange fresh public keys with every participant before joining.|Una stanza anonima offline. Scambia nuove chiavi pubbliche con ogni partecipante prima di entrare.
+Create session|Crea sessione
+End session|Termina sessione
+Your public key|La tua chiave pubblica
+Your key fingerprint|Impronta della tua chiave
+Participant public key|Chiave pubblica del partecipante
+Paste public key|Incolla chiave pubblica
+Copy public key|Copia chiave pubblica
+Share by NFC|Condividi via NFC
+Receive by NFC|Ricevi via NFC
+Verify key|Verifica chiave
+Trust public key|Considera attendibile la chiave pubblica
+Trusted public keys|Chiavi pubbliche attendibili
+Compare this fingerprint with the other phone through a trusted channel.|Confronta questa impronta con l'altro telefono tramite un canale fidato.
+For NFC, one phone shares and the other receives. Swap roles for the return tap. Keep both screens unlocked.|Per NFC, un telefono condivide e l'altro riceve. Inverti i ruoli per il secondo tocco. Mantieni entrambi gli schermi sbloccati.
+No names or saved history. Delivery is not confirmed. Messages expire locally after 15 minutes. The session ends after one hour or when you leave.|Nessun nome o cronologia salvata. La consegna non è confermata. I messaggi scadono localmente dopo 15 minuti. La sessione termina dopo un'ora o quando esci.
+Join room|Entra nella stanza
+Room|Stanza
+Generating ephemeral key…|Generazione chiave effimera…
+Unable to generate public key|Impossibile generare la chiave pubblica
+Exchange public keys|Scambia chiavi pubbliche
+Public key trusted|Chiave pubblica attendibile
+Public key copied|Chiave pubblica copiata
+Compare the fingerprint before trusting.|Confronta l'impronta prima di confermare.
+Invalid public key|Chiave pubblica non valida
+Unsupported public key|Chiave pubblica non supportata
+Invalid public key certification|Certificazione della chiave pubblica non valida
+Public key changed|Chiave pubblica modificata
+This is your own public key|Questa è la tua chiave pubblica
+Room member limit reached|Limite di partecipanti raggiunto
+Import a public key first|Importa prima una chiave pubblica
+Session expired. Create a new key.|Sessione scaduta. Crea una nuova chiave.
+Try again shortly|Riprova tra poco
+Tap Create session|Tocca Crea sessione
+Create a session first|Crea prima una sessione
+Ready to share. Tap the receiving phone.|Pronto a condividere. Avvicina il telefono ricevente.
+Ready to receive. Tap the sharing phone.|Pronto a ricevere. Avvicina il telefono che condivide.
+Public key received. Verify and import.|Chiave pubblica ricevuta. Verifica e importa.
+Not a communicator public key|Non è una chiave pubblica di Comunicatore
+NFC exchange timed out|Tempo per lo scambio NFC scaduto
+NFC exchange unavailable|Scambio NFC non disponibile
+Stop NFC|Ferma NFC
+Enable NFC|Attiva NFC
+Enable Bluetooth|Attiva Bluetooth
+Enable location for Bluetooth discovery|Attiva la posizione per la ricerca Bluetooth
+Bluetooth LE unavailable|Bluetooth LE non disponibile
+Unable to start communicator|Impossibile avviare Comunicatore
+Bluetooth connection interrupted|Connessione Bluetooth interrotta
+Bluetooth advertising unavailable|Trasmissione Bluetooth non disponibile
+Bluetooth discovery unavailable|Ricerca Bluetooth non disponibile
+Room active|Stanza attiva
+Message queued|Messaggio in coda
+Room message limit reached|Limite messaggi raggiunto
+Message too long|Messaggio troppo lungo
+You|Tu
+Message|Messaggio
+Send|Invia
+`);
+PeaLanguage.add(`
+One offline room with a random group key and temporary usernames. Persistent contact keys are only used for private messages.|Una stanza offline con una chiave di gruppo casuale e nomi temporanei. Le chiavi permanenti dei contatti sono utilizzate solo per i messaggi privati.
+Temporary username|Nome temporaneo
+First exchange group public keys with every participant. Then one participant creates the group key and sends an encrypted invitation to each other participant.|Scambia prima le chiavi pubbliche di gruppo con ogni partecipante. Poi un partecipante crea la chiave di gruppo e invia un invito cifrato a ciascuno degli altri.
+Exchange type|Tipo di scambio
+Temporary group public key|Chiave pubblica temporanea di gruppo
+Encrypted group invitation|Invito di gruppo cifrato
+Persistent private contact key|Chiave permanente per contatti privati
+Invitation recipient|Destinatario dell'invito
+Generate invitation|Genera invito
+Accept invitation|Accetta invito
+Encrypted invitation|Invito cifrato
+Your persistent public key|La tua chiave pubblica permanente
+Received invitation|Invito ricevuto
+Contact public key|Chiave pubblica del contatto
+Paste encrypted invitation|Incolla invito cifrato
+Saved private contacts|Contatti privati salvati
+Remove contact|Rimuovi contatto
+Create group key|Crea chiave di gruppo
+Group key ready. Membership is locked.|Chiave di gruppo pronta. I partecipanti sono bloccati.
+Group key not yet established.|Chiave di gruppo non ancora stabilita.
+Trusted group keys|Chiavi di gruppo attendibili
+Send to|Invia a
+Entire room|Tutta la stanza
+Private|Privato
+Only the selected contact can read this private message. The contact must be in this room.|Solo il contatto selezionato può leggere questo messaggio privato. Deve essere nella stanza.
+No saved chat history. Delivery is not confirmed. Messages expire locally after 15 minutes. The session ends after one hour or when you leave.|Nessuna cronologia salvata. La consegna non è confermata. I messaggi scadono localmente dopo 15 minuti. La sessione termina dopo un'ora o quando esci.
+Share your persistent identity only with contacts you trust. It is not broadcast in the room.|Condividi la tua identità permanente solo con contatti fidati. Non viene trasmessa nella stanza.
+The host generates a separate encrypted invitation for each verified group member.|L'ospitante genera un invito cifrato separato per ogni membro verificato del gruppo.
+Group public keys and usernames change each session.|Le chiavi pubbliche e i nomi di gruppo cambiano a ogni sessione.
+Group key created. Share invitations.|Chiave di gruppo creata. Condividi gli inviti.
+Unable to create group key|Impossibile creare la chiave di gruppo
+Group invitation ready|Invito di gruppo pronto
+Unable to create invitation|Impossibile creare l'invito
+Group invitation accepted|Invito di gruppo accettato
+Invalid invitation or group roster mismatch|Invito non valido o elenco del gruppo non corrispondente
+Invalid group invitation|Invito di gruppo non valido
+Group key required|È necessaria la chiave di gruppo
+Group membership locked|Partecipanti del gruppo bloccati
+Contact limit reached|Limite di contatti raggiunto
+Contact removed|Contatto rimosso
+Unable to save contacts|Impossibile salvare i contatti
+Unable to load or generate identity|Impossibile caricare o generare l'identità
+Unknown contact|Contatto sconosciuto
+Unable to send message|Impossibile inviare il messaggio
+Generate and send every invitation before joining.|Genera e invia ogni invito prima di entrare.
+Copied|Copiato
+Setup retained for a short text exchange.|Configurazione conservata per un breve scambio di testo.
+Setup expired. Create a new session.|Configurazione scaduta. Crea una nuova sessione.
+`);
+
 PeaLanguage.applyStatic();

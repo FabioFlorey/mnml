@@ -13,6 +13,7 @@
 <script src="/shared/reading.js" defer></script>
 <script src="/instruments/instruments.js" defer></script><script src="/instruments/measurements.js" defer></script><script src="/instruments/dipole.js" defer></script><script src="/instruments/magnetic-localize.js" defer></script>
 <script src="/instruments/heart-engine.js" defer></script><script src="/instruments/heart.js" defer></script>
+<script src="/instruments/communicator.js" defer></script>
 <title>Instruments</title>
 </head>
 <body>
@@ -22,6 +23,50 @@
 <section id="sensors-section" hidden><div class="section-title"><h2>Sensors</h2></div><div class="sensor-status"><span id="sensor-status" role="status">Connecting…</span><button id="sensor-permission" type="button" data-fa="gear" data-fa-label="Allow step readings" hidden>Allow step readings</button></div><div id="sensor-details"></div></section>
 <section id="instruments-section">
 <div id="instrument-menu"><div class="section-title"><h2>Instruments</h2><button id="measurement-saved" class="end" type="button" data-fa="save" data-fa-label="Saved measurements">Saved measurements</button></div><div id="instrument-list"></div></div>
+<div id="communicator-view" hidden>
+<div class="section-title"><button id="mesh-back" type="button" data-fa="arrow-left" data-fa-label="Back">Back</button><h2>Communicator</h2><button id="mesh-stop" class="end" type="button" data-fa="xmark" data-fa-label="End session" hidden>End session</button></div>
+<div id="mesh-setup">
+<p class="sensor-meta">One offline room with a random group key and temporary usernames. Persistent contact keys are only used for private messages.</p>
+<button id="mesh-generate" type="button">Create session</button>
+<div id="mesh-keys" hidden>
+<p class="sensor-meta"><span>Temporary username</span>: <output id="mesh-username"></output></p>
+<p class="sensor-meta">First exchange group public keys with every participant. Then one participant creates the group key and sends an encrypted invitation to each other participant.</p>
+<label for="mesh-mode">Exchange type</label>
+<select id="mesh-mode"><option value="group">Temporary group public key</option><option value="invite">Encrypted group invitation</option><option value="contact">Persistent private contact key</option></select>
+<p id="mesh-mode-hint" class="sensor-meta"></p>
+<div id="mesh-invite-target" hidden>
+<label for="mesh-invite-recipient">Invitation recipient</label>
+<select id="mesh-invite-recipient"></select><button id="mesh-invite-generate" type="button">Generate invitation</button>
+</div>
+<label for="mesh-public" id="mesh-public-label">Your public key</label>
+<textarea id="mesh-public" rows="3" readonly spellcheck="false" autocomplete="off"></textarea>
+<p class="sensor-meta" id="mesh-fingerprint-label">Your key fingerprint</p><output id="mesh-fingerprint" class="mesh-fingerprint"></output>
+<div class="mesh-actions"><button id="mesh-copy" type="button">Copy</button><button id="mesh-share-nfc" type="button">Share by NFC</button></div>
+<label for="mesh-import" id="mesh-import-label">Participant public key</label>
+<textarea id="mesh-import" maxlength="2048" rows="4" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste public key"></textarea>
+<div class="mesh-actions"><button id="mesh-preview" type="button">Verify key</button><button id="mesh-invite-accept" type="button" hidden>Accept invitation</button><button id="mesh-receive-nfc" type="button">Receive by NFC</button></div>
+<p class="sensor-meta" id="mesh-verify-hint" hidden>Compare this fingerprint with the other phone through a trusted channel.</p>
+<output id="mesh-preview-fp" class="mesh-fingerprint" hidden></output>
+<button id="mesh-trust" type="button" hidden>Trust public key</button>
+<p id="mesh-nfc-status" class="sensor-meta" role="status"></p><button id="mesh-nfc-stop" type="button" hidden>Stop NFC</button>
+<p class="sensor-meta">For NFC, one phone shares and the other receives. Swap roles for the return tap. Keep both screens unlocked.</p>
+<div id="mesh-contact-management" hidden>
+<label for="mesh-contact-remove-select">Saved private contacts</label><select id="mesh-contact-remove-select"></select><button id="mesh-contact-remove" type="button">Remove contact</button>
+</div>
+<p id="mesh-trusted" class="sensor-meta"></p>
+<p id="mesh-group-state" class="sensor-meta"></p>
+<button id="mesh-group-create" type="button">Create group key</button>
+<button id="mesh-start" type="button" disabled>Join room</button>
+</div></div>
+<p id="mesh-status" class="sensor-meta" role="status"></p>
+<div id="mesh-chat" hidden>
+<div class="mesh-meta"><span id="mesh-members"></span><span id="mesh-chat-name"></span></div>
+<div id="mesh-messages" role="log" aria-live="polite"></div>
+<label for="mesh-private-to">Send to</label><select id="mesh-private-to"><option value="">Entire room</option></select>
+<p id="mesh-private-hint" class="sensor-meta" hidden>Only the selected contact can read this private message. The contact must be in this room.</p>
+<form id="mesh-compose"><textarea id="mesh-text" maxlength="320" rows="2" placeholder="Message" aria-label="Message" required></textarea><button id="mesh-send" type="submit" data-fa="arrow-right" data-fa-label="Send">Send</button></form>
+<p class="sensor-meta">No saved chat history. Delivery is not confirmed. Messages expire locally after 15 minutes. The session ends after one hour or when you leave.</p>
+</div></div>
 <div id="heart-view" hidden>
 <div class="section-title"><button id="heart-back" type="button" data-fa="arrow-left" data-fa-label="Back">Back</button><h2>Heart</h2><button id="heart-start" class="end" type="button" data-fa="play" data-fa-label="Start">Start</button><button id="heart-stop" class="end" type="button" data-fa="xmark" data-fa-label="Stop" hidden>Stop</button></div>
 <div class="heart-capture">

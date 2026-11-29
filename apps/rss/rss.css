@@ -18,6 +18,7 @@ button[aria-pressed=true],.rss-selected{color:var(--site-accent);border-color:va
 .rss-item a{color:var(--site-fg);text-decoration:none;font-size:.95rem;overflow-wrap:anywhere}
 .rss-item a:hover{color:var(--site-accent)}
 .rss-item.read a{color:var(--site-muted)}
+.rss-item:not(.read) .rss-article-title{color:var(--site-accent)}
 .rss-meta{display:flex;justify-content:space-between;gap:.5rem;align-items:center;color:var(--site-muted);font:.78rem "Pixelify Sans",monospace}
 .rss-meta button{min-height:44px;padding:.2rem .4rem}
 .rss-item p{font-size:.8rem;margin:.45rem 0 0;color:var(--site-muted);overflow-wrap:anywhere}

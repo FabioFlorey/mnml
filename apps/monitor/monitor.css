@@ -191,3 +191,29 @@ main>.app-nav[data-columns="2"]{--nav-columns:2;grid-template-columns:repeat(2,m
 .heart-artifact{fill:var(--site-muted);opacity:.12}
 
 .heart-audio{display:block;width:min(100%,360px);margin:.6rem auto}
+
+#communicator-view .section-title h2{flex:1}
+#mesh-setup{display:grid;gap:.45rem;max-width:35rem;margin:0 auto}
+#mesh-setup label{font-size:.85rem;color:var(--site-muted)}
+#mesh-setup textarea,#mesh-setup select,#mesh-private-to,#mesh-text{min-width:0;width:100%;font:inherit;background:var(--site-bg);color:var(--site-fg);border:1px solid var(--site-border);padding:.6rem;box-sizing:border-box}
+#mesh-compose{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:center}
+#mesh-keys{display:grid;gap:.45rem}
+#mesh-public,#mesh-import,.mesh-fingerprint{font-family:"Syne Mono",monospace;font-size:.78rem!important;overflow-wrap:anywhere;white-space:pre-wrap}
+.mesh-fingerprint{user-select:text;display:block;padding:.4rem;border:1px solid var(--site-border)}
+#mesh-keys[hidden],.mesh-fingerprint[hidden]{display:none}
+.mesh-actions,.mesh-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem}
+#mesh-status{min-height:1em;text-align:center}
+.mesh-meta{font-size:.8rem;color:var(--site-muted)}
+#mesh-messages{height:clamp(8rem,48dvh,32rem);overflow:auto;border-block:1px solid var(--site-border);padding:.3rem 0;overscroll-behavior:contain}
+.mesh-message{max-width:88%;margin:.5rem 0;padding:.4rem .65rem;border:1px solid var(--site-border);overflow-wrap:anywhere}
+.mesh-message.own{margin-left:auto;border-color:var(--site-accent)}
+.mesh-message-meta{color:var(--site-muted);font-size:.72rem}
+.mesh-message.own .mesh-message-meta{color:var(--site-accent)}
+.mesh-message p{white-space:pre-wrap;margin:.3rem 0;font-size:.9rem}
+#mesh-compose{margin-top:.65rem}
+#mesh-text{resize:vertical;min-height:44px}
+
+#mesh-keys select,#mesh-private-to{width:100%;margin-block:.25rem}
+#mesh-invite-target:not([hidden]),#mesh-contact-management:not([hidden]){display:grid;gap:.45rem}
+#mesh-chat-name,#mesh-username{font-family:"Syne Mono",monospace;overflow-wrap:anywhere}
+.mesh-message.private{border-style:dashed}

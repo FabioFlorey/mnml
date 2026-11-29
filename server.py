@@ -28,6 +28,7 @@ PUBLIC.update({url:ROOT/file for url,file in {
     "/instruments/instruments.js":"apps/instruments/instruments.js",
     "/instruments/heart-engine.js":"apps/instruments/heart-engine.js",
     "/instruments/heart-worker.js":"apps/instruments/heart-worker.js",
+    "/instruments/communicator.js":"apps/instruments/communicator.js",
     "/instruments/heart.js":"apps/instruments/heart.js",
     "/instruments/measurements.js":"apps/instruments/measurements.js",
     "/instruments/dipole.js":"apps/instruments/dipole.js",

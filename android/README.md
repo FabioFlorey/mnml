@@ -1,9 +1,9 @@
-# mnml Android
+# PEA Android — migration preview
 
-This source snapshot builds the standalone ARM64 mnml Android package
-(local.pea.preview), with embedded CPython 3.13, Chaquopy 17.2, SQLite and
-local application interfaces. Termux is not needed by the APK. Existing
-data and the development signing key are not included.
+The original PWA remains on master. This branch builds a separate, standalone
+ARM64 Android package (local.pea.preview), with embedded CPython 3.13,
+Chaquopy 17.2, SQLite and all six application interfaces. Termux is not needed
+by the APK. Existing data is not included or modified.
 
 ## Build
 SDK 36 / build-tools 36.0.0, NDK r28c, Gradle 8.13, JDK 21, host Python 3.13.
@@ -1042,3 +1042,111 @@ but no APK build or handset measurement has been performed. PCG is an
 independent listening mode, not synchronized mechanical-acoustic fusion;
 heart-sound quality and cardiac origin remain dependent on physical
 coupling and device hardware.
+
+## Communicator (v0.96 prerelease)
+
+Communicator is one offline BLE group chat in Instruments with two
+separate OpenPGP identity layers. On every phone choose Create session.
+A fresh 3072-bit RSA OpenPGP key and temporary pseudonym (derived from its
+random key fingerprint) are generated for the group. The permanent
+contact key is different and never advertised or distributed by the
+group protocol. Both keys use the Bouncy Castle 1.87 OpenPGP library.
+
+### Establish the room
+
+1. On every phone, exchange the temporary group public key with every
+   other participant by NFC or ASCII-armored text. Compare full
+   fingerprints via a trusted channel, then explicitly trust each key.
+2. One participant creates a random 256-bit group encryption key.
+   The host selects each verified participant and generates a separate,
+   signed OpenPGP-encrypted invitation containing the group secret and
+   the authenticated roster digest. Copy/share it or tap by NFC.
+3. Each guest selects Encrypted group invitation, receives the invitation
+   addressed to its own ephemeral key and accepts it. The invite is
+   rejected if the sender is not trusted, the roster differs or the
+   recipient key is incorrect. Only one host should create the group.
+4. Join after the host has distributed all invitations. Membership is
+   frozen on establishing the group key (maximum eight participants
+   including self). To add/remove participants or rotate the group key,
+   end the session and perform a fresh exchange on all phones.
+
+NFC uses a bounded read-only Type 4 HCE payload on the sharing phone
+and ISO-DEP reader mode on the receiving phone. For reciprocal key
+exchange swap roles and tap again. Both screens must be unlocked,
+NFC enabled and the relevant hardware present. ASCII-armored text
+is the fallback. No Internet, account, room code or Bluetooth bonding
+is needed.
+
+### Group and private messages
+
+Group messages are signed with the temporary OpenPGP signing key and
+encrypted with AES-256-GCM using the random group key, a fresh 96-bit
+nonce and group context as associated data. The verified temporary
+username is displayed; it changes when the session is recreated. The
+group key, ephemeral private key and pseudonym are never persisted.
+
+For direct messages, select Persistent private contact key and
+exchange the separate public keys by NFC or text. Verify the full
+fingerprints and explicitly trust the contacts. Persistent contact
+keys and the contact trust list survive session changes and are stored
+in app-private no-backup files encrypted with an Android Keystore
+AES-256-GCM wrapping key. The private key is not exported or sent.
+A missing or invalid encrypted identity fails closed rather than
+silently replacing the key. Contacts can be removed in setup.
+Clearing app data or losing the Keystore key loses the identity.
+
+In the room composer choose Entire room or a verified private contact.
+Private messages are signed using the persistent sender key and
+encrypted using the recipient and sender OpenPGP keys with independent
+AES-256-GCM AEAD message keys and wildcard recipient IDs. The private
+OpenPGP ciphertext is encrypted again inside the group envelope.
+A relay that is not the recipient cannot read the private text or
+persistent signer fingerprint. The selected contact must participate
+in the current group, and must have trusted the sender's private key.
+There is no delivery receipt; a saved contact may be offline or absent.
+
+### Transport and limits
+
+BLE advertises only a common protocol UUID, not a room-specific UUID
+or device name. Android's underlying addresses and RF metadata remain
+observable; the app does not control MAC rotation. Temporary
+BluetoothDevice references support GATT scheduling and are discarded
+on exit. Each GATT connection uses fresh X25519 authenticated with
+temporary OpenPGP keys and the group context. HKDF-SHA-256 derives
+a link key; directional sequence-bound HMAC-SHA-256 authenticates
+each forwarded encrypted packet. Pending/authorized connection limits
+and timeouts mitigate unauthenticated resource abuse; radio interference
+and denial of service remain possible.
+
+The bounded store-and-forward mesh retains up to 48 encrypted packets
+and 48 displayed messages, with 2048 session-wide ciphertext and
+signed-message deduplication entries. Message bodies are limited to
+320 UTF-8 bytes. Expiry is 15 minutes of local elapsed time; the session
+ends after one hour, on leaving, or when active chat is backgrounded.
+Before joining, a setup session may remain in memory during an app
+switch for up to five minutes to allow clipboard text exchange. NFC
+is disarmed immediately; no Bluetooth chat runs during setup. Android
+may kill the process sooner, which requires a fresh key exchange. A previously
+unseen replay starts that recipient's local timer; exact and signed
+message replays already observed are rejected. No sender clock
+synchronization is needed. Group and chat state are discarded, and
+session private-key references are dropped. Java heap erasure cannot
+be guaranteed.
+
+This is a custom application-level protocol, not Bluetooth SIG Mesh
+or an interoperable third-party messenger. Session rotation limits
+exposure of old group ciphertext after the group secret is gone;
+there is no per-message forward secrecy, and a stolen persistent
+private key can decrypt captured private OpenPGP ciphertext if the
+outer group protection is also compromised. Fingerprint verification
+is essential, and anonymous group membership does not guarantee RF
+anonymity. The protocol is not independently security audited.
+
+Android 12+ requests Nearby devices permissions; Android 10/11 needs
+location permission and location services for BLE discovery. Host-side
+protocol and simulated browser tests cover group invitations, identity
+restoration, separate keys, signed pseudonyms, private-message
+isolation and relay, tampering, replay, framing, expiry, contact and
+chat controls. Actual handset Bluetooth/NFC interoperability, Android
+Keystore operation, range, throughput and power consumption remain
+unverified.

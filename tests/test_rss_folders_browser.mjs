@@ -321,6 +321,17 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  await ev("document.querySelector('#more').scrollIntoView()");
  await until("document.querySelector('#more').hidden&&document.querySelectorAll('#articles article').length>=85","Automatic final page");
  assert.equal(await ev("new Set([...document.querySelectorAll('#articles article')].map(a=>a.dataset.id)).size===document.querySelectorAll('#articles article').length"),true);
+ // Compare resolved theme colors rather than hard-coding an accent.
+ await ev(`window.titleColors=()=>{
+  const accent=document.createElement("span"),muted=document.createElement("span");
+  accent.style.color="var(--site-accent)";muted.style.color="var(--site-muted)";
+  document.body.append(accent,muted);
+  const unread=document.querySelector(".rss-item:not(.read) .rss-article-title"),read=document.querySelector(".rss-item.read .rss-article-title");
+  const result={unread:getComputedStyle(unread).color===getComputedStyle(accent).color,read:getComputedStyle(read).color===getComputedStyle(muted).color};
+  accent.remove();muted.remove();return result;
+ }`);
+ assert.deepEqual(await ev("titleColors()"),{unread:true,read:true});
+
  await ev("document.querySelector('#articles article .rss-article-title').click()");
  await until("document.querySelector('.rss-detail-title')?.textContent==='Page article 85'&&!!document.querySelector('[aria-label=\"Next article\"]')","Unread neighbor ready");
  assert.equal(await ev("document.querySelector('.rss-detail-content').textContent"),"Fixture paragraph for swipe navigation.");

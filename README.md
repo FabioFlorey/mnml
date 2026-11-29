@@ -12,15 +12,18 @@ mnml is a local-first Android app suite with a compact, monochrome-friendly inte
 - Notes — local block editor, reminders, audio recording and offline transcription.
 - Media Studio — local image, video and audio editing, filters, subtitles and media import.
 - Codes — scanning, generation, visual format selection and saved cards.
+- Communicator — offline BLE group chat in Instruments, random session keys and pseudonyms, optional private messages with separate persistent OpenPGP keys, and NFC or text key exchange.
 - NFC — supported tag inspection, NDEF writing and read-only NDEF emulation.
 - Games — Tetris projections and Chance (coins, dice, Magic 8 Ball and direction-selecting bottle spinner).
 - Settings — shared appearance, English / Italian interface and app preferences.
 
 ## Current development snapshot
 
-Version **0.95**. [Download the signed APK](https://github.com/FabioFlorey/mnml/releases/tag/v0.95). Italian localization covers the main interfaces; some advanced explanations and native messages remain in English. ARM64, Android 10 (API 29) or later; the bundled native speech engine requires compatible CPU instructions. Network access is used for explicitly requested online features and enabled RSS refreshes. There is no analytics or cloud account requirement.
+Version **0.96** (prerelease). [Download the signed APK](https://github.com/FabioFlorey/mnml/releases/tag/v0.96). Italian localization covers the main interfaces; some advanced explanations and native messages remain in English. ARM64, Android 10 (API 29) or later; the bundled native speech engine requires compatible CPU instructions. Network access is used for explicitly requested online features and enabled RSS refreshes. There is no analytics or cloud account requirement.
 
 Points supports full-screen turn-and-walk guidance, fresh location fixes and Notes UUID links. Magnetics includes field, finder, AC and camera-referenced localization views. Heart includes hands-free mechanical measurements, optical pulse and filtered acoustic recording/playback. All measurement capture and analysis are local. Raw mechanical samples are released after analysis by default; optional raw JSON export and filtered WAV export require user action. Notes backups include Points and explicitly saved measurement results. See the Android build notes for hardware requirements and measurement limitations.
+
+Communicator uses a random AES-256-GCM room key, temporary OpenPGP signing identities, and separate persistent private-contact identities protected at rest by Android Keystore. The host distributes encrypted invitations after all members verify their temporary group keys. See [Communicator setup and limitations](android/README.md#communicator-v096-prerelease). This is an experimental, unaudited protocol; physical BLE, NFC and Keystore testing remains outstanding.
 
 ## Build from source
 
