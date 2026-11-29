@@ -64,11 +64,11 @@ const CodeCards=(()=>{
    const list=$("card-list");list.replaceChildren();
    if(!folderId&&!query)for(const f of [...data.folders].sort((a,b)=>a.name.localeCompare(b.name))){
     const count=data.cards.filter(c=>c.folder===f.id).length;
-    const row=rowFor(f.name,String(count),"folder",()=>selectFolder(f.id),()=>folderContext(f));row.dataset.folder=f.id;row.title=tr("Open · hold for options");list.append(row);
+    const row=rowFor(f.name,String(count),"folder",()=>selectFolder(f.id),()=>folderContext(f));row.dataset.folder=f.id;list.append(row);
    }
    for(const c of cards){
     const meta=tr(CodeTools.formats[c.format]?.label||c.format)+(query&&!folderId&&c.folder?" · "+(data.folders.find(f=>f.id===c.folder)?.name||""):"");
-    const row=rowFor(c.name,meta,CodeTools.formats[c.format]?.matrix?"qrcode":"barcode",()=>open(c.id),()=>cardContext(c));row.dataset.card=c.id;row.title=tr("Show · hold for options");list.append(row);
+    const row=rowFor(c.name,meta,CodeTools.formats[c.format]?.matrix?"qrcode":"barcode",()=>open(c.id),()=>cardContext(c));row.dataset.card=c.id;list.append(row);
    }
    report("cards-status",list.children.length?"":"No cards.");
   });
@@ -79,7 +79,7 @@ const CodeCards=(()=>{
    $("card-editor-title").textContent=tr(editing?"Edit card":"New card");
    $("card-name").value=prefill.name||"";
    folderOptions($("card-folder"),data,false,prefill.folder??folderId);
-   $("card-folder-row").hidden=!editing&&location.hash==="#cards";
+   $("card-folder-row").hidden=false;
    $("card-format").value=prefill.format||"code128";CodeTools.syncFormat("card-format");$("card-text").value=prefill.text||"";$("card-ecc").value=prefill.ecc||"M";
    $("card-ecc-row").hidden=$("card-format").value!=="qrcode";
    report("card-edit-status","");document.body.append(editor);editor.showModal();

@@ -101,8 +101,8 @@
    const percent=n=>(d?n/d*100:0)+"%";
    track.style.setProperty("--film-start",percent(a));track.style.setProperty("--film-end",percent(Math.max(a,b)));
    track.style.setProperty("--film-position",percent(t));
-   $("trim-length").textContent=tr("Selection:")+" "+format(Math.max(0,b-a));
-   $("trim-length").hidden=a<.001&&Math.abs(b-d)<.001;
+   $("trim-length").textContent=drag&&drag.which>=0?tr(drag.which?"End":"Start")+" · "+format(drag.which?b:a):tr("Selection:")+" "+format(Math.max(0,b-a));
+   $("trim-length").hidden=!(drag&&drag.which>=0)&&a<.001&&Math.abs(b-d)<.001;
    for(const [i,handle] of handles.entries()){
     handle.setAttribute("aria-valuemax",String(d));
     handle.setAttribute("aria-valuenow",String(i?b:a));
@@ -127,16 +127,17 @@
   track.addEventListener("pointerdown",e=>{
    if(!valid()||e.button!==0||drag)return;
    const handle=e.target.closest(".film-handle");
-   drag={id:e.pointerId,which:handle?handles.indexOf(handle):-1};
+   const which=handle?handles.indexOf(handle):-1;drag={id:e.pointerId,which,offset:which<0?0:bounds()[which]-timeAt(e),x:e.clientX};
+   if(handle){handle.classList.add("film-editing");update();}
    track.setPointerCapture(e.pointerId);
-   if(drag.which<0)scrub(timeAt(e));else mark(drag.which,timeAt(e));
+   if(drag.which<0)scrub(timeAt(e));
    e.preventDefault();
   });
   track.addEventListener("pointermove",e=>{
    if(drag?.id!==e.pointerId)return;
-   if(drag.which<0)scrub(timeAt(e));else mark(drag.which,timeAt(e));
+   if(drag.which<0)scrub(timeAt(e));else if(e.clientX!==drag.x){mark(drag.which,timeAt(e)+drag.offset);const value=bounds()[drag.which];$("trim-length").hidden=false;$("trim-length").textContent=tr(drag.which?"End":"Start")+" · "+format(value);}
   });
-  const finish=e=>{if(drag?.id===e.pointerId)drag=null;};
+  const finish=e=>{if(drag?.id===e.pointerId){drag=null;handles.forEach(h=>h.classList.remove("film-editing"));update();}};
   for(const name of ["pointerup","pointercancel","lostpointercapture"])track.addEventListener(name,finish);
   handles.forEach((handle,i)=>handle.addEventListener("keydown",e=>{
    const [a,b]=bounds(),t=i?b:a,step=e.shiftKey?1:.1;

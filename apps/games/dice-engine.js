@@ -13,6 +13,16 @@
   if(d>.9995)return unit(add(mul(a,1-t),mul(b,t)));
   const th=Math.acos(d),s=Math.sin(th);return add(mul(a,Math.sin((1-t)*th)/s),mul(b,Math.sin(t*th)/s));
  }
+ // Absolute gravity reference in screen coordinates. Camera rotation is
+ // around the horizontal tilt axis, not a yaw of the tray.
+ function overheadCamera(roll=0,pitch=0){
+  const gx=-Math.sin(roll*Math.PI/180),gy=-Math.sin(pitch*Math.PI/180);
+  const magnitude=Math.hypot(gx,gy),ux=magnitude>1e-6?gx/magnitude:0,uy=magnitude>1e-6?gy/magnitude:0;
+  const tilt=Math.asin(Math.min(.78,magnitude));
+  const q=tilt>1e-6?axis([uy,0,-ux],tilt):[1,0,0,0];
+  const pose=qmul(q,axis([1,0,0],-Math.PI/2));
+  return {right:rotate(q,[1,0,0]),up:rotate(q,[0,0,-1]),eye:rotate(q,[0,1,0]),pose};
+ }
  function align(n){const y=[0,1,0],d=dot(n,y);if(d>1-1e-8)return [1,0,0,0];if(d< -1+1e-8)return axis([1,0,0],Math.PI);return axis(cross(n,y),Math.acos(d));}
  const avg=vs=>mul(vs.reduce(add,[0,0,0]),1/vs.length);
  // Convex hull: discover coplanar supporting planes and wind each polygon
@@ -125,30 +135,42 @@
  // available area is defined in tangent-plane coordinates, not screen space.
  function ballTextLayout(text,measure){
   const words=text.trim().split(/\s+/).filter(Boolean);if(!words.length)return [];
-  for(let size=.19;size>=.069;size-=.005){
-   const lineHeight=size*1.14;
+  // Prefer large lettering, with the wider phrases near the broad base.
+  // Search all complete-word partitions at each size instead of committing
+  // to the first wrap that happens to fit.
+  for(let size=.36;size>=.069;size-=.005){
+   const lineHeight=size*1.16;let best=null,bestScore=-Infinity;
    for(let count=1;count<=Math.min(5,words.length);count++){
-    const ys=Array.from({length:count},(_,i)=>count===1&&text.length<=5?-.05:-.405+(count-1-i)*lineHeight+size*.5);
-    if(ys[0]+size*.55>.87)continue;
-    function fit(row,start){
-     if(row===count)return start===words.length?[]:null;
+    const bottom=count===1?-.10:-.405+size*.5;
+    const ys=Array.from({length:count},(_,i)=>bottom+(count-1-i)*lineHeight);
+    if(ys[0]+size*.55>.87||bottom-size*.55<-.44)continue;
+    function fit(row,start,lines,score,previous){
+     if(row===count){if(start===words.length&&score>bestScore){best=lines;bestScore=score;}return;}
      const width=2*Math.max(0,windowWidth(ys[row]+size*.53)-.065);
-     for(let end=Math.min(words.length-(count-row-1),start+words.length);end>start;end--){
-      const line=words.slice(start,end).join(" ");
-      if(measure(line,size)>width)continue;
-      const rest=fit(row+1,end);if(rest)return [{text:line,y:ys[row],size},...rest];
+     for(let end=start+1;end<=words.length-(count-row-1);end++){
+      const line=words.slice(start,end).join(" "),used=measure(line,size);
+      if(used>width)break;
+      const ratio=used/Math.max(width,.001);
+      // Filling the tapered rows gives a clear triangular text silhouette.
+      const quality=ratio-.7*Math.max(0,previous-used)/Math.max(width,.001);
+      fit(row+1,end,[...lines,{text:line,y:ys[row],size}],score+quality/count,used);
      }
-     return null;
     }
-    const result=fit(0,0);if(result)return result;
+    fit(0,0,[],0,0);
    }
+   if(best)return best;
   }
-  // Noise has no word boundaries. Wrap at character boundaries without
-  // discarding characters; use the same triangular constraints.
-  if(words.length===1&&words[0].length>5){
-   return ballTextLayout(words[0].match(/.{1,5}/g).join(" "),measure);
-  }
+  if(words.length===1&&words[0].length>5)return ballTextLayout(words[0].match(/.{1,5}/g).join(" "),measure);
   return [];
+ }
+ // A fixed pixel's resolution order is independent of the animation frame.
+ // Unresolved pixels flicker; resolved pixels stay locked to the glyph mask.
+ function ballPixel(x,y,target,progress,frame){
+  if(progress>=1)return !!target;
+  const hash=(a,b,c)=>{let v=Math.imul(a+173,374761393)^Math.imul(b+97,668265263)^Math.imul(c+1,2246822519);v=Math.imul(v^(v>>>13),1274126177);return ((v^(v>>>16))>>>0)/4294967296;};
+  const lock=hash(x,y,0);
+  if(lock<progress)return !!target;
+  return hash(x,y,frame+1)<.27;
  }
  function ballAnswer(randomUint){return ballAnswers[uniform(ballAnswers.length,randomUint)-1];}
  function settled(sides,value,yaw){return sides===0?axis([0,1,0],yaw):qmul(axis([0,1,0],yaw),meshes[sides].tops[value]);}
@@ -171,6 +193,17 @@
  // The visual mesh is also the collision mesh. Physics owns positions and
  // orientations throughout a roll; the upward face determines the outcome.
  function height(sides,q){if(sides===0)return ballRadius;return -Math.min(...meshes[sides].vertices.map(v=>rotate(q,v)[1]));}
+ // A toss in world space above the y=0 plane. The support height is
+ // computed from the actual rotating mesh, so no frame intersects the plane.
+ // Parabolic lift is presentation physics, not a collision-derived outcome.
+ function coinFlight(plan,t){
+  const f=Math.max(0,Math.min(1,t)),ease=1-(1-f)**2;
+  const angle=plan.from+(plan.target-plan.from)*ease;
+  const q=qmul(axis([1,0,0],angle),settled(2,1,-.28));
+  const resting=height(2,q),ground=height(2,settled(2,plan.chosen,-.28));
+  const y=Math.max(resting,plan.start[1]*(1-f)+ground*f+4*plan.lift*f*(1-f));
+  return {angle,q,x:plan.start[0]+(plan.end[0]-plan.start[0])*ease,y,z:plan.start[2]+(plan.end[1]-plan.start[2])*ease};
+ }
  function result(sides,q){
   if(sides===0)return null;
   const m=meshes[sides],candidates=sides===4?m.vertices.map((n,i)=>({n,value:i+1})):m.faces.filter(f=>f.value>0);
@@ -320,5 +353,5 @@
   return simulation.elapsed>=18?"unsettled":"moving";
  }
  function readBody(body){const q=body.quaternion;return {x:body.position.x,y:body.position.y,z:body.position.z,q:[q.w,q.x,q.y,q.z]};}
- return {wheelNormalize,spinnerDegrees,spinnerTarget,types,meshes,ballRadius,ballLines,ballWindow,ballSurface,windowWidth,ballTextLayout,ballAnswers,ballAnswer,scrambleText,energize,add,sub,mul,dot,cross,unit,qmul,axis,rotate,slerp,settled,uniform,layout,height,result,createWorld,readBody,isResting,launchScale,nudge,settleCoin,advance};
+ return {overheadCamera,wheelNormalize,spinnerDegrees,spinnerTarget,types,meshes,ballRadius,ballLines,ballWindow,ballSurface,windowWidth,ballTextLayout,ballPixel,ballAnswers,ballAnswer,scrambleText,energize,add,sub,mul,dot,cross,unit,qmul,axis,rotate,slerp,settled,uniform,layout,height,coinFlight,result,createWorld,readBody,isResting,launchScale,nudge,settleCoin,advance};
 });

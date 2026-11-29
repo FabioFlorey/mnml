@@ -26,9 +26,9 @@
   presetList.append(button);
  }
  $("preset-close").onclick=$("preset-cancel-bottom").onclick=()=>presetDialog.close();
- $("preset-apply").onclick=()=>{if(pendingPreset)run(()=>{A.savePalette(pendingPreset.background,pendingPreset.accent);presetDialog.close();});};
+ $("preset-apply").onclick=()=>{if(pendingPreset)run(()=>{A.savePreset(pendingPreset.name,pendingPreset.background,pendingPreset.accent);presetDialog.close();});};
  function message(text){status.textContent=tr(text);AppUI.report(status,text);}
- const labels={launcher:"Launcher",settings:"Settings",monitor:"Device",instruments:"Instruments",rss:"RSS",notes:"Notes",media:"Media Studio",codes:"Codes",nfc:"NFC",games:"Games"};
+ const labels={launcher:"Launcher",settings:"Settings",monitor:"Device",instruments:"Tools",rss:"RSS",notes:"Notes",media:"Media Studio",codes:"Codes",nfc:"NFC",games:"Games"};
  const appList=$("wallpaper-apps");
  for(const id of A.apps){const label=document.createElement("label"),name=document.createElement("span"),input=document.createElement("input");name.textContent=id==="monitor"||id==="media"?labels[id]:tr(labels[id]);input.type="checkbox";input.value=id;input.setAttribute("aria-label",labels[id]);label.append(name,input);appList.append(label);}
  const checks=[...appList.querySelectorAll("input")];
@@ -38,9 +38,9 @@
   for(const b of themeButtons){b.hidden=b.dataset.themeChoice==="custom"&&!custom;b.setAttribute("aria-pressed",String(A.current()===b.dataset.themeChoice));}
   AppIcons.set($("custom-edit"),"pen",custom?"Edit custom theme":"Create custom theme",true);
   $("appearance-reset").hidden=!custom;
-  const chosen=presets.find(p=>custom&&cfg.custom.background.toLowerCase()===p.background&&cfg.custom.accent.toLowerCase()===p.accent);
-  $("custom-summary").textContent=tr(custom?(chosen?.name||"Manual palette"):"No custom theme");
-  for(const b of presetList.children)b.setAttribute("aria-pressed",String(A.current()==="custom"&&chosen?.name===b.dataset.preset));
+  const chosen=cfg.preset?.name;
+  $("custom-summary").textContent=tr(custom?"Manual palette":"No custom theme");
+  for(const b of presetList.children)b.setAttribute("aria-pressed",String(A.current()==="preset"&&chosen===b.dataset.preset));
   $("wallpaper-saved").hidden=!cfg.wallpaper;AppIcons.set($("wallpaper-edit"),"file-import",cfg.wallpaper?"Edit wallpaper":"Add wallpaper",true);
   $("wallpaper-summary").textContent=cfg.wallpaper?cfg.opacity+"% · "+cfg.apps.length+" selected":"";
   const img=$("wallpaper-saved-image");if(cfg.wallpaper){if(img.getAttribute("src")!==cfg.wallpaper)img.src=cfg.wallpaper;}else img.removeAttribute("src");

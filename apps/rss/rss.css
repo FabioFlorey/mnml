@@ -100,7 +100,7 @@ body[data-rss-view=reader] .rss-category-actions{grid-template-columns:repeat(4,
 .rss-category-row.sub{padding-left:1rem}
 .rss-category-row .rss-folder-name{flex:1;min-width:0;display:flex;align-items:center;gap:.55rem;text-align:left;overflow-wrap:anywhere;white-space:normal;background:transparent;color:var(--site-fg);border:0;padding:.3rem 0;font:inherit}
 .rss-category-row.sub .rss-folder-name{font-size:.85rem;color:var(--site-muted)}
-.rss-folder-name .fa-icon{flex:none;color:var(--site-muted)}
+.rss-folder-name>.fa-icon{width:var(--app-icon);height:var(--app-icon);flex:none;color:var(--site-fg)}
 .rss-folder-name span{min-width:0;overflow-wrap:anywhere}
 .rss-folder-open{display:flex;align-items:center;justify-content:flex-end;min-width:48px;min-height:44px;gap:.35rem;color:var(--site-accent);text-decoration:none;font-family:"Pixelify Sans",monospace}
 .rss-folder-name:hover,.rss-folder-name:focus-visible,.rss-folder-open:focus-visible{color:var(--site-accent)}
@@ -127,7 +127,7 @@ body[data-rss-view=category] .rss-category-actions{grid-template-columns:repeat(
 .rss-library-open{display:flex;align-items:center;gap:.55rem;flex:1;min-width:0;min-height:44px;text-align:left;background:transparent;border:0;color:var(--site-fg);text-decoration:none;padding:.25rem 0;font:inherit;white-space:normal;overflow-wrap:anywhere}
 .rss-library-open span{min-width:0;flex:1;overflow-wrap:anywhere}
 .rss-library-open small{color:var(--site-muted);font:.8rem "Pixelify Sans",monospace}
-.rss-library-open .fa-icon{flex:none;color:var(--site-muted)}
+.rss-library-open>.fa-icon{width:var(--app-icon);height:var(--app-icon);flex:none;color:var(--site-fg)}
 .rss-library-open:hover,.rss-library-open:focus-visible{color:var(--site-accent)}
 .rss-library-options{flex:none;border:0;background:transparent;color:var(--site-muted);min-width:44px;min-height:44px;padding:0}
 #feed-dialog h2,#feed-dialog p{overflow-wrap:anywhere}
@@ -193,3 +193,17 @@ body[data-rss-view=reader] .rss-category-actions,body[data-rss-view=category] .r
 .rss-folder-heading h1{flex:1}
 .rss-category-row .rss-folder-open{min-width:0}
 .rss-library-row .rss-feed-more{flex:none}
+
+.rss-item{position:relative;overflow:hidden;touch-action:pan-y}
+.rss-swipe-surface{position:relative;z-index:1;background:var(--site-bg);will-change:transform}
+.rss-swipe-action{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-start;padding:0 .5rem;font:.8rem var(--ui-font);color:var(--site-bg);background:var(--site-accent)}
+.rss-swipe-action.right{justify-content:flex-end}
+.rss-swipe-undo{position:fixed;z-index:30;bottom:max(.5rem,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(calc(100% - 2rem),30rem);display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.3rem .6rem;background:var(--site-bg);border:1px solid var(--site-accent);color:var(--site-fg)}
+
+.rss-folder-open .fa-icon{width:var(--app-icon);height:var(--app-icon);color:var(--site-muted)}
+
+/* Folder options are revealed by a hold, never by a second visible trigger.
+   A zero-width anchor keeps the context menu at the end of its row. */
+.rss-folder-menu>summary[hidden]{display:none}
+.rss-folder-menu{width:0;min-width:0;align-self:stretch}
+.rss-category-row:has(.rss-folder-menu){gap:0}

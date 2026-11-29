@@ -7,7 +7,7 @@ const NoteBlocks=(()=>{
  function blocks(){return structuredClone([...root.children].map(r=>r.block));}
  function element(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
  const blockIcons={"Text":"file-lines","Heading 1":"heading","Heading 2":"heading","Heading 3":"heading","Bullet list":"list-ul","Numbered list":"list-ol","Checklist":"square-check","Quote":"quote-left","Code":"code","Divider":"minus","Toggle":"chevron-down","Table":"table","Image":"image","Video":"video","Audio note":"microphone","Subpage":"file-circle-plus","Web link":"link","Reminder":"bell","Link point":"location-dot","Delete block":"trash-can","Move down":"arrow-down","Move up":"arrow-up","Close":"xmark","Rename audio":"pen","+ Row":"plus","+ Column":"plus"};
- function button(text,fn,title){const b=element("button",tr(text));b.type="button";b.title=tr(title||text);b.onclick=fn;if(blockIcons[text])AppIcons.set(b,blockIcons[text],title||text,true);return b;}
+ function button(text,fn,title){const b=element("button",tr(text));b.type="button";b.setAttribute("aria-label",tr(title||text));b.onclick=fn;if(blockIcons[text])AppIcons.set(b,blockIcons[text],title||text,true);return b;}
  function selectRow(row){if(active&&active!==row)active.classList.remove("block-active");active=row;row?.classList.add("block-active");}
  function focus(row){selectRow(row);const target=row?.querySelector("[contenteditable]");if(target)target.focus();}
  // Chrome adds a terminal newline/BR to keep the caret on the last
@@ -208,7 +208,7 @@ const NoteBlocks=(()=>{
   }
   if(type==="table")b.rows=[["",""],["",""]];
   if(type==="toggle")b.content="";
-  if(type==="image"||type==="video"){const url=prompt(tr(type==="image"?"Image URL (or leave empty to attach a file)":"Video or YouTube URL"));if(!url){if(type==="image"){active=row;context.file();}return;}const x=NotesMedia.classify(url,type==="image");if(!x||type==="video"&&!["video","youtube"].includes(x.kind))return;b.url=x.url;if(type==="image"){b.alt="";b.size="full";}else b.label="";}
+  if(type==="image"||type==="video"){const url=prompt(tr(type==="image"?"Image URL":"Video or YouTube URL"));if(!url)return;const x=NotesMedia.classify(url,type==="image");if(!x||type==="video"&&!["video","youtube"].includes(x.kind))return;b.url=x.url;if(type==="image"){b.alt="";b.size="full";}else b.label="";}
   if(type==="web"){const url=prompt(tr("Web URL"));if(!url)return;const item=NotesMedia.classify(url);if(!item)return;b.url=item.url;b.label="";}
   if(type==="point"){if(typeof PointLibrary!=="undefined")PointLibrary.choose(id=>{if(row.parentElement!==root)return;const n=render({type:"point",point_id:id});row.replaceWith(n);selectRow(n);sync();});return;}
   if(type==="page"){context.child(row);return;}
@@ -216,7 +216,7 @@ const NoteBlocks=(()=>{
  }
  function showMenu(row,filter=""){
   selectRow(row);menu.replaceChildren();menu.hidden=false;row.append(menu);
-  for(const [type,label] of (row.block.type==="audio"?[]:types).filter(([t,l])=>(t+" "+l).toLowerCase().includes(filter.toLowerCase())))menu.append(button(label,()=>changeType(row,type)));
+  for(const [type,label] of (row.block.type==="audio"?[]:types).filter(([t,l])=>(t+" "+l).toLowerCase().includes(filter.toLowerCase()))){if(type==="image"){menu.append(button("Choose image file",()=>{closeMenu();active=row;context.file();}),button("Paste image URL",()=>changeType(row,type)));}else menu.append(button(label,()=>changeType(row,type)));}
   if(!filter&&row.block.type==="table"){const b=row.block;menu.prepend(button("+ Row",()=>{closeMenu();if(b.rows.length<200){b.rows.push(Array(b.rows[0].length).fill(""));replace(row);}}),button("+ Column",()=>{closeMenu();if(b.rows[0].length<30){b.rows.forEach(r=>r.push(""));replace(row);}}));}
   if(!filter&&row.block.type==="audio"){menu.prepend(button("Rename audio",()=>{const name=prompt(tr("Audio title"),row.block.label||"Voice note");if(name?.trim()){closeMenu();row.block.label=[...name.trim()].slice(0,240).join("");replace(row);}}));}
   if(!filter&&row.block.type==="image"){for(const [size,label] of [["small","Small image"],["medium","Medium image"],["full","Full width"]])menu.prepend(button(label,()=>{closeMenu();row.block.size=size;replace(row);}));}
@@ -246,7 +246,7 @@ const NoteBlocks=(()=>{
  function render(b){
   const row=element("div",undefined,"note-block");row.block=b;row.dataset.type=b.type;
   row.addEventListener("pointerdown",()=>selectRow(row));
-  const handle=button("⋮⋮",()=>{const open=menu.hidden||menu.parentElement!==row;closeMenu();if(open){showMenu(row);menu.prepend(button("Delete block",()=>{if(row.block.type!=="audio")removeBlock(row);else if(confirm(tr("Permanently delete this recording from this note and its history? This cannot be undone.")))deleteRecording(row);}),button("Move down",()=>{closeMenu();move(row,1);}),button("Move up",()=>{closeMenu();move(row,-1);}));}},"Block actions and drag");
+  const handle=button("⋮⋮",()=>{const open=menu.hidden||menu.parentElement!==row;closeMenu();if(open){showMenu(row);menu.prepend(button("Move up",()=>{closeMenu();move(row,-1);}),button("Move down",()=>{closeMenu();move(row,1);}),button("Delete block",()=>{if(row.block.type!=="audio")removeBlock(row);else if(confirm(tr("Permanently delete this recording from this note and its history? This cannot be undone.")))deleteRecording(row);}));}},"Block actions and drag");
   handle.className="block-handle";AppIcons.set(handle,"grip-vertical","Block actions and drag");handle.draggable=true;handle.addEventListener("dragstart",e=>{drag=row;e.dataTransfer.setData("text/plain","note-block");e.dataTransfer.effectAllowed="move";});handle.addEventListener("dragend",()=>drag=null);
   row.addEventListener("dragover",e=>{if(drag){e.preventDefault();e.dataTransfer.dropEffect="move";}});
   row.addEventListener("drop",e=>{if(drag&&drag!==row){e.preventDefault();const rect=row.getBoundingClientRect();root.insertBefore(drag,e.clientY<rect.top+rect.height/2?row:row.nextElementSibling);drag=null;sync();}});

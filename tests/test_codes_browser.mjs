@@ -145,7 +145,7 @@ try{
   const folder=JSON.parse(localStorage.getItem(key)).folders[0];
   assert($("card-folder-title").textContent==="Loyalty"&&!$("card-up").hidden,"Folder not opened");
   $("card-up").click();const folderRow=$("card-list").querySelector("[data-folder]");
-  assert(folderRow&&folderRow.dataset.folder===folder.id,"Folder visible at root");
+  assert(folderRow&&folderRow.dataset.folder===folder.id,"Folder visible at root");assert(!$( "card-list").querySelector(".card-folder-row>button.icon-only"),"No duplicate folder context trigger");
   folderRow.dispatchEvent(new PointerEvent("pointerdown",{isPrimary:true,button:0,clientX:10,clientY:10,bubbles:true}));
   await wait(()=>$("card-context").open,"Hold opens folder options");
   folderRow.dispatchEvent(new PointerEvent("pointerup",{isPrimary:true,button:0,bubbles:true}));
@@ -156,7 +156,7 @@ try{
   folderRow.dispatchEvent(new PointerEvent("pointerup",{isPrimary:true,button:0,bubbles:true}));
   folderRow.click();assert(!$("card-up").hidden,"Tap opens folder");
 
-  $("card-new").click();assert($("card-folder-row").hidden&&$("card-folder").value===folder.id,"Inherit current folder");$("card-name").value="Fidaty fixture";$("card-format").value="ean13";$("card-text").value="4006381333931";$("card-store").click();
+  $("card-new").click();assert(!$("card-folder-row").hidden&&$("card-folder").value===folder.id,"Visible destination inherits current folder");$("card-name").value="Fidaty fixture";$("card-format").value="ean13";$("card-text").value="4006381333931";$("card-store").click();
   await wait(()=>$("card-list").children.length===1,"Card not filed");
   $("card-list").firstElementChild.click();
   assert($("card-display").open&&CodeTools.decode($("card-preview")).text==="4006381333931","Saved barcode cannot be decoded");

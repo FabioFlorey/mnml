@@ -52,7 +52,7 @@ body>header .brand::before{white-space:pre}
 body>header #theme{height:44px;min-height:44px;width:44px;padding:0}
 
 /* Shared application layout and controls. */
-:root{--app-gutter:1rem;--app-header-height:calc(45px + max(.05rem,env(safe-area-inset-top)) + .05rem);--app-target:44px;--app-icon:17px}
+:root{--app-gutter:1rem;--app-header-height:calc(45px + max(.05rem,env(safe-area-inset-top)) + .05rem);--app-target:44px;--app-icon:17px;--app-source-icon:32px}
 main{width:min(100% - 2*var(--app-gutter),48rem);padding-top:.5rem}
 @media(max-width:350px){:root{--app-gutter:.375rem}}
 main>.app-nav{display:grid;grid-template-columns:repeat(var(--nav-columns,5),minmax(0,1fr));gap:0;border-block:1px solid var(--site-border);margin:0 0 .65rem;background:var(--site-bg);position:sticky;top:var(--app-header-height);z-index:5}
@@ -120,14 +120,10 @@ a.header-back.icon-only{min-width:44px;justify-content:center}
 .visual-card canvas{display:block;width:100%;height:78px;object-fit:contain}
 @media(max-width:350px){.visual-gallery{gap:.25rem}.visual-card{padding:.2rem;font-size:.7rem}}
 
-/* Primary destinations: recognizable icons, short readable labels, counts. */
-main>.app-nav.nav-labeled>a{display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:60px;padding:5px 1px 5px;text-align:center;line-height:1.1}
-main>.app-nav.nav-labeled:has([data-icon-count])>a{min-height:64px;padding-bottom:15px}
-.nav-labeled .nav-label{display:block;min-width:0;max-width:100%;font:.73rem/1.1 "Pixelify Sans",monospace;overflow-wrap:anywhere}
-.nav-labeled [data-icon-count]{bottom:2px;font-size:.62rem}
-main>.app-nav.nav-labeled>a>.fa-icon{flex:none}
-html:has(main>.app-nav.nav-labeled){scroll-padding-top:calc(var(--app-header-height) + 72px)}
-@media(max-width:350px){.nav-labeled .nav-label{font-size:.66rem}}
+/* Primary navigation is icon-only. Numeric state counts are badges,
+   not captions, and must not reserve a second line. */
+main>.app-nav>a>.fa-icon{flex:none}
+.app-nav [data-icon-count]{inset:2px 3px auto auto;max-width:45%;font-size:.62rem;line-height:1}
 .backup-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
 .backup-actions>button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;padding:.35rem;color:var(--site-fg);text-align:center;justify-content:center}
 .backup-actions .fa-icon{flex:none}
@@ -136,3 +132,15 @@ html:has(main>.app-nav.nav-labeled){scroll-padding-top:calc(var(--app-header-hei
 .app-index>a>.app-name .icon-only{color:var(--site-fg)}
 .app-index>a>span:last-child:not(.app-name){color:var(--site-muted)}
 .app-index>a:is(:hover,:focus-visible)>.app-name .icon-only{color:var(--site-accent)}
+
+/* One icon scale and borderless action chrome; selection strips retain
+   their existing underline and visible labels. */
+:is(button,a,summary):is(.icon-only,.icon-label)>.fa-icon{width:var(--app-icon);height:var(--app-icon)}
+:is(button,summary).icon-label:not(.visual-card):not(.mesh-choice){border:0;background:transparent}
+
+/* List icons use the same visual roles in every app. Content stays prominent;
+   actions and chevrons are quiet, never enclosed in a button box. */
+.app-index .app-name .fa-icon,.list-identity{width:var(--app-icon);height:var(--app-icon);flex:0 0 var(--app-icon);color:var(--site-fg)}
+.list-chevron{width:var(--app-icon);height:var(--app-icon);flex:0 0 var(--app-icon);color:var(--site-muted)}
+:is(button,a,summary)>.fa-icon{width:var(--app-icon);height:var(--app-icon)}
+:is(button,a,summary).icon-only{background:transparent}

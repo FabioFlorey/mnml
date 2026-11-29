@@ -2,7 +2,7 @@
 #tetris-game .topline{margin:0;min-height:44px;gap:.2rem}
 #projection-carousel{display:flex;align-items:center;min-width:0;flex:1;touch-action:pan-y;user-select:none}
 #projection-carousel>button{border:0;padding:0;min-width:32px;color:var(--site-muted)}
-#projection-carousel>button.icon-only{min-width:36px}
+#projection-carousel>button.icon-only{min-width:44px}
 #projection-open{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;line-height:1.15;overflow-wrap:anywhere;white-space:normal}
 #projection-label{font:.86rem/1.2 "Pixelify Sans",monospace;color:var(--site-accent);text-align:center}
 #projection-count{font:.65rem "Syne Mono",monospace;color:var(--site-muted)}

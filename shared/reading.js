@@ -120,6 +120,7 @@ function setupReadingHelp(){
  document.addEventListener("pointermove",e=>{if(press&&e.pointerId===press.id&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)stop();});
  for(const type of ["pointerup","pointercancel","scroll"])document.addEventListener(type,stop,true);
  document.addEventListener("contextmenu",e=>{const n=target(e);if(n?.monitorHelp){e.preventDefault();stop();n.monitorHeld=true;openHelp(n);}});
+ document.addEventListener("click",e=>{const n=target(e);if(n)n.monitorHeld=false;});
  document.addEventListener("keydown",e=>{const n=target(e);if(n?.monitorHelp&&(["Enter"," ","ContextMenu"].includes(e.key)||(e.shiftKey&&e.key==="F10"))){e.preventDefault();if(n.monitorInspect&&["Enter"," "].includes(e.key)){n.monitorHeld=false;n.monitorInspect();}else openHelp(n);}});
  document.addEventListener("visibilitychange",stop);
  window.addEventListener("pagehide",stop);

@@ -12,7 +12,7 @@
  function readBest(){try{return Math.max(0,...[bestKey,"pea-projections-best-v1","pea-tetris-best-v1"].map(k=>Number(localStorage.getItem(k))).filter(n=>Number.isSafeInteger(n)&&n>=0));}catch{return 0;}}
  let prefs=readPrefs(),mode="ready",last=0,frame=0,best=readBest();
  if(location.pathname==="/games/projections/")history.replaceState(null,"","/games/tetris/");
- let bg,accent,border,muted,gesture=null;
+ let bg,accent,border,muted,fg,gesture=null;
  const settings=$("game-settings-dialog"),wrap=board.parentElement;
  let tiltAvailable=false,tiltActive=false,tiltToken=0,tiltRoll=0,tiltPitch=0;
  try{tiltAvailable=!!window.PeaNative?.tetrisTiltAvailable?.();}catch{}
@@ -56,7 +56,7 @@
  carousel.addEventListener("click",e=>{if(skipClick){e.preventDefault();e.stopImmediatePropagation();skipClick=false;}},true);
  function populateGallery(){
   gallery.replaceChildren();
-  const palette={bg,accent,border,muted};
+  const palette={bg,accent,border,muted,fg};
   for(const opt of options){
    const b=document.createElement("button"),c=document.createElement("canvas"),label=document.createElement("span");b.type="button";b.className="projection-card";b.dataset.projection=opt.key;b.setAttribute("aria-pressed",String(opt.key===selected));label.textContent=tr(opt.label);c.setAttribute("aria-hidden","true");
    const r=TetrisProjections.renderer(c);r.select(opt.key);r.draw([{x:4,y:5},{x:3,y:6},{x:4,y:6},{x:5,y:6},{x:0,y:39},{x:1,y:39},{x:2,y:39},{x:2,y:38}],palette,true);
@@ -68,7 +68,7 @@
  $("game-settings").onclick=()=>{if(mode==="running")state("paused");for(const k of ["speed","sensitivity"])$("game-"+k).value=String(prefs[k]);for(const k of ["ghost","grid","tilt"])$("game-"+k).checked=prefs[k];$("game-settings-status").textContent="";settings.showModal();};
  $("game-settings-cancel").onclick=()=>settings.close();
  $("game-settings-form").onsubmit=e=>{e.preventDefault();const p={...prefs,speed:Number($("game-speed").value),sensitivity:Number($("game-sensitivity").value)};for(const k of ["ghost","grid","tilt"])p[k]=$("game-"+k).checked;try{localStorage.setItem(prefsKey,JSON.stringify(p));prefs=p;applyPrefs();settings.close();}catch{$("game-settings-status").textContent="Unable to save settings.";}};
- function theme(){const s=getComputedStyle(document.documentElement);bg=s.getPropertyValue("--site-bg").trim();accent=s.getPropertyValue("--site-accent").trim();border=s.getPropertyValue("--site-border").trim();muted=s.getPropertyValue("--site-muted").trim();draw();}
+ function theme(){const s=getComputedStyle(document.documentElement);fg=s.getPropertyValue("--site-fg").trim();bg=s.getPropertyValue("--site-bg").trim();accent=s.getPropertyValue("--site-accent").trim();border=s.getPropertyValue("--site-border").trim();muted=s.getPropertyValue("--site-muted").trim();draw();}
  function block(g,x,y,size,type,ghost=false){
   if(y<0)return;
   if(ghost){g.strokeStyle=muted;g.lineWidth=1.5;g.strokeRect(x*size+3,y*size+3,size-6,size-6);}
@@ -91,7 +91,7 @@
   if(!bg)return;
   dirty=false;
   const {cells,center}=boardCells();
-  projection.draw(cells,{bg,accent,border,muted},prefs.grid,center+tiltRoll,tiltPitch);
+  projection.draw(cells,{bg,accent,border,muted,fg},prefs.grid,center+tiltRoll,tiltPitch);
   mini(next,mode==="ready"?null:game.queue[0]);mini(held,game.held);
   if(game.score>best){best=game.score;try{localStorage.setItem(bestKey,String(best));}catch{}}
   for(const [id,value] of [["score",game.score],["best",best],["lines",game.lines],["level",game.level]]){const el=$("tetris-"+id),text=String(value);if(el.textContent!==text)el.textContent=text;}

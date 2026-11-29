@@ -57,7 +57,11 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  assert.equal(await ev("document.querySelector('#battery-section').hidden"),false);
  const avg='#battery-details [aria-label="Average current; hold for explanation"]';
  await hold(avg,650,true);assert.equal(await ev("document.querySelector('#monitor-help').open"),false);
- await hold(avg);
+ await ev("document.querySelector("+JSON.stringify(avg)+").click()");
+ assert.equal(await ev("document.querySelector('#monitor-help').open"),false,"Single tap does not open a gesture-only explanation");
+ assert.equal(await ev("document.querySelectorAll('.reading-help').length"),0,"No info affordances");
+ assert.equal(await ev("getComputedStyle(document.querySelector("+JSON.stringify(avg)+"),'::after').content"),"none");
+ await hold(avg,650);
  await until("document.querySelector('#monitor-help').open","Long press opens definition");
  assert.equal(await ev("document.querySelector('#help-title').textContent"),"Average current");
  assert.equal(await ev("document.querySelector('#help-value').textContent"),"-125.0 mA");
@@ -248,9 +252,24 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  await back();
  await openTool("level");assert.equal(await ev("!document.querySelector('#instrument-graphic').hasAttribute('hidden')&&!document.querySelector('.level-bubble')"),true);await sensors([sample("gravity",[0,0,9.81])]);
  assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"0°");
- assert.equal(await ev("document.querySelector('.level-bubble').getAttribute('cx')"),"160");
+ const vialOffset=a=>ev("Number(document.querySelector("+JSON.stringify('[data-vial-angle="'+a+'"] .level-bubble')+").dataset.offset)");
+ assert.equal(await ev("document.querySelectorAll('.level-vial').length"),4);
+ assert.equal(await ev("[...document.querySelectorAll('.level-bubble')].every(b=>Number(b.dataset.offset)===0)"),true,"All four bubbles center on a flat phone");
  await sensors([sample("gravity",[1,0,9.81])]);
- assert.ok(await ev("Number(document.querySelector('.level-bubble').getAttribute('cx'))>160"));
+ assert.ok(await vialOffset(0)>0);assert.ok(Math.abs(await vialOffset(90))<1e-8);
+ await sensors([sample("gravity",[0,9.81,0])]);
+ assert.equal(await ev("document.querySelector('#instrument-graphic').dataset.placement"),"standing");
+ assert.ok(Math.abs(await vialOffset(0))<1e-8);assert.ok(await vialOffset(90)>0);
+ await sensors([sample("gravity",[9.81,0,0])]);
+ assert.ok(Math.abs(await vialOffset(90))<1e-8);assert.ok(await vialOffset(0)>0);
+ await sensors([sample("gravity",[6.9367,-6.9367,0])]);
+ assert.ok(Math.abs(await vialOffset(45))<1e-8);
+ await sensors([sample("gravity",[6.9367,6.9367,0])]);
+ assert.ok(Math.abs(await vialOffset(-45))<1e-8);
+ await sensors([sample("gravity",[0,0,-9.81])]);
+ assert.equal(await ev("document.querySelector('#instrument-graphic').dataset.placement"),"face-down");
+ assert.equal(await ev("getComputedStyle(document.querySelector('.level-bubble')).strokeWidth"),"1.05px");
+ assert.equal(await ev("getComputedStyle(document.querySelector('#instrument-graphic .instrument-case')).strokeWidth"),"0.8px");
  await sensors([]);assert.equal(await ev("!document.querySelector('#instrument-graphic').hasAttribute('hidden')&&!document.querySelector('.level-bubble')"),true);
 
  await back();
@@ -289,7 +308,7 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  assert.match(await ev("document.querySelector('#instrument-headline').textContent"),/^\+9.9 m$/);
  await sensors([sample("pressure",[pressureAt(10.1)],{mode:1})]);
  assert.match(await ev("document.querySelector('#instrument-headline').textContent"),/^\+10.1 m$/);
- assert.equal(await ev("document.querySelector('#instrument-graphic').hasAttribute('hidden')"),true);
+ assert.equal(await ev("!document.querySelector('#instrument-graphic').hasAttribute('hidden')&&!!document.querySelector('#instrument-graphic .instrument-accent')"),true,"Altimeter dial supplements the planar elevation trace");
  assert.equal(await ev("!!document.querySelector('#instrument-graphs-primary .history-chart')"),true);
  assert.equal(await ev("instrumentTraces.get('Elevation change').points[0].at(-1).v>instrumentTraces.get('Elevation change').points[0].at(-2).v"),true);
  const altRef=await ev("toolReference");

@@ -398,10 +398,10 @@ const TetrisProjections=(()=>{
       function pass(front){
         const lo=viewCenter+(front?-2.5:2.5),hi=lo+5;
         if(grid){
-          ctx.strokeStyle=palette.border;ctx.lineWidth=1;ctx.setLineDash(front?[]:[3,5]);
+          ctx.strokeStyle=palette.fg||palette.muted;ctx.globalAlpha=front?.7:.28;ctx.lineWidth=front?.65:.5;ctx.setLineDash(front?[]:[2.5,3.5]);
           for(let y=0;y<=ROWS;y++){path(arc(lo,hi,y));ctx.stroke();}
           for(let x=Math.ceil(lo);x<=hi;x++){path([point(x,0),point(x,ROWS)]);ctx.stroke();}
-          ctx.setLineDash([]);
+          ctx.setLineDash([]);ctx.globalAlpha=1;
         }
         for(const {x,y,ghost} of cells){
           if(y<0||y>=ROWS)continue;
@@ -413,7 +413,7 @@ const TetrisProjections=(()=>{
             for(let i=8;i>=0;i--)pts.push(point(left+(right-left)*i/8,y+.94));
             path(pts);ctx.closePath();
             if(front&&!ghost){ctx.fillStyle=palette.accent;ctx.fill();}
-            else{ctx.strokeStyle=palette.muted;ctx.lineWidth=1.5;ctx.setLineDash(front?[]:[3,3]);ctx.stroke();ctx.setLineDash([]);}
+            else{ctx.strokeStyle=palette.fg||palette.muted;ctx.globalAlpha=front?.65:.4;ctx.lineWidth=.8;ctx.setLineDash(front?[]:[2.5,3.5]);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}
           }
         }
       }
@@ -466,19 +466,19 @@ const TetrisProjections=(()=>{
       if(flower)faces.sort((a,b)=>a.distance-b.distance);
       for(const front of [false,true]){
         if(grid){
-          ctx.strokeStyle=palette.border;ctx.lineWidth=1;ctx.setLineDash(front?[]:[3,5]);
-          ctx.beginPath();for(const curve of curves)line(curve,front);ctx.stroke();ctx.setLineDash([]);
+          ctx.strokeStyle=palette.fg||palette.muted;ctx.globalAlpha=front?.7:.28;ctx.lineWidth=front?.65:.5;ctx.setLineDash(front?[]:[2.5,3.5]);
+          ctx.beginPath();for(const curve of curves)line(curve,front);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
         }
         if(flower){
-          ctx.strokeStyle=palette.muted;ctx.lineWidth=front?2:1;
+          ctx.strokeStyle=palette.fg||palette.muted;ctx.lineWidth=front?.8:.55;ctx.globalAlpha=front?.8:.28;
           ctx.setLineDash(front?[]:[3,5]);ctx.beginPath();
-          line(sample(0,ROWS,COLS,ROWS,160),front);ctx.stroke();ctx.setLineDash([]);
+          line(sample(0,ROWS,COLS,ROWS,160),front);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
         }
         for(const {ghost,points} of faces){
           const pts=clip(points,front);if(pts.length<3)continue;
           path(pts);ctx.closePath();
           if(front&&!ghost){ctx.fillStyle=palette.accent;ctx.fill();}
-          else{ctx.strokeStyle=palette.muted;ctx.lineWidth=1.5;ctx.setLineDash(front?[]:[3,3]);ctx.stroke();ctx.setLineDash([]);}
+          else{ctx.strokeStyle=palette.fg||palette.muted;ctx.globalAlpha=front?.65:.4;ctx.lineWidth=.8;ctx.setLineDash(front?[]:[2.5,3.5]);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}
         }
       }
     }
@@ -488,22 +488,23 @@ const TetrisProjections=(()=>{
       if(KEYS[keyIndex]==="classic"){
         const cw=canvas.width/COLS,ch=canvas.height/ROWS;
         ctx.fillStyle=palette.bg;ctx.fillRect(0,0,canvas.width,canvas.height);
-        if(grid){ctx.strokeStyle=palette.border;ctx.lineWidth=1;ctx.beginPath();for(let x=1;x<COLS;x++){ctx.moveTo(x*cw+.5,0);ctx.lineTo(x*cw+.5,canvas.height);}for(let y=1;y<ROWS;y++){ctx.moveTo(0,y*ch+.5);ctx.lineTo(canvas.width,y*ch+.5);}ctx.stroke();}
-        for(const {x,y,ghost} of cells){if(y<0||y>=ROWS)continue;if(ghost){ctx.strokeStyle=palette.muted;ctx.lineWidth=1;ctx.strokeRect(x*cw+2.5,y*ch+2.5,cw-5,ch-5);}else{ctx.fillStyle=palette.accent;ctx.fillRect(x*cw+1,y*ch+1,cw-2,ch-2);}}
+        if(grid){ctx.strokeStyle=palette.fg||palette.muted;ctx.globalAlpha=.5;ctx.lineWidth=.65;ctx.beginPath();for(let x=1;x<COLS;x++){ctx.moveTo(x*cw+.5,0);ctx.lineTo(x*cw+.5,canvas.height);}for(let y=1;y<ROWS;y++){ctx.moveTo(0,y*ch+.5);ctx.lineTo(canvas.width,y*ch+.5);}ctx.stroke();ctx.globalAlpha=1;}
+        for(const {x,y,ghost} of cells){if(y<0||y>=ROWS)continue;if(ghost){ctx.strokeStyle=palette.fg||palette.muted;ctx.lineWidth=.8;ctx.strokeRect(x*cw+2.5,y*ch+2.5,cw-5,ch-5);}else{ctx.fillStyle=palette.accent;ctx.fillRect(x*cw+1,y*ch+1,cw-2,ch-2);}}
         return;
       }
       ctx.fillStyle=palette.bg;ctx.fillRect(0,0,canvas.width,canvas.height);
-      if(grid){ctx.strokeStyle=palette.border;ctx.lineWidth=1;
+      if(grid){ctx.strokeStyle=palette.fg||palette.muted;ctx.globalAlpha=.5;ctx.lineWidth=.65;
         const polar=PROJECTIONS[KEYS[keyIndex]].mode==="polar";
         for(let y=0;y<=ROWS;y++){path(Array.from({length:(polar?100:COLS)+1},(_,i)=>point(i/(polar?100:COLS)*COLS,y)));ctx.stroke();}
         for(let x=0;x<=COLS;x++){path(Array.from({length:ROWS+1},(_,y)=>point(x,y)));ctx.stroke();}
+        ctx.globalAlpha=1;
       }
       for(const {x,y,ghost} of cells){
         if(y<0||y>=ROWS)continue;
         const a=.06,b=.94,polar=PROJECTIONS[KEYS[keyIndex]].mode==="polar",n=polar?8:1,pts=[];
         for(let i=0;i<=n;i++)pts.push(point(x+a+(b-a)*i/n,y+a));
         for(let i=n;i>=0;i--)pts.push(point(x+a+(b-a)*i/n,y+b));
-        path(pts);ctx.closePath();if(ghost){ctx.strokeStyle=palette.muted;ctx.lineWidth=1.5;ctx.stroke();}else{ctx.fillStyle=palette.accent;ctx.fill();}
+        path(pts);ctx.closePath();if(ghost){ctx.strokeStyle=palette.fg||palette.muted;ctx.lineWidth=.8;ctx.stroke();}else{ctx.fillStyle=palette.accent;ctx.fill();}
       }
     }
     select("equirectangular");return {select,draw,point};

@@ -48,17 +48,24 @@ const PointLibrary=(()=>{
  const svgNode=(tag,attrs={},text)=>{const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;return n;};
  function compass(){
   const stage=el("div",undefined,"point-compass"),svg=svgNode("svg",{viewBox:"0 0 240 240",role:"img","aria-label":t("Compass")});
-  svg.append(svgNode("circle",{cx:120,cy:120,r:106,class:"point-rim"}),svgNode("circle",{cx:120,cy:120,r:99,class:"point-ring"}));
-  for(let i=0;i<72;i++){const a=i*Math.PI/36,r=i%6===0?91:i%2===0?95:97;svg.append(svgNode("line",{x1:120+r*Math.sin(a),y1:120-r*Math.cos(a),x2:120+99*Math.sin(a),y2:120-99*Math.cos(a),class:"point-tick"}));}
   const dial=svgNode("g",{class:"point-dial",visibility:"hidden"}),italian=document.documentElement.lang==="it";
   for(const [i,label] of (italian?["N","NE","E","SE","S","SO","O","NO"]:["N","NE","E","SE","S","SW","W","NW"]).entries()){
-   const a=i*Math.PI/4;dial.append(svgNode("text",{x:120+79*Math.sin(a),y:120-79*Math.cos(a),"text-anchor":"middle","dominant-baseline":"central",class:i===0?"point-north":"point-cardinal"},label));
+   const a=i*Math.PI/4;dial.append(svgNode("text",{x:120+78*Math.sin(a),y:120-78*Math.cos(a),"text-anchor":"middle","dominant-baseline":"central",class:i===0?"point-north":"point-cardinal"},label));
   }
-  svg.append(dial,svgNode("path",{d:"M113 5 L120 16 L127 5 Z",class:"point-index"}));
-  const arrow=el("div",undefined,"point-arrow");arrow.hidden=true;
+  dial.append(svgNode("path",{d:"M113 28 L120 18 L127 28 Z",class:"point-north-marker"}));
+  const index=svgNode("path",{d:"M113 5 L120 16 L127 5 Z",class:"point-index"});
+  const arrowPlane=el("div",undefined,"point-arrow-plane"),arrow=el("div",undefined,"point-arrow");arrow.hidden=true;
   const needle=svgNode("svg",{viewBox:"0 0 240 240","aria-hidden":"true"});
-  needle.append(svgNode("path",{d:"M120 26 L164 113 L136 103 L136 194 L104 194 L104 103 L76 113 Z",fill:"currentColor",stroke:"currentColor","stroke-width":1.5,"stroke-linejoin":"round"}));arrow.append(needle);
-  const reference=el("div",undefined,"point-reference");stage.append(svg,arrow);return {stage,dial,arrow,reference,svg};
+  needle.append(svgNode("path",{d:"M120 59 L150 117 L131 109 L131 176 L109 176 L109 109 L90 117 Z",fill:"currentColor",stroke:"currentColor","stroke-width":1.5,"stroke-linejoin":"round"}));arrow.append(needle);arrowPlane.append(arrow);
+  let pose="";
+  function project(g){
+   const cam=InstrumentGeometry.camera(g),key=cam.matrix.join(",");if(key===pose)return;pose=key;
+   const nodes=InstrumentGeometry.ring(cam,120,120,108,11,101,72),face=nodes.at(-1),content=svgNode("g",{transform:"translate(-120 -120)"});
+   content.append(dial,index);face.append(content);svg.replaceChildren(...nodes);
+   arrowPlane.style.transform="matrix("+[...cam.matrix,0,0].join(",")+")";
+  }
+  project(null);
+  const reference=el("div",undefined,"point-reference");stage.append(svg,arrowPlane);return {stage,dial,arrow,reference,svg,project};
  }
  function hideDirection(s){
   s.arrow.hidden=true;if(s.instruction)s.instruction.textContent="";if(s.stage)s.stage.classList.remove("point-aligned");if(s.dial)s.dial.setAttribute("visibility","hidden");
@@ -108,8 +115,8 @@ const PointLibrary=(()=>{
   const close=el("button");close.type="button";AppIcons.set(close,"xmark","Close");close.onclick=()=>d.close();head.append(close);d.append(head);
   document.body.append(d);dialog=d;d.addEventListener("close",()=>{if(dialog===d){cleanup();dialog=null;}d.remove();},{once:true});d.showModal();return d;
  }
- function button(label,fn,icon="check"){const b=el("button");b.type="button";AppIcons.set(b,icon,label,true);b.onclick=fn;return b;}
- function namedButton(label,fn,icon){const b=el("button");b.type="button";const text=el("span",label);text.setAttribute("data-no-translate","");b.append(AppIcons.svg(icon),text);b.onclick=fn;return b;}
+ function button(label,fn,icon="check"){const b=el("button");b.type="button";AppIcons.set(b,icon,label,!["ellipsis","xmark","stop"].includes(icon));b.onclick=fn;return b;}
+ function namedButton(label,fn,icon){const b=el("button");b.type="button";const text=el("span",label);text.setAttribute("data-no-translate","");const glyph=AppIcons.svg(icon);glyph.classList.add("list-identity");b.append(glyph,text);b.onclick=fn;return b;}
  function folderSelect(value){
   const select=el("select");select.setAttribute("aria-label",t("Folder"));const none=el("option",t("Unfiled"));none.value="";select.append(none);
   for(const f of data.folders){const o=el("option",f.name);o.value=f.id;select.append(o);}select.value=value||"";return select;
@@ -148,10 +155,10 @@ const PointLibrary=(()=>{
    s.instruction.textContent=walkingInstruction(a);s.stage.classList.toggle("point-aligned",Math.abs(a)<=12);
    s.svg.setAttribute("aria-label",s.instruction.textContent);
   }else{
-   s.instruction.textContent=nearby?t("Look around here"):"";
+   s.instruction.textContent=nearby?t("Look around here"):t("Heading unavailable · turn phone gently");
    s.stage.classList.remove("point-aligned");s.svg.setAttribute("aria-label",t("Compass"));
   }
-  s.status.textContent=s.point.accuracy>MAX_ACCURACY?t("Saved point accuracy is low"):!nearby&&!reliable?t("Heading unavailable · turn phone gently"):"";
+  s.status.textContent=s.point.accuracy>MAX_ACCURACY?t("Saved point accuracy is low"):"";
  }
  window.peaPointFix=(id,fix)=>{const s=session;if(!s?.running||!view||id!==token||document.hidden||!fix)return;
   if(!validFix(fix)){
@@ -161,7 +168,7 @@ const PointLibrary=(()=>{
   }
   s.fix=fix;s.received=performance.now();renderSession(s);
  };
- window.peaPointHeading=(id,list,rotation)=>{const s=session;if(!s?.running||!view||id!==token||document.hidden||s.kind!=="guide"||!Array.isArray(list))return;s.heading=heading(list,rotation);s.headingAt=performance.now();renderSession(s);};
+ window.peaPointHeading=(id,list,rotation)=>{const s=session;if(!s?.running||!view||id!==token||document.hidden||s.kind!=="guide"||!Array.isArray(list))return;s.heading=heading(list,rotation);s.project?.(InstrumentGeometry.gravity(list,rotation));s.headingAt=performance.now();renderSession(s);};
  window.peaPointBackground=()=>{if(session)stop();};
  window.peaPointPermission=()=>{if(session){session.requested=false;session.status.textContent=t(window.PeaNative?.pointsAllowed?.()?"Tap Start to measure":"Precise location permission required");}};
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&session)stop();});window.addEventListener("pagehide",()=>{if(session)stop();});
@@ -173,9 +180,12 @@ const PointLibrary=(()=>{
   s.start=button("Start",()=>start(s),"play");s.pause=button("Pause",()=>stop(),"pause");s.pause.hidden=true;
   AppIcons.set(s.start,"play","Start");AppIcons.set(s.pause,"pause","Pause");head.append(s.start,s.pause);
   const content=el("div",undefined,"point-view-content"),reading=el("div",undefined,"point-reading");
-  reading.append(result);if(kind==="guide")reading.append(instruction);reading.append(accuracy,status);if(visual.reference)reading.append(visual.reference);
-  content.append(reading);if(visual.stage)content.append(visual.stage);d.append(content);
-  if(kind==="guide")d.append(el("p",t("Hold the phone in front of you, top edge away when flat or screen facing you when upright. Turn your body until the arrow points up. Walk straight along a safe path."),"point-walk-hint"));
+  if(kind==="guide"){
+   content.append(instruction,visual.stage,result);
+   const details=el("details",undefined,"point-guide-details"),summary=el("summary",t("Details"));details.append(summary,accuracy,visual.reference,el("p",t("Hold the phone in front of you, top edge away when flat or screen facing you when upright. Turn your body until the arrow points up. Walk straight along a safe path."),"point-walk-hint"));
+   content.append(status,details);
+  }else{reading.append(result,accuracy,status);content.append(reading);}
+  d.append(content);
   if(kind==="save"){
    const input=el("input");input.maxLength=240;input.placeholder=t("Name (optional)");input.setAttribute("aria-label",t("Name (optional)"));const select=folderSelect(folder),form=el("div",undefined,"point-save-form");
    s.save=button("Save",async()=>{if(!s.running||!view||!validFix(s.fix)||s.fix.accuracy>MAX_ACCURACY||performance.now()-s.received+s.fix.ageMs>MAX_AGE)return;
@@ -201,7 +211,7 @@ const PointLibrary=(()=>{
  async function render(){
   const root=document.getElementById("point-list");if(!root)return;
   try{const serial=++generation;await refresh();if(serial!==generation)return;if(folder&&!data.folders.some(f=>f.id===folder))folder="";
-   root.replaceChildren();const bar=document.getElementById("point-folder");bar.textContent=folder?data.folders.find(f=>f.id===folder).name:t("Points");
+   root.replaceChildren();const bar=document.getElementById("point-folder");bar.textContent=folder?data.folders.find(f=>f.id===folder).name:t("Navigation");
    if(!folder)for(const f of data.folders){const row=el("div",undefined,"point-row"),open=namedButton(f.name,()=>{folder=f.id;render();},"folder"),menu=button("Edit folder",async()=>{const d=modal("Edit folder");const input=el("input");input.value=f.name;input.maxLength=240;d.append(input,button("Save",async()=>{try{await api("point_folder_rename",{id:f.id,name:input.value});d.close();await render();}catch(e){await AppUI.ask(e.message);}}),button("Delete folder",async()=>{if(await AppUI.ask("Delete folder? Points become unfiled.")){await api("point_folder_delete",{id:f.id});d.close();await render();}},"trash-can"));},"ellipsis");row.append(open,menu);root.append(row);}
    for(const p of data.points.filter(p=>(p.folder||"")===folder)){const row=el("div",undefined,"point-row"),open=namedButton(display(p),()=>guide(p.id),"location-dot"),meta=el("small","±"+format(p.accuracy,1)+" m");open.append(meta);row.append(open,button("Edit point",()=>edit(p),"ellipsis"));root.append(row);}
    if(!root.childElementCount)root.append(el("p",t("No points"),"point-status"));

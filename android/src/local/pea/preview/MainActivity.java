@@ -67,6 +67,95 @@ public final class MainActivity extends Activity {
     private MeasurementCamera measurementCamera;
     private HeartCapture heartCapture;
     private MeshRadio meshRadio;
+    private MorseLight morse;
+    private MorseAudio morseAudio;
+    private boolean morseAwake;
+    private void stopMorse(){if(morse!=null)morse.stop();if(morseAudio!=null)morseAudio.stop();if(morseAwake){morseAwake=false;if(notesAwake==0&&!heartAwake)getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}}
+    private static final String MESH_NOTIFICATION_CHANNEL="communicator_direct";
+    private static final int MESH_NOTIFICATION_ID=7106;
+    private String meshVisibleRoom="";
+    private boolean meshNotificationsAllowed(){
+        android.app.NotificationManager nm=getSystemService(android.app.NotificationManager.class);
+        return nm!=null&&nm.areNotificationsEnabled()&&(android.os.Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED);
+    }
+    private void clearMeshNotification(){
+        android.app.NotificationManager nm=getSystemService(android.app.NotificationManager.class);
+        if(nm!=null)nm.cancel(MESH_NOTIFICATION_ID);
+    }
+    private void notifyMeshDirect(){
+        if(!resumed||!meshNotificationsAllowed())return;
+        android.app.NotificationManager nm=getSystemService(android.app.NotificationManager.class);
+        String title="it".equals(currentLanguage)?"Nuovo messaggio privato":"New direct message";
+        android.app.NotificationChannel channel=new android.app.NotificationChannel(MESH_NOTIFICATION_CHANNEL,"Comms",android.app.NotificationManager.IMPORTANCE_DEFAULT);
+        channel.setShowBadge(false);channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_SECRET);
+        nm.createNotificationChannel(channel);
+        int icon=getResources().getIdentifier("mnml_dot","drawable",getPackageName());
+        android.app.Notification notification=new android.app.Notification.Builder(this,MESH_NOTIFICATION_CHANNEL)
+            .setSmallIcon(icon!=0?icon:android.R.drawable.ic_dialog_info).setContentTitle(title).setVisibility(android.app.Notification.VISIBILITY_SECRET)
+            .setLocalOnly(true).setShowWhen(false).setOnlyAlertOnce(false).setAutoCancel(true)
+            .setTimeoutAfter(60000L).build();
+        try{nm.notify(MESH_NOTIFICATION_ID,notification);}catch(SecurityException ignored){}
+    }
+    private static final int MESH_PICK=26, MESH_CAPTURE_PERMISSION=27;
+    private boolean meshHandoff,meshHandoffResult;
+    private long meshHandoffEpoch,meshHandoffUntil;
+    private int meshHandoffToken;
+    private String meshHandoffKind="";
+    private Uri meshPicked;
+    private boolean meshCaptureGranted;
+    private boolean meshHandoffValid(){return meshHandoff&&android.os.SystemClock.elapsedRealtime()<meshHandoffUntil;}
+    private void beginMeshHandoff(int token,String kind){
+        meshHandoff=true;meshHandoffResult=false;meshHandoffToken=token;meshHandoffKind=kind;meshPicked=null;
+        meshHandoffUntil=android.os.SystemClock.elapsedRealtime()+60000;final long generation=++meshHandoffEpoch;
+        meshRadio.suspendForPicker();stop(false);
+        ui.postDelayed(()->{if(meshHandoff&&meshHandoffEpoch==generation){meshRadio.stop();meshPicked=null;}},60000);
+    }
+    private void finishMeshHandoff(){
+        if(!resumed||!meshHandoff||!meshHandoffResult)return;
+        final boolean valid=meshHandoffValid()&&onPage("/instruments/")&&meshRadio.foreground();
+        final int token=meshHandoffToken;final long generation=meshHandoffEpoch;final String kind=meshHandoffKind;final Uri uri=meshPicked;final boolean granted=meshCaptureGranted;
+        meshHandoff=false;meshHandoffResult=false;meshPicked=null;meshHandoffKind="";
+        if(!valid){meshRadio.stop();web.evaluateJavascript("window.peaMeshForeground&&window.peaMeshForeground(false)",null);return;}
+        meshRadio.resumeAfterPicker();
+        if(!kind.startsWith("pick:")){
+            web.evaluateJavascript("window.peaMeshCaptureReady&&window.peaMeshCaptureReady("+token+","+JSONObject.quote(kind)+","+granted+")",null);return;
+        }
+        if(uri==null){meshAttachmentResult(token,generation,"","","");return;}
+        new Thread(()->{
+            String mime="",encoded="",error="";
+            try{
+                String type=getContentResolver().getType(uri);
+                if(type==null)throw new IOException();
+                if(type.startsWith("image/")&&kind.equals("pick:image")){
+                    android.graphics.BitmapFactory.Options bounds=new android.graphics.BitmapFactory.Options();bounds.inJustDecodeBounds=true;
+                    try(InputStream in=getContentResolver().openInputStream(uri)){android.graphics.BitmapFactory.decodeStream(in,null,bounds);}
+                    if(bounds.outWidth<1||bounds.outHeight<1||bounds.outWidth>20000||bounds.outHeight>20000)throw new IOException();
+                    android.graphics.BitmapFactory.Options opts=new android.graphics.BitmapFactory.Options();opts.inSampleSize=1;
+                    while(Math.max(bounds.outWidth,bounds.outHeight)/opts.inSampleSize>768)opts.inSampleSize*=2;
+                    android.graphics.Bitmap bitmap;
+                    try(InputStream in=getContentResolver().openInputStream(uri)){bitmap=android.graphics.BitmapFactory.decodeStream(in,null,opts);}
+                    if(bitmap==null)throw new IOException();
+                    byte[] data=null;
+                    try{
+                        for(int quality=75;quality>=15;quality-=15){ByteArrayOutputStream out=new ByteArrayOutputStream();if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,quality,out))throw new IOException();data=out.toByteArray();if(data.length<=MeshRooms.MAX_MEDIA)break;Arrays.fill(data,(byte)0);data=null;}
+                        if(data==null)throw new IOException();mime="image/jpeg";encoded=Base64.encodeToString(data,Base64.NO_WRAP);
+                    }finally{bitmap.recycle();if(data!=null)Arrays.fill(data,(byte)0);}
+                }else if(type.startsWith(kind.substring(5)+"/")){
+                    if("audio/x-wav".equals(type))type="audio/wav";
+                    if(!Arrays.asList(MeshRooms.MIME).contains(type))throw new IOException();
+                    byte[] data;
+                    try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();data=MeshProtocol.bounded(in,MeshRooms.MAX_MEDIA);}
+                    try{if(!MeshRooms.Content.matches(Arrays.asList(MeshRooms.MIME).indexOf(type),data))throw new IOException();mime=type;encoded=Base64.encodeToString(data,Base64.NO_WRAP);}
+                    finally{Arrays.fill(data,(byte)0);}
+                }else throw new IOException();
+            }catch(Exception e){error="Attachment unavailable";mime="";encoded="";}
+            final String m=mime,b=encoded,e=error;ui.post(()->meshAttachmentResult(token,generation,m,b,e));
+        },"mnml-attachment-read").start();
+    }
+    private void meshAttachmentResult(int token,long generation,String mime,String data,String error){
+        if(resumed&&meshHandoffEpoch==generation&&onPage("/instruments/")&&meshRadio.foreground())
+            web.evaluateJavascript("window.peaMeshAttachment&&window.peaMeshAttachment("+token+","+JSONObject.quote(mime)+","+JSONObject.quote(data)+","+JSONObject.quote(error)+")",null);
+    }
     private boolean meshPrivacy;
     private void setMeshPrivacy(boolean enabled){
         meshPrivacy=enabled;
@@ -89,6 +178,8 @@ public final class MainActivity extends Activity {
         measurementCamera=new MeasurementCamera(this);
         heartCapture=new HeartCapture(this);
         meshRadio=new MeshRadio(this);
+        morse=new MorseLight(this);
+        morseAudio=new MorseAudio(this);
         pendingPath=intentPath(getIntent());
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
@@ -160,10 +251,10 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon) {
                 export.cancelPreparation();
-                tetrisTilt.stop();
+                stopMorse();tetrisTilt.stop();
                 diceShake.stop();
                 monitorSensors.stop();
-                monitorInstruments.stop();measurementCamera.stop();stopHeart();if(meshRadio!=null)meshRadio.stop();setMeshPrivacy(false);
+                monitorInstruments.stop();measurementCamera.stop();stopHeart();if(meshRadio!=null)meshRadio.stop();clearMeshNotification();meshVisibleRoom="";setMeshPrivacy(false);
                 clearNotesAwake();
                 currentPath=page(Uri.parse(url))?Uri.parse(url).getPath():"";
                 AndroidSystem.setNotesRecording(resumed&&"/notes/edit/".equals(currentPath));
@@ -199,7 +290,7 @@ public final class MainActivity extends Activity {
                 List<String> needed=new ArrayList<>();
                 for(String resource:request.getResources()){
                     String permission;
-                    if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)&&!onPage("/notes/edit/"))permission=Manifest.permission.CAMERA;
+                    if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)&&!onPage("/notes/edit/")&&!onPage("/instruments/"))permission=Manifest.permission.CAMERA;
                     else if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)&&!onPage("/codes/"))permission=Manifest.permission.RECORD_AUDIO;
                     else {request.deny();return;}
                     if(checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED&&!needed.contains(permission))needed.add(permission);
@@ -238,7 +329,7 @@ public final class MainActivity extends Activity {
     private boolean rssReaderPage(){return ("/rss/".equals(currentPath)||"/rss/category/".equals(currentPath))&&(onPage("/rss/")||onPage("/rss/category/"));}
     private boolean notesReminderPage(){return onPage("/notes/reminders/")||onPage("/notes/edit/");}
     private void refreshReminderSchedule(){new Thread(()->{try{EmbeddedRuntime.prepare(getApplicationContext()).callAttr("deliver_reminders");}catch(Throwable e){android.util.Log.w("PEA","Reminder reschedule failed",e);}},"pea-reminders").start();}
-    private boolean capturePage(){return onPage("/codes/")||onPage("/media/")||onPage("/notes/edit/");}
+    private boolean capturePage(){return onPage("/codes/")||onPage("/media/")||onPage("/notes/edit/")||(meshPrivacy&&onPage("/instruments/")&&meshRadio!=null&&meshRadio.foreground());}
     private boolean validPage(){return web!=null&&web.getUrl()!=null&&page(Uri.parse(web.getUrl()));}
     private void openInitial(){String path=pendingPath;pendingPath=null;web.loadUrl(ORIGIN+(path==null?"/":path));}
     private void showStartupError(){if(!isDestroyed()){android.widget.TextView message=new android.widget.TextView(this);message.setText("mnml could not start its local runtime. Existing data is unchanged.");message.setTextColor(Color.WHITE);message.setPadding(24,48,24,24);setContentView(message);}}
@@ -259,6 +350,9 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code,String[] perms,int[] results) {
         super.onRequestPermissionsResult(code,perms,results);
         if(code==NativeCapture.PERMISSION){capture.permission(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED&&onPage("/media/"));return;}
+        if(code==MESH_CAPTURE_PERMISSION&&meshHandoff){meshCaptureGranted=results.length>0;for(int result:results)meshCaptureGranted&=result==PackageManager.PERMISSION_GRANTED;meshHandoffResult=true;finishMeshHandoff();return;}
+        if(code==28||code==29){if(onPage("/instruments/"))web.evaluateJavascript("window.peaMorsePermission&&window.peaMorsePermission()",null);return;}
+        if(code==25){if(onPage("/instruments/"))web.evaluateJavascript("window.peaMeshNotificationPermission&&window.peaMeshNotificationPermission()",null);return;}
         if(code==24){if(onPage("/instruments/"))web.evaluateJavascript("window.peaMeshPermission&&window.peaMeshPermission()",null);return;}
         if(code==23){if(onPage("/instruments/"))web.evaluateJavascript("window.peaMeasurementPermission&&window.peaMeasurementPermission()",null);return;}
         if(code==22){if(onPage("/instruments/"))web.evaluateJavascript("window.peaMeasurementPermission&&window.peaMeasurementPermission()",null);return;}
@@ -279,6 +373,7 @@ public final class MainActivity extends Activity {
         if(request==NativeCapture.REQUEST){capture.result(result,data);return;}
         Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
         if(uri!=null&&!"content".equals(uri.getScheme()))uri=null;
+        if(request==MESH_PICK&&meshHandoff){meshPicked=uri;meshHandoffResult=true;finishMeshHandoff();return;}
         if(request==PICK_IMAGE&&chooser!=null){
             ValueCallback<Uri[]> cb=chooser;chooser=null;cb.onReceiveValue(uri==null?null:new Uri[]{uri});
         } else if(request==NativeExport.REQUEST) {export.complete(uri);}
@@ -316,7 +411,6 @@ public final class MainActivity extends Activity {
             if(monitorSensors==null||!"/instruments/".equals(currentPath))return;
             monitorSensors.stop();monitorInstruments.stop();stopHeart();
             if(!enabled||!resumed||!onPage("/instruments/"))return;
-            if(meshRadio!=null)meshRadio.stop();
             monitorSensors.start(json->{
                 if(!resumed||!onPage("/instruments/")){monitorSensors.stop();return;}
                 web.evaluateJavascript("window.peaMonitorSensors&&window.peaMonitorSensors("+token+","+json+")",null);
@@ -343,12 +437,20 @@ public final class MainActivity extends Activity {
             if(!"/instruments/".equals(currentPath)||monitorSensors==null||monitorInstruments==null)return;
             monitorSensors.stop();monitorInstruments.stop();measurementCamera.stop();stopHeart();
             if(!resumed||!onPage("/instruments/")||tool==null||tool.isEmpty())return;
-            if(meshRadio!=null)meshRadio.stop();
             if("gps".equals(tool)||"sound".equals(tool)||"spectrum".equals(tool)){
                 monitorInstruments.start(tool,data->{
                     if(!resumed||!onPage("/instruments/")){monitorInstruments.stop();return;}
                     web.evaluateJavascript("window.peaMonitorTool&&window.peaMonitorTool("+token+","+data.toString()+")",null);
-                });return;
+                });
+                if("gps".equals(tool)||"sound".equals(tool)){
+                    int gravity=monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_GRAVITY,android.hardware.Sensor.TYPE_ACCELEROMETER);
+                    if(gravity>=0)monitorSensors.start(json->{
+                        if(!resumed||!onPage("/instruments/")){monitorSensors.stop();return;}
+                        int rotation=getWindowManager().getDefaultDisplay().getRotation();
+                        web.evaluateJavascript("window.peaInstrumentPose&&window.peaInstrumentPose("+token+","+json+","+rotation+")",null);
+                    },new int[]{gravity},false,false);
+                }
+                return;
             }
             int[] types;
             switch(tool){
@@ -374,6 +476,12 @@ public final class MainActivity extends Activity {
                 case "activity":types=new int[]{android.hardware.Sensor.TYPE_STEP_COUNTER,android.hardware.Sensor.TYPE_STEP_DETECTOR,android.hardware.Sensor.TYPE_SIGNIFICANT_MOTION};break;
                 default:return;
             }
+            if("magnetic".equals(tool)||"magnetic_ac".equals(tool)||"motion_rotation".equals(tool)||"altitude".equals(tool)||tool.startsWith("environment_")||"activity".equals(tool)){
+                int gravity=monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_GRAVITY,android.hardware.Sensor.TYPE_ACCELEROMETER);
+                if(gravity>=0&&!java.util.Arrays.stream(types).anyMatch(t->t==gravity)){
+                    types=java.util.Arrays.copyOf(types,types.length+1);types[types.length-1]=gravity;
+                }
+            }
             monitorSensors.start(json->{
                 if(!resumed||!onPage("/instruments/")){monitorSensors.stop();return;}
                 int rotation=getWindowManager().getDefaultDisplay().getRotation();
@@ -384,7 +492,6 @@ public final class MainActivity extends Activity {
             if(!"/instruments/".equals(currentPath))return;
             stopHeart();
             if(!resumed||!onPage("/instruments/")||(duration!=30&&duration!=60&&duration!=120))return;
-            if(meshRadio!=null)meshRadio.stop();
             monitorSensors.stop();monitorInstruments.stop();measurementCamera.stop();
             heartAwake=true;getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             heartCapture.start(duration,data->{
@@ -393,10 +500,38 @@ public final class MainActivity extends Activity {
                 web.evaluateJavascript("window.peaHeartUpdate&&window.peaHeartUpdate("+token+","+data+")",null);
             });
         });}
+        @JavascriptInterface public boolean morseAvailable(boolean receive,boolean sound){return sound?morseAudio!=null&&morseAudio.available(receive):morse!=null&&morse.available(!receive);}
+        @JavascriptInterface public boolean morseAllowed(boolean receive,boolean sound){return sound?(!receive||checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED):checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED;}
+        @JavascriptInterface public void morsePermission(boolean receive,boolean sound){runOnUiThread(()->{
+            if(resumed&&onPage("/instruments/")&&!morseAllowed(receive,sound))requestPermissions(new String[]{sound?Manifest.permission.RECORD_AUDIO:Manifest.permission.CAMERA},sound?29:28);
+        });}
+        @JavascriptInterface public void morseStop(){runOnUiThread(()->stopMorse());}
+        @JavascriptInterface public void morseStart(int token,boolean receive,String text,boolean sound){runOnUiThread(()->{
+            if(!resumed||!onPage("/instruments/")||!morseAllowed(receive,sound))return;
+            stopMorse();monitorSensors.stop();monitorInstruments.stop();measurementCamera.stop();stopHeart();
+            morseAwake=true;getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            MorseLight.Callback cb=data->{
+                if(!resumed||!onPage("/instruments/")){stopMorse();return;}
+                web.evaluateJavascript("window.peaMorseUpdate&&window.peaMorseUpdate("+token+","+data+")",null);
+                if(data.optBoolean("done"))stopMorse();
+            };
+            if(sound)morseAudio.start(text,receive,cb);else morse.start(text,receive,cb);
+        });}
         @JavascriptInterface public boolean meshAllowed(){return "/instruments/".equals(currentPath)&&meshRadio!=null&&meshRadio.allowed();}
         @JavascriptInterface public void requestMeshPermission(){runOnUiThread(()->{
             if(resumed&&onPage("/instruments/")&&meshRadio!=null&&!meshRadio.allowed())requestPermissions(meshRadio.permissions(),24);
         });}
+        @JavascriptInterface public boolean meshNotificationsAllowed(){return MainActivity.this.meshNotificationsAllowed();}
+        @JavascriptInterface public void requestMeshNotifications(){runOnUiThread(()->{
+            if(!resumed||!onPage("/instruments/")||MainActivity.this.meshNotificationsAllowed())return;
+            if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},25);
+            else try{startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));}catch(RuntimeException ignored){}
+        });}
+        @JavascriptInterface public void meshVisibleRoom(String room){runOnUiThread(()->{
+            if(onPage("/instruments/"))meshVisibleRoom=room!=null&&room.matches("dm:[a-f0-9]{40}")?room:"";
+        });}
+        @JavascriptInterface public void meshClearNotification(){runOnUiThread(()->{if(onPage("/instruments/"))clearMeshNotification();});}
         @JavascriptInterface public void meshPrivacy(boolean enabled){runOnUiThread(()->{
             if(onPage("/instruments/"))setMeshPrivacy(enabled);
         });}
@@ -404,13 +539,15 @@ public final class MainActivity extends Activity {
             if(!resumed||!onPage("/instruments/")||meshRadio==null)return;
             monitorSensors.stop();monitorInstruments.stop();measurementCamera.stop();stopHeart();stop(false);setMeshPrivacy(true);
             meshRadio.prepare(data->{
-                if(!resumed||!onPage("/instruments/")){meshRadio.stop();stop(false);return;}
-                if(data.optBoolean("done"))stop(false);
+                if(!resumed||!onPage("/instruments/")){if(!meshHandoffValid()){meshRadio.stop();stop(false);}return;}
+                if(data.optBoolean("done")){stop(false);clearMeshNotification();meshVisibleRoom="";}
+                String room=data.optString("room");
+                if(data.has("id")&&!data.optBoolean("own")&&room.matches("dm:[a-f0-9]{40}")&&!room.equals(meshVisibleRoom))notifyMeshDirect();
                 web.evaluateJavascript("window.peaMeshUpdate&&window.peaMeshUpdate("+token+","+data+")",null);
             });
         });}
-        @JavascriptInterface public void meshTrustTap(String fingerprint){runOnUiThread(()->{
-            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.trustTap(fingerprint);
+        @JavascriptInterface public void meshTrustTap(String fingerprint,String room){runOnUiThread(()->{
+            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.trustTap(fingerprint,room);
         });}
         @JavascriptInterface public void meshCreateGroup(String selected){runOnUiThread(()->{
             if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.createGroup(selected);
@@ -431,14 +568,32 @@ public final class MainActivity extends Activity {
             if(resumed&&onPage("/instruments/")&&meshRadio!=null){stop(false);meshRadio.start();}
         });}
         @JavascriptInterface public void meshStop(){runOnUiThread(()->{
-            if(onPage("/instruments/")&&meshRadio!=null){meshRadio.stop();stop(false);}
+            if(onPage("/instruments/")&&meshRadio!=null){meshHandoff=false;meshHandoffEpoch++;meshPicked=null;meshRadio.stop();stop(false);clearMeshNotification();meshVisibleRoom="";}
         });}
         @JavascriptInterface public void meshNfc(String mode,String type,String recipient,int token,int request){runOnUiThread(()->{
             if(resumed&&onPage("/instruments/")&&meshRadio!=null)startMeshNfc(mode,type,recipient,token,request);
         });}
-        @JavascriptInterface public void meshSend(String message,String recipient){runOnUiThread(()->{
-            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.send(message,recipient);
+        @JavascriptInterface public void meshSend(String message,String recipient,String reply,String mime,String media){runOnUiThread(()->{
+            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.send(message,recipient,reply,mime,media);
         });}
+        @JavascriptInterface public void meshDeleteForMe(String id,String room){runOnUiThread(()->{
+            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.deleteForMe(id,room);
+        });}
+        @JavascriptInterface public void meshPick(String kind,int token){runOnUiThread(()->{
+            if(!resumed||!onPage("/instruments/")||!meshPrivacy||meshHandoff||!meshRadio.pickerAllowed()||!Arrays.asList("image","audio","video").contains(kind)){web.evaluateJavascript("window.peaMeshAttachment&&window.peaMeshAttachment("+token+",'','','Attachment unavailable')",null);return;}
+            beginMeshHandoff(token,"pick:"+kind);
+            try{startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(kind+"/*").addCategory(Intent.CATEGORY_OPENABLE),MESH_PICK);}
+            catch(RuntimeException e){meshHandoffResult=true;finishMeshHandoff();}
+        });}
+        @JavascriptInterface public void meshCapture(String kind,int token){runOnUiThread(()->{
+            if(!resumed||!onPage("/instruments/")||!meshPrivacy||meshHandoff||!meshRadio.pickerAllowed()||!"voice".equals(kind)){web.evaluateJavascript("window.peaMeshCaptureReady&&window.peaMeshCaptureReady("+token+","+JSONObject.quote(kind)+",false)",null);return;}
+            String[] perms={Manifest.permission.RECORD_AUDIO};
+            ArrayList<String> missing=new ArrayList<>();for(String p:perms)if(checkSelfPermission(p)!=PackageManager.PERMISSION_GRANTED)missing.add(p);
+            if(missing.isEmpty()){web.evaluateJavascript("window.peaMeshCaptureReady&&window.peaMeshCaptureReady("+token+","+JSONObject.quote(kind)+",true)",null);return;}
+            beginMeshHandoff(token,kind);
+            requestPermissions(missing.toArray(new String[0]),MESH_CAPTURE_PERMISSION);
+        });}
+
         @JavascriptInterface public boolean opticalAllowed(){return "/instruments/".equals(currentPath)&&measurementCamera.allowed();}
         @JavascriptInterface public void requestOpticalPermission(){runOnUiThread(()->{
             if(resumed&&onPage("/instruments/")&&!measurementCamera.allowed())requestPermissions(new String[]{Manifest.permission.CAMERA},23);
@@ -447,7 +602,6 @@ public final class MainActivity extends Activity {
             if(!"/instruments/".equals(currentPath))return;
             measurementCamera.stop();monitorSensors.stop();monitorInstruments.stop();stopHeart();
             if(!resumed||!onPage("/instruments/")||!("pulse".equals(kind)||"dipole".equals(kind)))return;
-            if(meshRadio!=null)meshRadio.stop();
             MeasurementCamera.Callback update=data->{
                 if(!resumed||!onPage("/instruments/")){measurementCamera.stop();return;}
                 web.evaluateJavascript(("dipole".equals(kind)?"window.peaDipoleUpdate&&window.peaDipoleUpdate(":"window.peaOpticalUpdate&&window.peaOpticalUpdate(")+token+","+data+")",null);
@@ -462,7 +616,6 @@ public final class MainActivity extends Activity {
             if(!"/instruments/".equals(currentPath))return;
             measurementCamera.stop();monitorSensors.stop();monitorInstruments.stop();stopHeart();
             if(!resumed||!onPage("/instruments/")||!("room".equals(kind)||"voice".equals(kind)||"pitch".equals(kind)||"pcg".equals(kind)))return;
-            if(meshRadio!=null)meshRadio.stop();
             if("pcg".equals(kind)){heartAwake=true;getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
             monitorInstruments.start(kind,data->{
                 if(!resumed||!onPage("/instruments/")){monitorInstruments.stop();return;}
@@ -536,14 +689,14 @@ public final class MainActivity extends Activity {
                 web.evaluateJavascript("window.peaRssShake&&window.peaRssShake("+token+","+strength+")",null);
             });
         });}
-        @JavascriptInterface public void setDiceTilt(boolean enabled,int token){runOnUiThread(()->{
+        @JavascriptInterface public void setDiceTilt(boolean enabled,int token,boolean absolute){runOnUiThread(()->{
             if(tetrisTilt==null||!"/games/dice/".equals(currentPath))return;
             tetrisTilt.stop();
             if(!enabled||!resumed||!onPage("/games/dice/"))return;
             tetrisTilt.start((roll,pitch)->{
                 if(!resumed||!onPage("/games/dice/")){tetrisTilt.stop();return;}
                 web.evaluateJavascript("window.peaDiceTilt&&window.peaDiceTilt("+token+","+roll+","+pitch+")",null);
-            });
+            },absolute);
         });}
         @JavascriptInterface public boolean tetrisTiltAvailable(){return tetrisPath()&&tetrisTilt!=null&&tetrisTilt.available();}
         @JavascriptInterface public void setTetrisTilt(boolean enabled,int token){runOnUiThread(()->{
@@ -859,8 +1012,8 @@ public final class MainActivity extends Activity {
             return out;
         });
     }
-    @Override protected void onResume(){super.onResume();resumed=true;AndroidSystem.setActive(true);AndroidSystem.setNotesRecording("/notes/edit/".equals(currentPath));if(web!=null){web.onResume();if(onPage("/instruments/")&&meshRadio!=null)web.evaluateJavascript("window.peaMeshForeground&&window.peaMeshForeground("+meshRadio.foreground()+")",null);if(onPage("/monitor/")||onPage("/instruments/"))web.evaluateJavascript("window.peaMonitorForeground&&window.peaMonitorForeground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceForeground&&window.peaDiceForeground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssForeground&&window.peaRssForeground()",null);if(notesReminderPage())web.evaluateJavascript("window.peaReminderCapabilities&&window.peaReminderCapabilities()",null);if(onPage("/rss/settings/"))web.evaluateJavascript("window.peaRssNotificationPermission&&window.peaRssNotificationPermission()",null);}if(sessionToken!=null)new Thread(()->{try{EmbeddedRuntime.reschedule(getApplicationContext());}catch(Throwable e){android.util.Log.w("PEA","Reschedule failed",e);}},"pea-reschedule").start();}
-    @Override protected void onPause(){resumed=false;clearNotesAwake();AndroidSystem.setNotesRecording(false);AndroidSystem.setActive(false);if(tetrisTilt!=null)tetrisTilt.stop();if(diceShake!=null)diceShake.stop();if(monitorSensors!=null)monitorSensors.stop();if(monitorInstruments!=null)monitorInstruments.stop();if(measurementCamera!=null)measurementCamera.stop();stopHeart();if(meshRadio!=null){if(onPage("/instruments/"))meshRadio.background();else meshRadio.stop();}if(onPage("/monitor/")||onPage("/instruments/"))web.evaluateJavascript("window.peaMonitorBackground&&window.peaMonitorBackground();window.peaMeasurementBackground&&window.peaMeasurementBackground()",null);if(onPage("/points/")||onPage("/notes/edit/"))web.evaluateJavascript("window.peaPointBackground&&window.peaPointBackground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceBackground&&window.peaDiceBackground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssBackground&&window.peaRssBackground()",null);if(tetrisPage())web.evaluateJavascript("window.peaTetrisBackground&&window.peaTetrisBackground()",null);stop(false);event("suspended","");if(web!=null)web.onPause();super.onPause();}
+    @Override protected void onResume(){super.onResume();resumed=true;AndroidSystem.setActive(true);AndroidSystem.setNotesRecording("/notes/edit/".equals(currentPath));if(web!=null){web.onResume();finishMeshHandoff();if(onPage("/instruments/")&&meshRadio!=null)web.evaluateJavascript("window.peaMeshForeground&&window.peaMeshForeground("+meshRadio.foreground()+")",null);if(onPage("/monitor/")||onPage("/instruments/"))web.evaluateJavascript("window.peaMonitorForeground&&window.peaMonitorForeground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceForeground&&window.peaDiceForeground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssForeground&&window.peaRssForeground()",null);if(notesReminderPage())web.evaluateJavascript("window.peaReminderCapabilities&&window.peaReminderCapabilities()",null);if(onPage("/rss/settings/"))web.evaluateJavascript("window.peaRssNotificationPermission&&window.peaRssNotificationPermission()",null);}if(sessionToken!=null)new Thread(()->{try{EmbeddedRuntime.reschedule(getApplicationContext());}catch(Throwable e){android.util.Log.w("PEA","Reschedule failed",e);}},"pea-reschedule").start();}
+    @Override protected void onPause(){resumed=false;stopMorse();clearMeshNotification();meshVisibleRoom="";clearNotesAwake();AndroidSystem.setNotesRecording(false);AndroidSystem.setActive(false);if(tetrisTilt!=null)tetrisTilt.stop();if(diceShake!=null)diceShake.stop();if(monitorSensors!=null)monitorSensors.stop();if(monitorInstruments!=null)monitorInstruments.stop();if(measurementCamera!=null)measurementCamera.stop();stopHeart();if(meshRadio!=null&&!meshHandoffValid()){if(onPage("/instruments/"))meshRadio.background();else meshRadio.stop();}if(onPage("/monitor/")||onPage("/instruments/"))web.evaluateJavascript("window.peaMonitorBackground&&window.peaMonitorBackground();window.peaMeasurementBackground&&window.peaMeasurementBackground("+meshHandoffValid()+")",null);if(onPage("/points/")||onPage("/notes/edit/"))web.evaluateJavascript("window.peaPointBackground&&window.peaPointBackground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceBackground&&window.peaDiceBackground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssBackground&&window.peaRssBackground()",null);if(tetrisPage())web.evaluateJavascript("window.peaTetrisBackground&&window.peaTetrisBackground()",null);stop(false);event("suspended","");if(web!=null)web.onPause();super.onPause();}
     private String local(String en,String it){return "it".equals(currentLanguage)?it:en;}
     private static int hexColor(String value,int fallback){
         if(value==null||!value.matches("#[0-9a-fA-F]{6}"))return fallback;
@@ -942,8 +1095,8 @@ public final class MainActivity extends Activity {
         if(tetrisTilt!=null)tetrisTilt.stop();
         if(diceShake!=null)diceShake.stop();
         if(monitorSensors!=null)monitorSensors.stop();
-        if(monitorInstruments!=null)monitorInstruments.destroy();if(measurementCamera!=null)measurementCamera.destroy();stopHeart();if(meshRadio!=null)meshRadio.stop();
-        if(capture!=null)capture.destroy();
+        if(monitorInstruments!=null)monitorInstruments.destroy();if(measurementCamera!=null)measurementCamera.destroy();stopHeart();if(meshRadio!=null)meshRadio.stop();clearMeshNotification();
+        if(morse!=null)morse.destroy();if(morseAudio!=null)morseAudio.destroy();if(capture!=null)capture.destroy();
         pendingPng=null;if(export!=null)export.destroy();ui.removeCallbacksAndMessages(null);
         if(web!=null){web.removeJavascriptInterface("PeaNative");web.clearCache(true);web.destroy();web=null;}
         super.onDestroy();

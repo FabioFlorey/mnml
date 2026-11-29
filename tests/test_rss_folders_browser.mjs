@@ -73,8 +73,9 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  assert.equal(await ev("!!document.querySelector('[aria-label=\"Open Tech / Science\"]')"),false);
  await tap('[aria-label="Open Tech"]');
  await until("!!document.querySelector('[aria-label=\"Open Tech / Science\"]')","Only immediate subfolders");
- await tap('[aria-label="Folder actions: Tech / Science"]');
- await until("!!document.querySelector('.rss-folder-menu[open]')","Visible folder menu");
+ assert.equal(await ev("document.querySelectorAll('.rss-folder-menu summary:not([hidden])').length"),0,"No duplicate visible folder triggers");
+ await tap('[aria-label="Open Tech / Science"]',650);
+ await until("!!document.querySelector('.rss-folder-menu[open]')","Gesture-only folder menu");
  assert.equal(await ev("document.querySelector('.rss-folder-menu[open] [aria-label=Subscriptions]').textContent.trim()"),"Subscriptions");
  await ev("peaBack()");await until("!document.querySelector('.rss-folder-menu[open]')","Back closes visible menu");
  await tap('[aria-label="Open Tech / Science"]',650);
@@ -158,6 +159,7 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  await ev("peaBack()");await until("document.querySelector('#category-title')?.textContent==='Technology'","Back to parent");
  await ev("peaBack()");await until("location.pathname==='/rss/'&&!!document.querySelector('[aria-label=\"Open Uncategorized\"]')","Back to root");
  await subscriptions('[aria-label="Open Uncategorized"]');
+ assert.equal(await ev("document.querySelectorAll('.rss-feed-more').length"),0,"No duplicate feed context buttons");
  await ev("document.querySelector('[aria-label=\"Edit Fixture feed\"]').dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true}))");
  await until("!!document.querySelector('dialog[aria-label=\"Feed options\"][open]')","Hold feed options");
  await ev("document.querySelector('dialog[aria-label=\"Feed options\"] [aria-label=\"Edit or move feed\"]').click()");

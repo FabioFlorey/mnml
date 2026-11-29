@@ -85,7 +85,7 @@ public final class MeshProtocolTest {
         check(b.accept(packet,now+MeshProtocol.TTL+800)==null,"replay after expiry rejected");
         MeshProtocol newSession=new MeshProtocol(restored);check(newSession.contactFingerprint().equals(a.contactFingerprint())&&!newSession.username().equals(a.username()),"stable identity and rotated alias");
         check(newSession.accept(packet,now)==null,"old group unreadable after session change");
-        rejects(()->new MeshProtocol.Decoder().add(new byte[]{1,127,127,0}),"Oversize frame");
+        rejects(()->new MeshProtocol.Decoder().add(new byte[]{1,(byte)255,(byte)255,0}),"Oversize frame");
         rejects(()->new MeshProtocol.Decoder().add(new byte[]{2,1}),"Unexpected continuation");
         rejects(()->a.create("é".repeat(161),now),"UTF8 byte limit");
         for(int i=0;i<55;i++)check(a.create("Message "+i,now+1000+i)!=null,"send cache fixture");

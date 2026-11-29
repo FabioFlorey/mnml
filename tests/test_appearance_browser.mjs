@@ -51,8 +51,8 @@ try{
   assert($("preset-preview").style.backgroundColor==="rgb(39, 40, 34)","Monokai background");
   assert($("preset-preview-accent").style.color==="rgb(166, 226, 46)","Monokai accent");
   $("preset-apply").click();
-  assert(A.current()==="custom"&&A.palette().background==="#272822"&&A.palette().accent==="#a6e22e","Monokai not saved");
-  assert(A.themes().length===4,"Preset changed cycle length");
+  assert(A.current()==="preset"&&A.settings().custom===null&&A.palette().background==="#272822"&&A.palette().accent==="#a6e22e","Monokai not saved");
+  assert(A.themes().length===3,"Preset must not occupy the custom slot");
   $("custom-edit").click();
   const color=(key,value)=>{document.querySelector('[data-color-choice="'+key+'"]').click();$("palette-hex").value=value;$("palette-hex").dispatchEvent(new Event("input"));};
   color("background","#102030");color("accent","#102030");
@@ -85,7 +85,8 @@ try{
   $("theme").click();assert(A.current()==="monochrome"&&!document.documentElement.hasAttribute("data-wallpaper"),"Dark -> Monochrome");
   $("theme").click();assert(A.current()==="custom"&&A.palette().background==="#102030"&&document.documentElement.hasAttribute("data-wallpaper"),"Monochrome -> Custom");
   presetList.querySelector('[data-preset="Nord"]').click();$("preset-apply").click();
-  assert(A.palette().background==="#2e3440"&&A.settings().wallpaper&&A.settings().opacity===25,"Preset lost wallpaper");
+  assert(A.current()==="preset"&&A.palette().background==="#2e3440"&&A.settings().wallpaper&&A.settings().opacity===25&&A.settings().custom.background==="#102030","Preset overwrote manual palette or wallpaper");
+  document.querySelector('[data-theme-choice="custom"]').click();assert(A.palette().background==="#102030","Manual palette not restored");
   $("custom-edit").click();color("background","#102030");color("accent","#84d7ff");$("palette-save").click();
   $("wallpaper-edit").click();$("wallpaper-all").click();assert([...$("wallpaper-apps").querySelectorAll("input")].every(c=>!c.checked),"Clear all failed");
   assert(A.settings().apps.join(",")===A.apps.join(","),"Selection persisted before Apply");

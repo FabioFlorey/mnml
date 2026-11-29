@@ -21,10 +21,10 @@
 <body class="codes-app">
 <header class="compact-header"><a class="brand" href="/" aria-label="Back to apps">codes<span class="cursor">_</span></a><div class="header-actions"><button id="theme" type="button" data-fa="sun" data-fa-label="Switch to light theme">Light</button></div></header>
 <main id="codes-workspace">
-<nav class="app-nav code-nav nav-labeled" aria-label="Code tools"><a href="#scan" data-fa="scan" data-fa-label="Scan" data-nav-label="Scan" aria-current="page">Scan</a><a href="#generate" data-fa="qrcode" data-fa-label="Generate" data-nav-label="Generate">Generate</a><a href="#cards" data-fa="folder" data-fa-label="Cards" data-nav-label="Cards">Cards</a></nav>
+<nav class="app-nav code-nav" aria-label="Code tools"><a href="#scan" data-fa="scan" data-fa-label="Scan" aria-current="page">Scan</a><a href="#generate" data-fa="qrcode" data-fa-label="Generate">Generate</a><a href="#cards" data-fa="folder" data-fa-label="Cards">Cards</a></nav>
 <section id="scan" class="code-panel" aria-label="Scan QR or barcode">
 <div id="scan-stage" class="code-stage scan-stage">
-<div id="scan-actions" class="code-scan-actions"><button id="source-camera" type="button" data-fa="video" data-fa-label="Scan with camera" data-nav-label="Camera">Camera</button><button id="source-file" type="button" data-fa="file-import" data-fa-label="Scan image" data-nav-label="Image">Image</button></div>
+<div id="scan-actions" class="code-scan-actions"><button id="source-camera" type="button" data-fa="video" data-fa-label="Scan with camera">Camera</button><button id="source-file" type="button" data-fa="file-import" data-fa-label="Scan image">Image</button></div>
 <video id="scan-video" autoplay playsinline muted hidden aria-label="Camera preview"></video>
 </div>
 <div class="action-group" id="scan-controls" hidden><button id="scan-stop" type="button" data-fa="xmark" data-fa-label="Cancel scan">Cancel</button></div>

@@ -15,7 +15,7 @@ final class TetrisTilt implements SensorEventListener {
     private final SensorManager manager;
     private final Sensor sensor;
     private Callback callback;
-    private boolean calibrated;
+    private boolean calibrated,absolute;
     private int rotation=-1;
     private double roll0,pitch0,roll,pitch,sentRoll,sentPitch;
     private long last;
@@ -26,8 +26,9 @@ final class TetrisTilt implements SensorEventListener {
         sensor=gravity!=null?gravity:manager==null?null:manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
     }
     boolean available(){return sensor!=null;}
-    boolean start(Callback cb){
-        stop();
+    boolean start(Callback cb){return start(cb,false);}
+    boolean start(Callback cb,boolean absolute){
+        stop();this.absolute=absolute;
         if(sensor==null)return false;
         callback=cb;
         try{if(manager.registerListener(this,sensor,33333))return true;}catch(RuntimeException ignored){}
@@ -50,6 +51,17 @@ final class TetrisTilt implements SensorEventListener {
         if(r==Surface.ROTATION_90){sx=y;sy=-x;}
         else if(r==Surface.ROTATION_180){sx=-x;sy=-y;}
         else if(r==Surface.ROTATION_270){sx=-y;sy=x;}
+        if(absolute){
+            double a=Math.toDegrees(Math.asin(Math.max(-1,Math.min(1,sx/norm))));
+            double b=Math.toDegrees(Math.asin(Math.max(-1,Math.min(1,-sy/norm))));
+            if(!calibrated||r!=rotation){roll=a;pitch=b;calibrated=false;rotation=r;}
+            else{roll+=.24*(a-roll);pitch+=.24*(b-pitch);}
+            if(!calibrated||Math.abs(roll-sentRoll)>=.25||Math.abs(pitch-sentPitch)>=.25||Math.abs(roll)<.5&&Math.abs(pitch)<.5&&(sentRoll!=0||sentPitch!=0)){
+                if(Math.abs(roll)<.5&&Math.abs(pitch)<.5){roll=0;pitch=0;}
+                calibrated=true;sentRoll=roll;sentPitch=pitch;callback.sample(roll,pitch);
+            }
+            return;
+        }
         double a=Math.atan2(sx,Math.hypot(sy,z)),b=Math.atan2(z,sy);
         boolean recalibrate=!calibrated||r!=rotation;
         if(recalibrate){roll0=a;pitch0=b;roll=pitch=0;calibrated=true;rotation=r;}

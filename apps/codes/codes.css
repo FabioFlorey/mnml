@@ -24,13 +24,13 @@
 .scan-stage{border:0;height:auto;min-height:150px}
 .scan-stage:has(video:not([hidden])){height:clamp(180px,42dvh,420px)}
 .code-scan-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;width:100%}
-.code-scan-actions button{background:transparent;min-height:146px;border:1px dashed var(--site-border);color:var(--site-muted)}
-.code-scan-actions button>.fa-icon{width:34px;height:34px}
+.code-scan-actions button{background:transparent;min-height:146px;border:0;color:var(--site-muted)}
+.code-scan-actions button>.fa-icon{width:var(--app-source-icon);height:var(--app-source-icon)}
 #generate-stage{height:auto;min-height:96px;max-height:42dvh;background:#fff;cursor:zoom-in}
 #code-preview{display:block;width:auto;height:auto;max-width:100%;max-height:42dvh;object-fit:contain;image-rendering:pixelated;background:#fff;cursor:zoom-in}
 .card-tools{gap:.3rem}.card-tools h2{flex:1;min-width:0;overflow-wrap:anywhere;user-select:none;touch-action:pan-y}
 .card-row{user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
-.card-row>.fa-icon:first-child{width:18px}
+.card-row>.fa-icon{width:var(--app-icon);height:var(--app-icon)}
 #card-context-actions{display:grid;gap:.4rem}#card-context-actions button{justify-content:flex-start;background:transparent;border:0}
 #card-editor-title{flex:1}
 #card-display-actions .app-action-menu{margin-left:auto}
@@ -65,4 +65,7 @@
 #code-format-gallery canvas{image-rendering:pixelated;background:#fff}
 
 .code-scan-actions button{flex-direction:column;gap:.7rem}
-.code-scan-actions .nav-label{font:.9rem "Pixelify Sans",monospace}
+
+
+.codes-app .card-row>.fa-icon:first-child{color:var(--site-fg)}
+.codes-app .card-row>.fa-icon:last-child{color:var(--site-muted)}

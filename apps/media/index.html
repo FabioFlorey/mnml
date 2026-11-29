@@ -36,15 +36,15 @@
 <section class="media-panel" id="images" aria-labelledby="images-title">
 <h2 id="images-title" class="media-sr">Images</h2>
 <div class="media-stage image-stage">
-<div class="studio-sources"><button id="open-image" class="media-import" type="button" data-fa="file-import" data-fa-label="Open image file" data-nav-label="Open image">File</button><button id="direct-image" class="media-import" type="button" data-fa="image" data-fa-label="Take photo" data-nav-label="Take photo">Take photo</button></div><input id="image-capture-file" type="file" accept="image/*" capture="environment" hidden>
+<div class="studio-sources"><button id="open-image" class="media-import" type="button" data-fa="file-import" data-fa-label="Open image file">File</button><button id="direct-image" class="media-import" type="button" data-fa="image" data-fa-label="Take photo">Take photo</button></div><input id="image-capture-file" type="file" accept="image/*" capture="environment" hidden>
 <canvas id="crop-preview" tabindex="0" aria-label="Image editing preview" hidden></canvas>
 </div>
 <div id="image-tools" hidden>
 <nav class="media-views image-views photo-views" aria-label="Image tools">
-<button id="tool-crop" type="button" aria-label="Crop" title="Crop"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2v16h16M2 6h16v16"/></svg></button>
+<button id="tool-crop" type="button" aria-label="Crop"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2v16h16M2 6h16v16"/></svg></button>
 <button id="tool-rotate" type="button" data-fa="rotate-right" data-fa-label="Rotate">Rotate</button>
-<button id="tool-adjust" type="button" aria-label="Adjustments" title="Adjustments"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 3v18M12 3v18M20 3v18M1 8h6M9 16h6M17 10h6" stroke-linecap="round"/></svg></button>
-<button id="tool-filters" type="button" aria-label="Filters" title="Filters"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="7.5" r="5.5"/><circle cx="7.5" cy="15" r="5.5"/><circle cx="16.5" cy="15" r="5.5"/></svg></button>
+<button id="tool-adjust" type="button" aria-label="Adjustments"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 3v18M12 3v18M20 3v18M1 8h6M9 16h6M17 10h6" stroke-linecap="round"/></svg></button>
+<button id="tool-filters" type="button" aria-label="Filters"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="7.5" r="5.5"/><circle cx="7.5" cy="15" r="5.5"/><circle cx="16.5" cy="15" r="5.5"/></svg></button>
 </nav>
 <div id="crop-options" class="image-options">
 <div class="zoom-row"><button id="zoom-pan" type="button" data-fa="expand" data-fa-label="Pan zoomed image" aria-pressed="false">Pan</button><input id="zoom-level" type="range" min="1" max="8" step="0.05" value="1" aria-label="Preview zoom"><output id="zoom-value">1×</output><button id="zoom-reset" type="button" data-fa="compress" data-fa-label="Reset zoom">Fit</button></div>
@@ -56,8 +56,8 @@
 <div class="transform-row">
 <button id="rotate-left" type="button" data-fa="rotate-left" data-fa-label="Rotate left 90°">Rotate left 90°</button>
 <button id="rotate-right" type="button" data-fa="rotate-right" data-fa-label="Rotate right 90°">Rotate right 90°</button>
-<button id="mirror-h" type="button" aria-label="Mirror horizontal" title="Mirror horizontal"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v20M3 5l6 7-6 7zM21 5l-6 7 6 7z"/></svg></button>
-<button id="mirror-v" type="button" aria-label="Mirror vertical" title="Mirror vertical"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12h20M5 3l7 6 7-6zM5 21l7-6 7 6z"/></svg></button>
+<button id="mirror-h" type="button" aria-label="Mirror horizontal"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v20M3 5l6 7-6 7zM21 5l-6 7 6 7z"/></svg></button>
+<button id="mirror-v" type="button" aria-label="Mirror vertical"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12h20M5 3l7 6 7-6zM5 21l7-6 7 6z"/></svg></button>
 </div>
 <div class="custom-row"><label>Angle <input id="rotate-angle" type="number" min="-360" max="360" step="0.1" value="0" inputmode="decimal">°</label><button id="rotate-apply" type="button" data-fa="check" data-fa-label="Apply angle">Apply angle</button></div>
 </div>
@@ -82,7 +82,7 @@
 <section class="media-panel" id="video" aria-labelledby="video-title" hidden>
 <h2 id="video-title" class="media-sr">Video</h2>
 <div class="media-stage">
-<div class="studio-sources"><button id="open-video" class="media-import" type="button" data-fa="file-import" data-fa-label="Open video file" data-nav-label="Open video">File</button><button id="direct-video" class="media-import" type="button" data-fa="video" data-fa-label="Record video" data-nav-label="Record video">Record video</button></div><input id="video-capture-file" type="file" accept="video/*" capture="environment" hidden>
+<div class="studio-sources"><button id="open-video" class="media-import" type="button" data-fa="file-import" data-fa-label="Open video file">File</button><button id="direct-video" class="media-import" type="button" data-fa="video" data-fa-label="Record video">Record video</button></div><input id="video-capture-file" type="file" accept="video/*" capture="environment" hidden>
 <video id="video-preview" playsinline preload="auto" hidden></video>
 <canvas id="video-grade-preview" aria-label="Graded video preview" hidden></canvas>
 <div id="video-sub-overlay" class="subtitle-overlay" hidden><span></span></div>
@@ -91,11 +91,11 @@
 
 <div id="video-editor" hidden>
 <nav class="media-views image-views video-views" aria-label="video tools">
-<button id="video-trim-tab" type="button" aria-label="Trim" title="Trim"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4v16M19 4v16M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3"/></svg></button>
+<button id="video-trim-tab" type="button" aria-label="Trim"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4v16M19 4v16M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3"/></svg></button>
 <button id="video-effect-tab" type="button" data-fa="rotate-right" data-fa-label="Rotate and mirror">Rotate and mirror</button>
-<button id="video-adjust-tab" type="button" aria-label="Adjustments" title="Adjustments"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 3v18M12 3v18M20 3v18M1 8h6M9 16h6M17 10h6" stroke-linecap="round"/></svg></button>
-<button id="video-filters-tab" type="button" aria-label="Filters" title="Filters"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="7.5" r="5.5"/><circle cx="7.5" cy="15" r="5.5"/><circle cx="16.5" cy="15" r="5.5"/></svg></button>
-<button id="video-subtitles-tab" type="button" aria-label="Subtitles" title="Subtitles"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M5 11h6m2 0h6M5 15h4m2 0h8" stroke-linecap="round"/></svg></button>
+<button id="video-adjust-tab" type="button" aria-label="Adjustments"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 3v18M12 3v18M20 3v18M1 8h6M9 16h6M17 10h6" stroke-linecap="round"/></svg></button>
+<button id="video-filters-tab" type="button" aria-label="Filters"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="7.5" r="5.5"/><circle cx="7.5" cy="15" r="5.5"/><circle cx="16.5" cy="15" r="5.5"/></svg></button>
+<button id="video-subtitles-tab" type="button" aria-label="Subtitles"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M5 11h6m2 0h6M5 15h4m2 0h8" stroke-linecap="round"/></svg></button>
 </nav>
 <div id="video-grade-playback" class="video-grade-playback app-playback" hidden>
 <button id="video-grade-play" type="button" data-fa="play" data-fa-label="Play preview">Play</button><button id="video-grade-stop" type="button" data-fa="stop" data-fa-label="Stop preview">Stop</button><input id="video-grade-seek" type="range" min="0" max="0" step="0.01" value="0" aria-label="Preview position"><output id="video-grade-time">0.0 / 0.0 s</output>
@@ -111,15 +111,15 @@
 </div>
 </div>
 <div class="film-interval">
-<label>Start <input id="video-start" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="video-start-here" type="button" aria-label="Set start to playhead" title="Set start to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4v16M19 6l-9 6 9 6z"/></svg></button>
-<label>End <input id="video-end" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="video-end-here" type="button" aria-label="Set end to playhead" title="Set end to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 4v16M5 6l9 6-9 6z"/></svg></button>
+<label>Start <input id="video-start" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="video-start-here" type="button" aria-label="Set start to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4v16M19 6l-9 6 9 6z"/></svg></button>
+<label>End <input id="video-end" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="video-end-here" type="button" aria-label="Set end to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 4v16M5 6l9 6-9 6z"/></svg></button>
 </div>
 
 <output id="video-trim-length" class="film-length">Selection: 0:00.000</output>
 <div class="media-tools trim-actions"><button id="video-trim-reset" type="button" data-fa="rotate-left" data-fa-label="Reset selection">Reset selection</button><button id="video-trim-apply" type="button" data-fa="check" data-fa-label="Apply trim">Apply trim</button></div>
 </div>
 <div id="video-effect-options" class="image-options" hidden>
-<div class="transform-row"><button id="video-left" type="button" data-fa="rotate-left" data-fa-label="Rotate left 90°">Rotate left 90°</button><button id="video-right" type="button" data-fa="rotate-right" data-fa-label="Rotate right 90°">Rotate right 90°</button><button id="video-flip-h" type="button" aria-label="Mirror horizontal" title="Mirror horizontal"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v20M3 5l6 7-6 7zM21 5l-6 7 6 7z"/></svg></button><button id="video-flip-v" type="button" aria-label="Mirror vertical" title="Mirror vertical"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12h20M5 3l7 6 7-6zM5 21l7-6 7 6z"/></svg></button></div>
+<div class="transform-row"><button id="video-left" type="button" data-fa="rotate-left" data-fa-label="Rotate left 90°">Rotate left 90°</button><button id="video-right" type="button" data-fa="rotate-right" data-fa-label="Rotate right 90°">Rotate right 90°</button><button id="video-flip-h" type="button" aria-label="Mirror horizontal"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v20M3 5l6 7-6 7zM21 5l-6 7 6 7z"/></svg></button><button id="video-flip-v" type="button" aria-label="Mirror vertical"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12h20M5 3l7 6 7-6zM5 21l7-6 7 6z"/></svg></button></div>
 <div class="custom-row"><label>Angle <input id="video-angle" type="number" min="-360" max="360" step="0.1" value="0" inputmode="decimal">°</label><button id="video-angle-apply" type="button" data-fa="check" data-fa-label="Apply angle">Apply angle</button></div>
 </div>
 <div id="video-adjust-options" class="image-options" hidden>
@@ -152,7 +152,7 @@
 <section class="media-panel" id="audio" aria-labelledby="audio-title" hidden>
 <h2 id="audio-title" class="media-sr">Audio</h2>
 <div class="media-stage">
-<div class="studio-sources"><button id="open-audio" class="media-import" type="button" data-fa="file-import" data-fa-label="Open audio file" data-nav-label="Open audio">File</button><button id="direct-audio" class="media-import" type="button" data-fa="microphone" data-fa-label="Record audio" data-nav-label="Record audio">Record audio</button></div>
+<div class="studio-sources"><button id="open-audio" class="media-import" type="button" data-fa="file-import" data-fa-label="Open audio file">File</button><button id="direct-audio" class="media-import" type="button" data-fa="microphone" data-fa-label="Record audio">Record audio</button></div>
 <audio id="audio-preview" preload="metadata" hidden></audio>
 <div id="audio-wave" class="audio-wave" hidden>
 <div class="filmstrip-wrap"><div id="audio-wave-track" class="filmstrip wave-track" tabindex="0" role="group" aria-label="Audio waveform timeline; arrow keys scrub">
@@ -171,14 +171,14 @@
 </div>
 <div id="audio-editor" hidden>
 <nav class="media-views image-views audio-views" aria-label="audio tools">
-<button id="audio-trim-tab" type="button" aria-label="Trim" title="Trim"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4v16M19 4v16M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3"/></svg></button>
-<button id="audio-sound-tab" type="button" aria-label="Audio effects" title="Audio effects"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10v4M7 6v12M12 2v20M17 6v12M21 10v4" stroke-linecap="round"/></svg></button>
-<button id="audio-censor-tab" type="button" aria-label="Censor selected audio" title="Censor"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></svg></button>
+<button id="audio-trim-tab" type="button" aria-label="Trim"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4v16M19 4v16M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3"/></svg></button>
+<button id="audio-sound-tab" type="button" aria-label="Audio effects"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10v4M7 6v12M12 2v20M17 6v12M21 10v4" stroke-linecap="round"/></svg></button>
+<button id="audio-censor-tab" type="button" aria-label="Censor selected audio"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></svg></button>
 </nav>
 <div id="audio-trim-options" class="image-options">
 <div class="film-interval audio-interval">
-<label>Start <input id="audio-start" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-start-here" type="button" aria-label="Set start to playhead" title="Set start to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4v16M19 6l-9 6 9 6z"/></svg></button>
-<label>End <input id="audio-end" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-end-here" type="button" aria-label="Set end to playhead" title="Set end to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 4v16M5 6l9 6-9 6z"/></svg></button>
+<label>Start <input id="audio-start" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-start-here" type="button" aria-label="Set start to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4v16M19 6l-9 6 9 6z"/></svg></button>
+<label>End <input id="audio-end" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-end-here" type="button" aria-label="Set end to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 4v16M5 6l9 6-9 6z"/></svg></button>
 </div>
 <div class="media-tools trim-actions"><button id="audio-trim-reset" type="button" data-fa="rotate-left" data-fa-label="Reset selection">Reset selection</button><button id="audio-trim-apply" type="button" data-fa="check" data-fa-label="Apply trim">Apply trim</button></div>
 </div>
@@ -192,8 +192,8 @@
 <p id="audio-censor-hint" class="media-status">Drag across the waveform to highlight intervals.</p>
 <div id="audio-censor-list" class="adjust-strip" role="group" aria-label="Censor type"><button id="audio-censor-beep" type="button" aria-pressed="true" data-fa="bell" data-fa-label="Beep interval">Beep</button><button id="audio-censor-mute" type="button" aria-pressed="false" data-fa="stop" data-fa-label="Mute interval">Mute</button></div>
 <div id="audio-censor-fields" class="film-interval audio-interval" hidden>
-<label>Start <input id="audio-censor-start" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-censor-start-here" type="button" title="Set start to playback position" aria-label="Set start to playback position"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4v16M19 6l-9 6 9 6z"/></svg></button>
-<label>End <input id="audio-censor-end" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-censor-end-here" type="button" title="Set end to playback position" aria-label="Set end to playback position"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 4v16M5 6l9 6-9 6z"/></svg></button>
+<label>Start <input id="audio-censor-start" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-censor-start-here" type="button" aria-label="Set start to playback position"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4v16M19 6l-9 6 9 6z"/></svg></button>
+<label>End <input id="audio-censor-end" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-censor-end-here" type="button" aria-label="Set end to playback position"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 4v16M5 6l9 6-9 6z"/></svg></button>
 </div>
 <div class="media-tools trim-actions"><button id="audio-censor-delete" type="button" data-fa="trash-can" data-fa-label="Remove selected interval">Remove</button><button id="audio-censor-apply" type="button" data-fa="check" data-fa-label="Apply censorship">Apply</button></div>
 </div></div>
@@ -251,7 +251,7 @@
 </div>
 </dialog>
 <dialog id="media-source-dialog" aria-label="Choose media source">
-<div class="media-tools source-options"><button id="media-source-file" type="button" class="source-option" data-fa="file-import" data-fa-label="Choose existing file">File</button><button id="capture-image" class="source-option" hidden type="button" aria-label="Take photo" title="Take photo"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4v15H3z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="capture-video" class="source-option" hidden type="button" data-fa="video" data-fa-label="Record video">Record video</button><button id="capture-audio" class="source-option" hidden type="button" data-fa="microphone" data-fa-label="Record audio">Record audio</button><button id="media-source-cancel" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
+<div class="media-tools source-options"><button id="media-source-file" type="button" class="source-option" data-fa="file-import" data-fa-label="Choose existing file">File</button><button id="capture-image" class="source-option" hidden type="button" aria-label="Take photo"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4v15H3z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="capture-video" class="source-option" hidden type="button" data-fa="video" data-fa-label="Record video">Record video</button><button id="capture-audio" class="source-option" hidden type="button" data-fa="microphone" data-fa-label="Record audio">Record audio</button><button id="media-source-cancel" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
 </dialog>
 <dialog id="media-video-choice" aria-label="Import video">
 <p id="media-choice-title" class="media-status"></p>

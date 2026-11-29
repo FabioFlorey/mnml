@@ -67,7 +67,7 @@ const MediaToolIcons=(()=>{
   const ns="http://www.w3.org/2000/svg",s=document.createElementNS(ns,"svg"),p=document.createElementNS(ns,"path");
   s.setAttribute("class","fa-icon");s.setAttribute("viewBox","0 0 24 24");s.setAttribute("aria-hidden","true");s.setAttribute("focusable","false");
   s.setAttribute("fill",filled?"currentColor":"none");s.setAttribute("stroke","currentColor");s.setAttribute("stroke-width","1.8");s.setAttribute("stroke-linecap","round");s.setAttribute("stroke-linejoin","round");p.setAttribute("d",shapes[key]);s.append(p);
-  button.replaceChildren(s);button.classList.add("icon-only");button.title=tr(label);button.setAttribute("aria-label",tr(label));
+  button.replaceChildren(s);button.classList.add("icon-only");button.setAttribute("aria-label",tr(label));
  }
  return {set};
 })();
@@ -100,7 +100,7 @@ const MediaColors=(()=>{
   readFavorites();
   const adjustButtons=[],filterButtons=[],categoryButtons=[];
   function button(label,attr,value){
-   const b=document.createElement("button");b.type="button";b.title=tr(label);b.setAttribute("aria-label",tr(label));b.dataset[attr]=value;return b;
+   const b=document.createElement("button");b.type="button";b.setAttribute("aria-label",tr(label));b.dataset[attr]=value;return b;
   }
   for(const entry of controls){
    const [key,label]=entry,b=button(label,"adjust",key);
@@ -113,7 +113,7 @@ const MediaColors=(()=>{
   }
   function addPreset(p){
    const [key,label]=p,b=button(label,"preset",key),thumb=document.createElement("canvas"),caption=document.createElement("span");
-   b.title=label+" — "+p[4];thumb.width=thumb.height=80;thumb.setAttribute("aria-hidden","true");caption.textContent=label;b.append(thumb,caption);filterStrip.append(b);
+   b.setAttribute("aria-label",label);thumb.width=thumb.height=80;thumb.setAttribute("aria-hidden","true");caption.textContent=label;b.append(thumb,caption);filterStrip.append(b);
    const item={button:b,thumb,p,rendered:false};filterButtons.push(item);
    b.addEventListener("click",()=>{
     if(preset!==p||Number(intensity.value)===0)intensity.value="100";
@@ -148,7 +148,7 @@ const MediaColors=(()=>{
    if(favorite.getAttribute("aria-pressed")!==String(saved)||!favorite.firstElementChild)MediaToolIcons.set(favorite,"star",saved?"Remove favorite":"Add favorite",saved);
    favorite.setAttribute("aria-pressed",String(saved));
    favorite.setAttribute("aria-label",saved?"Remove favorite":"Add favorite");
-   favorite.title=tr(saved?"Remove favorite":"Add favorite");
+
    $("filter-description").textContent=tr(preset[4]);
    $("filter-empty").hidden=category!=="Favorites"||favorites.size>0;
   }

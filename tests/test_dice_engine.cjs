@@ -260,3 +260,46 @@ for(const draw of [0,1,1234567,1073741824,2147483648,3221225472,4294967295]){
  }
 }
 console.log("PASS: button and directional launches preserve displayed pose; continuous uniformly sampled bottle angle and both spin directions");
+
+// All Chance renderers use the same unmirrored, orthonormal overhead camera.
+const flat=E.overheadCamera();
+assert.deepEqual(flat.right,[1,0,0]);assert.deepEqual(flat.up,[0,0,-1]);assert.deepEqual(flat.eye,[0,1,0]);
+for(const [r,p] of [[30,0],[-30,0],[0,30],[0,-30],[35,-40],[89,89]]){
+ const c=E.overheadCamera(r,p);
+ for(const v of [c.right,c.up,c.eye])assert.ok(Math.abs(Math.hypot(...v)-1)<1e-10);
+ assert.ok(E.dot(E.cross(c.right,c.up),c.eye)>1-1e-10);
+ for(const [v,target] of [[[1,0,0],c.right],[[0,1,0],c.up],[[0,0,1],c.eye]])assert.ok(E.dot(E.rotate(c.pose,v),target)>1-1e-10);
+ if(r)assert.equal(Math.sign(c.right[1]),Math.sign(r));
+ if(p)assert.equal(Math.sign(-c.up[1]),Math.sign(p));
+ assert.ok(c.eye[1]>0);
+}
+console.log("PASS: shared overhead camera, correct directional axes, right-handed projection and ball reading pose");
+
+// A pixel locks permanently once its resolution threshold is reached.
+for(const target of [true,false]){
+ let firstMismatch=false;
+ for(let y=0;y<20;y++)for(let x=0;x<20;x++){
+  assert.equal(E.ballPixel(x,y,target,1,1),target);
+  assert.equal(E.ballPixel(x,y,target,1,999),target);
+  if(E.ballPixel(x,y,target,0,1)!==target)firstMismatch=true;
+  const locked=E.ballPixel(x,y,target,.999,1);
+  if(locked!==target)assert.equal(E.ballPixel(x,y,target,1,2),target);
+ }
+ assert.ok(firstMismatch,"Initial field differs from final glyph mask");
+}
+assert.ok(E.ballTextLayout("Yes",(text,size)=>text.length*size*.62)[0].size>.25,"Short answers use more of the triangle");
+console.log("PASS: pixel noise resolves into a stable mask and short answers fill the triangle");
+
+// Coin trajectory on its physical support plane; no penetration at any
+// orientation, exact endpoints, and bounded directed landing.
+for(const chosen of [1,2]){
+ const start=[0,E.height(2,E.settled(2,1,-.28)),0],plan={from:0,target:(chosen===1?6:7)*Math.PI,chosen,start,end:[.28,0],lift:2};
+ const first=E.coinFlight(plan,0),last=E.coinFlight(plan,1);
+ assert.ok(Math.abs(first.y-start[1])<1e-8);
+ assert.ok(Math.abs(last.y-E.height(2,last.q))<1e-8);
+ assert.equal(E.result(2,last.q),chosen);
+ assert.ok(Math.abs(last.x-.28)<1e-8);
+ let peak=0;for(let i=0;i<=200;i++){const p=E.coinFlight(plan,i/200);assert.ok(p.y>=E.height(2,p.q)-1e-9);peak=Math.max(peak,p.y-E.height(2,p.q));}
+ assert.ok(peak>.8);
+}
+console.log("PASS: coin plane launch, multi-turn flight, contact and exact landed face");

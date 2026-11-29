@@ -7,23 +7,23 @@ mnml is a local-first Android app suite with a compact, monochrome-friendly inte
 ## Apps
 
 - Device — battery, memory, storage, CPU, connectivity and system diagnostics; hold a reading for an explanation.
-- Instruments — Navigation, Magnetics, Level, Motion, Acoustics, Voice, Environment and Heart toolkits; Altimeter, Activity and passive sensor catalog.
+- Tools — Navigation, Magnetics, Level, Motion, Acoustics, Voice, Environment and Heart toolkits; Altimeter, Activity and passive sensor catalog.
 - RSS — folder-based reading and subscription management, unread filtering, bookmarks and general, folder and feed-specific filter rules.
 - Notes — local block editor, reminders, audio recording and offline transcription.
 - Media Studio — local image, video and audio editing, filters, subtitles and media import.
 - Codes — scanning, generation, visual format selection and saved cards.
-- Communicator — memory-only encrypted Bluetooth chat in Instruments: Everyone, independent NFC-touched private conversations and groups, and a joined-groups-only filter. No persistent contact keys or chat storage.
+- Comms (within Tools) — memory-only encrypted Bluetooth chat: Everyone, independent NFC-touched private conversations and groups, and a joined-groups-only filter. No persistent contact keys or chat storage. Morse sends and receives light or 20 kHz audio signals.
 - NFC — supported tag inspection, NDEF writing and read-only NDEF emulation.
 - Games — Tetris projections and Chance (coins, dice, Magic 8 Ball and direction-selecting bottle spinner).
 - Settings — shared appearance, English / Italian interface and app preferences.
 
 ## Current development snapshot
 
-Version **0.97** (prerelease). [Download the signed APK](https://github.com/FabioFlorey/mnml/releases/tag/v0.97). Italian localization covers the main interfaces; some advanced explanations and native messages remain in English. ARM64, Android 10 (API 29) or later; the bundled native speech engine requires compatible CPU instructions. Network access is used for explicitly requested online features and enabled RSS refreshes. There is no analytics or cloud account requirement.
+Version **0.99** (prerelease). [Download the signed APK](https://github.com/FabioFlorey/mnml/releases/tag/v0.99). Italian localization covers the main interfaces; some advanced explanations and native messages remain in English. ARM64, Android 10 (API 29) or later; the bundled native speech engine requires compatible CPU instructions. Network access is used for explicitly requested online features and enabled RSS refreshes. There is no analytics or cloud account requirement.
 
 Points supports full-screen turn-and-walk guidance, fresh location fixes and Notes UUID links. Magnetics includes field, finder, AC and camera-referenced localization views. Heart includes hands-free mechanical measurements, optical pulse and filtered acoustic recording/playback. All measurement capture and analysis are local. Raw mechanical samples are released after analysis by default; optional raw JSON export and filtered WAV export require user action. Notes backups include Points and explicitly saved measurement results. See the Android build notes for hardware requirements and measurement limitations.
 
-Communicator creates all contact identities and group keys in memory and discards them at session end. Bluetooth packets use ephemeral X25519 and padded AES-256-GCM link encryption; private and group traffic is also encrypted end to end. Everyone is open to any joining participant. NFC touch and fingerprint verification unlock private rooms. The room filter is temporary. See [Communicator setup and limitations](android/README.md#communicator-v097-development--memory-only). Pixel 8 local startup, BLE service, NFC share readiness, secure-window flag and session reset were tested; multi-device exchange and independent security audit remain outstanding.
+Comms creates temporary contact identities and group keys in memory and discards them at session end. Bluetooth chat includes room filtering, NFC invitations, replies, bounded attachments, voice clips and generic foreground direct-message notifications. Everyone is open to any joining participant. All Bluetooth peers need v0.99 (wire protocol 7). Morse Light uses the flashlight and rear camera without a preview; Morse Audio uses a low-amplitude 20 kHz carrier and microphone detection. Both operate only in the foreground. Optical and acoustic Morse are unencrypted. See [Comms setup and limitations](android/README.md#comms-v099-development--memory-only) and [Morse](android/README.md#morse-v099). The signed APK and software regression tests passed; end-to-end exchanges, physical measurement/tilt behavior and acoustic range are not independently verified.
 
 ## Build from source
 

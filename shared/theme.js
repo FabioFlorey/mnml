@@ -1,6 +1,6 @@
 "use strict";
 const PeaAppearance=(()=>{
- const root=document.documentElement,button=document.getElementById("theme"),base=["light","dark","monochrome"],icons={light:"sun",dark:"moon",monochrome:"monochrome",custom:"gear"};
+ const root=document.documentElement,button=document.getElementById("theme"),base=["light","dark","monochrome"],icons={light:"sun",dark:"moon",monochrome:"monochrome",custom:"gear",preset:"gear"};
  const KEY="pea-appearance-v1",THEME="phone-monitor-theme",MAX_IMAGE=700000;
  const apps=["launcher","settings","monitor","instruments","rss","notes","media","codes","nfc","games"];
  const defaults={light:{background:"#f5f5f5",accent:"#0a67c3"},dark:{background:"#111111",accent:"#ff5ca8"},monochrome:{background:"#000000",accent:"#ffffff"}};
@@ -15,6 +15,7 @@ const PeaAppearance=(()=>{
  function normalize(raw,previous){
   const out={version:3,custom:null,wallpaper:"",opacity:15,apps:[...apps]};
   if(valid(raw?.custom))out.custom=copy(raw.custom);
+  if(valid(raw?.preset)&&typeof raw.preset.name==="string"&&raw.preset.name.length<=40)out.preset={...copy(raw.preset),name:raw.preset.name};
   const old=raw?.version>=2?raw.legacyPalettes:raw?.palettes;
   const legacy={};
   for(const name of ["light","dark"])if(valid(old?.[name]))legacy[name]=copy(old[name]);
@@ -36,15 +37,16 @@ const PeaAppearance=(()=>{
   }catch{return normalize(null,previous);}
  }
  let active=storedTheme(),data=load(active);
- const themes=()=>data.custom?[...base,"custom"]:[...base];
- function palette(name=active){return {...(name==="custom"?data.custom||defaults.dark:defaults[name]||defaults.dark)};}
+ const themes=()=>[...base,...(data.custom?["custom"]:[])];
+ const selectable=t=>themes().includes(t)||t==="preset"&&!!data.preset;
+ function palette(name=active){return {...(name==="custom"?data.custom||defaults.dark:name==="preset"?data.preset||defaults.dark:defaults[name]||defaults.dark)};}
  function apply(){
-  if(!themes().includes(active))active="dark";
-  root.dataset.theme=active;
+  if(!selectable(active))active="dark";
+  root.dataset.theme=active==="preset"?"custom":active;
   const app=location.pathname.split("/")[1]||"launcher",p=palette(),custom=active==="custom",enabled=custom&&!!data.wallpaper&&data.apps.includes(app==="points"?"instruments":app);
   const vars=["--site-bg","--site-fg","--site-muted","--site-border","--site-accent","color-scheme","--pea-wallpaper","--pea-wallpaper-opacity"];
   for(const name of vars)root.style.removeProperty(name);
-  if(custom){
+  if(custom||active==="preset"){
    const fg=contrast(p.background,"#ffffff")>=contrast(p.background,"#000000")?"#ffffff":"#000000";
    let muted=mix(p.background,fg,.65);
    for(let i=0;i<24&&contrast(p.background,muted)<4.5;i++)muted=mix(muted,fg,.2);
@@ -64,7 +66,7 @@ const PeaAppearance=(()=>{
   window.PeaNative?.setTheme?.(active,p.background,luminance(p.background)>.179,p.accent,document.documentElement.lang==="it"?"it":"en");
   window.dispatchEvent(new CustomEvent("pea-appearance"));
  }
- function select(t){active=themes().includes(t)?t:"dark";try{localStorage.setItem(THEME,active);}catch{}apply();}
+ function select(t){active=selectable(t)?t:"dark";try{localStorage.setItem(THEME,active);}catch{}apply();}
  function update(patch,activate=false){
   const next=normalize({...data,...patch},active);
   localStorage.setItem(KEY,JSON.stringify(next));data=next;if(activate)select("custom");else apply();
@@ -74,11 +76,12 @@ const PeaAppearance=(()=>{
   if(contrast(background,accent)<4.5)throw Error("Choose an accent with at least 4.5:1 contrast against the background.");
   update({custom:{background,accent}},true);
  }
+ function savePreset(name,background,accent){if(typeof name!=="string"||!name||name.length>40||!valid({background,accent}))throw Error("Invalid theme.");update({preset:{name,background,accent}});select("preset");}
  function reset(){localStorage.removeItem(KEY);data=normalize(null,"dark");select("dark");}
  function saveWallpaper(image,opacity,selection){if(image!==""&&!validImage(image))throw Error("Invalid wallpaper.");if(!Number.isInteger(opacity)||opacity<5||opacity>30||!Array.isArray(selection))throw Error("Invalid wallpaper options.");update({wallpaper:image,opacity,apps:selection,custom:data.custom||(image?palette():null)},!!image);}
  apply();
  button?.addEventListener("click",()=>{const cycle=themes();select(cycle[(cycle.indexOf(active)+1)%cycle.length]);});
  window.addEventListener("storage",e=>{if(e.key===KEY||e.key===THEME||e.key===null){active=storedTheme();data=load(active);apply();}});
  if(!window.PeaNative&&"serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
- return {themes,apps:[...apps],select,palette,savePalette,reset,saveWallpaper,contrast,settings:()=>JSON.parse(JSON.stringify(data)),current:()=>active};
+ return {themes,apps:[...apps],select,palette,savePalette,savePreset,reset,saveWallpaper,contrast,settings:()=>JSON.parse(JSON.stringify(data)),current:()=>active};
 })();

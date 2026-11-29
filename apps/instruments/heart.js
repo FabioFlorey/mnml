@@ -7,7 +7,7 @@
  function svg(tag,attrs={},text){const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;return n;}
  function controls(){
   $("heart-start").hidden=running||processing;$("heart-stop").hidden=!running&&!processing;
-  $("heart-duration").disabled=running||processing||exporting;$("heart-start").disabled=exporting;
+  $("heart-duration").disabled=running||processing||exporting;for(const b of $("heart-duration-options").children){b.disabled=$("heart-duration").disabled;b.setAttribute("aria-pressed",String(b.dataset.heartDuration===$("heart-duration").value));}$("heart-start").disabled=exporting;
   $("heart-raw").disabled=running||processing||exporting;
   $("heart-export").hidden=!recording||running||processing||(!result&&!recording.accelerometer?.length);$("heart-export").disabled=exporting;
   $("heart-progress").hidden=!running&&!processing;
@@ -68,12 +68,12 @@
   add("Accelerometer sample rate",fmt(r.diagnostics?.accelerometer?.hz,1)+" Hz");
   add("Gyroscope sample rate",fmt(r.diagnostics?.gyroscope?.hz,1)+" Hz");
   add("Timestamp anomalies",String(recording.anomalies||0));
-  if(r.reason){$("heart-headline").textContent="—";$("heart-summary").textContent=t("Reposition and retry");$("heart-source").hidden=true;$("heart-plot").setAttribute("hidden","");$("heart-trace-label").textContent="";setStatus(r.reason);return;}
+  if(r.reason){$("heart-headline").textContent="—";$("heart-summary").textContent=t("Reposition and retry");$("heart-source").hidden=true;$("heart-source-options").hidden=true;$("heart-plot").setAttribute("hidden","");$("heart-trace-label").textContent="";setStatus(r.reason);return;}
   $("heart-headline").textContent=fmt(r.bpm)+" bpm";$("heart-summary").textContent=t(r.quality>=.8?"Strong mechanical signal":"Usable mechanical signal");
   add("Usable recording",fmt(r.usable,1)+" s");add("Reference sensor",r.reference);add("Sensor agreement",finite(r.agreement)?fmt(r.agreement*100,1)+"%":t("Single sensor"));
   add("Accepted intervals",String(r.intervalCount));add("Uncertain intervals",String(r.intervals?.filter(v=>v.status!=="accepted").length||0));add("Mean beat interval",fmt(60000/r.bpm)+" ms");
   const select=$("heart-source");select.replaceChildren();for(const trace of r.traces){const o=document.createElement("option");o.value=trace.family;o.textContent=t(trace.family==="SCG"?"Linear vibration":"Rotational vibration");select.append(o);}
-  select.value=r.reference.split(" ")[0];select.hidden=r.traces.length<2;setStatus("Measurement complete");draw();
+  select.value=r.reference.split(" ")[0];select.hidden=true;renderSourceOptions();setStatus("Measurement complete");draw();
  }
  function analyze(){
   running=false;processing=true;clearTimeout(watchdog);watchdog=0;setStatus("Processing");controls();
@@ -130,6 +130,12 @@
    if(ok&&opened&&owner===token)setStatus("Saved");
   }catch(e){if(opened&&owner===token)setStatus(e.message);}finally{exporting=false;controls();}
  };
+ function renderSourceOptions(){
+  const select=$("heart-source"),holder=$("heart-source-options");holder.replaceChildren();holder.hidden=select.options.length<2;
+  for(const opt of select.options){const b=document.createElement("button");b.type="button";b.textContent=opt.textContent;b.setAttribute("aria-pressed",String(opt.value===select.value));b.onclick=()=>{select.value=opt.value;select.dispatchEvent(new Event("change"));};holder.append(b);}
+ }
+ for(const b of $("heart-duration-options").children)b.onclick=()=>{$("heart-duration").value=b.dataset.heartDuration;controls();};
+ $("heart-source").addEventListener("change",renderSourceOptions);
  const entry=document.createElement("button"),label=document.createElement("span"),title=document.createElement("strong"),hint=document.createElement("small");
  entry.type="button";entry.dataset.heart="";title.textContent=t("Heart");hint.textContent=t("Mechanical · Optical · Acoustic");label.append(title,hint);entry.append(AppIcons.svg("heart-pulse"),label,AppIcons.svg("chevron-right"));entry.onclick=open;$("instrument-list").append(entry);
  window.openMechanicalHeart=open;

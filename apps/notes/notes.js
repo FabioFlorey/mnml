@@ -10,7 +10,7 @@ const plainBlocks=blocks=>blocks.map(b=>b.type==="table"?b.rows.flat().join(" ")
 const draftTitle=d=>d.title.trim()||plainBlocks(d.blocks).split("\n").find(x=>x.trim())?.trim().slice(0,100)||"Untitled";
 let currentBlocks=[];
 let state={folders:[]},offset=0,version=0,note=null,dirty=false,saving=null,timer,ready=false,leaving=false;
-const status=t=>{const n=$("status");n.dataset.quiet=String(view==="edit"&&["NEW","SAVED","SAVING","UNSAVED"].includes(t));n.dataset.state=t;const label=t.replace(/\b(?:NEW|SAVED|SAVING|UNSAVED|OFFLINE|CONFLICT|DRAFT KEPT|RECOVERED DRAFT|RECORDING PERMANENTLY DELETED|RECORDING REMOVED LOCALLY|DELETION PENDING|RECOVERY STORAGE FULL|ADDING IMAGE|TEMPLATE SAVED|TEST REQUESTED)\b/g,s=>s[0]+s.slice(1).toLowerCase());n.textContent=label==="Saved"&&PeaLanguage.current()==="it"?"Salvata":tr(label);n.title=n.textContent;AppUI.report(n,n.dataset.quiet==="true"?"":label);};
+const status=t=>{const n=$("status");n.dataset.quiet=String(view==="edit"&&["NEW","SAVED","SAVING","UNSAVED"].includes(t));n.dataset.state=t;const label=t.replace(/\b(?:NEW|SAVED|SAVING|UNSAVED|OFFLINE|CONFLICT|DRAFT KEPT|RECOVERED DRAFT|RECORDING PERMANENTLY DELETED|RECORDING REMOVED LOCALLY|DELETION PENDING|RECOVERY STORAGE FULL|ADDING IMAGE|TEMPLATE SAVED|TEST REQUESTED)\b/g,s=>s[0]+s.slice(1).toLowerCase());n.textContent=label==="Saved"&&PeaLanguage.current()==="it"?"Salvata":tr(label);AppUI.report(n,n.dataset.quiet==="true"?"":label);};
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
 const noteActionIcons={"Pin":"thumbtack","Unpin":"thumbtack","Delete permanently":"trash-can",DELETE:"trash-can",RENAME:"pen",RESTORE:"clock-rotate-left","Snooze 10 min":"clock",Done:"check"};
 function button(text,fn){const b=el("button",tr(text));b.type="button";if(noteActionIcons[text])AppIcons.set(b,noteActionIcons[text],text,!["DELETE","RENAME"].includes(text));b.onclick=()=>Promise.resolve().then(fn).catch(e=>status(e.message));return b;}
@@ -136,7 +136,8 @@ function highlight(parent,text){
  let at=0;for(const [a,b] of merged){parent.append(document.createTextNode(text.slice(at,a)),el("mark",text.slice(a,b)));at=b;}parent.append(document.createTextNode(text.slice(at)));
 }
 function collection(label,count,href){
- const a=el("a",undefined,"notes-collection");a.href=href;a.append(el("span",label),el("span",String(count)+" →"));return a;
+ const a=el("a",undefined,"notes-collection"),name=el("span",undefined,"notes-collection-name"),end=el("span",undefined,"notes-collection-end");
+ a.href=href;const glyph=AppIcons.svg(label.startsWith("#")?"tag":"folder");glyph.classList.add("list-identity");name.append(glyph,el("span",label));const arrow=AppIcons.svg("chevron-right");arrow.classList.add("list-chevron");end.append(el("span",String(count)),arrow);a.append(name,end);return a;
 }
 function collections(){
  const out=$("note-scope");if(!out)return;
@@ -293,7 +294,7 @@ async function templates(){
    $("title").value=t.title;currentBlocks=structuredClone(t.blocks);for(const b of currentBlocks)if(b.type==="reminder"){b.id=crypto.randomUUID();b.enabled=false;}NoteBlocks.load(currentBlocks);changed();$("page-menu").close();
   };
   const remove=button("DELETE",async()=>{if(confirm(tr("Delete template?"))){await api("template",{id:t.id,remove:true});await templates();}});
-  remove.title="Delete template";remove.setAttribute("aria-label","Delete template "+t.name);
+  remove.setAttribute("aria-label","Delete template "+t.name);
   row.append(use,remove);out.append(row);
  }
 }

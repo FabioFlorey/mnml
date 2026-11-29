@@ -13,7 +13,7 @@
  const optical=k=>k==="pulse";
  // Older breathing measurements remain readable, but cannot start a capture.
  const definition=k=>definitions[k]||(k==="breath"?{title:"Breathing Tempo",unit:"breaths/min",instruction:""}:null);
- const button=(label,fn,icon="check")=>{const b=el("button");b.type="button";AppIcons.set(b,icon,label,true);b.onclick=fn;return b;};
+ const button=(label,fn,icon="check")=>{const b=el("button");b.type="button";AppIcons.set(b,icon,label,!["play","pause","arrow-left","xmark"].includes(icon));b.onclick=fn;return b;};
  async function api(op,body={}){
  const r=await fetch("/api/notes/measurement_"+op,{method:"POST",headers:{"X-Local-Notes":"1","Content-Type":"application/json"},body:JSON.stringify(body)});
  const d=await r.json();if(!r.ok)throw Error(t(d.error||"Measurement unavailable"));return d;
@@ -113,13 +113,13 @@
  const def=definition(kind);if(!def||(!saved&&!definitions[kind]))return;
  const group=kind==="pulse"||kind==="pcg"?"heart":kind==="room"?"acoustics":kind==="voice"||kind==="pitch"?"voice":null;
  const d=modal(saved?def.title:group?instrumentGroups[group].title:def.title),s={kind,dialog:d,running:false,saved:!!saved,readOnly:!!saved};current=s;
- const instruction=el("p",t(def.instruction),"sensor-meta"),head=el("div","—","measurement-result"),status=el("p",t("Tap Start to measure"),"sensor-meta");
+ const instruction=el("p",t(def.instruction),"sensor-meta"),head=el("div","—","measurement-result"),status=el("p",t("Ready"),"sensor-meta");
  s.head=head;s.status=status;s.pitchTimes=[];s.pitchValues=[];
  s.progress=el("progress");s.progress.max=1;s.progress.hidden=true;s.progress.setAttribute("aria-label",t("Progress"));
  s.graph=svgNode("svg",{viewBox:"0 0 320 152",class:"history-chart measurement-chart",role:"img",hidden:""});
  s.legend=el("div",undefined,"sensor-meta");
  const controls=el("div",undefined,"action-group");
- s.start=button("Start",()=>start(s),"play");s.stop=button("Stop",()=>stop(s),"pause");s.stop.hidden=true;
+ s.start=button("Start",()=>start(s),"play");s.stop=button("Stop",()=>stop(s),"stop");s.stop.hidden=true;
  s.finish=button("Finish",()=>{if(s.running&&s.kind==="voice"){s.finish.disabled=true;window.PeaNative?.finishAcousticSession?.();}},"check");s.finish.hidden=true;
  s.save=button(kind==="pcg"?"Export audio":"Save",async()=>{
  if(!s.result||s.saved||s.save.disabled)return;s.save.disabled=true;
@@ -133,13 +133,14 @@
  if(s.include.checked&&Array.isArray(data.times))for(const k of ["times","trace","trace2","markers"])if(Array.isArray(data[k]))result[k]=data[k];
  try{await api("save",{kind:s.kind,result});s.saved=true;s.save.hidden=true;s.traceOption.hidden=true;s.status.textContent=t("Saved");}catch(e){s.status.textContent=e.message;}finally{s.save.disabled=false;}
  },"save");s.save.hidden=true;
- controls.append(s.start,s.stop,s.finish,s.save);
+ const toolbar=el("div",undefined,"action-group measurement-toolbar");toolbar.append(s.start,s.stop);d.querySelector(".section-title").append(toolbar);controls.append(s.finish,s.save);
  s.traceOption=el("label",undefined,"sensor-meta");s.include=el("input");s.include.type="checkbox";s.include.checked=true;s.traceOption.append(s.include,document.createTextNode(" "+t("Include derived trace")));s.traceOption.hidden=true;
  const detail=el("details",undefined,"measurement-details"),summary=el("summary",t("Details"));s.detailValues=el("dl");detail.append(summary,s.detailValues);
+ if(group&&!saved)d.append(makeToolkitTabs(group,kind,mode=>{closeView();selectToolkitMode(group,mode);}));
  d.append(head);
  if(kind==="pulse"&&!saved){
   const guide=svgNode("svg",{viewBox:"0 0 180 128",class:"pulse-placement",role:"img","aria-label":t("Cover rear camera with fingertip")});
-  guide.append(svgNode("rect",{x:51,y:7,width:78,height:114,rx:11,fill:"none",stroke:"currentColor","stroke-width":2}),
+  guide.append(svgNode("rect",{x:55,y:11,width:78,height:114,rx:11,class:"instrument-rear"}),svgNode("rect",{x:51,y:7,width:78,height:114,rx:11,class:"instrument-case"}),
   svgNode("circle",{cx:69,cy:26,r:10,fill:"none",stroke:"currentColor","stroke-width":2}),
   svgNode("circle",{cx:88,cy:26,r:4,fill:"none",stroke:"currentColor"}),
   svgNode("path",{d:"M15 110 L49 47 Q56 33 67 34 Q81 34 85 48 L81 110",fill:"none",stroke:"var(--site-accent)","stroke-width":3,"stroke-linecap":"round"}));
@@ -151,7 +152,6 @@
   detail.append(el("p",t("Filtered microphone recording. Cardiac phase timing is not calculated."),"sensor-meta"));
  }
  d.append(controls,s.traceOption);
- if(group&&!saved)d.append(makeToolkitTabs(group,kind,mode=>{closeView();selectToolkitMode(group,mode);}));
  d.append(detail);
  if(saved){s.start.hidden=true;instruction.hidden=true;s.status.textContent=t("Saved measurement");showResult(s,saved.result);d.append(button("Delete",async()=>{if(await AppUI.ask("Delete saved measurement?")){await api("delete",{id:saved.id});closeView();}},"trash-can"));}
  }

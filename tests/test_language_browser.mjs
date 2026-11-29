@@ -64,7 +64,7 @@ try{
    await go(path);
    await ev("document.fonts.ready.then(()=>true)");
    assert.equal(await ev("document.documentElement.lang"),lang,path);
-   assert.equal(await ev(`(()=>{const links=[...document.querySelectorAll("main>.nav-labeled>a")];return links.length===${count}&&links.every(a=>{const label=a.querySelector(".nav-label"),r=a.getBoundingClientRect(),t=label?.getBoundingClientRect();return t&&label.textContent.trim()&&r.height>=44&&r.width>=44&&t.width>0&&t.left>=r.left-.5&&t.right<=r.right+.5&&t.bottom<=r.bottom-.5&&label.scrollWidth<=label.clientWidth+1&&getComputedStyle(label).visibility==="visible"})&&document.documentElement.scrollWidth<=innerWidth+1})()`),true,"Readable labeled navigation "+lang+" "+path);
+   assert.equal(await ev(`(()=>{const links=[...document.querySelectorAll("main>.app-nav>a")];return links.length===${count}&&links.every(a=>{const r=a.getBoundingClientRect(),icon=a.querySelector(".fa-icon");return icon&&a.getAttribute("aria-label")&&a.classList.contains("icon-only")&&!a.querySelector(".nav-label")&&[...a.childNodes].every(n=>n===icon||n.nodeType===1&&n.hasAttribute("data-icon-count")||n.nodeType===3&&!n.textContent.trim())&&r.height>=44&&r.width>=44})&&document.documentElement.scrollWidth<=innerWidth+1})()`),true,"Icon-only accessible navigation "+lang+" "+path);
   }
   await go("/notes/?scope=pinned");
   await until("document.querySelectorAll('#note-list .note-row').length===1","Pinned fixture list");
@@ -82,13 +82,14 @@ try{
   assert.equal(await ev("document.querySelector('#note-filters').hidden"),true);
   assert.equal(await ev("document.querySelector('#note-scope [aria-current=page]').dataset.noteView"),"folders");
   await go("/codes/");
-  assert.equal(await ev("!!document.querySelector('.code-nav a[href=\"#scan\"] .fa-scan')&&!!document.querySelector('#source-camera .nav-label')"),true);
+  assert.equal(await ev("!!document.querySelector('.code-nav a[href=\"#scan\"] .fa-scan')&&!!document.querySelector('#source-camera.icon-only .fa-icon')"),true);
   await go("/nfc/");
   assert.equal(await ev("!!document.querySelector('#read-start .fa-nfc')&&!!document.querySelector('#read-save .fa-save')&&!!document.querySelector('#save-message .fa-save')&&!document.querySelector('.fa-folder-plus')"),true);
-  console.log("PASS: 320 px labeled primary navigation, list filters, folder scopes and icon semantics "+lang);
+  console.log("PASS: 320 px icon-only primary navigation, list filters, folder scopes and icon semantics "+lang);
  };
  await navLayout("it");
  const localizedPages=[
+  ["/instruments/","document.title","Strumenti"],
   ["/","document.querySelector('a[href=\"/monitor/\"] .app-name').textContent.trim()","Device"],
   ["/","document.querySelector('a[href=\"/media/\"] .app-name').textContent.trim()","Media Studio"],
   ["/monitor/","document.title","Device"],
@@ -98,14 +99,12 @@ try{
   ["/instruments/","document.querySelector('[data-tool=compass] strong').textContent","Navigazione"],
  ["/instruments/","document.querySelector('[data-toolkit=acoustics] strong').textContent","Acustica"],
  ["/points/","document.querySelector('.point-navigation [aria-current=page]').textContent","Punti"],
- ["/points/","document.querySelector('#point-folder').textContent","Punti"],
+ ["/points/","document.querySelector('#point-folder').textContent","Navigazione"],
   ["/codes/#generate","document.querySelector('#code-format-label').textContent","Codice QR"],
   ["/games/","document.title","Giochi"],
   ["/games/dice/","document.querySelector('#dice-mode-label').textContent","Moneta"],
   ["/games/tetris/","document.querySelector('#tetris-state').textContent","Pronto"],
   ["/media/#images","document.querySelector('#open-image').getAttribute('aria-label')","Apri file immagine"],
-  ["/media/#images","document.querySelector('#open-image .nav-label').textContent","Apri immagine"],
-  ["/media/#images","document.querySelector('#direct-image .nav-label').textContent","Scatta foto"],
   ["/notes/","document.querySelector('header .brand').textContent","note_"],
   ["/rss/","document.querySelector('a[href=\"/rss/settings/\"]').getAttribute('aria-label')","Impostazioni"],
   ["/rss/settings/","document.querySelector('[data-scope=general]').textContent","Generale"],
@@ -115,6 +114,7 @@ try{
   await go(path);
   assert.equal(await ev("document.documentElement.lang"),"it",path);
   assert.equal(await ev(expression),expected,path);
+  assert.equal(await ev("document.querySelectorAll('button[title],a[title],summary[title],[data-fa][title],.icon-only[title],.icon-label[title]').length"),0,path+" has no action tooltips");
  }
  await go("/codes/#generate");
  assert.equal(await ev(`(async()=>{const $=id=>document.getElementById(id);$("code-text").value="Save";$("code-text").dispatchEvent(new Event("input"));await new Promise(r=>setTimeout(r,300));return CodeTools.decode($("code-preview")).text})()`),"Save","Code content never localized");

@@ -20,10 +20,10 @@
  function readyRecord(){return !!value.value.trim()&&(format.value!=="poster"||!!title.value.trim());}
  function controls(){
   const current=history[selected],has=!!current;
-  $("read-start").disabled=active;$("read-stop").disabled=!active;$("continuous").disabled=active;$("identify-only").disabled=active;
+  $("read-start").disabled=active;$("read-stop").disabled=!active;$("read-stop").hidden=!active;$("continuous").disabled=active;$("identify-only").disabled=active;
   for(const id of ["read-copy","read-save","read-export","read-clear"])$(id).disabled=!has||active;
   $("read-edit").disabled=!current?.message||active;
-  $("scan-history").disabled=active;
+  $("scan-history").disabled=active;$("scan-history-field").hidden=history.length<2;
   $("read-result").hidden=!has;
   $("compose-start").disabled=active||(!records.length&&!readyRecord())||(editing>=0&&!readyRecord());
   $("compose-stop").disabled=!active;
@@ -54,14 +54,14 @@
   list.replaceChildren(...history.map((item,i)=>{const opt=element("option",item.kind+" · "+(item.uid||"No identifier"));opt.value=i;return opt;}));list.value=String(selected);
   const fullInfo=current?.info||"",memoryAt=fullInfo.search(/\n(?:Readable Type 2 memory|ISO 15693 system information)/);
   info.value=memoryAt<0?fullInfo:fullInfo.slice(0,memoryAt).trimEnd();
-  const target=$("read-records");target.replaceChildren();
+  const target=$("read-records");target.replaceChildren();$("tag-details").open=false;
+  if(current?.message)current.message.records.forEach((r,i)=>target.append(recordView(r,i)));else if(current)target.append(element("p",current.kind,"nfc-result-kind"));
   if(memoryAt>=0){
    const memory=element("details",null,"nfc-memory");memory.open=!current.message;
    memory.append(element("summary",tr("Readable memory · hex / ASCII")));
    const box=element("textarea");box.className="nfc-hex";box.rows=12;box.readOnly=true;box.setAttribute("aria-label",tr("Readable tag memory"));box.value=fullInfo.slice(memoryAt).trim();memory.append(box);target.append(memory);
   }
   if(current?.message){
-   current.message.records.forEach((r,i)=>target.append(recordView(r,i)));
    const details=element("details");details.append(element("summary",tr("Complete NDEF hex")+" · "+current.message.size+" bytes"));details.addEventListener("toggle",()=>{if(details.open&&details.childElementCount===1){const box=element("textarea");box.className="nfc-hex";box.rows=6;box.readOnly=true;box.value=hex(current.message.data);details.append(box);}});target.append(details);
   }controls();
  }
@@ -129,7 +129,7 @@
  $("read-stop").onclick=$("compose-stop").onclick=()=>PeaNative.stopNfc();
  $("read-clear").onclick=clearResult;
  $("scan-history").onchange=()=>{selected=Number($("scan-history").value);renderRead();};
- $("read-copy").onclick=async()=>{const current=history[selected];if(!current)return;try{await navigator.clipboard.writeText(current.info+(current.message?"\n\n"+current.message.records.map(r=>r.label+"\n"+(r.text||hex(r.payload))).join("\n\n"):""));}catch{info.focus();info.select();}};
+ $("read-copy").onclick=async()=>{const current=history[selected];if(!current)return;try{await navigator.clipboard.writeText(current.info+(current.message?"\n\n"+current.message.records.map(r=>r.label+"\n"+(r.text||hex(r.payload))).join("\n\n"):""));}catch{$("tag-details").open=true;info.focus();info.select();}};
  async function download(data,name){try{if(await AppUI.download(data,name))say("Saved.");}catch(e){say(e.message);}}
  function exportTag(item){if(item.data)download(new Blob([bytes(item.data)],{type:"application/octet-stream"}),"tag.ndef");else download(new Blob([item.info],{type:"text/plain"}),"tag.txt");}
  function store(next){

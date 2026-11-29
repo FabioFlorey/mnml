@@ -52,3 +52,30 @@
 .point-navigation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--site-border);margin:.5rem 0 .75rem}
 .point-navigation>*{display:grid;place-items:center;min-height:44px;text-align:center;text-decoration:none;color:var(--site-fg);font-size:.85rem;border-bottom:2px solid transparent}
 .point-navigation [aria-current=page]{border-bottom-color:var(--site-accent);color:var(--site-accent)}
+
+.point-dial{opacity:1}
+.point-cardinal{fill:var(--site-muted)}
+.point-north{fill:var(--site-fg);font-weight:bold}
+.point-north-marker{fill:var(--site-bg);stroke:var(--site-fg);stroke-width:1.7;stroke-linejoin:round}
+.point-aligned .point-rim{stroke:var(--site-fg)}
+.point-aligned .point-index{fill:var(--site-fg)}
+.point-view .point-instruction{text-align:center;margin:0;font-size:clamp(1.5rem,6vw,2.4rem)}
+.point-view .point-result{font-size:clamp(1.5rem,6vw,2rem)}
+.point-guide-details{width:min(100%,28rem);text-align:center;font-size:.8rem;color:var(--site-muted)}
+.point-guide-details summary{cursor:pointer;min-height:44px;display:grid;place-items:center}
+@media (orientation:landscape) and (max-height:580px){.point-view-content:has(.point-compass){display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;gap:.2rem 1rem}.point-view-content>.point-compass{grid-column:2;grid-row:1 / 5}.point-view-content>.point-instruction,.point-view-content>.point-result,.point-view-content>.point-status,.point-guide-details{grid-column:1}}
+
+.point-row>button:first-child{display:flex;align-items:center;gap:.6rem;padding:.7rem 0;min-height:54px}
+.point-row>button:first-child>.fa-icon{width:var(--app-icon);height:var(--app-icon);color:var(--site-fg)}
+.point-row button:last-child.icon-only{color:var(--site-muted)}
+
+.point-arrow-plane{position:absolute;inset:0;transform-origin:center;pointer-events:none}
+.point-compass .instrument-case{fill:none;stroke:var(--site-fg);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.point-compass .instrument-line{fill:none;stroke:var(--site-muted);stroke-width:1}
+.point-compass .instrument-rear{fill:none;stroke:var(--site-muted);stroke-width:1;stroke-dasharray:3 4;opacity:.55}
+.point-north-marker{fill:none}
+
+.point-compass :is(.instrument-case,.point-rim,.point-north-marker){stroke:var(--site-fg);stroke-width:.8;stroke-opacity:.8;vector-effect:non-scaling-stroke}
+.point-compass :is(.instrument-line,.point-ring,.point-tick){stroke:var(--site-fg);stroke-width:.6;stroke-opacity:.5;vector-effect:non-scaling-stroke}
+.point-compass .instrument-rear{stroke:var(--site-fg);stroke-width:.55;stroke-dasharray:2.5 3.5;stroke-opacity:.28;opacity:1;vector-effect:non-scaling-stroke}
+.point-arrow svg path{stroke-width:0}

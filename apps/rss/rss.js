@@ -47,7 +47,7 @@ function articleURL(value){
  try{const u=new URL(value);return ["http:","https:"].includes(u.protocol)&&!u.username&&!u.password?u.href:"";}catch{return "";}
 }
 function iconAction(kind,label,fn){
- const b=el("button",undefined,"rss-icon-action");b.type="button";b.title=label;b.setAttribute("aria-label",label);
+ const b=el("button",undefined,"rss-icon-action");b.type="button";b.setAttribute("aria-label",label);
  AppIcons.set(b,shareIcons[kind],label);
  b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn(b);}catch(e){if(e.name!=="AbortError")status(e.message||"Action failed");}finally{b.disabled=false;}};
  return b;
@@ -88,7 +88,7 @@ function card(i){
   const order=view==="history"?[...document.querySelectorAll("#articles article")].map(x=>Number(x.dataset.id)):null;
   rememberReading(i.id,{filter,origin,order});
  });
- if(i.video){const video=el("span",undefined,"rss-video-label");video.append(AppIcons.svg("play"));video.setAttribute("aria-label","Video");video.title="Video";txt.append(video);}
+ if(i.video){const video=el("span",undefined,"rss-video-label");video.append(AppIcons.svg("play"));video.setAttribute("aria-label","Video");txt.append(video);}
  txt.append(title);if(i.summary)txt.append(el("p",i.summary.length>180?i.summary.slice(0,180)+"…":i.summary));
  const img=thumb(i,i.video?"video-thumbnail":"");if(img){body.classList.add("has-image");body.append(img);}
  body.append(txt);
@@ -98,12 +98,34 @@ function card(i){
  source.append(el("span",[i.source||names().get(i.feed_id),stamp(i.published)].filter(Boolean).join(" · ")));meta.append(source);
  controls.append(AppUI.menu("Article actions",[bookmarkButton(i),readButton(i),...shareActions(i).children]));
  meta.append(controls);a.append(body,meta);
- let start=null,suppress=false;
- a.addEventListener("touchstart",e=>{if(e.target.closest("button")){start=null;return;}if(e.touches.length===1)start=[e.touches[0].clientX,e.touches[0].clientY];},{passive:true});
- a.addEventListener("touchend",e=>{if(!start)return;const t=e.changedTouches[0],dx=t.clientX-start[0],dy=t.clientY-start[1];start=null;if(Math.abs(dx)>75&&Math.abs(dx)>Math.abs(dy)*1.7){suppress=true;setTimeout(()=>suppress=false,400);(dx>0?mark(i,!i.read):save(i,!i.bookmarked)).catch(err=>status(err.message));}},{passive:true});
- a.addEventListener("touchcancel",()=>{start=null;},{passive:true});
+ const feedback=el("div",undefined,"rss-swipe-action"),surface=el("div",undefined,"rss-swipe-surface");feedback.hidden=true;surface.append(body,meta);a.replaceChildren(feedback,surface);
+ let start=null,suppress=false,axis=null;
+ const reset=()=>{start=null;axis=null;surface.style.transform="";feedback.hidden=true;};
+ const actionName=dx=>dx>0?(i.read?"Mark unread":"Mark read"):(i.bookmarked?"Remove bookmark":"Bookmark");
+ a.addEventListener("touchstart",e=>{reset();if(e.target.closest("button,details")||e.touches.length!==1)return;start=[e.touches[0].clientX,e.touches[0].clientY];},{passive:true});
+ a.addEventListener("touchmove",e=>{
+  if(!start||e.touches.length!==1){reset();return;}
+  const t=e.touches[0],dx=t.clientX-start[0],dy=t.clientY-start[1];
+  if(!axis&&Math.max(Math.abs(dx),Math.abs(dy))>10)axis=Math.abs(dx)>Math.abs(dy)*1.5?"x":"y";
+  if(axis!=="x")return;
+  if(e.cancelable)e.preventDefault();
+  feedback.hidden=false;feedback.textContent=tr(actionName(dx));feedback.classList.toggle("right",dx<0);
+  surface.style.transform="translateX("+Math.sign(dx)*Math.min(126,Math.abs(dx))+"px)";
+ },{passive:false});
+ a.addEventListener("touchend",e=>{
+  if(!start)return;const t=e.changedTouches[0],dx=t.clientX-start[0],dy=t.clientY-start[1],commit=Math.abs(dx)>75&&Math.abs(dx)>Math.abs(dy)*1.7&&axis!=="y";reset();
+  if(commit){suppress=true;setTimeout(()=>suppress=false,400);const read=dx>0,old=!!(read?i.read:i.bookmarked),change=read?mark:save;change(i,!old).then(()=>showSwipeUndo(actionName(dx),()=>change(i,old))).catch(err=>status(err.message));}
+ },{passive:true});
+ a.addEventListener("touchcancel",reset,{passive:true});
  a.addEventListener("click",e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation();}},{capture:true});
  return a;
+}
+let swipeUndoTimer=0,swipeUndoNode=null;
+function showSwipeUndo(label,undo){
+ clearTimeout(swipeUndoTimer);swipeUndoNode?.remove();
+ const node=el("div",undefined,"rss-swipe-undo"),text=el("span",tr(label)),button=btn("Undo",async()=>{clearTimeout(swipeUndoTimer);node.remove();await undo();});
+ node.setAttribute("role","status");node.append(text,button);document.body.append(node);swipeUndoNode=node;
+ swipeUndoTimer=setTimeout(()=>{node.remove();if(swipeUndoNode===node)swipeUndoNode=null;},7000);
 }
 async function save(i,saved){
  await api("bookmark",{id:i.id,saved});
@@ -123,12 +145,12 @@ function folderPath(c){return [c.category,c.subcategory].filter(Boolean).join(" 
 function sameFolder(a,b){return a.category===b.category&&a.subcategory===b.subcategory;}
 // A folder is a normal navigation link. Holding it opens the context menu.
 // Cancel on scrolling/multitouch, and suppress the synthetic click after hold.
-function holdContext(node,openMenu,hint){
+function holdContext(node,openMenu){
  let press=null,timer=0,held=false,suppressUntil=0;
  const stop=()=>{clearTimeout(timer);timer=0;press=null;};
  const open=()=>{const modal=[...document.querySelectorAll("dialog[open]")].at(-1);if(!modal||modal.contains(node))openMenu();};
  node.classList.add("rss-hold-folder");
- node.title=tr(hint);
+
  node.addEventListener("pointerdown",e=>{
   if(!e.isPrimary||e.button!==0)return;
   stop();held=false;suppressUntil=0;press={id:e.pointerId,x:e.clientX,y:e.clientY};
@@ -143,9 +165,9 @@ function holdContext(node,openMenu,hint){
 }
 function openFolderMenu(menu){
  if(!menu?.isConnected)return;
- menu.open=true;menu.firstElementChild.focus({preventScroll:true});
+ menu.open=true;menu.querySelector(".app-menu-panel button:not(:disabled)")?.focus({preventScroll:true});
 }
-function holdFolder(node,getMenu){return holdContext(node,()=>openFolderMenu(getMenu()),"Tap to open · Hold for folder options");}
+function holdFolder(node,getMenu){return holdContext(node,()=>openFolderMenu(getMenu()));}
 function categoryLink(cat,sub,counts){
  const row=el("div",undefined,"rss-category-row"+(sub?" sub":"")),c=data.categories.find(x=>x.category===cat&&x.subcategory===(sub||""));
  const link=el("a",undefined,"rss-folder-name");link.href=categoryURL(cat,sub);
@@ -163,7 +185,7 @@ async function renderReader(){
  const filter=$("unread");
  filter.setAttribute("aria-pressed",String(unread));
  AppIcons.set(filter,unread?"envelope":"envelope-open",unread?"Unread only":"All posts");
- filter.title=unread?"Showing unread posts. Tap to show all.":"Showing all posts. Tap or shake to hide read posts.";
+
  $("new-folder").hidden=!!currentFolder.subcategory;
  const selected=data.feeds.filter(f=>view!=="category"||f.category===scope.category&&(!("subcategory" in scope)||f.subcategory===scope.subcategory));
  $("mark-all").disabled=busy||!selected.some(f=>f.unread);$("refresh-feeds").disabled=busy||!selected.length;
@@ -174,7 +196,7 @@ async function renderReader(){
   $("category-menu").replaceChildren(folderMenu(current));
   const nav=$("category-links");nav.replaceChildren();
   const up=$("folder-up");up.href="subcategory" in scope?categoryURL(scope.category):"/rss/";
-  up.setAttribute("aria-label","subcategory" in scope?"Back to "+scope.category:"Back to folders");up.title=up.getAttribute("aria-label");
+  up.setAttribute("aria-label","subcategory" in scope?"Back to "+scope.category:"Back to folders");
   if(!("subcategory" in scope))for(const c of data.categories.filter(c=>c.category===scope.category&&c.subcategory))nav.append(categoryLink(c.category,c.subcategory,countsFor(c.category,c.subcategory)));
   return results(true,true);
  }
@@ -278,14 +300,14 @@ function translationActions(i){
   const a=el("a",label),target=new URL("https://translate.google.com/translate");
   target.search=new URLSearchParams({sl:"auto",tl:lang,u:url}).toString();
   a.href=target.href;a.target="_blank";a.rel="noopener noreferrer";a.setAttribute("aria-label","Translate website to "+(lang==="en"?"English":"Italian")+" with Google Translate");
-  a.title=a.getAttribute("aria-label");group.append(a);
+  group.append(a);
  }
  return group;
 }
 function renderArticle(){
  const p=$("article-detail");p.replaceChildren();if(!detail)return;
  const i=detail,title=el("h1",i.title,"rss-detail-title"),meta=el("p",[i.source,stamp(i.published)].filter(Boolean).join(" · "),"rss-empty"),actions=el("div",undefined,"rss-actions"),img=thumb(i,"rss-detail-image");
- if(i.video){const video=el("span",undefined,"rss-video-label");video.append(AppIcons.svg("play"));video.setAttribute("aria-label","YouTube video");video.title="YouTube video";p.append(video);}
+ if(i.video){const video=el("span",undefined,"rss-video-label");video.append(AppIcons.svg("play"));video.setAttribute("aria-label","YouTube video");p.append(video);}
  p.append(title,meta);const links=translationActions(i);if(links)p.append(links);if(img)p.append(img);
  actions.append(bookmarkButton(i),readButton(i));
  if(!i.video&&i.url&&!i.extracted){const fetch=btn("FETCH ARTICLE",fetchFullArticle);fetch.disabled=extracting;actions.append(fetch);}
@@ -340,7 +362,7 @@ function folderMenu(c){
  }
  const menu=AppUI.menu("Folder actions",buttons);
  menu.classList.add("rss-folder-menu","row-menu");menu.dataset.folderId=String(c.id);
- menu.firstElementChild.setAttribute("aria-label",tr("Folder actions")+": "+folderPath(c));
+ menu.firstElementChild.setAttribute("aria-label",tr("Folder actions")+": "+folderPath(c));menu.firstElementChild.hidden=true;menu.firstElementChild.tabIndex=-1;
  return menu;
 }
 function showSubscriptions(c){
@@ -367,7 +389,7 @@ function feedRow(f){
  label.append(AppIcons.svg("rss"),el("span",f.title));
  if(f.error||f.failures)label.append(el("small","!", "rss-feed-health failed"));
  else label.append(el("small",String(f.total)));
- const more=btn("",()=>feedOptions(f),"ellipsis","Feed options");more.classList.add("rss-feed-more");more.setAttribute("aria-label",tr("Feed options")+": "+f.title);row.append(holdContext(label,()=>feedOptions(f),"Tap to edit · Hold for feed options"),more);return row;
+ row.append(holdContext(label,()=>feedOptions(f)));return row;
 }
 function feedOptions(f){
  const dialog=el("dialog");dialog.setAttribute("aria-label","Feed options");

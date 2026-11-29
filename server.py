@@ -34,6 +34,7 @@ PUBLIC.update({url:ROOT/file for url,file in {
     "/instruments/dipole.js":"apps/instruments/dipole.js",
     "/instruments/magnetic-localize.js":"apps/instruments/magnetic-localize.js",
     "/shared/reading.js":"shared/reading.js",
+    "/shared/instrument-geometry.js":"shared/instrument-geometry.js",
     "/games/":"apps/games/index.html",
     "/notes/live-worklet.js":"apps/notes/live-worklet.js",
     "/games/tetris/":"apps/games/tetris.html",
@@ -99,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
         if urlsplit(self.path).path=="/media/" and kind.startswith("text/html"):
             policy=policy.replace("img-src 'self' data:","img-src 'self' data: blob:; media-src 'self' blob:")
         if urlsplit(self.path).path=="/instruments/" and kind.startswith("text/html"):
-            policy+="; media-src 'self' blob:"
+            policy=policy.replace("img-src 'self' data:","img-src 'self' data: blob:")+"; media-src 'self' blob:"
         self.send_header("Content-Security-Policy",policy)
         self.end_headers()
         try:

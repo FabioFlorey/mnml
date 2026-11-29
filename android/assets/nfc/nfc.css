@@ -1,7 +1,7 @@
 .nfc-nav{--nav-columns:4}
-.nfc-read-stage{display:grid;place-items:center;width:100%;height:clamp(130px,28dvh,240px);border:1px dashed var(--site-border);background:var(--site-bg);color:var(--site-muted)}
-#read-start.nfc-read-stage{border:1px dashed var(--site-border)}
-#read-start.nfc-read-stage>.fa-icon{width:42px;height:42px}
+.nfc-read-stage{display:grid;place-items:center;width:100%;height:clamp(130px,28dvh,240px);border:0;background:var(--site-bg);color:var(--site-muted)}
+#read-start.nfc-read-stage{border:0}
+#read-start.nfc-read-stage>.fa-icon{width:var(--app-source-icon);height:var(--app-source-icon)}
 #read-start.nfc-read-stage:disabled{opacity:1;color:var(--site-accent);border-color:var(--site-accent)}
 #tag-info{resize:vertical;min-height:12rem;overflow-wrap:anywhere;white-space:pre-wrap}
 #ndef-text{resize:vertical;min-height:6rem}
@@ -22,4 +22,7 @@
 .nfc-scan-help{color:var(--site-muted);font-size:.82rem;margin:.25rem 0}.nfc-scan-help summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.nfc-scan-help p{margin:0 0 .65rem;overflow-wrap:anywhere}
 
 #read-start.nfc-read-stage{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.7rem}
-#read-start .nav-label{font:.9rem "Pixelify Sans",monospace}
+
+.nfc-scan-status{display:flex;align-items:center;gap:.5rem}.nfc-scan-status p{flex:1;margin:.35rem 0}.nfc-result-kind{font:1rem var(--ui-font);color:var(--site-fg)}#tag-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+
+#read-start.nfc-read-stage{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.65rem}

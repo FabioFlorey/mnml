@@ -1043,10 +1043,10 @@ independent listening mode, not synchronized mechanical-acoustic fusion;
 heart-sound quality and cardiac origin remain dependent on physical
 coupling and device hardware.
 
-## Communicator (v0.97 development — memory-only)
+## Comms (v0.99 development — memory-only)
 
-In Instruments, choose Communicator → Join Everyone. The radio network
-supports independent rooms without reconnecting. The Show filter lets you choose All my rooms, Private and groups, or My groups. The latter hides Everyone, private conversations, and pending invitations; it never exposes unjoined groups. The filter is not saved:
+In Tools, choose Comms → Bluetooth → Join Everyone. The radio network
+supports independent rooms without reconnecting. The room directory uses the same flat rows, icon tabs, and theme-aware dialogs as RSS. Tap a room to open the full conversation; Back returns to the directory without ending the session. Returning to the Tools menu also retains the live session in RAM, including drafts and messages; leaving the page or backgrounding wipes it. The All, Private, and My groups tabs filter the directory. The latter hides Everyone, private conversations, and pending invitations; it never exposes unjoined groups. The filter is not saved:
 
 - **Everyone**: any nearby compatible installation can join. Messages
   use a fresh, session-only OpenPGP signing identity and pseudonym.
@@ -1058,8 +1058,9 @@ supports independent rooms without reconnecting. The Show filter lets you choose
   OpenPGP keys every session, and use signed recipient-specific
   OpenPGP AES-256-GCM AEAD envelopes with wildcard recipient identifiers.
   Other relays cannot decrypt the private message or signature.
-- **Touched group**: select two to seven NFC-verified contacts. The
-  creator sends signed and separately encrypted invitations carrying
+- **Private room**: create a room with zero to seven NFC-verified contacts.
+  The owner can invite additional contacts from inside the room after an NFC exchange.
+  The creator sends signed and separately encrypted invitations carrying
   an independent random 256-bit group key. Guests explicitly accept.
   Group-specific temporary Ed25519 keys sign messages within AES-256-GCM
   group ciphertext; group pseudonyms are distinct from the public
@@ -1071,28 +1072,27 @@ supports independent rooms without reconnecting. The Show filter lets you choose
 One phone shares its temporary contact public key via NFC HCE, and the
 other reads via ISO-DEP. Compare the full fingerprints, confirm within
 60 seconds, swap roles and tap again. No persistent contact identity
-or trust is carried between sessions. The creator of a touched group
-must have reciprocally touched each selected participant; guests need
-not touch one another. Leaving a group or removing a contact is local,
+or trust is carried between sessions. The creator of a private room must have reciprocally touched each invited
+participant; guests need not touch one another. Adding a contact preserves
+the existing room ID and key, and sends authenticated roster updates to
+previous invitees. Newly added members can decrypt retained room history;
+only the owner can issue recognized membership updates. Leaving a group or removing a contact is local,
 not a remote revocation; create a fresh group without an excluded
 participant.
 
-Communicator does not write chat text, drafts, room membership,
+Comms does not write chat text, drafts, room membership,
 contacts, private keys, public-key trust, identifiers, packet caches,
 or message IDs to any file, database, preferences, browser storage,
-clipboard, backup, or network service. The old v0.96/v0.97 development
-identity wrapping key and exactly the legacy Communicator files and
-their atomic-file remnants are deleted on startup. A cleanup failure
-blocks Communicator rather than restoring or generating stored identity.
+clipboard, backup, or network service. Startup attempts to remove the known legacy chat identity files, atomic-file remnants and wrapping key. A cleanup failure blocks Comms; this is not a guarantee of erasure of every historical copy.
 Other application modules' data are untouched. All session state is
 held in Java/native-library and WebView process memory, cleared or
-released when leaving, backgrounding, closing the session, or after
+released when leaving the Tools page, backgrounding, ending the session, or after
 one hour. A new session requires a new NFC touch. Chat content and
 invitations expire after 15 minutes; signed timestamps impose a 15-minute
 past and two-minute future acceptance window. Devices need reasonably
 synchronized clocks.
 
-The Communicator window requests Android FLAG_SECURE to suppress
+The Comms window requests Android FLAG_SECURE to suppress
 screenshots, screen recording and recent-app previews. WebView form
 saving/autofill are disabled; the composer disables spellcheck and
 autocomplete, requests IME_FLAG_NO_PERSONALIZED_LEARNING, and suppresses
@@ -1132,5 +1132,57 @@ the signed timestamp window. Compromising current keys exposes
 current session ciphertext; there is no per-message ratchet.
 Open networks are subject to jamming, flooding and active relay
 attacks. This is a custom application protocol, not Bluetooth SIG Mesh,
-and not independently audited. All devices must use this new wire
-protocol. The rest of mnml continues to store its own unrelated data.
+and not independently audited. All participating devices must use v0.99 (wire protocol 7); v0.96–v0.98 cannot join. The rest of mnml continues to store its own unrelated data.
+
+The v0.99 interface uses Tetris-style carousel/gallery selectors,
+a room directory with in-memory previews and unread counts, and
+compact incoming/outgoing message bubbles. The chat interface uses compact controls, with a session lifetime notice before joining. Android notifications are optional
+(permission requested before joining) and only for received direct
+messages when that chat is not visible during the foreground session.
+The notification contains a generic title only, no contact, room
+identifier, or message body. It is cleared on session end or app
+backgrounding and times out after one minute. Android may retain
+generic notification history and channel settings independently of
+Comms. No background radio or persistent service is used.
+
+The attachment picker and voice recorder use only session memory for
+Comms content. Images are resized and re-encoded as JPEG; audio
+and video imports must fit the 48 KiB limit and a supported container.
+Voice recording uses a supported browser audio encoder (preferably
+Opus), requests microphone permission explicitly, and stops after
+10 seconds or before the attachment byte budget is exhausted. A
+completed recording can be previewed, discarded, or sent. Cancellation,
+session termination and ordinary backgrounding stop the recording and
+release its stream. A controlled system picker or microphone permission
+handoff suspends radio exchange and may preserve the volatile session
+for up to 60 seconds; late callbacks cannot resurrect a cleared session.
+Imported files can contain source metadata; audio/video imports are not
+transcoded to strip it. Device/OS-managed memory and permission state
+are outside the application's guarantees.
+
+## Morse (v0.99)
+
+Tools → Comms → Morse → Light / Audio → Send / Receive.
+Standard Morse timing uses a 300 ms dot, three-unit dash and character
+gap, seven-unit word gap. Inputs accept up to 80 normalized Latin
+letters, digits, supported punctuation and spaces, with a 180-second
+transmission budget. Accents are normalized; unsupported characters
+are rejected. Receive starts with a short calibration period and
+stops automatically after three minutes.
+
+Light sends through the rear flashlight; the receiver samples the
+rear camera's luminance without a preview or saved images. Audio
+uses a 20 kHz, 48 kHz-sampled, low-amplitude sinusoid with tapered
+pulse edges, built-in speaker routing, and narrowband microphone
+detection. Camera/microphone permissions and system privacy indicators
+remain active. No recorded frames or PCM are intentionally saved.
+Both modes require explicit Start and stop on backgrounding, navigation
+or cancellation. The receiver displays decoded text and a signal trace.
+
+Morse is not encrypted or authenticated. Physical reception depends
+on line of sight, ambient light, noise, device frequency response and
+system audio routing. 20 kHz is not guaranteed inaudible, and speaker
+distortion can create audible components; use low volume and avoid
+exposing nearby people or animals unnecessarily. Synthetic encoder,
+decoder and UI tests passed; actual multi-device optical/audio
+transmission, range and acoustic output level are not verified.

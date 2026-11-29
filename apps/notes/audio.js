@@ -41,7 +41,7 @@ const NotesAudio=(()=>{
   const box=el("div",undefined,"audio-block"),meta=el("div",undefined,"audio-meta");
   const title=el("span",b.label||tr("Voice note"),"audio-title");
   const action=button("",()=>{if(confirm(tr("Permanently delete this recording from this note and its history? This cannot be undone.")))remove();});
-  action.className="audio-delete";action.title=tr("Delete voice note");action.setAttribute("aria-label",tr("Delete voice note"));
+  action.className="audio-delete";action.setAttribute("aria-label",tr("Delete voice note"));
   AppIcons.set(action,"trash-can","Delete voice note");
   meta.append(title);
   box.append(meta);

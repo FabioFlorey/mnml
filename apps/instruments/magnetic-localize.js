@@ -26,17 +26,20 @@
  function svg(tag,a,text){const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(a||{}))n.setAttribute(k,v);if(text)n.textContent=text;return n;}
  function draw(fit){
   map.replaceChildren();
-  const extent=Math.max(10,...observations.flatMap(o=>o.p.slice(0,2).map(Math.abs)),...(fit?.source.slice(0,2).map(Math.abs)||[]))+3;
-  const X=x=>160+x*95/extent,Y=y=>115+y*95/extent;
-  for(let i=-Math.floor(extent/5)*5;i<=extent;i+=5){map.append(svg("line",{x1:X(i),y1:20,x2:X(i),y2:210,class:"dipole-grid"}),svg("line",{x1:65,y1:Y(i),x2:255,y2:Y(i),class:"dipole-grid"}));}
-  const size=Number($("dipole-size").value.replace(",","."))/10||10;
-  map.append(svg("rect",{x:X(-size/2),y:Y(-size/2),width:X(size/2)-X(-size/2),height:Y(size/2)-Y(-size/2),class:"dipole-marker-box"}));
-  for(const o of observations)map.append(svg("circle",{cx:X(o.p[0]),cy:Y(o.p[1]),r:2.5,class:"dipole-observation"}));
-  if(fit?.source){
-   const [x,y]=fit.source,[dx,dy]=fit.orientation;map.append(svg("circle",{cx:X(x),cy:Y(y),r:8,class:"dipole-target"}));
-   map.append(svg("line",{x1:X(x)-dx*15,y1:Y(y)-dy*15,x2:X(x)+dx*15,y2:Y(y)+dy*15,class:"dipole-axis"}),svg("circle",{cx:X(x)+dx*15,cy:Y(y)+dy*15,r:3,class:"dipole-north"}));
+  const extent=Math.max(10,...observations.flatMap(o=>o.p.map(Math.abs)),...(fit?.source.map(Math.abs)||[]))+3;
+  const cam=InstrumentGeometry.camera([.38,.60,.7]),project=p=>cam.project([p[0],-p[1],-p[2]],160,116,79/extent),line=(a,b,cls)=>InstrumentGeometry.line(project(a),project(b),cls);
+  const step=Math.max(5,Math.ceil(extent/30)*5),edge=Math.floor(extent/step)*step;
+  for(let i=-edge;i<=edge;i+=step){map.append(line([i,-edge,0],[i,edge,0],"dipole-grid"),line([-edge,i,0],[edge,i,0],"dipole-grid"));}
+  const size=Number($("dipole-size").value.replace(",","."))/20||5;
+  map.append(InstrumentGeometry.path([[-size,-size,0],[size,-size,0],[size,size,0],[-size,size,0]].map(project),"dipole-marker-box",true));
+  for(const [axis,label] of [[[edge,0,0],"X"],[[0,edge,0],"Y"],[[0,0,-edge],"Z"]]){
+   map.append(line([0,0,0],axis,"instrument-case"));const p=project(axis);map.append(svg("text",{x:p[0]+5,y:p[1]-4,class:"instrument-text"},label));
   }
-  map.append(svg("text",{x:260,y:117,class:"instrument-text"},"X"),svg("text",{x:160,y:225,class:"instrument-text"},"Y"),svg("text",{x:35,y:14,class:"instrument-text"},fmt(extent*2)+" cm"));
+  for(const o of observations){const p=project(o.p);map.append(line([o.p[0],o.p[1],0],o.p,"instrument-rear"),svg("circle",{cx:p[0],cy:p[1],r:2.5,class:"dipole-observation"}));}
+  if(fit?.source){const p=project(fit.source),a=fit.source.map((v,i)=>v-fit.orientation[i]*extent*.18),b=fit.source.map((v,i)=>v+fit.orientation[i]*extent*.18),end=project(b);
+   map.append(line([fit.source[0],fit.source[1],0],fit.source,"instrument-rear"),svg("circle",{cx:p[0],cy:p[1],r:7,class:"dipole-target"}),line(a,b,"dipole-axis"),svg("circle",{cx:end[0],cy:end[1],r:3,class:"dipole-north"}));
+  }
+  map.append(svg("text",{x:160,y:226,"text-anchor":"middle",class:"instrument-text"},fmt(edge*2)+" cm"));
  }
  function frame(d){
   const w=d.width,h=d.height;if(!Number.isInteger(w)||!Number.isInteger(h)||w<80||h<80||w*h>120000||typeof d.preview!=="string")return null;

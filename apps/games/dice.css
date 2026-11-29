@@ -1,4 +1,9 @@
-#dice-game{display:flex;flex-direction:column;gap:.45rem;max-width:48rem}
+/* The canvas owns the space between the mode picker and the result footer. */
+body.chance-page{height:100dvh;min-height:100dvh}
+#dice-game{display:flex;flex:1 1 0;flex-direction:column;gap:.45rem;max-width:48rem;min-height:0;padding-bottom:max(.45rem,env(safe-area-inset-bottom))}
+#dice-game>.topline{flex:none}
+.dice-footer{flex:none;display:flex;flex-direction:column;align-items:stretch;gap:0;margin:0;padding:0;border:0;background:transparent}
+.dice-footer:has(.dice-result[hidden]):not(:has(#dice-roll:focus-visible)){position:absolute;width:0;height:0;padding:0;border:0;gap:0}
 #dice-game .topline{margin:0}
 .dice-count{display:flex;align-items:center;gap:.4rem;color:var(--site-muted);font:.85rem "Pixelify Sans",monospace;max-width:100%}
 #dice-count{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:0;max-width:100%}
@@ -8,23 +13,22 @@
 @media(max-width:350px){.dice-count-label{display:none}}
 @media(orientation:landscape) and (max-height:520px){.dice-count{flex-wrap:wrap;width:100%}#dice-count{width:100%;grid-template-columns:repeat(4,minmax(0,1fr))}}
 
-.dice-stage{border:0;background:transparent;height:clamp(210px,54dvh,520px);display:grid;place-items:stretch;min-width:0;overflow:hidden}
+.dice-stage{border:0;background:transparent;flex:1 1 0;min-height:0;height:auto;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);place-items:stretch;min-width:0;overflow:hidden}
 #dice-board{width:100%;height:100%;min-height:0;display:block;touch-action:none}
-.dice-result{display:flex;align-items:baseline;gap:.65rem;min-height:52px;flex-wrap:wrap;font:.85rem "Pixelify Sans",monospace;color:var(--site-muted)}
+.dice-result{display:flex;align-items:center;align-content:center;gap:.65rem;min-height:52px;border-top:1px solid var(--site-border);padding:.35rem 0;flex-wrap:wrap;font:.85rem "Pixelify Sans",monospace;color:var(--site-muted)}
 #dice-total{color:var(--site-accent);font:1.75rem "Press Start 2P",monospace;line-height:1.5}
 #dice-values{margin-left:auto;max-width:100%;overflow-wrap:anywhere;text-align:right;color:var(--site-fg)}
 .dice-controls{display:flex;align-items:center;justify-content:space-between;gap:.45rem .75rem;flex-wrap:wrap}
 #dice-roll{flex:1;min-width:126px;min-height:44px;color:var(--site-muted)}
-.dice-shake{min-height:44px;display:flex;align-items:center;gap:.45rem;font:.8rem "Syne Mono",monospace}
-.dice-shake input{width:22px;height:22px;accent-color:var(--site-accent)}
 @media(orientation:landscape) and (max-height:520px){
- #dice-game{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,28%);grid-template-rows:auto auto 1fr auto;column-gap:.8rem}
- #dice-game .topline{grid-column:1/-1}
- .dice-stage{grid-column:1;grid-row:2/5;height:clamp(150px,calc(100dvh - 130px),360px)}
- .dice-result{grid-column:2;align-content:start;flex-direction:column;gap:.2rem}
- #dice-values{margin-left:0;text-align:left}
- .dice-controls{grid-column:2;align-content:start;justify-content:flex-start}
- #dice-status{grid-column:2;margin:0}
+ #dice-game{gap:.15rem;padding-top:.15rem}
+ .dice-footer{display:flex;flex-direction:row;align-items:center;gap:.75rem;border-top:1px solid var(--site-border)}
+ .dice-footer:has(#dice-count-row[hidden]){gap:0}
+ .dice-footer .dice-controls:has(#dice-count-row[hidden]){flex:0 0 auto}
+ .dice-footer .dice-controls{flex:1;min-width:0}
+ .dice-footer .dice-result{flex:1;min-width:0;border:0;min-height:44px;padding:.2rem 0}
+ .dice-footer #dice-count-row{flex-wrap:nowrap}
+ .dice-footer #dice-count{width:auto;flex:1}
 }
 
 .dice-stage{position:relative}
@@ -40,7 +44,7 @@
 #dice-roll:hover,#dice-roll:focus-visible{color:var(--site-accent)}
 
 #dice-mode-carousel{display:flex;align-items:center;min-width:0;flex:1;touch-action:pan-y;user-select:none}
-#dice-mode-carousel>button{border:0;padding:0;min-width:36px;color:var(--site-muted)}
+#dice-mode-carousel>button{border:0;padding:0;min-width:44px;color:var(--site-muted)}
 #dice-mode-open{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;line-height:1.15;white-space:normal}
 #dice-mode-label{font:.86rem/1.2 "Pixelify Sans",monospace;color:var(--site-accent);text-align:center}
 #dice-mode-count{font:.65rem "Syne Mono",monospace;color:var(--site-muted)}

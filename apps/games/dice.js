@@ -1,12 +1,12 @@
 "use strict";
 (()=>{
  const $=id=>document.getElementById(id),canvas=$("dice-board"),ctx=canvas.getContext("2d");
- const TAU=2*Math.PI,MAX=4,KEY="pea-dice-v1",countField=$("dice-count"),shakeField=$("dice-shake");
+ const TAU=2*Math.PI,MAX=4,KEY="pea-dice-v1",countField=$("dice-count");
  const native=window.PeaNative;
  const E=PeaDice,{add,mul,dot,cross,unit,rotate,settled,layout,height,result,readBody,isResting}=E;
- let wheelAngle=0,wheelMotion=null,wheelFrame=0;
- let mode="coin",answer="",answerFrame=0,answerVisual="",answerPhase="",lastInput=-Infinity,count=1,shake=true,shapes=[],dice=[],motion=null,frame=0,token=0,enabled=false,sensorFailed=false,foreground=true,hasRolled=false;
- try{const s=JSON.parse(localStorage.getItem(KEY)||"{}");if(["coin","dice","ball","wheel"].includes(s.mode))mode=s.mode;else if(Number.isInteger(s.count))mode="dice";if(Number.isInteger(s.count)&&s.count>=1)count=Math.min(MAX,s.count);if(typeof s.shake==="boolean")shake=s.shake;if(Array.isArray(s.shapes))shapes=s.shapes.slice(0,MAX).map(n=>E.types.includes(n)?n:6);}catch{}
+ let wheelAngle=0,wheelMotion=null,wheelFrame=0,bottleRoll=0,bottlePitch=0,coinAngle=0;
+ let mode="coin",answer="",answerFrame=0,answerPhase="",lastInput=-Infinity,count=1,shapes=[],dice=[],motion=null,frame=0,token=0,enabled=false,sensorFailed=false,foreground=true,hasRolled=false;
+ try{const s=JSON.parse(localStorage.getItem(KEY)||"{}");if(["coin","dice","ball","wheel"].includes(s.mode))mode=s.mode;else if(Number.isInteger(s.count))mode="dice";if(Number.isInteger(s.count)&&s.count>=1)count=Math.min(MAX,s.count);if(Array.isArray(s.shapes))shapes=s.shapes.slice(0,MAX).map(n=>E.types.includes(n)?n:6);}catch{}
  for(let i=1;i<=MAX;i++){
   const b=document.createElement("button");b.type="button";b.dataset.count=i;b.textContent=i;
   b.setAttribute("aria-label",tr(i===1?"1 die":i+" dice"));
@@ -16,36 +16,35 @@
  function syncCount(disabled=false){
   for(const b of countField.children){b.disabled=disabled;b.setAttribute("aria-pressed",String(Number(b.dataset.count)===count));}
  }
- syncCount();shakeField.checked=shake;
- function save(){try{localStorage.setItem(KEY,JSON.stringify({mode,count,shake,shapes}));}catch{}}
+ syncCount();
+ function save(){try{localStorage.setItem(KEY,JSON.stringify({mode,count,shapes}));}catch{}}
  const randomUint=()=>{const n=new Uint32Array(1);crypto.getRandomValues(n);return n[0];};
  const rand=()=>randomUint()/4294967296;
- let eye=[0,Math.sin(70*Math.PI/180),Math.cos(70*Math.PI/180)],right=unit(cross([0,1,0],eye)),up=cross(eye,right),tiltRoll=0,tiltPitch=0;
- const theme=()=>{const s=getComputedStyle(document.documentElement);return {fg:s.getPropertyValue("--site-fg").trim(),muted:s.getPropertyValue("--site-muted").trim(),accent:s.getPropertyValue("--site-accent").trim()};};
+ let {eye,right,up,pose:cameraPose}=E.overheadCamera();
+ const theme=()=>{const s=getComputedStyle(document.documentElement);return {fg:s.getPropertyValue("--site-fg").trim(),muted:s.getPropertyValue("--site-muted").trim(),accent:s.getPropertyValue("--site-accent").trim(),bg:s.getPropertyValue("--site-bg").trim()};};
  function camera(roll,pitch){
   if(!Number.isFinite(roll)||!Number.isFinite(pitch))return;
-  tiltRoll=Math.max(-40,Math.min(40,roll));tiltPitch=Math.max(-40,Math.min(40,pitch));
-  const yaw=tiltRoll*Math.PI/180,elevation=Math.max(42,Math.min(80,70+tiltPitch*.65))*Math.PI/180;
-  eye=[Math.sin(yaw)*Math.cos(elevation),Math.sin(elevation),Math.cos(yaw)*Math.cos(elevation)];
-  right=unit(cross([0,1,0],eye));up=cross(eye,right);if(!motion)render();
+  bottleRoll=roll;bottlePitch=pitch;
+  ({eye,right,up,pose:cameraPose}=E.overheadCamera(roll,pitch));
+  // Retain the ball's physical orientation once a result has been shown.
+  if(!motion)render();
  }
- const modeDialog=$("dice-mode-dialog"),modes=["coin","dice","ball","wheel"],coin=()=>mode==="coin",ball=()=>mode==="ball",wheel=()=>mode==="wheel",name=()=>wheel()?"Spinner":ball()?"8 Ball":coin()?"Coin":"Dice",verb=()=>wheel()?"spin":ball()?"ask":coin()?"flip":"roll";
+ const modeDialog=$("dice-mode-dialog"),modes=["coin","dice","ball","wheel"],coin=()=>mode==="coin",ball=()=>mode==="ball",wheel=()=>mode==="wheel",name=()=>wheel()?"Bottle":ball()?"8 Ball":coin()?"Coin":"Dice";
  const targets=$("dice-targets"),dialog=$("dice-shape-dialog"),names={4:"Tetrahedron",6:"Cube",8:"Octahedron",10:"Pentagonal trapezohedron",12:"Dodecahedron",20:"Icosahedron"};
  let bounds={w:0,h:0,r:1},selected=-1,press=null,pressTimer=0;
  function applyMode(){
   $("dice-mode-label").textContent=tr(name());$("dice-mode-count").textContent=(modes.indexOf(mode)+1)+" / "+modes.length;
-  $("dice-count-row").hidden=mode!=="dice";$("dice-total-label").textContent=tr(ball()?"Answer":wheel()?"Direction":coin()?"Result":"Total");
-  $("dice-game").classList.toggle("ball-mode",ball());
+  $("dice-count-row").hidden=mode!=="dice";$("dice-total-label").textContent=tr(ball()?"Answer":coin()?"Result":"Total");
+  $("dice-game").classList.toggle("ball-mode",ball());$("dice-game").classList.toggle("bottle-mode",wheel());$("dice-total").closest(".dice-result").hidden=wheel();
   const label=wheel()?"Spin":ball()?"Ask 8 Ball":coin()?"Flip coin":"Roll dice",button=$("dice-roll");
   button.setAttribute("data-fa-label",label);button.setAttribute("aria-label",label);
   AppIcons.set(button,"arrows-rotate",label,true);
-  $("dice-shake-label").textContent=tr("Shake to "+verb());
-  targets.setAttribute("aria-label",wheel()?tr("Spinner"):ball()?"8 Ball":coin()?"Coin":"Individual dice");
+  targets.setAttribute("aria-label",wheel()?tr("Bottle"):ball()?"8 Ball":coin()?"Coin":"Individual dice");
   for(const b of $("dice-mode-options").children)b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
  }
  function setMode(next){
   if(!modes.includes(next)||next===mode)return;
-  mode=next;applyMode();reset();save();syncTilt();sensorStatus();
+  mode=next;applyMode();reset();save();syncTilt();
  }
  function stepMode(n){setMode(modes[(modes.indexOf(mode)+n+modes.length)%modes.length]);}
  $("dice-mode-prev").onclick=()=>stepMode(-1);$("dice-mode-next").onclick=()=>stepMode(1);
@@ -84,7 +83,7 @@
   targets.replaceChildren();
   if(mode!=="dice")return;
   dice.forEach((d,i)=>{
-   const b=document.createElement("button");b.type="button";b.className="dice-hit";b.dataset.index=i;b.title="Hold to change die shape";
+   const b=document.createElement("button");b.type="button";b.className="dice-hit";b.dataset.index=i;
    b.oncontextmenu=e=>{e.preventDefault();};
    b.onclick=e=>{if(e.detail===0&&!dialog.open)choose(i);};
    targets.append(b);
@@ -147,13 +146,31 @@
   bounds={w,h,r,tw,td};
   if(!dice.length)return;
   const l=layout(dice.length,tw,td);
-  dice.forEach((d,i)=>Object.assign(d,{x:l.points[i].x-tw/2,z:l.points[i].y-td/2,y:height(d.sides,d.q)}));
+  dice.forEach((d,i)=>Object.assign(d,{x:coin()?0:l.points[i].x-tw/2,z:coin()?0:l.points[i].y-td/2,y:height(d.sides,d.q)}));
  }
  // Fit the projected invisible tray and the maximum launch height. Camera
  // movement never changes the physics coordinates or the rolled outcome.
  let view={scale:1,x:0,y:0};
  function fitView(){
   const {w,h,tw,td}=bounds,points=[];
+  if(coin()){
+   // Frame a fixed world-space launch envelope, never track the flying
+   // coin with the camera. The circular plane is horizontal in 3D.
+   const extent=axis=>1.9*Math.hypot(axis[0],axis[2]),limits=axis=>[-extent(axis)+Math.min(0,axis[1]*4.5),extent(axis)+Math.max(0,axis[1]*4.5)];
+   const [minX,maxX]=limits(right),[low,high]=limits(up);
+   const scale=Math.min(Math.min(w,h)*.24,(w-24)/(maxX-minX),(h-24)/(high-low));
+   view={scale,x:w/2-(minX+maxX)*scale/2,y:h/2+(low+high)*scale/2};return;
+  }
+  if(!motion&&dice.length){
+   for(const d of dice){
+    const c=[d.x,d.y,d.z];
+    if(d.sides===0){const x=dot(c,right),y=-dot(c,up),r=E.ballRadius;points.push([x-r,y-r],[x+r,y+r]);}
+    else for(const v of E.meshes[d.sides].vertices){const p=add(c,rotate(d.q,v));points.push([dot(p,right),-dot(p,up)]);}
+   }
+   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+   const scale=Math.min(Math.min(w,h)*.31,(w-32)/Math.max(.5,maxX-minX),(h-32)/Math.max(.5,maxY-minY));
+   view={scale,x:w/2-(minX+maxX)*scale/2,y:h/2-(minY+maxY)*scale/2};return;
+  }
   const top=Math.max(3.8,...dice.map(d=>d.y+(d.sides===0?E.ballRadius:d.sides===2?1.36:1)));
   for(const x of [-tw/2,tw/2])for(const z of [-td/2,td/2])for(const y of [0,top]){
    const v=[x,y,z];points.push([dot(v,right),-dot(v,up)]);
@@ -166,25 +183,24 @@
  // The physical sphere spins normally. Once a throw has settled, the
  // reading surface turns toward the reader; this cosmetic reveal does not
  // change the collision simulation or the independently selected answer.
- let ballPose=null,ballRevealFrom=null,ballRevealTo=null,ballLayoutKey="",ballLayout=[];
- function readerPose(){
-  const yaw=Math.atan2(eye[0],eye[2]),pitch=Math.asin(eye[1]);
-  return E.qmul(E.axis([0,1,0],yaw),E.axis([1,0,0],-pitch));
- }
+ let ballPose=null,ballRevealFrom=null,ballRevealTo=null,ballLayoutKey="",ballLayout=[],ballPixels=[],pixelProgress=1,pixelFrame=0;
+ const pixelGrid=80,pixelCanvas=document.createElement("canvas");pixelCanvas.width=136;pixelCanvas.height=120;
+ const pixelContext=pixelCanvas.getContext("2d",{willReadFrequently:true});
+ function readerPose(){return cameraPose.slice();}
  function renderBall(d,c){
   const center=screen(d.x,d.y,d.z),r=E.ballRadius*view.scale,q=motion?d.q:ballPose||readerPose();
   const axes=[[1,0,0],[0,1,0],[0,0,1]].map(v=>rotate(q,v));
   const sx=axes.map(v=>dot(v,right)*view.scale),sy=axes.map(v=>-dot(v,up)*view.scale),depth=axes.map(v=>dot(v,eye));
   const project=v=>[center[0]+dot(v,sx),center[1]+dot(v,sy)];
   for(const front of [false,true]){
-   ctx.strokeStyle=front?c.fg:c.muted;ctx.globalAlpha=front?.65:.27;ctx.lineWidth=1;ctx.setLineDash(front?[]:[3,4]);ctx.beginPath();
+   ctx.strokeStyle=c.fg;ctx.globalAlpha=front?.8:.28;ctx.lineWidth=front?.8:.55;ctx.setLineDash(front?[]:[2.5,3.5]);ctx.beginPath();
    for(const [a,b] of E.ballLines){
     if(((dot(a,depth)+dot(b,depth))>0)!==front)continue;
     ctx.moveTo(...project(a));ctx.lineTo(...project(b));
    }
    ctx.stroke();
   }
-  ctx.globalAlpha=.9;ctx.strokeStyle=c.fg;ctx.setLineDash([]);ctx.beginPath();ctx.arc(...center,r,0,TAU);ctx.stroke();
+  ctx.globalAlpha=.8;ctx.strokeStyle=c.fg;ctx.lineWidth=.8;ctx.setLineDash([]);ctx.beginPath();ctx.arc(...center,r,0,TAU);ctx.stroke();
   // Clip the curved window against the sphere's visible hemisphere.
   // Normalized edge intersections lie exactly on the sphere silhouette.
   const visible=[],verts=E.ballWindow;
@@ -199,41 +215,86 @@
   ctx.save();ctx.globalAlpha=1;ctx.beginPath();
   visible.forEach((v,i)=>{const p=project(v);if(i)ctx.lineTo(...p);else ctx.moveTo(...p);});ctx.closePath();
   ctx.globalCompositeOperation="destination-out";ctx.fill();ctx.globalCompositeOperation="source-over";
-  ctx.strokeStyle=hasRolled&&!motion?c.accent:c.fg;ctx.lineWidth=1.35;ctx.stroke();ctx.clip();
-  const text=answerPhase?answerVisual||"?":motion?"?":hasRolled?answer:"8";
-  ctx.fillStyle=hasRolled&&!motion?c.accent:c.fg;ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.strokeStyle=c.fg;ctx.lineWidth=.8;ctx.stroke();ctx.clip();
+  const text=answerPhase==="compose"?answer:answerPhase==="noise"?answer||"8":hasRolled?answer:"8";
+  const progress=answerPhase?pixelProgress:1;
   if(text!==ballLayoutKey){
-   // Measure at a fixed high precision scale so fitting is independent
-   // of the current projected radius or device pixel ratio.
-   ballLayoutKey=text;ballLayout=E.ballTextLayout(text,(line,size)=>{ctx.font=(size*1000)+'px "Pixelify Sans",monospace';return ctx.measureText(line).width/1000;});
+   ballLayoutKey=text;ballLayout=E.ballTextLayout(text,(line,size)=>{pixelContext.font=(size*1000)+'px "Pixelify Sans",monospace';return pixelContext.measureText(line).width/1000;});
+   pixelContext.clearRect(0,0,pixelCanvas.width,pixelCanvas.height);
+   pixelContext.fillStyle="#fff";pixelContext.textAlign="center";pixelContext.textBaseline="middle";
+   for(const line of ballLayout){
+    pixelContext.font=(line.size*pixelGrid)+'px "Pixelify Sans",monospace';
+    pixelContext.fillText(line.text,pixelCanvas.width/2,(.98-line.y)*pixelGrid);
+   }
+   const data=pixelContext.getImageData(0,0,pixelCanvas.width,pixelCanvas.height).data;
+   ballPixels=[];
+   for(let iy=0;iy<pixelCanvas.height;iy++)for(let ix=0;ix<pixelCanvas.width;ix++){
+    const x=(ix+.5-pixelCanvas.width/2)/pixelGrid,y=.98-(iy+.5)/pixelGrid;
+    if(y<-.435||y>.86||Math.abs(x)>E.windowWidth(y+1/pixelGrid)-.05)continue;
+    const target=data[(iy*pixelCanvas.width+ix)*4+3]>105;
+    // Cache each tiny spherical quad. The pixels follow the curved window
+    // instead of behaving like a flat screen-space overlay.
+    const d=.49/pixelGrid;
+    ballPixels.push({ix,iy,target,normal:E.ballSurface(x,y),corners:[E.ballSurface(x-d,y+d),E.ballSurface(x+d,y+d),E.ballSurface(x+d,y-d),E.ballSurface(x-d,y-d)]});
+   }
   }
-  for(const line of ballLayout){
-   const p=E.ballSurface(0,line.y);
-   if(dot(p,depth)<=0)continue;
-   const a=project(p),px=project(E.ballSurface(.001,line.y)),py=project(E.ballSurface(0,line.y-.001));
-   // Text rows follow local tangents of the curved surface rather than
-   // remaining screen-facing while the ball spins.
-   ctx.save();ctx.transform((px[0]-a[0])/.001,(px[1]-a[1])/.001,(py[0]-a[0])/.001,(py[1]-a[1])/.001,a[0],a[1]);
-   ctx.font=(line.size*1000)+'px "Pixelify Sans",monospace';ctx.scale(.001,.001);ctx.fillText(line.text,0,0);ctx.restore();
+  ctx.fillStyle=hasRolled&&!motion||answerPhase?c.accent:c.fg;ctx.beginPath();
+  for(const pixel of ballPixels){
+   if(dot(pixel.normal,depth)<=0||!E.ballPixel(pixel.ix,pixel.iy,pixel.target,progress,pixelFrame))continue;
+   pixel.corners.forEach((v,i)=>{const p=project(v);if(i)ctx.lineTo(...p);else ctx.moveTo(...p);});ctx.closePath();
   }
+  ctx.fill();
   ctx.restore();ctx.globalAlpha=1;
  }
- function drawWheel(g,w,h,c,angle,selected=false){
-  const r=Math.max(12,Math.min(w,h)*.43);
-  g.save();g.translate(w/2,h/2);g.globalAlpha=1;g.setLineDash([]);
-  // A single asymmetric bottle rotates around its centre. No slots,
-  // numbers or fixed selection pointer.
-  g.strokeStyle=c.muted;g.lineWidth=1;g.beginPath();g.arc(0,0,r,0,TAU);g.stroke();
-  g.rotate(angle);g.scale(r,r);
-  g.strokeStyle=c.fg;g.lineWidth=.014;g.lineJoin="round";
-  g.beginPath();g.moveTo(-.09,-.78);g.lineTo(.09,-.78);g.lineTo(.09,-.38);
-  g.quadraticCurveTo(.09,-.26,.24,-.19);g.quadraticCurveTo(.31,-.15,.31,-.04);
-  g.lineTo(.31,.67);g.quadraticCurveTo(.31,.76,.22,.76);g.lineTo(-.22,.76);
-  g.quadraticCurveTo(-.31,.76,-.31,.67);g.lineTo(-.31,-.04);
-  g.quadraticCurveTo(-.31,-.15,-.24,-.19);g.quadraticCurveTo(-.09,-.26,-.09,-.38);g.closePath();g.stroke();
-  g.strokeStyle=selected?c.accent:c.fg;g.lineWidth=.025;g.strokeRect(-.105,-.85,.21,.08);
-  // Accent arrowhead outside the mouth identifies the selected person.
-  g.fillStyle=selected?c.accent:c.fg;g.beginPath();g.moveTo(0,-.98);g.lineTo(-.065,-.88);g.lineTo(.065,-.88);g.closePath();g.fill();
+ // The same front/rear line language as Compass and the other 3D dice.
+ // The bottle is a surface of revolution on a horizontal, unfilled plane.
+ function drawWheel(g,w,h,c,angle,selected=false,roll=0,pitch=0){
+  const r=Math.max(12,Math.min(w,h)*.43),cx=w/2,cy=h/2;
+  const camera=E.overheadCamera(roll,pitch);
+  const sn=Math.sin(angle),cs=Math.cos(angle);
+  const world=(x,y,z)=>[x*cs-z*sn,y,x*sn+z*cs];
+  const project=p=>[cx+r*dot(p,camera.right),cy-r*dot(p,camera.up)];
+  const facing=p=>dot(p,camera.eye);
+  const path=(points,closed=false)=>{g.beginPath();points.forEach((v,i)=>{const p=project(v);if(i)g.lineTo(...p);else g.moveTo(...p);});if(closed)g.closePath();g.stroke();};
+  const line=(color,width,opacity=1,dash=[])=>{g.strokeStyle=color;g.lineWidth=width;g.globalAlpha=opacity;g.setLineDash(dash);};
+  g.save();g.lineCap="round";g.lineJoin="round";
+  // Thin double bezel, exactly circular when viewed from above.
+  const circle=(radius,y)=>Array.from({length:96},(_,i)=>{const a=i*TAU/96;return [radius*Math.sin(a),y,radius*Math.cos(a)];});
+  line(c.fg,.6,.5);path(circle(1,0),true);
+  line(c.fg,.8,.8);path(circle(.96,0),true);
+  line(c.fg,.6,.5);
+  g.beginPath();for(let i=0;i<36;i++){const a=i*TAU/36,inside=i%3===0?.89:.925;g.moveTo(...project([inside*Math.sin(a),0,inside*Math.cos(a)]));g.lineTo(...project([.956*Math.sin(a),0,.956*Math.cos(a)]));}g.stroke();
+  const profile=[[.70,.13],[.68,.19],[.62,.215],[.34,.215],[-.07,.215],[-.19,.215],[-.30,.185],[-.40,.11],[-.46,.079],[-.68,.079],[-.70,.095],[-.80,.095],[-.83,.078]];
+  const n=24,y0=.215;
+  const rings=profile.map(([z,radius])=>Array.from({length:n},(_,i)=>{const a=i*TAU/n;return world(radius*Math.cos(a),y0+radius*Math.sin(a),z);}));
+  const edges=[];
+  const normal=(a,slope=0)=>world(...unit([Math.cos(a),Math.sin(a),-slope]));
+  const slopeAt=j=>{const [z0,r0]=profile[j], [z1,r1]=profile[j+1];return (r1-r0)/(z1-z0);};
+  const faceFront=(j,i)=>j<0?facing(world(0,0,1))>0:j>=rings.length-1?facing(world(0,0,-1))>0:facing(normal((i+.5)*TAU/n,slopeAt(j)))>0;
+  // Circumferential hoops and sparse longitudinal generatrices: no filled faces.
+  for(let j=0;j<rings.length;j++){
+   for(let i=0;i<n;i++){
+    const k=(i+1)%n;edges.push({a:rings[j][i],b:rings[j][k],front:faceFront(j-1,i)||faceFront(j,i),cap:j>=10});
+    if(j+1<rings.length&&i%3===0)edges.push({a:rings[j][i],b:rings[j+1][i],front:faceFront(j,i)||faceFront(j,(i+n-1)%n),cap:j>=10});
+   }
+   // Add the exact projected silhouette, including between sampled meridians.
+   if(j+1<rings.length)for(const side of [-1,1]){
+    const [z0,r0]=profile[j],[z1,r1]=profile[j+1];
+    const a=side*r0,b=side*r1;
+    // The projected circular section's tangent is perpendicular to the
+    // projected axis. Solve its radial direction in the local cross-section.
+    const center=project(world(0,y0,z0)),end=project(world(0,y0,z1));
+    const dx=end[0]-center[0],dy=end[1]-center[1];
+    const px=project(world(1,y0,z0)),py=project(world(0,y0+1,z0));
+    const kx=dx*(px[1]-center[1])-dy*(px[0]-center[0]),ky=dx*(py[1]-center[1])-dy*(py[0]-center[0]);
+    const norm=Math.hypot(kx,ky)||1;
+    edges.push({a:world(a*kx/norm,y0+a*ky/norm,z0),b:world(b*kx/norm,y0+b*ky/norm,z1),front:true,cap:j>=10});
+   }
+  }
+  for(const front of [false,true])for(const cap of [false,true]){
+   line(front&&cap&&selected?c.accent:c.fg,front?(cap&&selected?1.05:.8):.55,front?.8:.28,front?[]:[2.5,3.5]);
+   g.beginPath();for(const e of edges){if(e.front!==front||e.cap!==cap)continue;g.moveTo(...project(e.a));g.lineTo(...project(e.b));}g.stroke();
+  }
   g.restore();
  }
  function stopWheel(){
@@ -243,9 +304,9 @@
   if(wheelMotion)return;
   const plan=E.spinnerTarget(wheelAngle,randomUint,sign,force);
   hasRolled=false;wheelMotion=plan;$("dice-roll").disabled=true;
-  $("dice-total").textContent="…";canvas.setAttribute("aria-label",tr("Spinning bottle"));sensorStatus("Spinning…");
+  $("dice-total").textContent="";canvas.setAttribute("aria-label",tr("Spinning bottle"));
   const from=wheelAngle,began=performance.now();
-  function finishWheel(){wheelAngle=E.wheelNormalize(plan.angle);stopWheel();hasRolled=true;$("dice-roll").disabled=false;updateResult();render();sensorStatus();}
+  function finishWheel(){wheelAngle=E.wheelNormalize(plan.angle);stopWheel();hasRolled=true;$("dice-roll").disabled=false;updateResult();render();}
   if(matchMedia("(prefers-reduced-motion: reduce)").matches){finishWheel();return;}
   function animate(now){
    if(wheelMotion!==plan||!foreground||document.hidden)return;
@@ -265,8 +326,13 @@
   const dpr=Math.min(1.5,devicePixelRatio||1,Math.sqrt(600000/(w*h))),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
   if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  if(wheel()){drawWheel(ctx,w,h,theme(),wheelAngle,hasRolled);return;}
+  if(wheel()){drawWheel(ctx,w,h,theme(),wheelAngle,hasRolled,bottleRoll,bottlePitch);return;}
   fitView();const c=theme(),r=view.scale;
+  if(coin()){
+   ctx.save();ctx.strokeStyle=c.fg;ctx.globalAlpha=.38;ctx.lineWidth=.6;ctx.setLineDash([]);ctx.beginPath();
+   for(let i=0;i<=96;i++){const a=i*TAU/96,p=screen(1.9*Math.cos(a),0,1.9*Math.sin(a));if(i)ctx.lineTo(...p);else ctx.moveTo(...p);}
+   ctx.closePath();ctx.stroke();ctx.restore();
+  }
   dice.forEach((d,i)=>{
    const b=targets.children[i];if(!b)return;
    const [px,py]=screen(d.x,d.y,d.z);
@@ -286,8 +352,8 @@
    // Rear lines are dashed and muted, like the Tetris cylinder. No face
    // fill, background fill, tray lines, or shadow is ever drawn.
    for(const front of [false,true]){
-    ctx.strokeStyle=front?c.fg:c.muted;ctx.globalAlpha=front?.82:.4;
-    ctx.lineWidth=Math.max(.85,r*.022);ctx.setLineDash(front?[]:[3,4]);ctx.beginPath();
+    ctx.strokeStyle=c.fg;ctx.globalAlpha=front?.8:.28;
+    ctx.lineWidth=front?.8:.55;ctx.setLineDash(front?[]:[2.5,3.5]);ctx.beginPath();
     for(const edge of mesh.edges){
      if(edge.faces.some(i=>facing[i]>0)!==front)continue;
      ctx.moveTo(...proj(mesh.vertices[edge.a]));ctx.lineTo(...proj(mesh.vertices[edge.b]));
@@ -303,17 +369,19 @@
      if(Math.abs(ux*vy-uy*vx)<.01)continue;
      ctx.save();ctx.transform(ux,uy,vx,vy,center[0],center[1]);
      if(d.sides===2){
+      ctx.restore();
       if(f.value){
        const chosen=highlight&&f.value===d.value;
-       ctx.strokeStyle=chosen?c.accent:front?c.fg:c.muted;ctx.globalAlpha=chosen?1:front?.9:.16;
-       ctx.lineWidth=.035;ctx.setLineDash([]);ctx.beginPath();
-       // Ring and H/T on each transparent cap. Opposite cap is muted.
-       ctx.arc(0,0,.98,0,TAU);ctx.stroke();ctx.beginPath();
-       if(f.value===1){ctx.moveTo(-.30,-.44);ctx.lineTo(-.30,.44);ctx.moveTo(.30,-.44);ctx.lineTo(.30,.44);ctx.moveTo(-.30,0);ctx.lineTo(.30,0);}
-       else{ctx.moveTo(-.36,-.44);ctx.lineTo(.36,-.44);ctx.moveTo(0,-.44);ctx.lineTo(0,.44);}
-       ctx.lineWidth=.085;ctx.stroke();
+       const point=(x,y)=>[center[0]+x*ux+y*vx,center[1]+x*uy+y*vy];
+       ctx.strokeStyle=c.fg;ctx.globalAlpha=front?.8:.28;ctx.lineWidth=front?.6:.55;ctx.setLineDash(front?[]:[2.5,3.5]);ctx.beginPath();
+       for(let j=0;j<=96;j++){const a=j*TAU/96,p=point(.98*Math.cos(a),.98*Math.sin(a));if(j)ctx.lineTo(...p);else ctx.moveTo(...p);}ctx.stroke();
+       ctx.strokeStyle=chosen?c.accent:c.fg;ctx.globalAlpha=chosen?1:front?.8:.22;ctx.lineWidth=chosen?1.05:.8;ctx.setLineDash([]);ctx.beginPath();
+       const segment=(x,y,X,Y)=>{ctx.moveTo(...point(x,y));ctx.lineTo(...point(X,Y));};
+       if(f.value===1){segment(-.30,-.44,-.30,.44);segment(.30,-.44,.30,.44);segment(-.30,0,.30,0);}
+       else{segment(-.36,-.44,.36,-.44);segment(0,-.44,0,.44);}
+       ctx.stroke();
       }
-      ctx.restore();continue;
+      continue;
      }
      for(const accent of [false,true]){
       ctx.fillStyle=accent?c.accent:front?c.fg:c.muted;ctx.globalAlpha=accent?1:front?.9:.38;ctx.beginPath();
@@ -341,7 +409,7 @@
    const q=E.qmul(E.axis([0,1,0],Math.atan2(e[0],e[2])),E.axis([1,0,0],-Math.asin(e[1])));
    const p=v=>project(rotate(q,v)),depth=v=>dot(rotate(q,v),e);
    for(const front of [false,true]){
-    g.strokeStyle=front?c.fg:c.muted;g.globalAlpha=front?.65:.27;g.lineWidth=.85;g.setLineDash(front?[]:[2,3]);g.beginPath();
+    g.strokeStyle=c.fg;g.globalAlpha=front?.8:.28;g.lineWidth=front?.8:.55;g.setLineDash(front?[]:[2.5,3.5]);g.beginPath();
     for(const [a,b] of E.ballLines){if(((depth(a)+depth(b))>0)!==front)continue;g.moveTo(...p(a));g.lineTo(...p(b));}
     g.stroke();
    }
@@ -364,58 +432,54 @@
  }
  const total=$("dice-total"),resultRegion=total.closest(".dice-result");
  function clearAnswerAnimation(){
-  cancelAnimationFrame(answerFrame);answerFrame=0;answerPhase="";answerVisual="";
+  cancelAnimationFrame(answerFrame);answerFrame=0;answerPhase="";pixelProgress=1;pixelFrame=0;
   resultRegion.removeAttribute("aria-busy");total.removeAttribute("aria-hidden");
  }
- function showNoise(text){
-  answerVisual=text;total.textContent=text;total.setAttribute("aria-hidden","true");resultRegion.setAttribute("aria-busy","true");
+ function showNoise(){
+  total.textContent="…";total.setAttribute("aria-hidden","true");resultRegion.setAttribute("aria-busy","true");
  }
  function startNoise(){
-  const previous=answerVisual||answer||"##################",began=performance.now();
-  clearAnswerAnimation();answerPhase="noise";
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches){showNoise("…");return;}
+  const began=performance.now();
+  clearAnswerAnimation();answerPhase="noise";showNoise();
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){pixelProgress=0;return;}
   let last=-Infinity;
   function animate(now){
    if(answerPhase!=="noise"||!ball())return;
-   if(now-last>=55){
-    last=now;const lock=Math.floor(previous.length*Math.max(0,1-(now-began)/300));
-    showNoise(E.scrambleText(previous,lock));
-   }
+   if(now-last>=55){last=now;pixelProgress=Math.max(0,1-(now-began)/300);pixelFrame++;}
    answerFrame=requestAnimationFrame(animate);
   }
-  showNoise(previous);answerFrame=requestAnimationFrame(animate);
+  answerFrame=requestAnimationFrame(animate);
  }
  function composeAnswer(){
   clearAnswerAnimation();
   if(matchMedia("(prefers-reduced-motion: reduce)").matches){ballPose=ballRevealTo;updateResult();render();return;}
-  answerPhase="compose";const began=performance.now();let last=-Infinity;
-  showNoise(E.scrambleText(answer,0));
+  answerPhase="compose";pixelProgress=0;showNoise();const began=performance.now();let last=-Infinity;
   function animate(now){
    if(answerPhase!=="compose"||!ball())return;
-   const progress=Math.min(1,(now-began)/650);
+   const progress=Math.min(1,(now-began)/1050);
    if(ballRevealFrom&&ballRevealTo)ballPose=E.slerp(ballRevealFrom,ballRevealTo,1-Math.pow(1-progress,3));
    if(progress>=1){ballPose=ballRevealTo;clearAnswerAnimation();updateResult();render();return;}
-   if(now-last>=55){last=now;showNoise(E.scrambleText(answer,Math.floor(progress*answer.length)));render();}
+   if(now-last>=45){last=now;pixelProgress=progress;pixelFrame++;render();}
    answerFrame=requestAnimationFrame(animate);
   }
   answerFrame=requestAnimationFrame(animate);
  }
  function updateResult(){
   const values=dice.map(d=>d.value);
-  $("dice-total").textContent=hasRolled?(wheel()?E.spinnerDegrees(wheelAngle)+"°":ball()?answer:coin()?(values[0]===1?tr("Heads"):tr("Tails")):values.reduce((a,b)=>a+b,0)):"–";
+  $("dice-total").textContent=wheel()?"":hasRolled?(ball()?answer:coin()?(values[0]===1?tr("Heads"):tr("Tails")):values.reduce((a,b)=>a+b,0)):"–";
   $("dice-values").textContent=mode!=="dice"?"":hasRolled?values.join(" + "):dice.map(d=>"D"+d.sides).join(" · ");
-  canvas.setAttribute("aria-label",wheel()?(hasRolled?tr("Bottle direction")+": "+$("dice-total").textContent:tr("Ready to spin")):ball()?(hasRolled?"8 Ball: "+answer:"Ready to ask 8 Ball"):coin()?(hasRolled?"Coin: "+$("dice-total").textContent:"Ready to flip coin"):hasRolled?"Dice: "+values.join(", "):"Ready to roll "+count+" dice");
+  canvas.setAttribute("aria-label",wheel()?(hasRolled?tr("Bottle"):tr("Bottle")):ball()?(hasRolled?"8 Ball: "+answer:"Ready to ask 8 Ball"):coin()?(hasRolled?"Coin: "+$("dice-total").textContent:"Ready to flip coin"):hasRolled?"Dice: "+values.join(", "):"Ready to roll "+count+" dice");
  }
  function reset(){
-  stopWheel();wheelAngle=0;cancelAnimationFrame(frame);frame=0;motion=null;hasRolled=false;answer="";clearAnswerAnimation();cancelPress();
+  stopWheel();wheelAngle=0;coinAngle=0;cancelAnimationFrame(frame);frame=0;motion=null;hasRolled=false;answer="";clearAnswerAnimation();cancelPress();
   while(shapes.length<count)shapes.push(6);
   dice=Array.from({length:wheel()?0:mode!=="dice"?1:count},(_,i)=>{const sides=ball()?0:coin()?2:shapes[i];return {sides,value:1,q:settled(sides,1,-.28),x:0,y:0};});
-  ballPose=ball()?readerPose():null;ballRevealFrom=ballRevealTo=null;ballLayoutKey="";ballLayout=[];
+  ballPose=ball()?readerPose():null;ballRevealFrom=ballRevealTo=null;ballLayoutKey="";ballLayout=[];ballPixels=[];
   bounds.w=0;syncCount();$("dice-roll").disabled=false;hitTargets();updateResult();render();
  }
  function cancelRoll(){
-  if(wheelMotion){stopWheel();hasRolled=false;$("dice-roll").disabled=false;updateResult();sensorStatus("Spin interrupted. Spin again.");return;}
-  if(!motion&&!answerPhase)return;clearAnswerAnimation();cancelAnimationFrame(frame);frame=0;motion=null;hasRolled=false;if(ball())ballPose=readerPose();syncCount();$("dice-roll").disabled=false;updateResult();render();sensorStatus(ball()?"Interrupted. Ask again.":coin()?"Flip interrupted. Flip again.":"Roll interrupted. Roll again.");
+  if(wheelMotion){stopWheel();hasRolled=false;$("dice-roll").disabled=false;updateResult();return;}
+  if(!motion&&!answerPhase)return;if(motion?.coin){coinAngle=0;const q=settled(2,1,-.28);Object.assign(dice[0],{q,x:0,z:0,y:height(2,q)});}clearAnswerAnimation();cancelAnimationFrame(frame);frame=0;motion=null;hasRolled=false;if(ball())ballPose=readerPose();syncCount();$("dice-roll").disabled=false;updateResult();render();
  }
  function finish(settled){
   if(!motion)return;cancelAnimationFrame(frame);frame=0;
@@ -423,7 +487,7 @@
   hasRolled=settled&&(ball()||values.every(v=>v!==null));
   if(hasRolled){if(ball())answer=tr(E.ballAnswer(randomUint));else dice.forEach((d,i)=>d.value=values[i]);}
   motion=null;syncCount();$("dice-roll").disabled=false;
-  if(ball()&&hasRolled){ballRevealFrom=dice[0].q;ballRevealTo=readerPose();ballPose=ballRevealFrom;composeAnswer();}else{clearAnswerAnimation();updateResult();render();}sensorStatus(hasRolled?undefined:(ball()?"Ball did not settle. Ask again.":coin()?"Coin did not settle. Flip again.":"Dice did not settle. Roll again."));
+  if(ball()&&hasRolled){ballRevealFrom=dice[0].q;ballRevealTo=readerPose();ballPose=ballRevealFrom;composeAnswer();}else{clearAnswerAnimation();updateResult();render();}
  }
  function tick(now){
   if(!motion)return;
@@ -443,11 +507,39 @@
   if(!direction){const a=rand()*TAU;direction={x:Math.cos(a),z:Math.sin(a),lift:.35};}
   const physics=E.createWorld(PeaCannon,bounds.tw,bounds.td,dice,rand,force,direction),start=performance.now();
   motion={...physics,last:start,acc:0,elapsed:0,stable:0,force,reduced:matchMedia("(prefers-reduced-motion: reduce)").matches};
-  sensorStatus(ball()?"Thinking…":coin()?"Flipping…":"Rolling…");frame=requestAnimationFrame(tick);
+  frame=requestAnimationFrame(tick);
+ }
+ function coinPose(angle){return E.qmul(E.axis([1,0,0],angle),settled(2,1,-.28));}
+ function flipCoin(force,direction){
+  const now=performance.now(),reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const active=motion?.coin,chosen=active?motion.chosen:1+(randomUint()&1);
+  const halfTurns=Math.ceil(coinAngle/Math.PI)+Math.max(4,Math.min(10,Math.round(force*2)));
+  const target=(halfTurns+((halfTurns&1)!==(chosen-1)?1:0))*Math.PI;
+  const d=dice[0],dx=Number.isFinite(direction?.x)?direction.x:0,dz=Number.isFinite(direction?.z)?direction.z:0;
+  // A directed flick can shift the landing slightly; the coin never
+  // slides across the floor or gets pushed by camera tilt.
+  const end=[d.x+dx*.28,d.z+dz*.28],length=Math.hypot(...end);
+  if(length>.36){end[0]*=.36/length;end[1]*=.36/length;}
+  const plan={coin:true,chosen,from:coinAngle,target,start:[d.x,d.y,d.z],end,lift:Math.max(.35,Math.min(2.15,1.3+force*.18,3.05-d.y*.65)),began:now,duration:Math.max(900,Math.min(1500,800+force*130))};
+  motion=plan;hasRolled=false;$("dice-roll").disabled=true;$("dice-total").textContent="…";canvas.setAttribute("aria-label","Coin flipping");
+  cancelAnimationFrame(frame);
+  function finishCoin(){
+   if(motion!==plan)return;
+   coinAngle=chosen===1?0:Math.PI;const q=coinPose(coinAngle);Object.assign(dice[0],{q,value:chosen,x:plan.end[0],z:plan.end[1],y:height(2,q)});
+   motion=null;frame=0;hasRolled=true;$("dice-roll").disabled=false;updateResult();render();
+  }
+  if(reduced){finishCoin();return;}
+  function animate(t){
+   if(motion!==plan||!foreground||document.hidden)return;
+   const f=Math.min(1,(t-plan.began)/plan.duration);
+   const pose=E.coinFlight(plan,f);coinAngle=pose.angle;Object.assign(dice[0],pose);
+   if(f>=1){finishCoin();return;}render();frame=requestAnimationFrame(animate);
+  }
+  frame=requestAnimationFrame(animate);
  }
  function roll(force=2.6,direction=null){
   if(dialog.open||modeDialog.open||document.hidden||!foreground||!bounds.w)return;
-  force=Number.isFinite(force)?force:2.6;if(wheel()){spinWheel(force,direction&&direction.x<0?-1:1);return;}lastInput=performance.now();
+  force=Number.isFinite(force)?force:2.6;if(wheel()){spinWheel(force,direction&&direction.x<0?-1:1);return;}if(coin()){flipCoin(force,direction);return;}lastInput=performance.now();
   if(ball()&&!motion)startNoise();
   hasRolled=false;syncCount(true);$("dice-roll").disabled=true;
   if(!ball())$("dice-total").textContent="…";
@@ -480,40 +572,37 @@
    launchScreen(peakG+.6,x*Math.cos(angle)+y*Math.sin(angle),x*Math.sin(angle)-y*Math.cos(angle),z);peakG=0;}
  }
  function syncSensor(){
-  const on=shake&&foreground&&!document.hidden&&!sensorFailed;
+  const on=foreground&&!document.hidden&&!sensorFailed;
   if(on===enabled)return;
   enabled=on;token++;
   if(native?.setDiceShake)native.setDiceShake(on,token);
   else if(on)addEventListener("devicemotion",browserMotion);else removeEventListener("devicemotion",browserMotion);
  }
- function sensorStatus(message){
-  $("dice-status").textContent=tr(message||(wheel()?(shake&&!sensorFailed?"Tap, swipe or shake to spin.":"Tap or swipe to spin."):ball()?(sensorFailed?"Motion sensor unavailable. Swipe to ask.":shake?"Ask a question, then shake or swipe.":"Ask a question, then swipe."):coin()?(sensorFailed?"Motion sensor unavailable. Swipe to flip.":shake?"Shake or swipe to flip.":"Swipe to flip."):(sensorFailed?"Motion sensor unavailable. Swipe to roll.":shake?"Shake or swipe to roll. Hold a die to change its shape." :"Swipe to roll. Hold a die to change its shape.")));
- }
  window.peaDiceShake=(t,g,x,y,z)=>{if(enabled&&t===token)launchScreen(g,x,y,z);};
- window.peaDiceShakeUnavailable=t=>{if(t!==token)return;sensorFailed=true;shakeField.disabled=true;syncSensor();sensorStatus();};
- let tiltEnabled=false,tiltToken=0,baseOrientation=null;
+ window.peaDiceShakeUnavailable=t=>{if(t!==token)return;sensorFailed=true;syncSensor();};
+ let tiltEnabled=false,tiltToken=0;
  function browserTilt(e){
   if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
-  if(!baseOrientation)baseOrientation=[e.gamma,e.beta];
-  const delta=(a,b)=>((a-b+540)%360)-180;
-  camera(delta(e.gamma,baseOrientation[0]),delta(e.beta,baseOrientation[1]));
+  const beta=e.beta*Math.PI/180,gamma=e.gamma*Math.PI/180;
+  const x=Math.sin(gamma)*Math.cos(beta),y=Math.sin(beta);
+  const a=(screen.orientation?.angle||0)*Math.PI/180;
+  camera(Math.asin(Math.max(-1,Math.min(1,x*Math.cos(a)+y*Math.sin(a))))*180/Math.PI,Math.asin(Math.max(-1,Math.min(1,y*Math.cos(a)-x*Math.sin(a))))*180/Math.PI);
  }
  function syncTilt(){
-  const on=!wheel()&&foreground&&!document.hidden;
+  const on=foreground&&!document.hidden;
   if(on===tiltEnabled)return;
-  tiltEnabled=on;tiltToken++;baseOrientation=null;
-  if(native?.setDiceTilt)native.setDiceTilt(on,tiltToken);
+  tiltEnabled=on;tiltToken++;
+  if(native?.setDiceTilt)native.setDiceTilt(on,tiltToken,true);
   else if(on)addEventListener("deviceorientation",browserTilt);else removeEventListener("deviceorientation",browserTilt);
  }
  window.peaDiceTilt=(t,roll,pitch)=>{if(tiltEnabled&&t===tiltToken)camera(roll,pitch);};
  window.peaDiceForeground=()=>{foreground=true;render();if(native?.setDiceShake)enabled=false;if(native?.setDiceTilt)tiltEnabled=false;syncSensor();syncTilt();};
  window.peaDiceBackground=()=>{if(modeDialog.open)modeDialog.close();if(dialog.open)dialog.close();releasePreviewCards($("dice-mode-options"));releasePreviewCards($("dice-shape-options"));foreground=false;cancelPress();cancelRoll();syncSensor();syncTilt();canvas.width=canvas.height=1;};
  $("dice-roll").onclick=()=>roll();
- shakeField.onchange=()=>{shake=shakeField.checked;save();syncSensor();sensorStatus();};
  addEventListener("pea-appearance",()=>{render();if(modeDialog.open)fillPreviewCards($("dice-mode-options"));if(dialog.open)fillPreviewCards($("dice-shape-options"));});new ResizeObserver(render).observe(canvas);
  document.addEventListener("visibilitychange",()=>{if(document.hidden){if(modeDialog.open)modeDialog.close();if(dialog.open)dialog.close();releasePreviewCards($("dice-mode-options"));releasePreviewCards($("dice-shape-options"));cancelPress();cancelRoll();canvas.width=canvas.height=1;}else render();syncSensor();syncTilt();});
  addEventListener("pagehide",()=>{if(modeDialog.open)modeDialog.close();if(dialog.open)dialog.close();releasePreviewCards($("dice-mode-options"));releasePreviewCards($("dice-shape-options"));foreground=false;cancelPress();cancelRoll();syncSensor();syncTilt();canvas.width=canvas.height=1;});
  addEventListener("pageshow",()=>{foreground=true;render();syncSensor();syncTilt();});
- if(native?.diceShakeAvailable&&!native.diceShakeAvailable()){sensorFailed=true;shakeField.disabled=true;}
- applyMode();reset();save();syncSensor();syncTilt();sensorStatus();document.fonts.ready.then(()=>{ballLayoutKey="";render();});
+ if(native?.diceShakeAvailable&&!native.diceShakeAvailable()){sensorFailed=true;}
+ applyMode();reset();save();syncSensor();syncTilt();document.fonts.ready.then(()=>{ballLayoutKey="";render();});
 })();

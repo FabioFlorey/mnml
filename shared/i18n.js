@@ -212,7 +212,7 @@ Close explanation|Chiudi spiegazione
 CPU cluster frequency history|Cronologia frequenza cluster CPU
 RAM usage history|Cronologia utilizzo RAM
 Recent ping round-trip times|Tempi di risposta ping recenti
-Instruments|Strumenti
+Tools|Strumenti
 instruments|strumenti
 All instruments|Tutti gli strumenti
 Sensors|Sensori
@@ -1275,6 +1275,7 @@ Resume measurement|Riprendi misura
 `);
 PeaLanguage.add(`
 Spinner|Bottiglia
+Bottle|Bottiglia
 Spin wheel|Gira bottiglia
 Wheel sectors|Settori ruota
 Slots|Settori
@@ -1541,7 +1542,7 @@ Export result|Esporta risultato
 Invalid recording|Registrazione non valida
 `);
 PeaLanguage.add(`
-Communicator|Comunicatore
+Comms|Comunicazioni
 Bluetooth mesh · Offline messages|Mesh Bluetooth · Messaggi offline
 One anonymous offline room. Exchange fresh public keys with every participant before joining.|Una stanza anonima offline. Scambia nuove chiavi pubbliche con ogni partecipante prima di entrare.
 Create session|Crea sessione
@@ -1700,5 +1701,88 @@ Private and groups|Private e gruppi
 My groups|I miei gruppi
 No joined rooms|Nessuna stanza attiva
 No joined rooms. Choose All my rooms to see invitations.|Nessuna stanza attiva. Scegli Tutte le mie stanze per vedere gli inviti.
+`);
+PeaLanguage.add(`
+Room filters|Filtri stanze
+Rooms|Stanze
+Open nearby room|Stanza aperta nelle vicinanze
+NFC-verified contact|Contatto verificato via NFC
+Members|Partecipanti
+No messages|Nessun messaggio
+Privacy|Privacy
+`);
+PeaLanguage.add(`
+Offline Bluetooth chat.|Chat Bluetooth offline.
+Open room|Stanza aperta
+End-to-end encrypted|Cifratura end-to-end
+Online|Online
+Queued|In coda
+Share, receive, verify. Swap roles and repeat.|Condividi, ricevi, verifica. Inverti i ruoli e ripeti.
+Your fingerprint|La tua impronta
+Select two or more contacts.|Seleziona almeno due contatti.
+RAM only. Everyone is open to participants; private rooms are end-to-end encrypted. Messages expire after 15 minutes. End session or leave the app to erase the session. Delivery is not confirmed.|Solo RAM. Tutti è aperta ai partecipanti; le stanze private sono cifrate end-to-end. I messaggi scadono dopo 15 minuti. Termina la sessione o esci dall'app per cancellarla. Consegna non confermata.
+`);
+PeaLanguage.add(`
+Unread|Non letti
+Verify fingerprint|Verifica impronta
+New direct message|Nuovo messaggio privato
+`);
+PeaLanguage.add(`
+Contact added|Contatto aggiunto
+Group created|Gruppo creato
+Joined|Entrato
+`);
+PeaLanguage.add(`
+Room details|Dettagli stanza
+New messages|Nuovi messaggi
+Session ends when you leave the app.|La sessione termina quando esci dall'app.
+End session?|Terminare la sessione?
+Choose image file|Scegli file immagine
+Paste image URL|Incolla URL immagine
+`);
+PeaLanguage.add(`
+Attach|Allega
+Reply|Rispondi
+Cancel reply|Annulla risposta
+Delete for me|Elimina per me
+Remove attachment|Rimuovi allegato
+Attachment unavailable|Allegato non disponibile
+Send attachment or text|Invia allegato o testo
+`);
+PeaLanguage.add(`
+New private room|Nuova stanza privata
+Create room|Crea stanza
+Add member|Aggiungi membro
+Member invited|Membro invitato
+Unable to create room|Impossibile creare la stanza
+`);
+PeaLanguage.add(`
+New room|Nuova stanza
+Alerts|Avvisi
+`);
+PeaLanguage.add(`
+Finish recording|Termina registrazione
+Discard recording|Scarta registrazione
+Recording unavailable|Registrazione non disponibile
+Attachment too large|Allegato troppo grande
+`);
+PeaLanguage.add(`
+GNSS sky hemisphere|Emisfero GNSS
+`);
+PeaLanguage.add(`
+Morse|Morse
+Receive|Ricevi
+Sending|Invio
+Sent|Inviato
+Listening|Ascolto
+Too bright|Troppa luce
+Torch unavailable|Torcia non disponibile
+`);
+PeaLanguage.add(`
+Morse medium|Mezzo Morse
+Audio signal|Segnale audio
+Light signal|Segnale luminoso
+Preparing microphone|Preparazione microfono
+Audio unavailable|Audio non disponibile
 `);
 PeaLanguage.applyStatic();

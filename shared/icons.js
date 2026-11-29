@@ -18,15 +18,13 @@ paths.gamepad=[24,24,"M6 5h12c2.4 0 4 2.2 4.5 5.2l1 5.2c.7 3.8-2.5 5.4-5.2 2.8L1
 paths.monochrome=[24,24,"M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 2v18a9 9 0 0 1 0-18z"];
 const ns="http://www.w3.org/2000/svg";
 function svg(name){const icon=paths[name];if(!icon)throw Error("Unknown icon "+name);const s=document.createElementNS(ns,"svg");s.setAttribute("class","fa-icon fa-"+name);s.setAttribute("viewBox","0 0 "+icon[0]+" "+icon[1]);s.setAttribute("aria-hidden","true");s.setAttribute("focusable","false");for(const d of [].concat(icon[2])){const p=document.createElementNS(ns,"path");p.setAttribute("fill","currentColor");p.setAttribute("d",d);s.append(p);}return s;}
-function set(node,name,label,withText=false){if(!node)return node;label=typeof PeaLanguage==="undefined"?label:PeaLanguage.t(label);node.classList.add(withText?"icon-label":"icon-only");node.classList.remove(withText?"icon-only":"icon-label");if(node.getAttribute("aria-hidden")!=="true"){node.title=label;node.setAttribute("aria-label",label);}node.replaceChildren(svg(name));if(withText)node.append(document.createTextNode(label));return node;}
+function set(node,name,label,withText=false){if(!node)return node;label=typeof PeaLanguage==="undefined"?label:PeaLanguage.t(label);node.classList.add(withText?"icon-label":"icon-only");node.classList.remove(withText?"icon-only":"icon-label");node.removeAttribute("title");if(node.getAttribute("aria-hidden")!=="true"){node.setAttribute("aria-label",label);}node.replaceChildren(svg(name));if(withText)node.append(document.createTextNode(label));return node;}
 function apply(root=document){for(const n of root.querySelectorAll("[data-fa]")){
  const label=n.dataset.faLabel||n.getAttribute("aria-label")||n.textContent.trim();
  const keep=[...n.children].filter(c=>c.hasAttribute("data-icon-count"));
- if(n.hasAttribute("data-nav-label")){
-  set(n,n.dataset.fa,label);
-  n.classList.remove("icon-only");n.classList.add("icon-label");
-  const text=document.createElement("span");text.className="nav-label";text.textContent=typeof tr==="function"?tr(n.dataset.navLabel):n.dataset.navLabel;n.append(text);
- }else set(n,n.dataset.fa,label,n.hasAttribute("data-fa-text"));
+ // Legacy data-nav-label never adds visible text. Explicit text commands
+ // remain inline and screen-reader labels remain translated.
+ set(n,n.dataset.fa,label,n.hasAttribute("data-fa-text")&&!n.hasAttribute("data-nav-label"));
  n.append(...keep);
 }}
 return {svg,set,apply};})();

@@ -25,7 +25,7 @@ import org.bouncycastle.openpgp.operator.bc.*;
 
 /** One volatile, anonymous OpenPGP session. Relays need not be recipients. */
 final class MeshProtocol {
-    static final int MAX_PACKET=6144, MAX_MESSAGES=48, MAX_SEEN=2048, MAX_MEMBERS=8, MAX_KEY_TEXT=2048;
+    static final int MAX_PACKET=64512, MAX_MESSAGES=48, MAX_SEEN=2048, MAX_MEMBERS=8, MAX_KEY_TEXT=2048;
     static final int NONCE=32, PROOF=384, LINK_TAG=16, MAX_WIRE=((MAX_PACKET+2+255)/256)*256+LINK_TAG;
     static final long TTL=900000L, SESSION_TTL=3600000L;
     static final SecureRandom RANDOM=new SecureRandom();
