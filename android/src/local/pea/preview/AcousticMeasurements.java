@@ -13,6 +13,8 @@ final class AcousticMeasurements {
         int accepted;
         double duration=Double.NaN,pitch=Double.NaN,low=Double.NaN,high=Double.NaN;
         double[] times,trace,trace2;
+        double progress=Double.NaN;
+        byte[] pcm;int sampleRate;
         Update(String s){state=s;}
     }
     interface Session {Update feed(short[] input,int n);Update finish();void clear();}
@@ -38,6 +40,33 @@ final class AcousticMeasurements {
         double lag=k;
         if(k>min&&k<max){double denom=d[k-1]-2*d[k]+d[k+1];if(denom>1e-12)lag+=Math.max(-.5,Math.min(.5,.5*(d[k-1]-d[k+1])/denom));}
         return RATE/lag;
+    }
+    /** Live fundamental frequency without keeping a recording or a hold. */
+    static final class Pitch implements Session {
+        final short[] ring=new short[FRAME],frame=new short[FRAME];
+        final ArrayList<Double> recent=new ArrayList<>(3);
+        long samples;int at;
+        @Override public Update feed(short[] input,int n){
+            Update out=null;
+            for(int i=0;i<n;i++){
+                ring[at]=input[i];at=(at+1)%FRAME;samples++;
+                if(samples<FRAME||samples%FRAME!=0)continue;
+                double power=0;boolean clipped=false;
+                for(int j=0;j<FRAME;j++){
+                    short x=ring[(at+j)%FRAME];frame[j]=x;power+=(x/32768.0)*(x/32768.0)/FRAME;clipped|=Math.abs((int)x)>=32760;
+                }
+                double f=!clipped&&power>1e-5?pitch(frame):Double.NaN;
+                if(Double.isFinite(f)&&f>=50&&f<=500){
+                    if(!recent.isEmpty()&&Math.abs(Math.log(f/recent.get(recent.size()-1)))>.12)recent.clear();
+                    recent.add(f);if(recent.size()>3)recent.remove(0);
+                }else recent.clear();
+                out=new Update(clipped?"Clipping detected":recent.size()<2?"Waiting for stable pitch":"Reading");
+                if(recent.size()>=2)out.pitch=median(recent);
+            }
+            return out;
+        }
+        @Override public Update finish(){Update u=new Update("Stopped");u.done=true;return u;}
+        @Override public void clear(){Arrays.fill(ring,(short)0);Arrays.fill(frame,(short)0);recent.clear();samples=0;at=0;}
     }
     static final class Voice implements Session {
         final short[] ring=new short[FRAME],frame=new short[FRAME];

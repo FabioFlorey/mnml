@@ -64,9 +64,4 @@
 #dice-shape-dialog,#dice-mode-dialog{--dialog-width:32rem}
 #dice-shape-options canvas,#dice-mode-options canvas{width:100%;height:78px;object-fit:contain}
 
-#wheel-options[hidden]{display:none}
-#wheel-options{gap:.4rem}
-#wheel-options button{min-width:44px;min-height:44px;border:0;border-bottom:1px solid var(--site-border);color:var(--site-fg)}
-#wheel-count{min-width:2ch;text-align:center;color:var(--site-fg);font-variant-numeric:tabular-nums}
-#wheel-options button:disabled{opacity:.4}
 #dice-mode-options{grid-template-columns:repeat(2,minmax(0,1fr))}

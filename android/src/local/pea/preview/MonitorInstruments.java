@@ -70,7 +70,7 @@ final class MonitorInstruments {
         stop();callback=cb;
         if(!allowed(kind)){cb.update(status("Permission required"));return;}
         if("gps".equals(kind))startGps();
-        else if("sound".equals(kind)||"spectrum".equals(kind)||"voice".equals(kind)||"room".equals(kind)){sound=new SoundSession(generation,kind);audioExecutor.execute(sound);}
+        else if("sound".equals(kind)||"spectrum".equals(kind)||"voice".equals(kind)||"room".equals(kind)||"pitch".equals(kind)||"pcg".equals(kind)){sound=new SoundSession(generation,kind);audioExecutor.execute(sound);}
     }
     void startPoint(boolean guide,Callback cb){
         stop();callback=cb;
@@ -164,19 +164,19 @@ final class MonitorInstruments {
         volatile boolean finishRequested;
         volatile boolean cancelled;
         private AudioRecord record;
-        SoundSession(int token,String kind){this.token=token;this.kind=kind;this.spectrum="spectrum".equals(kind);this.acoustic="voice".equals(kind)?new AcousticMeasurements.Voice():"room".equals(kind)?new AcousticMeasurements.Room():null;}
+        SoundSession(int token,String kind){this.token=token;this.kind=kind;this.spectrum="spectrum".equals(kind);this.acoustic="voice".equals(kind)?new AcousticMeasurements.Voice():"pitch".equals(kind)?new AcousticMeasurements.Pitch():"room".equals(kind)?new AcousticMeasurements.Room():"pcg".equals(kind)?new HeartSound():null;}
         synchronized void cancel(){cancelled=true;if(record!=null)try{record.stop();}catch(RuntimeException ignored){}}
         void emit(JSONObject value){if(!cancelled)ui.post(()->{if(!cancelled&&generation==token&&sound==this&&callback!=null){if(value.has("sampleMs"))put(value,"ageMs",Math.max(0,SystemClock.elapsedRealtimeNanos()/1e6-value.optDouble("sampleMs")));callback.update(value);}});}
         @Override public void run(){
-            AudioRecord r=null;short[] buffer=new short[1600],fft=spectrum?new short[InstrumentSpectrum.SIZE]:null;int fftAt=0,fftCount=0; // 100 ms at 16 kHz.
+            AudioRecord r=null;short[] buffer=new short["pcg".equals(kind)?4800:1600],fft=spectrum?new short[InstrumentSpectrum.SIZE]:null;int fftAt=0,fftCount=0; // 100 ms at 16 kHz.
             try{
                 if(cancelled)return;
                 AudioManager audio=context.getSystemService(AudioManager.class);
                 boolean raw=audio!=null&&"true".equalsIgnoreCase(audio.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED));
-                int rate=16000,source=raw?MediaRecorder.AudioSource.UNPROCESSED:MediaRecorder.AudioSource.MIC;
+                int rate="pcg".equals(kind)?HeartSound.RATE:16000,source=raw?MediaRecorder.AudioSource.UNPROCESSED:MediaRecorder.AudioSource.MIC;
                 int min=AudioRecord.getMinBufferSize(rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
                 if(min<=0){emit(status("Microphone unavailable"));return;}
-                r=new AudioRecord(source,rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min,6400));
+                r=new AudioRecord(source,rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min,buffer.length*4));
                 if(r.getState()!=AudioRecord.STATE_INITIALIZED){emit(status("Microphone unavailable"));return;}
                 synchronized(this){if(cancelled)return;record=r;r.startRecording();}
                 if(r.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING){emit(status("Microphone unavailable"));return;}
@@ -192,6 +192,11 @@ final class MonitorInstruments {
                         if(update!=null){
                             JSONObject o=status(update.state);
                             put(o,"done",update.done);put(o,"source",raw?"Unprocessed":"Microphone");put(o,"accepted",update.accepted);
+                            if(Double.isFinite(update.progress))put(o,"progress",update.progress);
+                            if(update.pcm!=null){
+                                put(o,"pcm",android.util.Base64.encodeToString(update.pcm,android.util.Base64.NO_WRAP));
+                                put(o,"sampleRate",update.sampleRate);Arrays.fill(update.pcm,(byte)0);
+                            }
                             put(o,"duration",Double.isFinite(update.duration)?update.duration:null);put(o,"pitch",Double.isFinite(update.pitch)?update.pitch:null);
                             put(o,"low",Double.isFinite(update.low)?update.low:null);put(o,"high",Double.isFinite(update.high)?update.high:null);
                             if(update.times!=null){put(o,"times",array(update.times));put(o,"trace",array(update.trace));if(update.trace2!=null)put(o,"trace2",array(update.trace2));}

@@ -19,6 +19,15 @@ public final class AcousticMeasurementsTest {
             u=v.feed(buf,buf.length);if(u!=null&&u.done)break;
         }
         check(u!=null&&u.done&&Math.abs(u.duration-2)<.1&&Math.abs(u.pitch-184)<2,"Voice duration/pitch "+(u==null?"null":u.duration+" "+u.pitch));
+        AcousticMeasurements.Pitch live=new AcousticMeasurements.Pitch();
+        short[] frame=new short[1600];for(int i=0;i<frame.length;i++)frame[i]=(short)(12000*Math.sin(i*2*Math.PI*184/16000));
+        AcousticMeasurements.Update pitch=live.feed(frame,frame.length);
+        check(Math.abs(pitch.pitch-184)<2&&!pitch.done,"Live pitch");
+        java.util.Arrays.fill(frame,(short)0);
+        check(!Double.isFinite(live.feed(frame,frame.length).pitch),"Silence clears live pitch");
+        java.util.Arrays.fill(frame,Short.MAX_VALUE);
+        check(!Double.isFinite(live.feed(frame,frame.length).pitch),"Clipping clears live pitch");
+        live.clear();check(live.finish().done,"Explicit pitch stop");
         System.out.println("PASS: synthetic YIN, voice duration, noise-tail-corrected decay and rejection");
     }
 }

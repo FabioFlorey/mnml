@@ -42,3 +42,13 @@
  .point-view .point-compass{width:min(44vw,70dvh,350px)}
  .point-reading{flex:1}
 }
+
+.point-instruction{font:clamp(1.35rem,5vw,2rem)/1.2 "Pixelify Sans",monospace;color:var(--site-fg);margin:.35rem 0;min-height:1.2em}
+.point-walk-hint{max-width:28rem;margin:.5rem auto;text-align:center;color:var(--site-muted);font-size:.8rem}
+.point-dial{opacity:.55}
+.point-aligned .point-index{fill:var(--site-accent)}
+.point-aligned .point-rim{stroke:var(--site-accent)}
+
+.point-navigation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--site-border);margin:.5rem 0 .75rem}
+.point-navigation>*{display:grid;place-items:center;min-height:44px;text-align:center;text-decoration:none;color:var(--site-fg);font-size:.85rem;border-bottom:2px solid transparent}
+.point-navigation [aria-current=page]{border-bottom-color:var(--site-accent);color:var(--site-accent)}

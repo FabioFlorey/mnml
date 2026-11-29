@@ -4,9 +4,9 @@
  const TAU=2*Math.PI,MAX=4,KEY="pea-dice-v1",countField=$("dice-count"),shakeField=$("dice-shake");
  const native=window.PeaNative;
  const E=PeaDice,{add,mul,dot,cross,unit,rotate,settled,layout,height,result,readBody,isResting}=E;
- let wheelCount=6,wheelAngle=0,wheelMotion=null,wheelFrame=0;
+ let wheelAngle=0,wheelMotion=null,wheelFrame=0;
  let mode="coin",answer="",answerFrame=0,answerVisual="",answerPhase="",lastInput=-Infinity,count=1,shake=true,shapes=[],dice=[],motion=null,frame=0,token=0,enabled=false,sensorFailed=false,foreground=true,hasRolled=false;
- try{const s=JSON.parse(localStorage.getItem(KEY)||"{}");if(["coin","dice","ball","wheel"].includes(s.mode))mode=s.mode;else if(Number.isInteger(s.count))mode="dice";if(Number.isInteger(s.count)&&s.count>=1)count=Math.min(MAX,s.count);if(Number.isInteger(s.wheelCount)&&s.wheelCount>=2&&s.wheelCount<=12)wheelCount=s.wheelCount;if(typeof s.shake==="boolean")shake=s.shake;if(Array.isArray(s.shapes))shapes=s.shapes.slice(0,MAX).map(n=>E.types.includes(n)?n:6);}catch{}
+ try{const s=JSON.parse(localStorage.getItem(KEY)||"{}");if(["coin","dice","ball","wheel"].includes(s.mode))mode=s.mode;else if(Number.isInteger(s.count))mode="dice";if(Number.isInteger(s.count)&&s.count>=1)count=Math.min(MAX,s.count);if(typeof s.shake==="boolean")shake=s.shake;if(Array.isArray(s.shapes))shapes=s.shapes.slice(0,MAX).map(n=>E.types.includes(n)?n:6);}catch{}
  for(let i=1;i<=MAX;i++){
   const b=document.createElement("button");b.type="button";b.dataset.count=i;b.textContent=i;
   b.setAttribute("aria-label",tr(i===1?"1 die":i+" dice"));
@@ -17,7 +17,7 @@
   for(const b of countField.children){b.disabled=disabled;b.setAttribute("aria-pressed",String(Number(b.dataset.count)===count));}
  }
  syncCount();shakeField.checked=shake;
- function save(){try{localStorage.setItem(KEY,JSON.stringify({mode,count,shake,shapes,wheelCount}));}catch{}}
+ function save(){try{localStorage.setItem(KEY,JSON.stringify({mode,count,shake,shapes}));}catch{}}
  const randomUint=()=>{const n=new Uint32Array(1);crypto.getRandomValues(n);return n[0];};
  const rand=()=>randomUint()/4294967296;
  let eye=[0,Math.sin(70*Math.PI/180),Math.cos(70*Math.PI/180)],right=unit(cross([0,1,0],eye)),up=cross(eye,right),tiltRoll=0,tiltPitch=0;
@@ -34,9 +34,9 @@
  let bounds={w:0,h:0,r:1},selected=-1,press=null,pressTimer=0;
  function applyMode(){
   $("dice-mode-label").textContent=tr(name());$("dice-mode-count").textContent=(modes.indexOf(mode)+1)+" / "+modes.length;
-  $("dice-count-row").hidden=mode!=="dice";$("wheel-options").hidden=!wheel();$("dice-total-label").textContent=tr(ball()?"Answer":coin()||wheel()?"Result":"Total");
+  $("dice-count-row").hidden=mode!=="dice";$("dice-total-label").textContent=tr(ball()?"Answer":wheel()?"Direction":coin()?"Result":"Total");
   $("dice-game").classList.toggle("ball-mode",ball());
-  const label=wheel()?"Spin wheel":ball()?"Ask 8 Ball":coin()?"Flip coin":"Roll dice",button=$("dice-roll");
+  const label=wheel()?"Spin":ball()?"Ask 8 Ball":coin()?"Flip coin":"Roll dice",button=$("dice-roll");
   button.setAttribute("data-fa-label",label);button.setAttribute("aria-label",label);
   AppIcons.set(button,"arrows-rotate",label,true);
   $("dice-shake-label").textContent=tr("Shake to "+verb());
@@ -136,6 +136,7 @@
  // remains aligned with the visible motion, including a tilted camera.
  function launchScreen(force,sx,sy,lift){
   if(![sx,sy,lift].every(Number.isFinite)){roll(force);return;}
+  if(wheel()){roll(force,{x:sx,z:sy,lift});return;}
   const det=right[0]*(-up[2])-right[2]*(-up[0]);
   const x=(sx*(-up[2])-right[2]*sy)/det,z=(right[0]*sy+up[0]*sx)/det;
   const n=Math.hypot(x,z),scale=Math.min(1,Math.hypot(sx,sy))/Math.max(n,1e-8);
@@ -217,34 +218,32 @@
   }
   ctx.restore();ctx.globalAlpha=1;
  }
- function drawWheel(g,w,h,c,n,angle,selected=0){
-  const r=Math.max(12,Math.min(w,h)*.42),cx=w/2,cy=h/2+3,step=TAU/n;
-  g.save();g.translate(cx,cy);g.globalAlpha=1;g.setLineDash([]);
-  g.strokeStyle=c.fg;g.lineWidth=Math.max(1,r*.012);g.beginPath();g.arc(0,0,r,0,TAU);g.stroke();
-  g.strokeStyle=c.muted;g.lineWidth=1;g.beginPath();g.arc(0,0,r*.91,0,TAU);g.stroke();
-  for(let i=0;i<n;i++){
-   const a=angle+i*step-Math.PI/2,b=a-step/2;
-   g.strokeStyle=c.muted;g.beginPath();g.moveTo(Math.cos(b)*r*.13,Math.sin(b)*r*.13);g.lineTo(Math.cos(b)*r*.91,Math.sin(b)*r*.91);g.stroke();
-   if(selected===i+1){g.strokeStyle=c.accent;g.lineWidth=Math.max(1.6,r*.025);g.beginPath();g.arc(0,0,r*.86,b+.025,b+step-.025);g.stroke();g.lineWidth=1;}
-   g.fillStyle=selected===i+1?c.accent:c.fg;g.font=Math.max(10,Math.min(r*.23,r*step*.48))+'px "Pixelify Sans",monospace';g.textAlign="center";g.textBaseline="middle";
-   g.fillText(String(i+1),Math.cos(a)*r*.62,Math.sin(a)*r*.62);
-  }
-  g.strokeStyle=c.fg;g.beginPath();g.arc(0,0,r*.13,0,TAU);g.stroke();
-  g.fillStyle=selected?c.accent:c.fg;g.beginPath();g.moveTo(0,-r+6);g.lineTo(-r*.075,-r-9);g.lineTo(r*.075,-r-9);g.closePath();g.fill();g.restore();
+ function drawWheel(g,w,h,c,angle,selected=false){
+  const r=Math.max(12,Math.min(w,h)*.43);
+  g.save();g.translate(w/2,h/2);g.globalAlpha=1;g.setLineDash([]);
+  // A single asymmetric bottle rotates around its centre. No slots,
+  // numbers or fixed selection pointer.
+  g.strokeStyle=c.muted;g.lineWidth=1;g.beginPath();g.arc(0,0,r,0,TAU);g.stroke();
+  g.rotate(angle);g.scale(r,r);
+  g.strokeStyle=c.fg;g.lineWidth=.014;g.lineJoin="round";
+  g.beginPath();g.moveTo(-.09,-.78);g.lineTo(.09,-.78);g.lineTo(.09,-.38);
+  g.quadraticCurveTo(.09,-.26,.24,-.19);g.quadraticCurveTo(.31,-.15,.31,-.04);
+  g.lineTo(.31,.67);g.quadraticCurveTo(.31,.76,.22,.76);g.lineTo(-.22,.76);
+  g.quadraticCurveTo(-.31,.76,-.31,.67);g.lineTo(-.31,-.04);
+  g.quadraticCurveTo(-.31,-.15,-.24,-.19);g.quadraticCurveTo(-.09,-.26,-.09,-.38);g.closePath();g.stroke();
+  g.strokeStyle=selected?c.accent:c.fg;g.lineWidth=.025;g.strokeRect(-.105,-.85,.21,.08);
+  // Accent arrowhead outside the mouth identifies the selected person.
+  g.fillStyle=selected?c.accent:c.fg;g.beginPath();g.moveTo(0,-.98);g.lineTo(-.065,-.88);g.lineTo(.065,-.88);g.closePath();g.fill();
+  g.restore();
  }
- function wheelControls(){
-  $("wheel-count").textContent=wheelCount;
-  $("wheel-less").disabled=!!wheelMotion||wheelCount<=2;$("wheel-more").disabled=!!wheelMotion||wheelCount>=12;
- }
- for(const [id,delta] of [["wheel-less",-1],["wheel-more",1]])$(id).onclick=()=>{if(!wheel()||wheelMotion)return;wheelCount=Math.max(2,Math.min(12,wheelCount+delta));hasRolled=false;wheelControls();updateResult();render();save();};
  function stopWheel(){
-  cancelAnimationFrame(wheelFrame);wheelFrame=0;wheelMotion=null;wheelControls();
+  cancelAnimationFrame(wheelFrame);wheelFrame=0;wheelMotion=null;
  }
  function spinWheel(force,sign=1){
   if(wheelMotion)return;
-  const plan=E.wheelTarget(wheelAngle,wheelCount,randomUint,sign,force);
-  hasRolled=false;wheelMotion=plan;wheelControls();$("dice-roll").disabled=true;
-  $("dice-total").textContent="…";canvas.setAttribute("aria-label",tr("Wheel spinning"));sensorStatus("Spinning…");
+  const plan=E.spinnerTarget(wheelAngle,randomUint,sign,force);
+  hasRolled=false;wheelMotion=plan;$("dice-roll").disabled=true;
+  $("dice-total").textContent="…";canvas.setAttribute("aria-label",tr("Spinning bottle"));sensorStatus("Spinning…");
   const from=wheelAngle,began=performance.now();
   function finishWheel(){wheelAngle=E.wheelNormalize(plan.angle);stopWheel();hasRolled=true;$("dice-roll").disabled=false;updateResult();render();sensorStatus();}
   if(matchMedia("(prefers-reduced-motion: reduce)").matches){finishWheel();return;}
@@ -266,7 +265,7 @@
   const dpr=Math.min(1.5,devicePixelRatio||1,Math.sqrt(600000/(w*h))),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
   if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  if(wheel()){drawWheel(ctx,w,h,theme(),wheelCount,wheelAngle,hasRolled?E.wheelResult(wheelAngle,wheelCount):0);return;}
+  if(wheel()){drawWheel(ctx,w,h,theme(),wheelAngle,hasRolled);return;}
   fitView();const c=theme(),r=view.scale;
   dice.forEach((d,i)=>{
    const b=targets.children[i];if(!b)return;
@@ -357,7 +356,7 @@
    let c=button.querySelector("canvas");
    if(!c){c=document.createElement("canvas");c.setAttribute("aria-hidden","true");button.prepend(c);}
    const sides=button.dataset.mode==="coin"?2:button.dataset.mode==="ball"?0:button.dataset.mode==="dice"?6:Number(button.dataset.sides);
-   if(button.dataset.mode==="wheel"){c.width=144;c.height=120;drawWheel(c.getContext("2d"),144,120,theme(),wheelCount,0);}else previewShape(c,sides);
+   if(button.dataset.mode==="wheel"){c.width=144;c.height=120;drawWheel(c.getContext("2d"),144,120,theme(),.7);}else previewShape(c,sides);
   }
  }
  function releasePreviewCards(container){
@@ -403,9 +402,9 @@
  }
  function updateResult(){
   const values=dice.map(d=>d.value);
-  $("dice-total").textContent=hasRolled?(wheel()?E.wheelResult(wheelAngle,wheelCount):ball()?answer:coin()?(values[0]===1?tr("Heads"):tr("Tails")):values.reduce((a,b)=>a+b,0)):"–";
+  $("dice-total").textContent=hasRolled?(wheel()?E.spinnerDegrees(wheelAngle)+"°":ball()?answer:coin()?(values[0]===1?tr("Heads"):tr("Tails")):values.reduce((a,b)=>a+b,0)):"–";
   $("dice-values").textContent=mode!=="dice"?"":hasRolled?values.join(" + "):dice.map(d=>"D"+d.sides).join(" · ");
-  canvas.setAttribute("aria-label",wheel()?(hasRolled?tr("Spinner")+": "+$("dice-total").textContent:tr("Ready to spin")):ball()?(hasRolled?"8 Ball: "+answer:"Ready to ask 8 Ball"):coin()?(hasRolled?"Coin: "+$("dice-total").textContent:"Ready to flip coin"):hasRolled?"Dice: "+values.join(", "):"Ready to roll "+count+" dice");
+  canvas.setAttribute("aria-label",wheel()?(hasRolled?tr("Bottle direction")+": "+$("dice-total").textContent:tr("Ready to spin")):ball()?(hasRolled?"8 Ball: "+answer:"Ready to ask 8 Ball"):coin()?(hasRolled?"Coin: "+$("dice-total").textContent:"Ready to flip coin"):hasRolled?"Dice: "+values.join(", "):"Ready to roll "+count+" dice");
  }
  function reset(){
   stopWheel();wheelAngle=0;cancelAnimationFrame(frame);frame=0;motion=null;hasRolled=false;answer="";clearAnswerAnimation();cancelPress();

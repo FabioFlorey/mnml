@@ -324,27 +324,20 @@ try{
  // Spinner uses the same mode gallery but not the rigid-body simulation.
  await ev("document.querySelector('#dice-mode-open').click();document.querySelector('[data-mode=wheel]').click()");
  await until("!document.querySelector('#dice-mode-dialog').open","Spinner selected");
- assert.equal(await ev("document.querySelector('#wheel-options').hidden"),false);
+ assert.equal(await ev("document.querySelector('#wheel-options')===null"),true);
  assert.equal(await ev("document.querySelector('#dice-count-row').hidden"),true);
  assert.equal(await ev("tiltCalls.at(-1).enabled"),false);
- assert.equal(await ev("document.querySelector('#wheel-count').textContent"),"6");
- await ev("for(let i=0;i<10;i++)document.querySelector('#wheel-more').click()");
- assert.equal(await ev("document.querySelector('#wheel-count').textContent"),"12");
- assert.equal(await ev("document.querySelector('#wheel-more').disabled"),true);
  const wheelWorlds=await ev("worlds");
  await ev("document.querySelector('#dice-roll').click()");
- assert.equal(await ev("document.querySelector('#wheel-less').disabled"),true);
+ assert.equal(await ev("document.querySelector('#dice-roll').disabled"),true);
  assert.equal(await ev("document.querySelector('#dice-total').textContent"),"…");
- await until("!document.querySelector('#dice-roll').disabled","Wheel decelerates and stops");
- assert.ok(await ev("Number(document.querySelector('#dice-total').textContent)>=1&&Number(document.querySelector('#dice-total').textContent)<=12"));
+ await until("!document.querySelector('#dice-roll').disabled","Bottle decelerates and stops");
+ assert.match(await ev("document.querySelector('#dice-total').textContent"),/^\d{1,3}°$/);
  assert.equal(await ev("worlds"),wheelWorlds);
- // Read numbered positions and fixed pointer directly from the renderer.
- await ev(`window.wheelDraw=[];{const g=document.querySelector('#dice-board').getContext('2d'),fill=g.fillText.bind(g);g.fillText=(text,x,y,...args)=>{wheelDraw.push({text,x,y});return fill(text,x,y,...args);};}`);
+ // Read the actual angle passed to the bottle renderer, not a sector number.
+ await ev(`window.bottleAngles=[];{const g=document.querySelector('#dice-board').getContext('2d'),rotate=g.rotate.bind(g);g.rotate=a=>{bottleAngles.push(a);return rotate(a);};}`);
  await ev("window.dispatchEvent(new Event('pea-appearance'))");
- const rendered=await ev("wheelDraw.slice(-12)");
- assert.equal(rendered.length,12);
- const nearest=rendered.reduce((a,b)=>a.y<b.y?a:b);
- assert.equal(nearest.text,await ev("document.querySelector('#dice-total').textContent"),"Pointer lands on displayed result");
+ assert.equal(await ev("PeaDice.spinnerDegrees(bottleAngles.at(-1))+'°'"),await ev("document.querySelector('#dice-total').textContent"));
  await ev("document.querySelector('#dice-roll').click();peaDiceBackground()");
  assert.equal(await ev("document.querySelector('#dice-total').textContent"),"–");
  assert.equal(await ev("document.querySelector('#dice-board').width*document.querySelector('#dice-board').height"),1);
@@ -354,20 +347,20 @@ try{
  const wb=await ev("document.querySelector('#dice-board').getBoundingClientRect().toJSON()");
  await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:wb.x+wb.width/2,y:wb.y+wb.height/2}]});
  await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
- assert.ok(await ev("Number(document.querySelector('#dice-total').textContent)>=1"));
+ assert.ok(await ev("/^\\d{1,3}°$/.test(document.querySelector('#dice-total').textContent)"));
  await ev("peaDiceShake(shakeCalls.at(-1).token,3,1,0,.2)");
- assert.ok(await ev("Number(document.querySelector('#dice-total').textContent)>=1"));
+ assert.ok(await ev("/^\\d{1,3}°$/.test(document.querySelector('#dice-total').textContent)"));
  assert.equal(await ev("worlds"),wheelWorlds);
  for(const [w,h] of [[320,480],[873,393],[1280,900]]){
   await send("Emulation.setDeviceMetricsOverride",{width:w,height:h,deviceScaleFactor:1,mobile:w<600});await sleep(100);
   assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true);
-  assert.ok(await ev("document.querySelector('#wheel-options').getBoundingClientRect().width>0"));
+  assert.ok(await ev("document.querySelector('#dice-board').getBoundingClientRect().width>0"));
  }
  await send("Page.reload");
  await until("typeof peaDiceShake==='function'&&document.querySelector('#dice-mode-label').textContent==='Spinner'","Spinner preference persists");
- assert.equal(await ev("document.querySelector('#wheel-count').textContent"),"12");
+ assert.equal(await ev("document.querySelector('#wheel-options')===null"),true);
  assert.equal(await ev("document.querySelector('#dice-total').textContent"),"–");
- console.log("PASS: spinner animation, equal-sector result, adjustable size, touch/shake, cancellation, reduced motion, responsive layout and preferences");
+ console.log("PASS: bottle animation, continuous direction, touch/shake, cancellation, reduced motion, responsive layout and preferences");
  assert.deepEqual(errors,[]);
  assert.deepEqual(outside,[]);
  console.log("PASS: transparent wireframe, result pips, tilt and variable launch force; physical roll and four-dice migration, multi-dice totals, sensor lifecycle, themes, responsive layout, reduced motion and local preferences");

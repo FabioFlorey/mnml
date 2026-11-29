@@ -926,3 +926,119 @@ inertial SLAM. Native capture runs only in the foreground, without torch
 or persistent frame storage; scan data is volatile. Synthetic metric
 marker and inverse-model tests pass; handset accuracy and camera
 compatibility have not yet been measured.
+
+## Guidance, measurement views and bottle spinner (v0.91)
+
+Points guidance emphasizes a solid destination arrow and signed turn
+instructions (left/right, turn around or walk straight within 12 degrees).
+It retains the heading and location quality gates. Pulse, Room Decay and
+Voice Hold, including saved results, now use dedicated Instruments views
+instead of modal dialogs. Pulse includes a fingertip placement schematic.
+Magnet finder shows magnetic magnitude before Zero and signed magnitude
+change afterwards, with a matching primary trace and short sweep prompt.
+Magnetic localization still requires the metric camera reference; its
+100 mm default marker size is in Details. The source fit is unchanged.
+Chance Spinner now renders a rotating bottle, with a uniformly sampled
+continuous screen-relative angle, no numbered sectors or slot count.
+Existing mode preferences survive; old sector-count preferences are ignored.
+Physical heading and magnetic-source accuracy remain unmeasured.
+
+## Instrument toolkits (v0.93 source)
+
+One catalog entry per measurement purpose. Navigation groups Compass, GPS
+and Points; the existing waypoint route and Notes links remain intact.
+Level groups Absolute, Compare and 3D orientation, retaining the relative
+reference when changing modes. Motion groups Acceleration, Rotation and
+Vibration. Acoustics groups Sound level, Spectrum and Room Decay. Voice
+groups Hold and live Pitch, using the existing YIN estimator with a bounded
+50–500 Hz reading and recent-frame agreement. Environment groups Light,
+Proximity, Temperature and Humidity. Magnetics retains its four modes;
+Altimeter, Activity and Pulse remain independent. Switching modes closes
+the previous capture; the selected native sensor set excludes unrelated
+sensors. Camera and explicit acoustic captures require Start. Existing
+saved measurements and backup formats are unchanged. Source/browser and
+host estimator tests are independent of APK packaging. APK compilation
+and handset testing for this revision have not been performed.
+
+## Heart / Cuore (v0.94 source)
+
+Mechanical Heart phase one adds a foreground, hands-free accelerometer/
+gyroscope capture with three seconds of settling and 30/60/120-second
+recordings. It requests physical sensors at 200 Hz, no batching, and
+records integer nanoseconds relative to one monotonic origin. A dedicated
+handler thread delivers ordered, bounded chunks; leaving the view,
+locking/backgrounding the activity or switching instruments cancels
+the session. No microphone, camera, speaker or vibration is used.
+
+A local Web Worker calculates effective sampling rate, jitter, estimated
+missing samples and clipping; resamples only within valid intervals;
+masks motion using robust 0.7–5 Hz energy thresholds; and independently
+evaluates three axes of each physical sensor in 7–30 and 10–40 Hz bands
+(adapted to measured bandwidth). The order-2 Butterworth prototype is
+transformed into two SOS and filtered forward/backward with reflected
+padding and discarded edges. Its frequency response is tested against
+SciPy. Squared/fourth-power envelopes, ACF, Welch spectral evidence,
+automatic template selection, sliding NCC, competing-period checks and
+one-to-one family matching produce a quality-gated average BPM. The
+reference family supplies the intervals; no missing beat is synthesized.
+At least 15 seconds of eligible intervals is required. Only detected
+mechanical events, mean interval and signal agreement are reported.
+
+The detector is an independently implemented adaptive first pass, not an
+exact reproduction of AutoTempMatch. It does not yet include multiple
+template families, trained HMM/HSMM, dynamic local-rate sequence decoding,
+ECG-calibrated uncertainty, validated variability, microphone PCG or
+mechanical–acoustic synchronization. Alternating strong/weak beats can
+be rejected. Motion thresholds and periodicity gates do not establish
+cardiac origin in arbitrary external vibrations. No public physiological
+dataset or physical ECG comparison has been executed.
+
+The dedicated view shows a placement diagram, countdown, rate and separate
+SCG/GCG waveforms with gaps and detected beat markers. Completed captures
+remain in memory until a new capture or leaving the view. Explicit Export
+recording writes a JSON file through the existing local document picker
+with raw timestamped rows (physical units), diagnostics, configuration,
+processed waveforms and interval validity. There is no automatic raw-data
+persistence, SQLite history or audio storage in this phase. The filter
+and capture engine have synthetic/host and Chromium workflow tests;
+HeartCapture compiles against the Android SDK, but the complete APK has
+not been rebuilt or tested on a handset.
+
+## Heart toolkit and bounded capture memory (v0.95 source)
+
+Heart / Cuore is one catalog entry with Mechanical (SCG/GCG), Optical
+(existing fingertip Pulse) and Acoustic (PCG listening) tabs. Switching
+modes stops the old capture and discards its unsaved result. The optical
+mode retains the existing estimator, permission flow and explicit saved
+measurement format. Old Pulse results remain accessible from the library.
+
+Acoustic uses the existing native microphone executor, requesting mono
+48 kHz PCM and UNPROCESSED when the device reports support. Following a
+three-second settling period, it records 30 seconds; streamed 20 Hz
+high-pass and cascaded 500 Hz low-pass filtering precede decimation to
+8 kHz, with a further 250 Hz low-pass for a 50 ms RMS energy envelope.
+The listening buffer is bounded to 480,000 PCM bytes and 600 envelope
+bins. Playback is available only after capture has ended. Explicit WAV
+export saves the filtered audio; full-rate PCM is not retained. The blob
+URL and audio element source are released on exit/mode change; playback
+pauses when backgrounded. No acoustic BPM or S1/S2 timing is inferred.
+
+Mechanical raw rows are packed into Float64Array buffers with exact
+relative integer nanoseconds and physical values. The worker takes
+ownership through transfer lists. Unselected candidate envelopes and
+waveforms are discarded. Results retain min/max display bins (about 500
+per sensor family plus segment boundaries) and detected events, rather
+than full processed waveforms. The raw sample buffers are dropped by
+default after analysis; an explicit pre-capture checkbox retains them for
+optional export. Export format mnml-heart-2 preserves physical units and
+row columns, with raw rows present only when requested. Default 30-second
+capture preallocates 633,600 bytes of raw typed buffers in total at the
+requested rate; buffers can grow on higher achieved rates, bounded at
+60,000 rows per sensor. These are buffer sizes, not measured process RAM.
+
+Host acoustic filter, mechanical regression and browser lifecycle tests
+cover the new paths. Android capture classes compile against the SDK,
+but no APK build or handset measurement has been performed. PCG is an
+independent listening mode, not synchronized mechanical-acoustic fusion;
+heart-sound quality and cardiac origin remain dependent on physical
+coupling and device hardware.

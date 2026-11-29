@@ -65,6 +65,7 @@ public final class MainActivity extends Activity {
     private MonitorSensors monitorSensors;
     private MonitorInstruments monitorInstruments;
     private MeasurementCamera measurementCamera;
+    private HeartCapture heartCapture;
     private volatile String armedCapture="";
     private volatile long captureUntil,captureBytes;
     private volatile int captureSeconds;
@@ -79,6 +80,7 @@ public final class MainActivity extends Activity {
         monitorSensors=new MonitorSensors(this);
         monitorInstruments=new MonitorInstruments(this);
         measurementCamera=new MeasurementCamera(this);
+        heartCapture=new HeartCapture(this);
         pendingPath=intentPath(getIntent());
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
@@ -147,7 +149,7 @@ public final class MainActivity extends Activity {
                 tetrisTilt.stop();
                 diceShake.stop();
                 monitorSensors.stop();
-                monitorInstruments.stop();measurementCamera.stop();
+                monitorInstruments.stop();measurementCamera.stop();stopHeart();
                 clearNotesAwake();
                 currentPath=page(Uri.parse(url))?Uri.parse(url).getPath():"";
                 AndroidSystem.setNotesRecording(resumed&&"/notes/edit/".equals(currentPath));
@@ -277,6 +279,11 @@ public final class MainActivity extends Activity {
     }
     private boolean tetrisPath(){return "/games/tetris/".equals(currentPath)||"/games/projections/".equals(currentPath);}
     private boolean tetrisPage(){return tetrisPath()&&(onPage("/games/tetris/")||onPage("/games/projections/"));}
+    private boolean heartAwake;
+    private void stopHeart(){
+        if(heartCapture!=null)heartCapture.stop();
+        if(heartAwake){heartAwake=false;if(notesAwake==0)getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
+    }
     private void clearNotesAwake(){
         notesAwake=0;
         getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -292,7 +299,7 @@ public final class MainActivity extends Activity {
         });}
         @JavascriptInterface public void setMonitorSensors(boolean enabled,int token){runOnUiThread(()->{
             if(monitorSensors==null||!"/instruments/".equals(currentPath))return;
-            monitorSensors.stop();monitorInstruments.stop();
+            monitorSensors.stop();monitorInstruments.stop();stopHeart();
             if(!enabled||!resumed||!onPage("/instruments/"))return;
             monitorSensors.start(json->{
                 if(!resumed||!onPage("/instruments/")){monitorSensors.stop();return;}
@@ -318,7 +325,7 @@ public final class MainActivity extends Activity {
         });}
         @JavascriptInterface public void setMonitorTool(String tool,int token){runOnUiThread(()->{
             if(!"/instruments/".equals(currentPath)||monitorSensors==null||monitorInstruments==null)return;
-            monitorSensors.stop();monitorInstruments.stop();measurementCamera.stop();
+            monitorSensors.stop();monitorInstruments.stop();measurementCamera.stop();stopHeart();
             if(!resumed||!onPage("/instruments/")||tool==null||tool.isEmpty())return;
             if("gps".equals(tool)||"sound".equals(tool)||"spectrum".equals(tool)){
                 monitorInstruments.start(tool,data->{
@@ -332,12 +339,20 @@ public final class MainActivity extends Activity {
                     int rotation=monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_ROTATION_VECTOR,android.hardware.Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
                     types=rotation>=0?new int[]{rotation}:new int[]{monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_GRAVITY,android.hardware.Sensor.TYPE_ACCELEROMETER),android.hardware.Sensor.TYPE_MAGNETIC_FIELD};break;
                 }
+                case "magnetic_ac":
                 case "magnetic":types=new int[]{android.hardware.Sensor.TYPE_MAGNETIC_FIELD};break;
+                case "level_absolute":types=new int[]{monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_GRAVITY,android.hardware.Sensor.TYPE_ACCELEROMETER)};break;
                 case "level":types=new int[]{monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_GRAVITY,android.hardware.Sensor.TYPE_ACCELEROMETER),android.hardware.Sensor.TYPE_GYROSCOPE};break;
                 case "orientation":types=new int[]{monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_ROTATION_VECTOR,android.hardware.Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR,android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR)};break;
                 case "altitude":types=new int[]{android.hardware.Sensor.TYPE_PRESSURE};break;
                 case "vibration":types=new int[]{android.hardware.Sensor.TYPE_LINEAR_ACCELERATION};break;
+                case "motion_acceleration":types=new int[]{android.hardware.Sensor.TYPE_ACCELEROMETER,android.hardware.Sensor.TYPE_LINEAR_ACCELERATION};break;
+                case "motion_rotation":types=new int[]{android.hardware.Sensor.TYPE_GYROSCOPE,android.hardware.Sensor.TYPE_GYROSCOPE_UNCALIBRATED};break;
                 case "motion":types=new int[]{android.hardware.Sensor.TYPE_ACCELEROMETER,android.hardware.Sensor.TYPE_LINEAR_ACCELERATION,android.hardware.Sensor.TYPE_GYROSCOPE,android.hardware.Sensor.TYPE_GYROSCOPE_UNCALIBRATED};break;
+                case "environment_light":types=new int[]{android.hardware.Sensor.TYPE_LIGHT};break;
+                case "environment_proximity":types=new int[]{android.hardware.Sensor.TYPE_PROXIMITY};break;
+                case "environment_temperature":types=new int[]{android.hardware.Sensor.TYPE_AMBIENT_TEMPERATURE};break;
+                case "environment_humidity":types=new int[]{android.hardware.Sensor.TYPE_RELATIVE_HUMIDITY};break;
                 case "environment":types=new int[]{android.hardware.Sensor.TYPE_LIGHT,android.hardware.Sensor.TYPE_PROXIMITY,android.hardware.Sensor.TYPE_AMBIENT_TEMPERATURE,android.hardware.Sensor.TYPE_RELATIVE_HUMIDITY};break;
                 case "activity":types=new int[]{android.hardware.Sensor.TYPE_STEP_COUNTER,android.hardware.Sensor.TYPE_STEP_DETECTOR,android.hardware.Sensor.TYPE_SIGNIFICANT_MOTION};break;
                 default:return;
@@ -346,7 +361,19 @@ public final class MainActivity extends Activity {
                 if(!resumed||!onPage("/instruments/")){monitorSensors.stop();return;}
                 int rotation=getWindowManager().getDefaultDisplay().getRotation();
                 web.evaluateJavascript("window.peaMonitorToolSensors&&window.peaMonitorToolSensors("+token+","+json+","+rotation+")",null);
-            },types,"vibration".equals(tool));
+            },types,"vibration".equals(tool),"magnetic_ac".equals(tool));
+        });}
+        @JavascriptInterface public void setHeartSession(int duration,int token){runOnUiThread(()->{
+            if(!"/instruments/".equals(currentPath))return;
+            stopHeart();
+            if(!resumed||!onPage("/instruments/")||(duration!=30&&duration!=60&&duration!=120))return;
+            monitorSensors.stop();monitorInstruments.stop();measurementCamera.stop();
+            heartAwake=true;getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            heartCapture.start(duration,data->{
+                if(!resumed||!onPage("/instruments/")){stopHeart();return;}
+                if(data.optBoolean("done")){heartAwake=false;if(notesAwake==0)getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
+                web.evaluateJavascript("window.peaHeartUpdate&&window.peaHeartUpdate("+token+","+data+")",null);
+            });
         });}
         @JavascriptInterface public boolean opticalAllowed(){return "/instruments/".equals(currentPath)&&measurementCamera.allowed();}
         @JavascriptInterface public void requestOpticalPermission(){runOnUiThread(()->{
@@ -354,7 +381,7 @@ public final class MainActivity extends Activity {
         });}
         @JavascriptInterface public void setOpticalSession(String kind,int token){runOnUiThread(()->{
             if(!"/instruments/".equals(currentPath))return;
-            measurementCamera.stop();monitorSensors.stop();monitorInstruments.stop();
+            measurementCamera.stop();monitorSensors.stop();monitorInstruments.stop();stopHeart();
             if(!resumed||!onPage("/instruments/")||!("pulse".equals(kind)||"dipole".equals(kind)))return;
             MeasurementCamera.Callback update=data->{
                 if(!resumed||!onPage("/instruments/")){measurementCamera.stop();return;}
@@ -368,10 +395,14 @@ public final class MainActivity extends Activity {
         });}
         @JavascriptInterface public void setAcousticSession(String kind,int token){runOnUiThread(()->{
             if(!"/instruments/".equals(currentPath))return;
-            measurementCamera.stop();monitorSensors.stop();monitorInstruments.stop();
-            if(!resumed||!onPage("/instruments/")||!("room".equals(kind)||"voice".equals(kind)))return;
+            measurementCamera.stop();monitorSensors.stop();monitorInstruments.stop();stopHeart();
+            if(!resumed||!onPage("/instruments/")||!("room".equals(kind)||"voice".equals(kind)||"pitch".equals(kind)||"pcg".equals(kind)))return;
+            if("pcg".equals(kind)){heartAwake=true;getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
             monitorInstruments.start(kind,data->{
                 if(!resumed||!onPage("/instruments/")){monitorInstruments.stop();return;}
+                if("pcg".equals(kind)&&(data.optBoolean("done")||"Permission required".equals(data.optString("state"))||"Microphone unavailable".equals(data.optString("state"))||"Microphone interrupted".equals(data.optString("state")))){
+                    heartAwake=false;if(notesAwake==0)getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
                 web.evaluateJavascript("window.peaAcousticUpdate&&window.peaAcousticUpdate("+token+","+data+")",null);
             });
         });}
@@ -695,7 +726,7 @@ public final class MainActivity extends Activity {
         });
     }
     @Override protected void onResume(){super.onResume();resumed=true;AndroidSystem.setActive(true);AndroidSystem.setNotesRecording("/notes/edit/".equals(currentPath));if(web!=null){web.onResume();if(onPage("/monitor/")||onPage("/instruments/"))web.evaluateJavascript("window.peaMonitorForeground&&window.peaMonitorForeground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceForeground&&window.peaDiceForeground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssForeground&&window.peaRssForeground()",null);if(notesReminderPage())web.evaluateJavascript("window.peaReminderCapabilities&&window.peaReminderCapabilities()",null);if(onPage("/rss/settings/"))web.evaluateJavascript("window.peaRssNotificationPermission&&window.peaRssNotificationPermission()",null);}if(sessionToken!=null)new Thread(()->{try{EmbeddedRuntime.reschedule(getApplicationContext());}catch(Throwable e){android.util.Log.w("PEA","Reschedule failed",e);}},"pea-reschedule").start();}
-    @Override protected void onPause(){resumed=false;clearNotesAwake();AndroidSystem.setNotesRecording(false);AndroidSystem.setActive(false);if(tetrisTilt!=null)tetrisTilt.stop();if(diceShake!=null)diceShake.stop();if(monitorSensors!=null)monitorSensors.stop();if(monitorInstruments!=null)monitorInstruments.stop();if(measurementCamera!=null)measurementCamera.stop();if(onPage("/monitor/")||onPage("/instruments/"))web.evaluateJavascript("window.peaMonitorBackground&&window.peaMonitorBackground();window.peaMeasurementBackground&&window.peaMeasurementBackground()",null);if(onPage("/points/")||onPage("/notes/edit/"))web.evaluateJavascript("window.peaPointBackground&&window.peaPointBackground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceBackground&&window.peaDiceBackground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssBackground&&window.peaRssBackground()",null);if(tetrisPage())web.evaluateJavascript("window.peaTetrisBackground&&window.peaTetrisBackground()",null);stop(false);event("suspended","");if(web!=null)web.onPause();super.onPause();}
+    @Override protected void onPause(){resumed=false;clearNotesAwake();AndroidSystem.setNotesRecording(false);AndroidSystem.setActive(false);if(tetrisTilt!=null)tetrisTilt.stop();if(diceShake!=null)diceShake.stop();if(monitorSensors!=null)monitorSensors.stop();if(monitorInstruments!=null)monitorInstruments.stop();if(measurementCamera!=null)measurementCamera.stop();stopHeart();if(onPage("/monitor/")||onPage("/instruments/"))web.evaluateJavascript("window.peaMonitorBackground&&window.peaMonitorBackground();window.peaMeasurementBackground&&window.peaMeasurementBackground()",null);if(onPage("/points/")||onPage("/notes/edit/"))web.evaluateJavascript("window.peaPointBackground&&window.peaPointBackground()",null);if(onPage("/games/dice/"))web.evaluateJavascript("window.peaDiceBackground&&window.peaDiceBackground()",null);if(rssReaderPage())web.evaluateJavascript("window.peaRssBackground&&window.peaRssBackground()",null);if(tetrisPage())web.evaluateJavascript("window.peaTetrisBackground&&window.peaTetrisBackground()",null);stop(false);event("suspended","");if(web!=null)web.onPause();super.onPause();}
     private String local(String en,String it){return "it".equals(currentLanguage)?it:en;}
     private static int hexColor(String value,int fallback){
         if(value==null||!value.matches("#[0-9a-fA-F]{6}"))return fallback;
@@ -777,7 +808,7 @@ public final class MainActivity extends Activity {
         if(tetrisTilt!=null)tetrisTilt.stop();
         if(diceShake!=null)diceShake.stop();
         if(monitorSensors!=null)monitorSensors.stop();
-        if(monitorInstruments!=null)monitorInstruments.destroy();if(measurementCamera!=null)measurementCamera.destroy();
+        if(monitorInstruments!=null)monitorInstruments.destroy();if(measurementCamera!=null)measurementCamera.destroy();stopHeart();
         if(capture!=null)capture.destroy();
         pendingPng=null;if(export!=null)export.destroy();ui.removeCallbacksAndMessages(null);
         if(web!=null){web.removeJavascriptInterface("PeaNative");web.clearCache(true);web.destroy();web=null;}

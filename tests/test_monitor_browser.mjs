@@ -66,7 +66,7 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  await ev("peaBack()");assert.equal(await ev("document.querySelector('#overview').hidden"),false);
  assert.equal(await ev("document.querySelectorAll('#instrument-list,#sensor-details').length"),0);
  await send("Page.navigate",{url:origin+"/instruments/"});
- await until("typeof peaMonitorSensors==='function'&&document.querySelectorAll('#instrument-list button[data-tool]').length===12","Instruments initialized");
+ await until("typeof peaMonitorSensors==='function'&&document.querySelectorAll('#instrument-list button[data-tool]').length===8","Instruments initialized");
  assert.equal(await ev("document.querySelector('#device-model')===null&&document.querySelector('#instruments-section').hidden===false"),true);
  assert.equal(await ev("typeof refresh==='undefined'&&typeof pingRefresh==='undefined'"),true);
  assert.equal(await ev("toolCalls.length===0&&sensorCalls.length===0"),true);
@@ -136,13 +136,13 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  await ev("peaBack()");assert.equal(await ev("document.querySelector('#instruments-section').hidden"),false);
  assert.equal(await ev("sensorCalls.at(-1).on"),false);
  console.log("PASS: focused panels, touch hold, scroll cancellation, live grouped sensor inspector and scope, optional step permission, pause/resume, responsive layout and Back");
- const openTool=async id=>{await ev("document.querySelector('[data-tool="+id+"]').click()");assert.equal(await ev("document.querySelector('#instrument-view').hidden"),false);};
+ const openTool=async id=>{const group={gps:"compass",orientation:"level",vibration:"motion",spectrum:"sound"}[id]||id;await ev("document.querySelector('[data-tool="+group+"]').click()");if(group!==id)await ev("document.querySelector('[data-toolkit-mode="+id+"]').click()");assert.equal(await ev("document.querySelector('#instrument-view').hidden"),false);};
  let sampleSequence=0;
  const sample=(type,values,extra={})=>({samples:++sampleSequence,id:1,type:"android.sensor."+type,name:type,state:"Reading",mode:0,ageMs:20,primary:true,accuracy:3,values,...extra});
  const sensors=async(list,rotation=0)=>ev("peaMonitorToolSensors(toolCalls.at(-1).token,"+JSON.stringify(list)+","+rotation+")");
  const back=async()=>{await ev("peaBack()");assert.equal(await ev("document.querySelector('#instrument-menu').hidden"),false);assert.equal(await ev("instrumentTraces.size===0&&toolSnapshot===null&&document.querySelector('#instrument-graphs').childElementCount===0&&document.querySelector('#instrument-graphs-primary').childElementCount===0&&compassFrame===0&&document.querySelector('#instrument-nav').hidden===false"),true);};
  await ev("document.querySelector('.quicknav a[href=\"#instruments-section\"]').click()");
- assert.equal(await ev("document.querySelectorAll('#instrument-list button[data-tool]').length"),12);
+ assert.equal(await ev("document.querySelectorAll('#instrument-list button[data-tool]').length"),8);
  assert.equal(await ev("toolCalls.some(c=>c.tool)"),false);
  await openTool("compass");
  assert.equal(await ev("toolCalls.at(-1).tool"),"compass");
@@ -207,9 +207,44 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
 
  await back();
  await openTool("magnetic");await sensors([sample("magnetic_field",[30,40,0])]);
+ assert.equal(await ev("document.querySelector('#instrument-title').textContent"),"Magnetics");
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"50 µT");
+ assert.equal(await ev("document.querySelector('#instrument-zero').hidden"),true);
+ assert.equal(await ev("document.querySelector('#magnetic-modes [aria-pressed=true]').dataset.magneticMode"),"field");
+ assert.equal(await ev("document.querySelector('#magnetic-modes').hidden"),false);
+ const fieldToken=await ev("toolCalls.at(-1).token");
+ await ev("document.querySelector('[data-magnetic-mode=finder]').click()");
+ assert.equal(await ev("toolCalls.at(-2).tool"),"");
+ await ev("peaMonitorToolSensors("+fieldToken+","+JSON.stringify([sample("magnetic_field",[100,0,0])])+",0)");
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"");
+ await sensors([sample("magnetic_field",[30,40,0])]);
+ assert.equal(await ev("document.querySelector('#instrument-zero').hidden"),false);
  await ev("document.querySelector('#instrument-zero').click()");
  await sensors([sample("magnetic_field",[0,80,0])]);
  assert.match(await ev("document.querySelector('#instrument-readings').textContent"),/\+30 µT/);
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"+30 µT");
+ assert.equal(await ev("!!document.querySelector('#instrument-graphic .magnetic-fill')"),true);
+ await ev("document.querySelector('#instrument-toggle').click();document.querySelector('#instrument-toggle').click()");
+ await sensors([sample("magnetic_field",[0,80,0])]);
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"+30 µT");
+ await ev("document.querySelector('[data-magnetic-mode=ac]').click()");
+ assert.equal(await ev("toolCalls.at(-1).tool"),"magnetic_ac");
+ await sensors([sample("magnetic_field",[0,40,0],{sampleHz:80,acState:"Insufficient magnetic sampling rate"})]);
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"");
+ assert.equal(await ev("document.querySelector('#instrument-status').textContent"),"Insufficient magnetic sampling rate");
+ await sensors([sample("magnetic_field",[0,40,0],{sampleHz:198,ac50:2.5,ac60:.2,acState:"Live"})]);
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"2.5 µT · 50 Hz");
+ assert.equal(await ev("document.querySelectorAll('#instrument-graphic .magnetic-fill').length"),2);
+ await ev("peaMonitorBackground();peaMonitorForeground()");
+ assert.equal(await ev("toolCalls.at(-1).tool"),"");
+ await ev("document.querySelector('[data-magnetic-mode=field]').click()");
+ assert.equal(await ev("toolCalls.at(-1).tool"),"magnetic");
+ await sensors([sample("magnetic_field",[0,40,0])]);
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"40 µT");
+ for(const [width,height] of [[320,480],[873,393],[1280,900]]){
+  await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<600});await sleep(75);
+  assert.equal(await ev("document.querySelector('#magnetic-modes').getBoundingClientRect().width>0&&document.documentElement.scrollWidth<=innerWidth+1"),true);
+ }
  await back();
  await openTool("level");assert.equal(await ev("!document.querySelector('#instrument-graphic').hasAttribute('hidden')&&!document.querySelector('.level-bubble')"),true);await sensors([sample("gravity",[0,0,9.81])]);
  assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"0°");
@@ -222,7 +257,7 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  await openTool("level");
  const tiltVector=d=>[0,9.80665*Math.sin(d*Math.PI/180),9.80665*Math.cos(d*Math.PI/180)];
  await sensors([sample("gravity",tiltVector(2))]);
- await ev("document.querySelector('#level-compare').click();document.querySelector('#level-reference').click()");
+ await ev("document.querySelector('[data-toolkit-mode=compare]').click();document.querySelector('#level-reference').click()");
  for(let i=0;i<8;i++){await sleep(100);await sensors([sample("gravity",tiltVector(2)),sample("gyroscope",[0,0,.4])]);}
  assert.equal(await ev("compareReference"),null,"Reject rotating phone");
  for(let i=0;i<9;i++){await sleep(100);await sensors([sample("gravity",tiltVector(2)),sample("gyroscope",[0,0,0])]);}
@@ -271,21 +306,37 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  await ev("document.querySelector('#instrument-zero').click()");
  assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"0 m");
  await back();
- await openTool("motion");await sensors([sample("accelerometer",[0,0,9.80665]),sample("linear_acceleration",[0,3,4]),sample("gyroscope",[0,0,Math.PI])]);
+ await openTool("motion");
+ assert.equal(await ev("toolCalls.at(-1).tool"),"motion_acceleration");
+ await sensors([sample("accelerometer",[0,0,9.80665]),sample("linear_acceleration",[0,3,4])]);
  assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"1 g");
- assert.match(await ev("document.querySelector('#instrument-readings').textContent"),/180.00 °\/s/);
- const a=sample("accelerometer",[0,0,9.80665]),g=sample("gyroscope",[0,0,Math.PI]);
- await sensors([a,g]);
- const gCount=await ev("instrumentTraces.get('G-force').points[0].length");
- const gyroCount=await ev("instrumentTraces.get('Angular velocity').points[0].length");
- await sensors([a,sample("gyroscope",[0,0,Math.PI])]);
- assert.equal(await ev("instrumentTraces.get('G-force').points[0].length"),gCount,"Gyroscope updates must not refresh accelerometer points");
- assert.equal(await ev("instrumentTraces.get('Angular velocity').points[0].length"),gyroCount+1);
-
+ assert.match(await ev("document.querySelector('#instrument-readings').textContent"),/5.000 m\/s²/);
+ const motionToken=await ev("toolCalls.at(-1).token");
+ await ev("document.querySelector('[data-toolkit-mode=rotation]').click()");
+ assert.equal(await ev("toolCalls.at(-2).tool"),"");
+ assert.equal(await ev("toolCalls.at(-1).tool"),"motion_rotation");
+ await ev("peaMonitorToolSensors("+motionToken+","+JSON.stringify([sample("accelerometer",[0,0,9.80665])])+",0)");
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"");
+ await sensors([sample("gyroscope",[0,0,Math.PI])]);
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"180.00 °/s");
+ assert.equal(await ev("instrumentTraces.has('G-force')"),false);
+ assert.equal(await ev("instrumentTraces.has('Angular velocity')"),true);
+ await ev("document.querySelector('[data-toolkit-mode=vibration]').click()");
+ assert.equal(await ev("toolCalls.at(-1).tool"),"vibration");
  await back();
- await openTool("environment");await sensors([sample("light",[200],{mode:1}),sample("proximity",[5],{mode:1,range:5})]);
+ await openTool("environment");
+ assert.equal(await ev("toolCalls.at(-1).tool"),"environment_light");
+ await sensors([sample("light",[200],{mode:1})]);
  assert.match(await ev("document.querySelector('#instrument-readings').textContent"),/200 lx/);
- assert.match(await ev("document.querySelector('#instrument-readings').textContent"),/Unavailable/);
+ for(const [mode,key,value,unit] of [["proximity","proximity",5,"cm"],["temperature","ambient_temperature",22,"°C"],["humidity","relative_humidity",60,"%"]]){
+  await ev("document.querySelector('[data-toolkit-mode="+mode+"]').click()");
+  assert.equal(await ev("toolCalls.at(-1).tool"),"environment_"+mode);
+  await sensors([]);
+  assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"");
+  await sensors([sample(key,[value],{mode:1})]);
+  assert.ok((await ev("document.querySelector('#instrument-headline').textContent")).includes(unit));
+  assert.equal(await ev("instrumentTraces.size"),1);
+ }
  await back();
  await openTool("activity");assert.notEqual(await ev("toolCalls.at(-1).tool"),"activity");
  assert.equal(await ev("permissionRequests"),2);
@@ -360,7 +411,7 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  assert.match(await ev("document.querySelector('#instrument-readings').textContent"),/98.0 Hz/);
  assert.equal(await ev("instrumentTraces.size"),2);
  assert.equal(await ev("!!document.querySelector('#instrument-graphs-primary .history-chart')&&document.querySelector('#instrument-graphic').hasAttribute('hidden')"),true,"Vibration trace is primary");
- assert.equal(await ev("new Set(['motion','vibration','spectrum'].map(id=>document.querySelector('[data-tool='+id+'] svg path').getAttribute('d'))).size"),3);
+ assert.equal(await ev("document.querySelector('#instrument-list [data-tool=vibration]')===null&&document.querySelector('#instrument-list [data-tool=spectrum]')===null"),true);
 
  await back();
  await openTool("spectrum");assert.equal(await ev("toolCalls.at(-1).tool"),"spectrum");
@@ -439,7 +490,7 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  await ev("document.querySelector('#sensor-inspector').close()");
  console.log("PASS: preserved session, pause gaps, stair-step plot, relative pressure/elevation, Italian rotation, descriptions and decimal calibration");
  console.log("PASS: live Italian compass/level, contextual terminology, decimal comma and directions");
- console.log("PASS: all twelve automatic permission-gated instruments, compass rotation and gauges, reference zeroing, calibration, clipping, stale callback rejection, responsive layouts and Back");
+ console.log("PASS: grouped automatic permission-gated instruments, compass rotation and gauges, reference zeroing, calibration, clipping, stale callback rejection, responsive layouts and Back");
 }finally{
  ws?.close();for(const p of [browser,server])if(p){p.kill();await new Promise(r=>{if(p.exitCode!==null||p.signalCode!==null)r();else p.once("exit",r);});}
  await fs.rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});

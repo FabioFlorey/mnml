@@ -26,6 +26,9 @@ PUBLIC.update({url:ROOT/file for url,file in {
     "/points/points.js":"apps/points/points.js",
     "/points/points.css":"apps/points/points.css",
     "/instruments/instruments.js":"apps/instruments/instruments.js",
+    "/instruments/heart-engine.js":"apps/instruments/heart-engine.js",
+    "/instruments/heart-worker.js":"apps/instruments/heart-worker.js",
+    "/instruments/heart.js":"apps/instruments/heart.js",
     "/instruments/measurements.js":"apps/instruments/measurements.js",
     "/instruments/dipole.js":"apps/instruments/dipole.js",
     "/instruments/magnetic-localize.js":"apps/instruments/magnetic-localize.js",
@@ -94,6 +97,8 @@ class Handler(BaseHTTPRequestHandler):
             policy=policy.replace("img-src 'self' data:","img-src 'self' data: https: http:; media-src 'self' data: blob: https: http:; frame-src https://www.youtube-nocookie.com")
         if urlsplit(self.path).path=="/media/" and kind.startswith("text/html"):
             policy=policy.replace("img-src 'self' data:","img-src 'self' data: blob:; media-src 'self' blob:")
+        if urlsplit(self.path).path=="/instruments/" and kind.startswith("text/html"):
+            policy+="; media-src 'self' blob:"
         self.send_header("Content-Security-Policy",policy)
         self.end_headers()
         try:

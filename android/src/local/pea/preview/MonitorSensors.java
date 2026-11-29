@@ -30,7 +30,8 @@ final class MonitorSensors implements SensorEventListener {
     private Sensor selected;
     private long selectedAt;
     private int samplePeriod=100000,publishPeriod=250;
-    private boolean vibration;
+    private boolean vibration,magneticAC;
+    private final MagneticAC ac=new MagneticAC();
     private final java.util.ArrayDeque<double[]> vibrationSamples=new java.util.ArrayDeque<>();
     private static final class Entry {
         final int id; final Sensor sensor;
@@ -47,6 +48,7 @@ final class MonitorSensors implements SensorEventListener {
         JSONArray a=new JSONArray();
         for(float v:values){try{a.put(Float.isFinite(v)?(Object)(double)v:JSONObject.NULL);}catch(RuntimeException ignored){}}
         e.values=a;e.time=time;e.accuracy=accuracy;e.state="Reading";e.samples++;
+        if(magneticAC&&e.sensor.getType()==Sensor.TYPE_MAGNETIC_FIELD)ac.add(time,values,e.sensor.getMaximumRange());
         if(vibration&&e.sensor.getType()==Sensor.TYPE_LINEAR_ACCELERATION&&values.length>=3&&Float.isFinite(values[0])&&Float.isFinite(values[1])&&Float.isFinite(values[2])){
             double power=(double)values[0]*values[0]+(double)values[1]*values[1]+(double)values[2]*values[2];
             vibrationSamples.addLast(new double[]{time,power});
@@ -108,8 +110,9 @@ final class MonitorSensors implements SensorEventListener {
     int firstAvailable(int... types){if(manager!=null)for(int type:types)if(manager.getDefaultSensor(type)!=null)return type;return -1;}
     void start(Callback cb){start(cb,null);}
     void start(Callback cb,int[] types){start(cb,types,false);}
-    void start(Callback cb,int[] types,boolean vibrationMode){
-        stop();vibration=vibrationMode;callback=cb;nextId=0;lastRearm=0;inventory=types==null;samplePeriod=inventory?50000:vibration?10000:20000;publishPeriod=inventory?250:100;
+    void start(Callback cb,int[] types,boolean vibrationMode){start(cb,types,vibrationMode,false);}
+    void start(Callback cb,int[] types,boolean vibrationMode,boolean acMode){
+        stop();vibration=vibrationMode;magneticAC=acMode;callback=cb;nextId=0;lastRearm=0;inventory=types==null;samplePeriod=inventory?50000:magneticAC?5000:vibration?10000:20000;publishPeriod=inventory||magneticAC?250:100;
         if(manager!=null){
             try{
                 if(types==null){
@@ -128,7 +131,7 @@ final class MonitorSensors implements SensorEventListener {
             for(Entry e:new ArrayList<>(sensors.values()))if(e.armed)try{manager.cancelTriggerSensor(triggers,e.sensor);}catch(RuntimeException ignored){}
             if(dynamicRegistered)try{manager.unregisterDynamicSensorCallback(dynamic);}catch(RuntimeException ignored){}
         }
-        dynamicRegistered=false;inventory=false;selected=null;sensors.clear();vibration=false;vibrationSamples.clear();
+        dynamicRegistered=false;inventory=false;selected=null;sensors.clear();vibration=false;vibrationSamples.clear();magneticAC=false;ac.clear();
     }
     private void republish(){ui.removeCallbacks(publish);if(callback!=null)ui.post(publish);}
     private final Runnable publish=new Runnable(){
@@ -148,6 +151,15 @@ final class MonitorSensors implements SensorEventListener {
                         put(row,"rms",Math.sqrt(sum/vibrationSamples.size()));put(row,"peak",Math.sqrt(peak));
                         double span=(vibrationSamples.peekLast()[0]-vibrationSamples.peekFirst()[0])/1e9;
                         if(span>0)put(row,"sampleHz",(vibrationSamples.size()-1)/span);
+                    }
+                }
+                if(magneticAC&&s.getType()==Sensor.TYPE_MAGNETIC_FIELD){
+                    MagneticAC.Result r=ac.read(now);
+                    put(row,"acState",s.getReportingMode()!=Sensor.REPORTING_MODE_CONTINUOUS?"Insufficient magnetic sampling rate":r.state);
+                    if(Double.isFinite(r.rate))put(row,"sampleHz",r.rate);
+                    if(s.getReportingMode()==Sensor.REPORTING_MODE_CONTINUOUS){
+                        if(Double.isFinite(r.at50))put(row,"ac50",r.at50);
+                        if(Double.isFinite(r.at60))put(row,"ac60",r.at60);
                     }
                 }
                 put(row,"values",e.values);put(row,"sampleMs",e.time<0?null:e.time/1e6);put(row,"ageMs",e.time<0?null:Math.max(0,(now-e.time)/1000000));put(row,"accuracy",e.accuracy);put(row,"state",e.state);list.put(row);

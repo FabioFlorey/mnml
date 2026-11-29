@@ -249,14 +249,14 @@ for(const sides of [0,2,...E.types]){
   assert.deepEqual(body.q,item.q);assert.equal(body.x,item.x);assert.equal(body.z,item.z);assert.equal(body.y,item.y);
  }
 }
-for(let n=2;n<=12;n++){
- for(let i=0;i<n;i++)for(const sign of [-1,1])for(const offset of [0,2147483648,4294967295]){
-  let j=0;const start=1.234,plan=E.wheelTarget(start,n,()=>j++===0?i:offset,sign,2.6);
-  assert.equal(plan.value,i+1);assert.equal(E.wheelResult(plan.angle,n),i+1);
-  assert.equal(E.wheelResult(E.wheelNormalize(plan.angle),n),i+1);
+for(const draw of [0,1,1234567,1073741824,2147483648,3221225472,4294967295]){
+ for(const sign of [-1,1]){
+  const start=1.234,plan=E.spinnerTarget(start,()=>draw,sign,2.6);
+  const target=draw/4294967296*2*Math.PI;
+  const error=Math.atan2(Math.sin(plan.angle-target),Math.cos(plan.angle-target));
+  assert.ok(Math.abs(error)<1e-10);
+  assert.equal(E.spinnerDegrees(plan.angle),Math.round(draw/4294967296*360)%360);
   assert.ok(sign*(plan.angle-start)>2*Math.PI*2);
  }
- let draws=0;const limit=4294967296-4294967296%n;
- if(limit<4294967296)assert.equal(E.wheelTarget(0,n,()=>[4294967295,0,0][draws++]).value,1);
 }
-console.log("PASS: button and directional launches preserve displayed pose; all wheel sector counts, directions, endpoint offsets and unbiased rejection");
+console.log("PASS: button and directional launches preserve displayed pose; continuous uniformly sampled bottle angle and both spin directions");

@@ -59,13 +59,13 @@ main>section{padding-top:.65rem}
 .series-3.history-line{stroke:var(--site-fg);stroke-dasharray:3 2}
 .series-3.history-dot,.legend.series-3::before{fill:var(--site-fg);color:var(--site-fg)}
 
-:is(#instrument-list,#measurement-list){margin-top:.65rem}
-:is(#instrument-list,#measurement-list) button{display:flex;align-items:center;text-align:left;width:100%;border:0;border-bottom:1px dotted var(--site-border);gap:.8rem;min-height:60px;padding:.55rem .1rem}
-:is(#instrument-list,#measurement-list) button>span{display:flex;flex-direction:column;gap:.22rem;flex:1;min-width:0}
-:is(#instrument-list,#measurement-list) strong{font:.95rem "Pixelify Sans",monospace;color:var(--site-fg)}
-:is(#instrument-list,#measurement-list) small{font:.73rem "Syne Mono",monospace;color:var(--site-muted);overflow-wrap:anywhere}
-:is(#instrument-list,#measurement-list) .instrument-icon,:is(#instrument-list,#measurement-list) button>.fa-icon:first-child{width:24px;height:24px;color:var(--site-accent);flex-shrink:0}
-:is(#instrument-list,#measurement-list) button>.fa-chevron-right{width:13px;color:var(--site-muted)}
+#instrument-list{margin-top:.65rem}
+#instrument-list button{display:flex;align-items:center;text-align:left;width:100%;border:0;border-bottom:1px dotted var(--site-border);gap:.8rem;min-height:60px;padding:.55rem .1rem}
+#instrument-list button>span{display:flex;flex-direction:column;gap:.22rem;flex:1;min-width:0}
+#instrument-list strong{font:.95rem "Pixelify Sans",monospace;color:var(--site-fg)}
+#instrument-list small{font:.73rem "Syne Mono",monospace;color:var(--site-muted);overflow-wrap:anywhere}
+#instrument-list .instrument-icon,#instrument-list button>.fa-icon:first-child{width:24px;height:24px;color:var(--site-accent);flex-shrink:0}
+#instrument-list button>.fa-chevron-right{width:13px;color:var(--site-muted)}
 #instrument-title{flex:1;min-width:0;overflow-wrap:anywhere}
 #instrument-view .section-title{gap:.3rem}
 #instrument-view .section-title button{flex-shrink:0}
@@ -140,17 +140,21 @@ main>.app-nav[data-columns="2"]{--nav-columns:2;grid-template-columns:repeat(2,m
 #level-compare[aria-pressed=true]{border-bottom:2px solid var(--site-accent)}
 #level-placement{text-align:center;margin:.2rem 0}
 
-.measurement-dialog{width:min(92vw,440px);max-height:90dvh;overflow:auto;text-align:center}
-.measurement-dialog .app-dialog-head{text-align:left}
-.measurement-dialog .action-group{justify-content:center;flex-wrap:wrap}
-.measurement-dialog .measurement-details{text-align:left}
+.measurement-view{width:100%;text-align:center;min-height:65dvh}
+.measurement-view .section-title{text-align:left}
+.measurement-view .section-title h2{flex:1}
+.measurement-view .measurement-result{font-size:clamp(2rem,8vw,3rem)}
+.pulse-placement{display:block;width:min(55vw,180px);max-height:25dvh;margin:1rem auto;color:var(--site-fg)}
+.measurement-view .app-dialog-head{text-align:left}
+.measurement-view .action-group{justify-content:center;flex-wrap:wrap}
+.measurement-view .measurement-details{text-align:left}
 .measurement-result{font:2rem/1.2 "Pixelify Sans",monospace;color:var(--site-fg);overflow-wrap:anywhere;margin:.6rem 0}
-.measurement-dialog progress{width:100%;height:.55rem;accent-color:var(--site-accent)}
+.measurement-view progress{width:100%;height:.55rem;accent-color:var(--site-accent)}
 .measurement-chart{max-height:210px;width:100%;margin:.3rem 0}
 .measurement-fit{stroke:var(--site-accent);stroke-width:2}
 .measurement-marker{stroke:var(--site-accent);stroke-width:.7;stroke-dasharray:2 3}
-.measurement-dialog>button{width:100%;min-height:44px;margin:.2rem 0}
-.measurement-dialog .sensor-meta{overflow-wrap:anywhere}
+.measurement-view>button{width:100%;min-height:44px;margin:.2rem 0}
+.measurement-view .sensor-meta{overflow-wrap:anywhere}
 
 #dipole-view .section-title h2{flex:1}
 #dipole-camera{display:block;width:min(100%,320px);max-height:30dvh;object-fit:contain;margin:.4rem auto;image-rendering:pixelated}
@@ -165,3 +169,25 @@ main>.app-nav[data-columns="2"]{--nav-columns:2;grid-template-columns:repeat(2,m
 .dipole-setup button,.dipole-controls button{min-height:44px}
 #dipole-status{text-align:center;margin:.4rem 0}
 #dipole-result{text-align:center}
+
+#magnetic-hint{margin:.5rem 0;text-align:center}
+.dipole-calibration{margin:.4rem 0}
+
+.magnetic-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-bottom:1px solid var(--site-border);margin:.5rem 0 .75rem}
+.magnetic-modes button{min-width:0;min-height:44px;background:transparent;border:0;border-radius:0;color:var(--site-fg);font-size:.85rem;padding:.25rem .1rem;overflow-wrap:anywhere;border-bottom:2px solid transparent}
+.magnetic-modes button[aria-pressed=true]{border-bottom-color:var(--site-accent);color:var(--site-accent)}
+.magnetic-fill{fill:var(--site-accent);opacity:.85}
+
+#heart-view .section-title h2{flex:1}
+.heart-capture{text-align:center}
+.heart-placement{width:min(48vw,180px);max-height:24dvh;color:var(--site-fg);display:block;margin:.5rem auto}
+#heart-placement p{max-width:30rem;margin:.5rem auto}
+#heart-progress{width:min(100%,360px);accent-color:var(--site-accent)}
+.heart-duration{display:flex;align-items:center;justify-content:center;gap:.65rem;margin:.7rem 0}
+#heart-plot{display:block;width:100%;max-width:520px;margin:.5rem auto}
+#heart-result details{text-align:left}
+#heart-source,#heart-export{margin:.5rem auto;min-height:44px}
+
+.heart-artifact{fill:var(--site-muted);opacity:.12}
+
+.heart-audio{display:block;width:min(100%,360px);margin:.6rem auto}

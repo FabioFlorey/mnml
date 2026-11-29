@@ -429,7 +429,7 @@ window.peaMonitorForeground=()=>{sensorForeground=true;syncSensors();};
 window.peaMonitorBackground=()=>{sensorForeground=false;if($("monitor-help").open)$("monitor-help").close();suspendTool();syncSensors(true);};
 const instruments={
  compass:{title:"Compass",icon:"compass",hint:"Magnetic north",note:"Tilt-compensated magnetic heading. Hold the phone away from magnets and steel; rotate it in a figure-eight if accuracy is low. Not a true-north navigation instrument."},
- magnetic:{title:"Magnetic field",icon:"magnet",hint:"Field strength · metal detection",note:"Detects changes in the local magnetic field, including nearby ferromagnetic objects and magnets. Zero away from the object, then approach it. Cannot identify metals, detect all metals or estimate depth."},
+ magnetic:{title:"Magnetics",icon:"magnet",hint:"Field · Finder · AC · Locate",note:"Detects changes in the local magnetic field, including nearby ferromagnetic objects and magnets. Zero away from the object, then approach it. Cannot identify metals, detect all metals or estimate depth."},
  level:{title:"Level",icon:"level",hint:"Surface tilt",note:"Place the phone flat against the surface. Gravity determines tilt; movement and acceleration can disturb the reading. The phone case and sensor alignment limit precision."},
  orientation:{title:"3D orientation",icon:"cube",hint:"Attitude · rotation",note:"Wireframe follows the Android orientation quaternion. Magnetic orientation is north-referenced; game rotation has an arbitrary heading that can drift."},
  altitude:{title:"Altimeter",icon:"altitude",hint:"Pressure · elevation change",note:"Pressure altitude assumes standard atmosphere (1013.25 hPa), not local sea-level pressure. Zero at a known point for relative change; weather and indoor pressure affect accuracy."},
@@ -441,6 +441,61 @@ const instruments={
  gps:{title:"GPS",icon:"gps",hint:"Position · speed · altitude",note:"Uses the Android satellite location provider. Requires precise location permission and an outdoor sky view. Altitude is above the WGS84 ellipsoid, not necessarily mean sea level. No position history or network upload."},
  sound:{title:"Sound level",icon:"microphone",hint:"RMS · peak · decibels",note:"Unweighted digital amplitude in dBFS (0 dBFS is full scale). Not calibrated dB SPL or dBA. Optional reference calibration gives an approximate SPL estimate for the same microphone/gain conditions; not suitable for safety or occupational noise assessments."}
 };
+// One catalog entry per purpose. Internal tool IDs still select the native
+// sensor/session implementation, not separate catalog entries.
+const instrumentGroups={
+ heart:{title:"Heart",modes:[["mechanical","Mechanical"],["pulse","Optical"],["pcg","Acoustic"]]},
+ navigation:{title:"Navigation",modes:[["compass","Compass"],["gps","GPS"],["points","Points"]]},
+ level:{title:"Level",modes:[["absolute","Absolute"],["compare","Compare"],["orientation","3D orientation"]]},
+ motion:{title:"Motion",modes:[["acceleration","Acceleration"],["rotation","Rotation"],["vibration","Vibration"]]},
+ acoustics:{title:"Acoustics",modes:[["sound","Level"],["spectrum","Spectrum"],["room","Room Decay"]]},
+ voice:{title:"Voice",modes:[["voice","Hold"],["pitch","Pitch"]]},
+ environment:{title:"Environment",modes:[["light","Light"],["proximity","Proximity"],["temperature","Temperature"],["humidity","Humidity"]]}
+};
+const catalog=[
+ ["compass","navigation","compass","Compass · GPS · Points"],["magnetic",null,"magnet","Field · Finder · AC · Locate"],
+ ["level","level","level","Absolute · Compare · 3D"],["altitude",null,"altitude","Pressure · elevation change"],
+ ["motion","motion","motion","Acceleration · Rotation · Vibration"],["sound","acoustics","microphone","Level · Spectrum · Room Decay"],
+ ["environment","environment","sun","Light · proximity · climate"],["activity",null,"steps","Steps · significant motion"]
+];
+let motionMode="acceleration",environmentMode="light";
+const environmentKeys={light:"light",proximity:"proximity",temperature:"ambient_temperature",humidity:"relative_humidity"};
+function groupFor(id){
+ return ["compass","gps","points"].includes(id)?"navigation":["level","orientation"].includes(id)?"level":["motion","vibration"].includes(id)?"motion":["sound","spectrum","room"].includes(id)?"acoustics":["voice","pitch"].includes(id)?"voice":id==="environment"?"environment":null;
+}
+function toolkitTitle(group){return group==="level"&&italianMeasurement()?"Livella":tr(instrumentGroups[group].title);}
+function makeToolkitTabs(group,selected,change){
+ const nav=document.createElement("nav");nav.className="magnetic-modes toolkit-modes";nav.style.gridTemplateColumns="repeat("+instrumentGroups[group].modes.length+",minmax(0,1fr))";
+ nav.setAttribute("aria-label",toolkitTitle(group));
+ for(const [id,label] of instrumentGroups[group].modes){
+  const b=document.createElement("button");b.type="button";b.dataset.toolkitMode=id;b.textContent=group==="voice"&&id==="voice"&&italianMeasurement()?"Tenuta":tr(label);b.setAttribute("aria-pressed",String(id===selected));b.onclick=()=>{if(id!==selected)change(id);};nav.append(b);
+ }
+ return nav;
+}
+function selectToolkitMode(group,mode){
+ if(group==="heart"){if(mode==="mechanical")window.openMechanicalHeart?.();else window.openMeasurement?.(mode);return;}
+ if(group==="navigation"&&mode==="points"){closeTool();location.replace("/points/");return;}
+ if(group==="acoustics"&&mode==="room"){closeTool();window.openMeasurement?.("room");return;}
+ if(group==="voice"){window.openMeasurement?.(mode);return;}
+ if(group==="level"&&mode!=="orientation"){chooseTool("level",mode);return;}
+ if(group==="motion"&&mode!=="vibration"){chooseTool("motion",mode);return;}
+ if(group==="environment"){chooseTool("environment",mode);return;}
+ chooseTool(mode);
+}
+function syncToolkitTabs(){
+ const holder=$("toolkit-modes");holder.replaceChildren();const group=groupFor(tool);
+ if(!group){holder.hidden=true;return;}
+ const selected=tool==="level"?(compareMode?"compare":"absolute"):tool==="motion"?motionMode:tool==="environment"?environmentMode:tool;
+ holder.hidden=false;holder.append(makeToolkitTabs(group,selected,mode=>selectToolkitMode(group,mode)));
+}
+function nativeTool(){
+ if(tool==="magnetic"&&magneticMode==="ac")return "magnetic_ac";
+ if(tool==="motion")return "motion_"+motionMode;
+ if(tool==="environment")return "environment_"+environmentMode;
+ if(tool==="level")return compareMode?"level":"level_absolute";
+ return tool;
+}
+let magneticMode="field";
 let sessionSteps=0,lastStepCounter=null,lastStepStamp=null;
 let traceTimer=0,tracePausedAt=null,tool=null,toolActive=false,toolToken=0,toolSnapshot=null,toolReference=null,toolPeaks={},toolCalibration=null,toolCalibrationSource=null,toolSoundSource=null,toolSoundSamples=[],toolRotation=0,toolWanted=false,toolPermissionPending=false;
 const privateTool=t=>t==="gps"||t==="sound"||t==="spectrum";
@@ -525,11 +580,10 @@ function compareGraphic(delta){
  graphic(nodes,mText("Relative level bubble"));
 }
 function syncCompare(){
- $("level-compare-actions").hidden=tool!=="level";
- $("level-compare").setAttribute("aria-pressed",String(compareMode));
+ $("level-compare-actions").hidden=tool!=="level"||!compareMode;
  $("level-reference").hidden=!compareMode||!toolActive;
  $("level-clear").hidden=!compareMode;
- $("level-placement").hidden=!compareMode;
+ $("level-placement").hidden=tool!=="level"||!compareMode;
 }
 function pressureAltitude(p,reference=1013.25){return finite(p)&&p>0&&finite(reference)&&reference>0?44330*(1-Math.pow(p/reference,.190294957)):null;}
 function magneticDifference(v,ref){return v&&finite(ref)?Math.hypot(...v)-ref:null;}
@@ -639,6 +693,7 @@ function orientationGraphic(q,relative=false){
  graphic([...axes,...rear,screen,...front,top,topEdge],readingText("Device orientation wireframe"));
 }
 function idleGraphic(){
+ if(tool==="magnetic"){if(magneticMode==="ac")magneticACGraphic(null);else if(magneticMode==="finder")finderGraphic(null);else graphic([],"Magnetic field");return;}
  if(tool==="compass")compassGraphic();
  else if(tool==="level"){if(compareMode)compareGraphic(null);else levelGraphic();}
  else if(tool==="orientation")orientationGraphic();
@@ -703,7 +758,7 @@ function toolMessage(message){
 }
 function toolDisplay(head,items=[],secondary=[]){
  const text=mNumber(mText(head));if($("instrument-headline").textContent!==text)$("instrument-headline").textContent=text;
- const primary={compass:"Magnetic heading",level:compareMode?"Slope difference":"Tilt",orientation:"Tilt",magnetic:"Field strength",altitude:"Relative altitude",motion:"G-force",vibration:"Vibration RMS",spectrum:"Spectral peak",gps:head.includes("km/h")?"Speed":"GPS position",sound:head.includes("dB SPL")?"Estimated SPL":"Microphone level",activity:"Session steps",environment:items.find(([,v])=>v!=="Unavailable / waiting")?.[0]}[tool];
+ const primary={compass:"Magnetic heading",level:compareMode?"Slope difference":"Tilt",orientation:"Tilt",magnetic:magneticMode==="ac"?"AC field RMS":magneticMode==="finder"?"Field change":"Field strength",altitude:"Relative altitude",motion:motionMode==="rotation"?"Rotation speed":"G-force",vibration:"Vibration RMS",spectrum:"Spectral peak",gps:head.includes("km/h")?"Speed":"GPS position",sound:head.includes("dB SPL")?"Estimated SPL":"Microphone level",activity:"Session steps",environment:items.find(([,v])=>v!=="Unavailable / waiting")?.[0]}[tool];
  $("instrument-primary-label").textContent=head?mText(primary||""):"";
  toolRows(items.map(([k,v])=>[k,typeof v==="string"?(/^[-+]?\d/.test(v)&&k!=="Source"&&k!=="Input"?mNumber(v):mText(v)):v]));toolRows(secondary.map(([k,v])=>[k,typeof v==="string"?(/^[-+]?\d/.test(v)&&k!=="Source"&&k!=="Input"?mNumber(v):mText(v)):v]),true);
 }
@@ -747,17 +802,17 @@ function startTool(request=true){
   return;
  }
  toolPermissionPending=false;
- resumeToolReadings();toolActive=true;syncCompare();tracePausedAt=null;traceTimer=setInterval(()=>drawInstrumentTraces(),250);setToolToggle();toolMessage("Waiting for readings…");window.PeaNative.setMonitorTool(tool,++toolToken);
+ resumeToolReadings();toolActive=true;syncCompare();tracePausedAt=null;traceTimer=setInterval(()=>drawInstrumentTraces(),250);setToolToggle();toolMessage("Waiting for readings…");window.PeaNative.setMonitorTool(nativeTool(),++toolToken);
 }
-function chooseTool(id){
+function chooseTool(id,mode=null){
  if(!instruments[id])return;
- stopTool(true);tool=id;syncCompare();tracePausedAt=null;toolWanted=true;$("instrument-details").open=false;toolPermissionPending=false;
+ stopTool(true);tool=id;if(id==="level"&&mode)compareMode=mode==="compare";motionMode=id==="motion"&&mode==="rotation"?"rotation":"acceleration";environmentMode=id==="environment"&&Object.hasOwn(environmentKeys,mode)?mode:"light";magneticMode=id==="magnetic"?mode||"field":"field";mode=magneticMode;syncMagneticTabs(id==="magnetic"?mode:null);$("magnetic-hint").hidden=id!=="magnetic";$("magnetic-hint").textContent=id==="magnetic"?mText(mode==="ac"?"Hold still near the area to scan.":mode==="finder"?"Tap Zero away from the magnet, then sweep the phone.":""):"";syncCompare();syncToolkitTabs();tracePausedAt=null;toolWanted=true;$("instrument-details").open=false;toolPermissionPending=false;
  $("instrument-menu").hidden=true;$("instrument-view").hidden=false;$("instrument-nav").hidden=true;$("instrument-view").dataset.tool=tool;idleGraphic();window.scrollTo(0,0);
- $("instrument-title").textContent=readingText(id==="level"&&typeof PeaLanguage!=="undefined"&&PeaLanguage.current()==="it"?"Bubble level":instruments[id].title);$("instrument-note").textContent=mText(instruments[id].note);
+ $("instrument-title").textContent=groupFor(id)?toolkitTitle(groupFor(id)):tr(instruments[id].title);$("instrument-note").textContent=mText(id==="magnetic"&&mode==="ac"?"Measures 50/60 Hz magnetic field, not electrical current. A low reading does not establish that a wire is safe.":id==="magnetic"&&mode==="field"?"Absolute magnetic field vector in phone coordinates.":instruments[id].note);
  toolMessage("Waiting for readings…");startTool();
 }
 function closeTool(){
- toolWanted=false;toolPermissionPending=false;stopTool(true);tool=null;syncCompare();graphic([],"Instrument");$("instrument-menu").hidden=false;$("instrument-view").hidden=true;$("instrument-nav").hidden=false;
+ toolWanted=false;toolPermissionPending=false;stopTool(true);tool=null;syncMagneticTabs(null);syncToolkitTabs();syncCompare();graphic([],"Instrument");$("instrument-menu").hidden=false;$("instrument-view").hidden=true;$("instrument-nav").hidden=false;
 }
 function updateToolSensors(list,rotation=0){
  toolSnapshot=list;toolRotation=rotation;
@@ -771,11 +826,34 @@ function updateToolSensors(list,rotation=0){
   if(c){head=(Math.round(c.heading)%360)+"° "+cardinal(c.heading,true);items=[["Magnetic heading",rounded(c.heading,1)+"°"],["Source",mText(c.source)],["Accuracy",mText(accuracyNames[c.accuracy])],["Heading uncertainty",finite(c.error)?rounded(c.error,1)+"°":null]];compassGraphic(c.heading);if(c.accuracy===0||c.accuracy===1)toolMessage("Low magnetic accuracy");}
   else {toolMessage(list.length?"Waiting for heading · hold top edge away from vertical":"Compass sensors unavailable");compassGraphic();}
  }else if(tool==="magnetic"){
-  if(v){const strength=Math.hypot(...v),delta=magneticDifference(v,toolReference);
-   head=rounded(strength,1)+" µT";items=[["Field strength",head],["Field change",finite(delta)?(delta>0?"+":"")+rounded(delta,1)+" µT":"Set reference"],["Reference",finite(toolReference)?rounded(toolReference,1)+" µT":null]];if(field.accuracy===0||field.accuracy===1)toolMessage("Low magnetic accuracy");
-   secondary=v.map((x,i)=>[["X","Y","Z"][i],rounded(x,2)+" µT"]);$("instrument-zero").hidden=false;
-   fieldGraphic(v);
-  }else toolMessage(list.length?"Waiting for magnetic field":"Magnetometer unavailable");
+  if(magneticMode==="ac"){
+   const available=[field?.ac50,field?.ac60].filter(v=>finite(v)&&v>=0);
+   if(field&&field.ageMs<=500&&available.length){
+    const freq=finite(field.ac50)&&(!finite(field.ac60)||field.ac50>=field.ac60)?50:60;
+    head=rounded(freq===50?field.ac50:field.ac60,2)+" µT · "+freq+" Hz";
+    items=[["50 Hz",finite(field.ac50)?rounded(field.ac50,3)+" µT RMS":"Unavailable"],["60 Hz",finite(field.ac60)?rounded(field.ac60,3)+" µT RMS":"Unavailable"],["Sample rate",finite(field.sampleHz)?rounded(field.sampleHz,1)+" Hz":null]];
+    magneticACGraphic(field);
+    if(field.accuracy===0||field.accuracy===1)toolMessage("Low magnetic accuracy");
+   }else{
+    toolMessage(field?.acState||list[0]?.acState||(list.length?"Collecting magnetic samples":"Magnetometer unavailable"));
+    magneticACGraphic(null);
+    if(finite(field?.sampleHz))items=[["Sample rate",rounded(field.sampleHz,1)+" Hz"]];
+   }
+   $("magnetic-hint").textContent=mText("Hold still near the area to scan.");
+  }else if(v){
+   const strength=Math.hypot(...v),delta=magneticDifference(v,toolReference);
+   head=magneticMode==="finder"?(finite(delta)?(delta>0?"+":"")+rounded(delta,1)+" µT":"") : rounded(strength,1)+" µT";
+   items=[["Field strength",rounded(strength,1)+" µT"]];
+   if(magneticMode==="finder")items.push(["Field change",finite(delta)?(delta>0?"+":"")+rounded(delta,1)+" µT":"Set reference"],["Reference",finite(toolReference)?rounded(toolReference,1)+" µT":null]);
+   if(field.accuracy===0||field.accuracy===1)toolMessage("Low magnetic accuracy");
+   secondary=v.map((x,i)=>[["X","Y","Z"][i],rounded(x,2)+" µT"]);
+   $("instrument-zero").hidden=magneticMode!=="finder";
+   if(magneticMode==="field"){fieldGraphic(v);$("magnetic-hint").textContent="";}
+   else{
+    finderGraphic(delta);
+    $("magnetic-hint").textContent=mText(finite(delta)?"Sweep slowly. Larger changes indicate a magnetic anomaly.":"Tap Zero away from the magnet, then sweep the phone.");
+   }
+  }else {toolMessage(list.length?"Waiting for magnetic field":"Magnetometer unavailable");if(magneticMode==="finder")finderGraphic(null);else graphic([],"Magnetic field");}
  }else if(tool==="level"){
   if(compareMode){
    compareSample(list,rotation);
@@ -799,19 +877,30 @@ function updateToolSensors(list,rotation=0){
    graphic([],"Relative barometric altitude");
   }else toolMessage("Barometer unavailable or waiting");
  }else if(tool==="motion"){
-  const a=mag("accelerometer"),linear=mag("linear_acceleration"),gyro=mag("gyroscope"),raw=mag("gyroscope_uncalibrated");
-  const g=finite(a)?a/9.80665:null,r=finite(gyro)?gyro*180/Math.PI:null;
-  for(const [k,val] of [["g",g],["linear",linear],["rotation",r]])if(finite(val))toolPeaks[k]=Math.max(toolPeaks[k]??0,val);
-  head=finite(g)?rounded(g,2)+" g":"";
-  items=[["G-force",fmt(g,3," g")],["Linear acceleration",fmt(linear,3," m/s²")],["Rotation speed",fmt(r,2," °/s")],["Uncalibrated rotation",finite(raw)?fmt(raw*180/Math.PI,2," °/s"):null]];
-  secondary=[["Peak G-force",fmt(toolPeaks.g,3," g")],["Peak linear acceleration",fmt(toolPeaks.linear,3," m/s²")],["Peak rotation speed",fmt(toolPeaks.rotation,2," °/s")]];
-  $("instrument-zero").hidden=!items.some(x=>present(x[1]));if(finite(g))meterGraphic(g,0,Math.max(2,Math.ceil(g)),1,"G-force");
+  if(motionMode==="rotation"){
+   const gyro=mag("gyroscope"),raw=mag("gyroscope_uncalibrated"),r=finite(gyro)?gyro*180/Math.PI:null;
+   if(finite(r))toolPeaks.rotation=Math.max(toolPeaks.rotation??0,r);
+   head=fmt(r,2," °/s")||"";
+   items=[["Rotation speed",head],["Uncalibrated rotation",finite(raw)?fmt(raw*180/Math.PI,2," °/s"):null],["Peak rotation speed",fmt(toolPeaks.rotation,2," °/s")]];
+   const axes=vector(get("gyroscope"));if(axes)secondary=axes.map((v,i)=>[["X","Y","Z"][i],fmt(v*180/Math.PI,2," °/s")]);
+   if(finite(r))meterGraphic(r,0,Math.max(360,Math.ceil(r/180)*180),null,"Rotation speed");
+  }else{
+   const a=mag("accelerometer"),linear=mag("linear_acceleration"),g=finite(a)?a/9.80665:null;
+   for(const [k,val] of [["g",g],["linear",linear]])if(finite(val))toolPeaks[k]=Math.max(toolPeaks[k]??0,val);
+   head=finite(g)?rounded(g,2)+" g":"";
+   items=[["G-force",fmt(g,3," g")],["Linear acceleration",fmt(linear,3," m/s²")]];
+   secondary=[["Peak G-force",fmt(toolPeaks.g,3," g")],["Peak linear acceleration",fmt(toolPeaks.linear,3," m/s²")]];
+   if(finite(g))meterGraphic(g,0,Math.max(2,Math.ceil(g)),1,"G-force");
+  }
+  $("instrument-zero").hidden=!items.some(x=>present(x[1]));
  }else if(tool==="vibration"){
   const s=get("linear_acceleration");
   if(s&&finite(s.rms)){head=fmt(s.rms,3," m/s²");items=[["Vibration RMS",head],["Vibration peak",fmt(s.peak,3," m/s²")],["Sample rate",fmt(s.sampleHz,1," Hz")]];}
   else toolMessage("Waiting for linear acceleration");
  }else if(tool==="environment"){
-  for(const k of ["light","ambient_temperature","relative_humidity","proximity"]){const s=get(k);items.push([sensorType({type:"android.sensor."+k})[0],s?sensorSummary(s):"Unavailable / waiting"]);if(!head&&s)head=sensorSummary(s);}
+  const k=environmentKeys[environmentMode],sensor=get(k),label=sensorType({type:"android.sensor."+k})[0];
+  if(sensor&&finite(sensor.values[0])){head=sensorSummary(sensor);items=[[label,head]];}
+  else{items=[[label,"Unavailable / waiting"]];toolMessage(list.length?"Waiting for readings":"Sensor unavailable");}
  }else if(tool==="activity"){
   const counter=scalar("step_counter"),detector=get("step_detector"),event=get("significant_motion");
   if(finite(counter)){
@@ -822,7 +911,7 @@ function updateToolSensors(list,rotation=0){
   items.push(["Detected steps",detector?String(detector.samples??"—"):"Waiting"],["Significant motion",event?sensorAge(event)||"Event":"Waiting"]);
   $("instrument-zero").hidden=!finite(counter);
  }
- if(!head&&["magnetic","altitude","motion"].includes(tool))graphic([],"Instrument");
+ if(!head&&["altitude","motion"].includes(tool))graphic([],"Instrument");
  if(!head&&items.every(x=>!present(x[1]))&&tool==="motion")toolMessage(list.length?"Waiting for readings":"Sensor unavailable");
  toolDisplay(head,items,secondary);sensorInstrumentTraces(list,rotation);
 }
@@ -891,7 +980,7 @@ function plotTrace(group,now){
  svg.replaceChildren(...nodes);
 }
 function defaultTrace(name){
- return tool==="altitude"&&name==="Elevation change"||tool==="vibration"&&name==="Vibration"||tool==="activity"&&name==="Session steps"||tool==="environment"&&name==="Light";
+ return tool==="altitude"&&name==="Elevation change"||tool==="vibration"&&name==="Vibration"||tool==="activity"&&name==="Session steps"||tool==="environment"||tool==="motion"&&motionMode==="rotation"&&name==="Angular velocity";
 }
 function drawInstrumentTraces(now=performance.now(),force=false){
  if(document.hidden||!sensorForeground||!force&&!toolActive)return;
@@ -946,13 +1035,25 @@ function sensorInstrumentTraces(list,rotation){
  const same=(source,n)=>Array.from({length:n},()=>[source]);
  let specs=[];
  if(tool==="compass"){const c=compassMeasurement(list,rotation),q=get("rotation_vector")||get("geomagnetic_rotation_vector");specs=[["Heading","°",["Magnetic"],[c?.heading],{sources:[q?[q]:[gravity,field]],bounds:[0,360],wrapAngle:true}]];}
- else if(tool==="magnetic"){const m=mag("magnetic_field");specs=[["Field strength","µT",["Magnitude"],[m],{sources:same(field,1),bounds:[0,100]}],["Field axes","µT",["X","Y","Z"],v("magnetic_field"),{sources:same(field,3)}],["Field change","µT",["Δ"],[finite(m)&&finite(toolReference)?m-toolReference:null],{sources:same(field,1)}]];}
+ else if(tool==="magnetic"){
+  if(magneticMode==="ac")specs=[["AC field RMS","µT",["50 Hz","60 Hz"],[field?.ac50,field?.ac60],{sources:same(field,2),bounds:[0,5],maxAge:500}]];
+  else{
+   const m=mag("magnetic_field"),strength=["Field strength","µT",["Magnitude"],[m],{sources:same(field,1),bounds:[0,100]}],change=["Field change","µT",["Δ"],[finite(m)&&finite(toolReference)?m-toolReference:null],{sources:same(field,1),bounds:[-20,20]}],axes=["Field axes","µT",["X","Y","Z"],v("magnetic_field"),{sources:same(field,3)}];
+   specs=magneticMode==="finder"?[change,strength,axes]:[strength,axes];
+  }
+ }
  else if(tool==="level"){const l=levelMeasurement(vector(gravity),rotation);if(compareMode){const slope=signedSlope(vector(gravity),compareAxis||screenTop(rotation));specs=[["Slope difference","°",["Relative"],[finite(slope)&&finite(compareReference)?slope-compareReference:null],{sources:same(gravity,1),bounds:[-5,5]}]];}else specs=[["Tilt","°",["Side","Forward","Total"],[l?.side,l?.forward,l?.tilt],{sources:same(gravity,3),bounds:[-10,10]}]];}
  else if(tool==="orientation"){const a=rotationSensor?rotationAngles(rotationSensor):null;specs=[["Orientation","°",["Azimuth / yaw","Pitch","Roll"],a||[null,null,null],{sources:same(rotationSensor,3),bounds:[-180,360],wrapAngle:true}]];}
  else if(tool==="altitude"){const p=scalar("pressure"),a=pressureAltitude(p);specs=[["Elevation change","m",["Relative"],[finite(a)&&finite(toolReference)?a-toolReference:null],{sources:same(pressure,1),bounds:[-2,2],relative:true}],["Pressure","hPa",["Pressure"],[p],{sources:same(pressure,1)}],["Vertical speed","m/s",["Estimate"],[toolPeaks.vertical],{sources:same(pressure,1)}]];}
- else if(tool==="motion"){const a=mag("accelerometer"),r=mag("gyroscope"),u=mag("gyroscope_uncalibrated");specs=[["G-force","g",["Total"],[finite(a)?a/9.80665:null],{sources:same(accel,1)}],["Linear acceleration","m/s²",["X","Y","Z"],v("linear_acceleration"),{sources:same(linear,3)}],["Angular velocity","°/s",["Calibrated","Uncalibrated"],[finite(r)?r*180/Math.PI:null,finite(u)?u*180/Math.PI:null],{sources:[[gyro],[raw]]}]];}
+ else if(tool==="motion"){
+  if(motionMode==="rotation"){const r=mag("gyroscope"),u=mag("gyroscope_uncalibrated");specs=[["Angular velocity","°/s",["Calibrated","Uncalibrated"],[finite(r)?r*180/Math.PI:null,finite(u)?u*180/Math.PI:null],{sources:[[gyro],[raw]]}]];}
+  else{const a=mag("accelerometer");specs=[["G-force","g",["Total"],[finite(a)?a/9.80665:null],{sources:same(accel,1)}],["Linear acceleration","m/s²",["X","Y","Z"],v("linear_acceleration"),{sources:same(linear,3)}]];}
+ }
  else if(tool==="vibration"){specs=[["Vibration","m/s²",["RMS","Peak"],[linear?.rms,linear?.peak],{sources:same(linear,2),bounds:[0,2],maxAge:1000}],["Acceleration axes","m/s²",["X","Y","Z"],v("linear_acceleration"),{sources:same(linear,3)}]];}
- else if(tool==="environment"){specs=[["Light","lx",["Illuminance"],[scalar("light")],{sources:same(get("light"),1)}],["Air temperature","°C",["Temperature"],[scalar("ambient_temperature")],{sources:same(get("ambient_temperature"),1)}],["Humidity","%",["Relative"],[scalar("relative_humidity")],{sources:same(get("relative_humidity"),1),bounds:[0,100]}],["Proximity","cm",["Distance"],[scalar("proximity")],{sources:same(get("proximity"),1)}]];}
+ else if(tool==="environment"){
+  const k=environmentKeys[environmentMode],source=get(k),spec={light:["Light","lx","Illuminance"],proximity:["Proximity","cm","Distance"],temperature:["Air temperature","°C","Temperature"],humidity:["Humidity","%","Relative"]}[environmentMode];
+  specs=[[spec[0],spec[1],[spec[2]],[scalar(k)],{sources:same(source,1),...(environmentMode==="humidity"?{bounds:[0,100]}:{})}]];
+ }
  else if(tool==="activity"){const count=scalar("step_counter");specs=[["Session steps","steps",["Steps"],[finite(count)?sessionSteps:null],{sources:same(step,1),bounds:[0,10],stepped:true,gap:20000,maxAge:Infinity}],["Cadence","steps/min",["Estimate"],[toolPeaks.cadence],{sources:same(step,1)}]];}
  if(specs.length)traceInstrument(specs);
 }
@@ -998,38 +1099,61 @@ function fieldGraphic(v){
  graphic(nodes,"Magnetic field direction relative to phone axes");
 }
 
+function syncMagneticTabs(mode){
+ const tabs=$("magnetic-modes");tabs.hidden=!mode;
+ if(!mode)return;
+ const target=mode==="locate"?$("dipole-controls"): $("instrument-details");
+ target.parentElement.insertBefore(tabs,target);
+ for(const b of tabs.querySelectorAll?.("button")||[])b.setAttribute("aria-pressed",String(b.dataset.magneticMode===mode));
+}
+function finderGraphic(delta){
+ // Fixed signed deviation scale, logarithmic extension beyond 20 µT.
+ const scale=v=>Math.sign(v)*Math.min(1,Math.log1p(Math.abs(v)/5)/Math.log(21));
+ const nodes=[gLine(30,108,290,108),gLine(160,94,160,122),gText(160,142,"0"),gText(30,142,"−100"),gText(290,142,"+100"),gText(160,176,"µT Δ")];
+ if(finite(delta)){
+  const x=160+130*scale(delta);nodes.push(svgNode("rect",{x:Math.min(160,x),y:96,width:Math.max(1,Math.abs(x-160)),height:24,rx:3,class:"magnetic-fill"}));
+  nodes.push(gCircle(x,108,5,true));
+ }
+ graphic(nodes,mText("Relative magnetic field"));
+}
+function magneticACGraphic(field){
+ // Fixed logarithmic axis from zero to 100 µT, no invented reading.
+ const nodes=[gLine(54,168,292,168),gText(105,193,"50 Hz"),gText(235,193,"60 Hz")];
+ for(const value of [0,.1,1,10,100]){
+  const y=168-140*Math.log1p(value*10)/Math.log(1001);
+  nodes.push(svgNode("line",{x1:54,y1:y,x2:292,y2:y,class:"ping-grid"}),gText(27,y+4,mNumber(String(value))));
+ }
+ for(const [i,v] of [field?.ac50,field?.ac60].entries()){
+  if(!finite(v)){nodes.push(gText(i?235:105,98,"—"));continue;}
+  const h=140*Math.min(1,Math.log1p(Math.max(0,v)*10)/Math.log(1001));
+  nodes.push(svgNode("rect",{x:(i?235:105)-25,y:168-h,width:50,height:h,rx:2,class:"magnetic-fill"}));
+ }
+ nodes.push(gText(27,14,"µT"));
+ graphic(nodes,mText("AC magnetic field at 50 and 60 Hz"));
+}
 function setupInstruments(){
  const list=$("instrument-list");if(!list)return;
- for(const [id,t] of Object.entries(instruments)){
+ for(const [id,group,icon,hint] of catalog){
   const b=document.createElement("button"),label=document.createElement("span"),title=document.createElement("strong"),small=document.createElement("small");
-  b.type="button";b.dataset.tool=id;b.setAttribute("aria-label",readingText(id==="level"&&typeof PeaLanguage!=="undefined"&&PeaLanguage.current()==="it"?"Bubble level":t.title));title.textContent=mText(id==="level"&&typeof PeaLanguage!=="undefined"&&PeaLanguage.current()==="it"?"Bubble level":t.title);small.textContent=mText(t.hint);label.append(title,small);
-  b.append(instrumentIcon(t.icon),label,AppIcons.svg("chevron-right"));b.addEventListener("click",()=>chooseTool(id));list.append(b);
-  if(id==="gps"){
-   const point=document.createElement("button"),label=document.createElement("span"),title=document.createElement("strong"),small=document.createElement("small");
-   point.type="button";point.dataset.points="";title.textContent=mText("Points");small.textContent=mText("Saved locations · guidance");label.append(title,small);
-   point.append(AppIcons.svg("location-dot"),label,AppIcons.svg("chevron-right"));point.onclick=()=>location.assign("/points/");list.append(point);
-  }
+  const name=group?toolkitTitle(group):tr(instruments[id].title);
+  b.type="button";b.dataset.tool=id;if(group)b.dataset.toolkit=group;b.setAttribute("aria-label",name);title.textContent=name;small.textContent=tr(hint);label.append(title,small);
+  b.append(instrumentIcon(icon),label,AppIcons.svg("chevron-right"));b.addEventListener("click",()=>chooseTool(id));list.append(b);
  }
  $("instrument-details").addEventListener("toggle",()=>{if($("instrument-details").open)drawInstrumentTraces(tracePausedAt??performance.now(),true);});
  $("instrument-back").onclick=closeTool;
  $("instrument-toggle").onclick=()=>{if(toolActive){toolWanted=false;stopTool();}else{toolPermissionPending=false;startTool();}};
- $("level-compare").onclick=()=>{
-  compareMode=!compareMode;resetCompareWindow();resetInstrumentGraphs();syncCompare();if(toolActive&&Array.isArray(toolSnapshot))updateToolSensors(toolSnapshot,toolRotation);else idleGraphic();
- };
  $("level-reference").onclick=()=>{
   if(tool!=="level"||!toolActive||!compareMode)return;
   // New reference captures the current screen-top physical edge.
   compareCaptureAxis=screenTop(toolRotation);comparePending=true;compareWindow=[];compareLast=null;resetInstrumentGraphs();toolMessage("Hold steady");toolDisplay("");compareGraphic(null);
  };
- $("level-clear").onclick=()=>{
-  compareReference=null;compareAxis=null;compareMode=false;resetCompareWindow();resetInstrumentGraphs();syncCompare();if(toolActive&&Array.isArray(toolSnapshot))updateToolSensors(toolSnapshot,toolRotation);else{toolDisplay("");idleGraphic();}
- };
+ $("level-clear").onclick=()=>{compareReference=null;compareAxis=null;chooseTool("level","absolute");};
  $("instrument-zero").onclick=()=>{
   if(!toolActive||!toolSnapshot)return;
   if(tool==="sound"){toolCalibration=null;toolCalibrationSource=null;toolSoundSamples=[];resetInstrumentGraphs();updatePrivateTool(toolSnapshot);return;}
   if(!Array.isArray(toolSnapshot))return;
   const list=toolSnapshot,get=k=>toolSensor(list,k);
-  if(tool==="magnetic")toolReference=magnitude(get("magnetic_field")||{});
+  if(tool==="magnetic"){if(magneticMode!=="finder")return;const reference=magnitude(get("magnetic_field")||{});if(!finite(reference))return;toolReference=reference;}
   if(tool==="altitude")toolReference=pressureAltitude(get("pressure")?.values?.[0]);
   resetInstrumentGraphs();
   if(tool==="motion")toolPeaks={};
@@ -1085,3 +1209,6 @@ function setupSensorHelp(){
  selectPanel("instruments-section",false);
 }
 setupInstruments();setupSensorHelp();
+// Points retains its existing route and storage. Switching from it selects
+// the requested Navigation mode directly.
+if(typeof location!=="undefined"){const mode=new URLSearchParams(location.search).get("view");if(mode==="compass"||mode==="gps"){history.replaceState(null,"","/instruments/");chooseTool(mode);}}

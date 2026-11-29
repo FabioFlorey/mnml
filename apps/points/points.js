@@ -13,6 +13,12 @@ const PointLibrary=(()=>{
  const norm=v=>{if(!v||!v.every(finite))return null;const n=Math.hypot(...v);return n>1e-8?v.map(x=>x/n):null;};
  const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
  const signed=a=>((a+180)%360+360)%360-180;
+ function walkingInstruction(angle){
+  const a=signed(angle),degrees=Math.round(Math.abs(a));
+  if(degrees<=12)return t("Walk straight");
+  if(degrees>=168)return t("Turn around");
+  return t(a>0?"Turn right":"Turn left")+" "+degrees+"°";
+ }
  // Use the yaw of the closest horizontal screen frame, rather than
  // projecting only its top edge (which disappears when held upright).
  // This combines the top and right axes, and works through pitch/roll and
@@ -51,11 +57,11 @@ const PointLibrary=(()=>{
   svg.append(dial,svgNode("path",{d:"M113 5 L120 16 L127 5 Z",class:"point-index"}));
   const arrow=el("div",undefined,"point-arrow");arrow.hidden=true;
   const needle=svgNode("svg",{viewBox:"0 0 240 240","aria-hidden":"true"});
-  needle.append(svgNode("path",{d:"M120 59 L147 151 L120 134 L93 151 Z",fill:"none",stroke:"currentColor","stroke-width":2.5,"stroke-linejoin":"round"}));arrow.append(needle);
+  needle.append(svgNode("path",{d:"M120 26 L164 113 L136 103 L136 194 L104 194 L104 103 L76 113 Z",fill:"currentColor",stroke:"currentColor","stroke-width":1.5,"stroke-linejoin":"round"}));arrow.append(needle);
   const reference=el("div",undefined,"point-reference");stage.append(svg,arrow);return {stage,dial,arrow,reference,svg};
  }
  function hideDirection(s){
-  s.arrow.hidden=true;if(s.dial)s.dial.setAttribute("visibility","hidden");
+  s.arrow.hidden=true;if(s.instruction)s.instruction.textContent="";if(s.stage)s.stage.classList.remove("point-aligned");if(s.dial)s.dial.setAttribute("visibility","hidden");
   if(s.reference)s.reference.textContent="";
   s.angle=null;s.dialAngle=null;
  }
@@ -121,7 +127,7 @@ const PointLibrary=(()=>{
   const now=performance.now(),f=s.fix,valid=f&&now-s.received+f.ageMs<=MAX_AGE;
   if(s.kind==="guide")showCompass(s,valid?f:null);
   if(!valid){
-   s.arrow.hidden=true;s.result.textContent="—";s.accuracy.textContent="";
+   s.arrow.hidden=true;if(s.instruction)s.instruction.textContent="";s.stage?.classList.remove("point-aligned");s.result.textContent="—";s.accuracy.textContent="";
    if(s.save)s.save.disabled=true;
    s.status.textContent=t(now-s.started>12000?"Move into open sky":"Finding position");return;
   }
@@ -131,14 +137,21 @@ const PointLibrary=(()=>{
    s.result.textContent="±"+format(f.accuracy,1)+" m";s.accuracy.textContent="";
    s.status.textContent=t(precise?"Ready to save":"Improving accuracy");s.save.disabled=!precise;return;
   }
-  if(!precise||!finite(f.distance)||f.distance<0){s.arrow.hidden=true;s.result.textContent="—";s.status.textContent=t("Improving accuracy");return;}
+  if(!precise||!finite(f.distance)||f.distance<0){s.arrow.hidden=true;if(s.instruction)s.instruction.textContent="";s.stage?.classList.remove("point-aligned");s.result.textContent="—";s.status.textContent=t("Improving accuracy");return;}
   const uncertainty=Math.hypot(f.accuracy,s.point.accuracy),nearby=f.distance<=Math.max(3,uncertainty);
   s.result.textContent=nearby?t("Nearby"):f.distance>=1000?format(f.distance/1000,2)+" km":format(f.distance)+" m";
   s.accuracy.textContent=t("Combined estimated uncertainty")+": ±"+format(uncertainty,1)+" m";
   const reliable=finite(s.heading)&&now-s.headingAt<2000&&finite(f.bearingTrue)&&finite(f.declination);
   s.arrow.hidden=nearby||!reliable;
-  if(!s.arrow.hidden){const a=signed(f.bearingTrue-s.heading-f.declination);s.angle=s.angle===null?a:s.angle+signed(a-s.angle);s.arrow.style.transform="rotate("+s.angle+"deg)";}
-  s.status.textContent=s.point.accuracy>MAX_ACCURACY?t("Saved point accuracy is low"):!nearby&&!reliable?t("Heading unavailable"):"";
+  if(!s.arrow.hidden){
+   const a=signed(f.bearingTrue-s.heading-f.declination);s.angle=s.angle===null?a:s.angle+signed(a-s.angle);s.arrow.style.transform="rotate("+s.angle+"deg)";
+   s.instruction.textContent=walkingInstruction(a);s.stage.classList.toggle("point-aligned",Math.abs(a)<=12);
+   s.svg.setAttribute("aria-label",s.instruction.textContent);
+  }else{
+   s.instruction.textContent=nearby?t("Look around here"):"";
+   s.stage.classList.remove("point-aligned");s.svg.setAttribute("aria-label",t("Compass"));
+  }
+  s.status.textContent=s.point.accuracy>MAX_ACCURACY?t("Saved point accuracy is low"):!nearby&&!reliable?t("Heading unavailable · turn phone gently"):"";
  }
  window.peaPointFix=(id,fix)=>{const s=session;if(!s?.running||!view||id!==token||document.hidden||!fix)return;
   if(!validFix(fix)){
@@ -154,14 +167,15 @@ const PointLibrary=(()=>{
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&session)stop();});window.addEventListener("pagehide",()=>{if(session)stop();});
  function measure(kind,p=null){
   const title=p?display(p):t("Save here"),{node:d,head}=openView(title),result=el("div","—","point-result"),visual=kind==="guide"?compass():{arrow:el("div")};
-  const status=el("p",t("Tap Start to measure"),"point-status"),accuracy=el("p",undefined,"point-accuracy");
+  const status=el("p",t("Tap Start to measure"),"point-status"),accuracy=el("p",undefined,"point-accuracy"),instruction=el("div",undefined,"point-instruction");
   status.setAttribute("role","status");
-  const s={kind,point:p,running:false,fix:null,heading:null,angle:null,dialAngle:null,result,...visual,status,accuracy,timer:0};session=s;
+  const s={kind,point:p,running:false,fix:null,heading:null,angle:null,dialAngle:null,result,...visual,status,accuracy,instruction,timer:0};session=s;
   s.start=button("Start",()=>start(s),"play");s.pause=button("Pause",()=>stop(),"pause");s.pause.hidden=true;
   AppIcons.set(s.start,"play","Start");AppIcons.set(s.pause,"pause","Pause");head.append(s.start,s.pause);
   const content=el("div",undefined,"point-view-content"),reading=el("div",undefined,"point-reading");
-  reading.append(result,accuracy,status);if(visual.reference)reading.append(visual.reference);
+  reading.append(result);if(kind==="guide")reading.append(instruction);reading.append(accuracy,status);if(visual.reference)reading.append(visual.reference);
   content.append(reading);if(visual.stage)content.append(visual.stage);d.append(content);
+  if(kind==="guide")d.append(el("p",t("Hold the phone in front of you, top edge away when flat or screen facing you when upright. Turn your body until the arrow points up. Walk straight along a safe path."),"point-walk-hint"));
   if(kind==="save"){
    const input=el("input");input.maxLength=240;input.placeholder=t("Name (optional)");input.setAttribute("aria-label",t("Name (optional)"));const select=folderSelect(folder),form=el("div",undefined,"point-save-form");
    s.save=button("Save",async()=>{if(!s.running||!view||!validFix(s.fix)||s.fix.accuracy>MAX_ACCURACY||performance.now()-s.received+s.fix.ageMs>MAX_AGE)return;
@@ -194,10 +208,11 @@ const PointLibrary=(()=>{
   }catch(e){root.textContent=e.message;}
  }
  if(document.getElementById("point-list")){
+  for(const a of document.querySelectorAll(".point-navigation a"))a.addEventListener("click",e=>{e.preventDefault();cleanup();location.replace(a.href);});
   document.getElementById("point-save").onclick=()=>measure("save");
   document.getElementById("point-back").onclick=()=>{if(folder){folder="";render();}else location.replace("/instruments/");};
   document.getElementById("point-new-folder").onclick=async()=>{const name=await AppUI.ask("Folder name","",{title:"New folder"});if(name?.trim())try{await api("point_folder_create",{name});await render();}catch(e){await AppUI.ask(e.message);}};
   window.peaAppBack=()=>{document.getElementById("point-back").click();return true;};render();
  }
- return {choose,guide,label,heading,signed};
+ return {choose,guide,label,heading,signed,walkingInstruction};
 })();

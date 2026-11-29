@@ -1274,8 +1274,8 @@ Details|Dettagli
 Resume measurement|Riprendi misura
 `);
 PeaLanguage.add(`
-Spinner|Ruota
-Spin wheel|Gira ruota
+Spinner|Bottiglia
+Spin wheel|Gira bottiglia
 Wheel sectors|Settori ruota
 Slots|Settori
 Fewer slots|Meno settori
@@ -1430,5 +1430,114 @@ Magnetometer unavailable|Magnetometro non disponibile
 Magnetometer saturated|Magnetometro saturo
 Magnetometer accuracy low|Precisione magnetometro bassa
 Scan timed out|Scansione terminata
+`);
+PeaLanguage.add(`
+Walk straight|Vai dritto
+Turn right|Gira a destra
+Turn left|Gira a sinistra
+Turn around|Girati
+Look around here|Cerca qui intorno
+Heading unavailable · turn phone gently|Direzione non disponibile · ruota lentamente il telefono
+Hold the phone in front of you, top edge away when flat or screen facing you when upright. Turn your body until the arrow points up. Walk straight along a safe path.|Tieni il telefono davanti a te, con il bordo superiore in avanti se è orizzontale o lo schermo verso di te se è verticale. Ruota il corpo finché la freccia punta in alto. Cammina dritto lungo un percorso sicuro.
+Cover rear camera with fingertip|Copri la fotocamera posteriore con un dito
+Spin|Gira
+Spinning bottle|Bottiglia in rotazione
+Bottle direction|Direzione bottiglia
+Direction|Direzione
+Magnet finder|Cerca magneti
+Find changes in magnetic strength|Rileva variazioni del campo magnetico
+Tap Zero away from the magnet, then sweep the phone.|Tocca Azzera lontano dal magnete, poi sposta il telefono.
+Sweep slowly. Larger changes indicate a magnetic anomaly.|Muoviti lentamente. Variazioni maggiori indicano un’anomalia magnetica.
+Find a source in 3D using known scan positions. For a quick sweep, use Magnet finder.|Localizza una sorgente in 3D usando posizioni note. Per una ricerca rapida, usa Cerca magneti.
+Reference size|Dimensione riferimento
+Reference size · 100 mm|Dimensione riferimento · 100 mm
+The camera tracks where the phone is. The measured square converts image size to centimetres. Change only if the printed square is not 100 mm.|La fotocamera rileva la posizione del telefono. Il quadrato misurato converte l’immagine in centimetri. Modifica solo se il quadrato stampato non misura 100 mm.
+Print at 100% scale. Place the paper over the area. Keep the whole square visible and scan slowly at two heights.|Stampa in scala 100%. Posiziona il foglio sulla zona. Inquadra tutto il quadrato e spostati lentamente a due altezze.
+3D source position · camera reference|Posizione 3D · riferimento visivo
+`);
+PeaLanguage.add(`
+Magnetics|Magnetismo
+Field · Finder · AC · Locate|Campo · Ricerca · CA · Localizza
+Magnetic modes|Modalità magnetiche
+Field|Campo
+Finder|Ricerca
+AC|CA
+Locate|Localizza
+AC field RMS|Campo alternato RMS
+Collecting magnetic samples|Acquisizione campioni magnetici
+Insufficient magnetic sampling rate|Frequenza di campionamento insufficiente
+Hold still near the area to scan.|Tieni fermo il telefono vicino alla zona da esplorare.
+AC magnetic field at 50 and 60 Hz|Campo magnetico alternato a 50 e 60 Hz
+Relative magnetic field|Campo magnetico relativo
+Absolute magnetic field vector in phone coordinates.|Vettore del campo magnetico assoluto negli assi del telefono.
+Measures 50/60 Hz magnetic field, not electrical current. A low reading does not establish that a wire is safe.|Misura il campo magnetico a 50/60 Hz, non la corrente elettrica. Una lettura bassa non indica che un cavo sia sicuro.
+Find a source in 3D using known scan positions. For a quick sweep, use Finder.|Localizza una sorgente in 3D usando posizioni note. Per una ricerca rapida, usa Ricerca.
+`);
+PeaLanguage.add(`
+Navigation|Navigazione
+Compass · GPS · Points|Bussola · GPS · Punti
+Absolute|Assoluta
+Absolute · Compare · 3D|Assoluta · Confronto · 3D
+Acceleration · Rotation · Vibration|Accelerazione · Rotazione · Vibrazione
+Acoustics|Acustica
+Level · Spectrum · Room Decay|Livello · Spettro · Riverbero
+Voice|Voce
+Hold · Pitch|Tenuta · Frequenza
+Speak or sing a steady note.|Parla o canta una nota stabile.
+Waiting for stable pitch|In attesa di una frequenza stabile
+Fundamental frequency|Frequenza fondamentale
+Fundamental frequency · Hz|Frequenza fondamentale · Hz
+`);
+PeaLanguage.add(`
+Heart|Cuore
+Chest vibrations · heart rate|Vibrazioni del torace · frequenza cardiaca
+Phone resting on chest|Telefono appoggiato sul torace
+Lie on your back. Rest the phone on your sternum, screen up, top toward your head. Release your hands and breathe normally.|Sdraiati sulla schiena. Appoggia il telefono sullo sterno con lo schermo in alto e il bordo superiore verso la testa. Lascia libere le mani e respira normalmente.
+Settling|Stabilizzazione
+Accelerometer unavailable|Accelerometro non disponibile
+Sensor capture interrupted|Acquisizione sensori interrotta
+Sampling limit reached|Limite campioni raggiunto
+Heart analysis failed|Analisi cardiaca non riuscita
+Insufficient cardiac signal|Segnale cardiaco insufficiente
+Cardiac signals disagree|Segnali cardiaci discordanti
+Reposition and retry|Riposiziona e riprova
+Strong mechanical signal|Buon segnale meccanico
+Usable mechanical signal|Segnale meccanico utilizzabile
+Recording duration|Durata registrazione
+Accelerometer sample rate|Frequenza accelerometro
+Gyroscope sample rate|Frequenza giroscopio
+Timestamp anomalies|Anomalie temporali
+Usable recording|Registrazione utilizzabile
+Reference sensor|Sensore di riferimento
+Sensor agreement|Concordanza sensori
+Single sensor|Sensore singolo
+Accepted intervals|Intervalli accettati
+Uncertain intervals|Intervalli incerti
+Mean beat interval|Intervallo medio tra battiti
+Linear vibration|Vibrazione lineare
+Rotational vibration|Vibrazione rotazionale
+Mechanical waveform and detected beats|Traccia meccanica e battiti rilevati
+Mechanical beat estimate. No ECG comparison has been established for this instrument.|Stima meccanica dei battiti. Il confronto con ECG non è ancora stato eseguito per questo strumento.
+Export recording|Esporta registrazione
+`);
+PeaLanguage.add(`
+Mechanical · Optical · Acoustic|Meccanico · Ottico · Acustico
+Mechanical|Meccanico
+Optical|Ottico
+Acoustic|Acustico
+Heart sounds|Suoni cardiaci
+Rest the microphone opening gently against your chest. Keep still and breathe normally.|Appoggia delicatamente l’apertura del microfono al torace. Resta fermo e respira normalmente.
+Heart sounds recorded|Suoni registrati
+Weak acoustic signal|Segnale acustico debole
+Insufficient recording|Registrazione insufficiente
+Heart sound envelope · RMS|Inviluppo dei suoni cardiaci · RMS
+Listening band|Banda di ascolto
+Analysis band|Banda di analisi
+Audio sample rate|Frequenza audio
+Filtered microphone recording. Cardiac phase timing is not calculated.|Registrazione filtrata del microfono. I tempi delle fasi cardiache non vengono calcolati.
+Export audio|Esporta audio
+Keep raw samples for next capture|Conserva i campioni grezzi per la prossima acquisizione
+Export result|Esporta risultato
+Invalid recording|Registrazione non valida
 `);
 PeaLanguage.applyStatic();
