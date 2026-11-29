@@ -9,9 +9,36 @@
 .point-name,.point-result,.point-status{text-align:center;overflow-wrap:anywhere}
 .point-result{font:2rem/1.2 "Pixelify Sans",monospace;margin:.8rem 0;color:var(--site-fg)}
 .point-status{color:var(--site-muted);font-size:.85rem}
-.point-arrow{width:min(60vw,220px);aspect-ratio:1;margin:0 auto;color:var(--site-accent);transition:transform .12s linear}
+.point-compass{width:min(68vw,280px,43dvh);aspect-ratio:1;position:relative;margin:.2rem auto;color:var(--site-fg)}
+.point-compass>svg,.point-arrow svg{width:100%;height:100%;display:block}
+.point-rim{fill:none;stroke:var(--site-fg);stroke-width:1.5}
+.point-ring,.point-tick{fill:none;stroke:var(--site-muted);stroke-width:1}
+.point-dial{transform-origin:120px 120px;transition:transform .12s linear}
+.point-cardinal,.point-north{fill:var(--site-fg);font:13px "Pixelify Sans",monospace}
+.point-north{fill:var(--site-accent)}
+.point-index{fill:var(--site-fg)}
+.point-reference{text-align:center;color:var(--site-muted);font-size:.75rem;min-height:1em}
+.point-arrow{position:absolute;inset:0;color:var(--site-accent);transition:transform .12s linear}
 .point-arrow svg{width:100%;height:100%}
 .point-dialog .action-group{justify-content:center}
 .point-dialog button:disabled{opacity:.45}
 .note-block[data-type=point] .block-page{color:var(--site-fg);max-width:100%;overflow-wrap:anywhere}
-@media(prefers-reduced-motion:reduce){.point-arrow{transition:none}}
+@media(prefers-reduced-motion:reduce){.point-arrow,.point-dial{transition:none}}
+
+.point-view-open{overflow-y:auto}
+.point-view{width:min(100% - 2*var(--app-gutter,16px),48rem);min-height:100dvh;margin:0 auto;padding:0 0 max(1rem,env(safe-area-inset-bottom));border:0;display:flex;flex-direction:column}
+.point-view-head{min-height:52px;padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--site-border);margin:0;gap:.45rem}
+.point-view-head h2{flex:1;min-width:0;overflow-wrap:anywhere;font-size:1rem}
+.point-view-head button{flex:none;min-width:44px;min-height:44px;border:0}
+.point-view-content{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.6rem;padding:1rem 0}
+.point-reading{width:100%;text-align:center;min-width:0}
+.point-view .point-result{font-size:clamp(2rem,8vw,3rem);margin:.2rem 0}
+.point-view .point-status,.point-accuracy,.point-view .point-reference{margin:.25rem 0;min-height:1em;font-size:.8rem;color:var(--site-muted)}
+.point-view .point-compass{width:min(88vw,400px,52dvh);max-width:100%;flex:none}
+.point-save-form{width:min(100%,360px);margin:0 auto 1rem;display:grid;gap:.6rem}
+.point-save-form>*{width:100%;min-height:44px}
+@media (orientation:landscape) and (max-height:580px){
+ .point-view-content{flex-direction:row;gap:1rem;padding:.3rem 0}
+ .point-view .point-compass{width:min(44vw,70dvh,350px)}
+ .point-reading{flex:1}
+}

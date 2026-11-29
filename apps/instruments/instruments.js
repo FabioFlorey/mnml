@@ -1004,6 +1004,11 @@ function setupInstruments(){
   const b=document.createElement("button"),label=document.createElement("span"),title=document.createElement("strong"),small=document.createElement("small");
   b.type="button";b.dataset.tool=id;b.setAttribute("aria-label",readingText(id==="level"&&typeof PeaLanguage!=="undefined"&&PeaLanguage.current()==="it"?"Bubble level":t.title));title.textContent=mText(id==="level"&&typeof PeaLanguage!=="undefined"&&PeaLanguage.current()==="it"?"Bubble level":t.title);small.textContent=mText(t.hint);label.append(title,small);
   b.append(instrumentIcon(t.icon),label,AppIcons.svg("chevron-right"));b.addEventListener("click",()=>chooseTool(id));list.append(b);
+  if(id==="gps"){
+   const point=document.createElement("button"),label=document.createElement("span"),title=document.createElement("strong"),small=document.createElement("small");
+   point.type="button";point.dataset.points="";title.textContent=mText("Points");small.textContent=mText("Saved locations · guidance");label.append(title,small);
+   point.append(AppIcons.svg("location-dot"),label,AppIcons.svg("chevron-right"));point.onclick=()=>location.assign("/points/");list.append(point);
+  }
  }
  $("instrument-details").addEventListener("toggle",()=>{if($("instrument-details").open)drawInstrumentTraces(tracePausedAt??performance.now(),true);});
  $("instrument-back").onclick=closeTool;

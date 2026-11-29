@@ -28,7 +28,7 @@
  $("preset-close").onclick=$("preset-cancel-bottom").onclick=()=>presetDialog.close();
  $("preset-apply").onclick=()=>{if(pendingPreset)run(()=>{A.savePalette(pendingPreset.background,pendingPreset.accent);presetDialog.close();});};
  function message(text){status.textContent=tr(text);AppUI.report(status,text);}
- const labels={launcher:"Launcher",settings:"Settings",monitor:"Device",instruments:"Instruments",points:"Points",rss:"RSS",notes:"Notes",media:"Media Studio",codes:"Codes",nfc:"NFC",games:"Games"};
+ const labels={launcher:"Launcher",settings:"Settings",monitor:"Device",instruments:"Instruments",rss:"RSS",notes:"Notes",media:"Media Studio",codes:"Codes",nfc:"NFC",games:"Games"};
  const appList=$("wallpaper-apps");
  for(const id of A.apps){const label=document.createElement("label"),name=document.createElement("span"),input=document.createElement("input");name.textContent=id==="monitor"||id==="media"?labels[id]:tr(labels[id]);input.type="checkbox";input.value=id;input.setAttribute("aria-label",labels[id]);label.append(name,input);appList.append(label);}
  const checks=[...appList.querySelectorAll("input")];

@@ -48,7 +48,8 @@ def action(c,op,d):
     if op=="point_create":
         row=validate_row("points",{"id":str(uuid.uuid4()),"name":d.get("name",""),"folder":d.get("folder") or None,
           "latitude":d["latitude"],"longitude":d["longitude"],"accuracy":d["accuracy"],"captured":d["captured"]})
-        if abs(row["captured"]-int(time.time()*1000))>120000:raise ValueError("Location fix expired")
+        if row["accuracy"]<=0 or row["accuracy"]>10:raise ValueError("Improving accuracy")
+        if abs(row["captured"]-int(time.time()*1000))>10000:raise ValueError("Location fix expired")
         c.execute("INSERT INTO points(id,name,folder,latitude,longitude,accuracy,captured) VALUES(:id,:name,:folder,:latitude,:longitude,:accuracy,:captured)",row)
         return row
     if op=="point_folder_create":

@@ -2,7 +2,7 @@
 const PeaAppearance=(()=>{
  const root=document.documentElement,button=document.getElementById("theme"),base=["light","dark","monochrome"],icons={light:"sun",dark:"moon",monochrome:"monochrome",custom:"gear"};
  const KEY="pea-appearance-v1",THEME="phone-monitor-theme",MAX_IMAGE=700000;
- const apps=["launcher","settings","monitor","instruments","points","rss","notes","media","codes","nfc","games"];
+ const apps=["launcher","settings","monitor","instruments","rss","notes","media","codes","nfc","games"];
  const defaults={light:{background:"#f5f5f5",accent:"#0a67c3"},dark:{background:"#111111",accent:"#ff5ca8"},monochrome:{background:"#000000",accent:"#ffffff"}};
  const hex=s=>typeof s==="string"&&/^#[a-f0-9]{6}$/i.test(s);
  const validImage=s=>typeof s==="string"&&s.length<=MAX_IMAGE&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(s);
@@ -22,7 +22,7 @@ const PeaAppearance=(()=>{
   if(!(raw?.version>=2)&&!out.custom){const p=legacy[previous]||legacy.dark||legacy.light;if(p)out.custom=copy(p);}
   if(validImage(raw?.wallpaper))out.wallpaper=raw.wallpaper;
   if(Number.isInteger(raw?.opacity)&&raw.opacity>=5&&raw.opacity<=30)out.opacity=raw.opacity;
-  if(Array.isArray(raw?.apps))out.apps=apps.filter(id=>raw.apps.includes(id)||(id==="instruments"&&raw.version===2&&raw.apps.includes("monitor")));
+  if(Array.isArray(raw?.apps))out.apps=apps.filter(id=>raw.apps.includes(id)||(id==="instruments"&&(raw.apps.includes("points")||raw.version===2&&raw.apps.includes("monitor"))));
   else if(raw?.scope==="launcher")out.apps=["launcher","settings"];
   if(out.wallpaper&&!out.custom)out.custom=copy(defaults[previous]||defaults.dark);
   return out;
@@ -41,7 +41,7 @@ const PeaAppearance=(()=>{
  function apply(){
   if(!themes().includes(active))active="dark";
   root.dataset.theme=active;
-  const p=palette(),custom=active==="custom",enabled=custom&&!!data.wallpaper&&data.apps.includes(location.pathname.split("/")[1]||"launcher");
+  const app=location.pathname.split("/")[1]||"launcher",p=palette(),custom=active==="custom",enabled=custom&&!!data.wallpaper&&data.apps.includes(app==="points"?"instruments":app);
   const vars=["--site-bg","--site-fg","--site-muted","--site-border","--site-accent","color-scheme","--pea-wallpaper","--pea-wallpaper-opacity"];
   for(const name of vars)root.style.removeProperty(name);
   if(custom){

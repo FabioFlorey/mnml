@@ -27,6 +27,8 @@ PUBLIC.update({url:ROOT/file for url,file in {
     "/points/points.css":"apps/points/points.css",
     "/instruments/instruments.js":"apps/instruments/instruments.js",
     "/instruments/measurements.js":"apps/instruments/measurements.js",
+    "/instruments/dipole.js":"apps/instruments/dipole.js",
+    "/instruments/magnetic-localize.js":"apps/instruments/magnetic-localize.js",
     "/shared/reading.js":"shared/reading.js",
     "/games/":"apps/games/index.html",
     "/notes/live-worklet.js":"apps/notes/live-worklet.js",

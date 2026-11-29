@@ -6,6 +6,7 @@ import uuid
 
 TABLE="measurement_results"
 KINDS={"room","voice","pulse","breath"}
+ACTIVE_KINDS=KINDS-{"breath"}  # Read/restore old captures, never create new ones.
 FLAGS={"experimental","unprocessed_reported","microphone_processed","motion_sensor","image_motion_only","three_claps","yin","regional_agreement","optical_flow"}
 
 def schema(c):
@@ -18,7 +19,7 @@ def num(value,lo,hi):
 def clean(kind,d):
     if kind not in KINDS or not isinstance(d,dict):raise ValueError("Invalid measurement")
     flags=d.get("flags")
-    if not isinstance(flags,list) or len(flags)>len(FLAGS) or any(not isinstance(x,str) or x not in FLAGS for x in flags) or "experimental" not in flags:raise ValueError("Invalid measurement flags")
+    if not isinstance(flags,list) or len(flags)>len(FLAGS) or any(not isinstance(x,str) or x not in FLAGS for x in flags):raise ValueError("Invalid measurement flags")
     result={"flags":sorted(set(flags))}
     if kind=="room":
         result.update(duration=num(d["duration"],.15,8),low=num(d["low"],.15,8),high=num(d["high"],.15,8))
@@ -54,6 +55,7 @@ def action(c,op,d):
     if op=="measurement_list":
         return [{**dict(r),"result":json.loads(r["result"])} for r in c.execute("SELECT * FROM measurement_results ORDER BY created DESC,id")]
     if op=="measurement_save":
+        if d["kind"] not in ACTIVE_KINDS:raise ValueError("Measurement unavailable")
         result=clean(d["kind"],d["result"])
         row={"id":str(uuid.uuid4()),"kind":d["kind"],"created":int(time.time()*1000),"result":json.dumps(result,separators=(",",":"),allow_nan=False)}
         c.execute("INSERT INTO measurement_results VALUES(:id,:kind,:created,:result)",row)

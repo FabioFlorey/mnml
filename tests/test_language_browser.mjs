@@ -96,6 +96,8 @@ try{
   ["/","document.querySelector('a[href=\"/instruments/\"] .app-name').textContent.trim()","Strumenti"],
   ["/monitor/","document.querySelector('a[href=\"#overview\"]').getAttribute('aria-label')","Panoramica"],
   ["/instruments/","document.querySelector('[data-tool=compass] strong').textContent","Bussola"],
+ ["/instruments/","document.querySelector('[data-points] strong').textContent","Punti"],
+ ["/points/","document.querySelector('#point-folder').textContent","Punti"],
   ["/codes/#generate","document.querySelector('#code-format-label').textContent","Codice QR"],
   ["/games/","document.title","Giochi"],
   ["/games/dice/","document.querySelector('#dice-mode-label').textContent","Moneta"],

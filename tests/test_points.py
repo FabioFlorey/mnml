@@ -41,6 +41,29 @@ class PointTests(unittest.TestCase):
         self.assertEqual(act("measurement_list",{})[0]["result"]["trace"],[0,None,1])
         d["result"]["times"]=[0,.2,.1]
         with self.assertRaises(ValueError):act("measurement_save",d)
+    def test_measurement_removal_and_legacy_results(self):
+        import json
+        act=notes.action
+        row=act("measurement_save",{"kind":"pulse","result":{"rate":72,"cycles":10,"flags":["regional_agreement"]}})
+        self.assertEqual(act("measurement_list",{})[0]["result"]["flags"],["regional_agreement"])
+        old={"rate":14,"cycles":7,"flags":["experimental","optical_flow"]}
+        with self.assertRaises(ValueError):
+            act("measurement_save",{"kind":"breath","result":old})
+        old_id=str(uuid.uuid4())
+        with notes.db() as c:
+            c.execute("INSERT INTO measurement_results VALUES(?,?,?,?)",(old_id,"breath",int(time.time()*1000),json.dumps(old)))
+        b=act("backup",{})
+        act("measurement_delete",{"id":old_id})
+        act("restore_backup",{"confirm":True,"backup":b})
+        self.assertEqual(next(r for r in act("measurement_list",{}) if r["id"]==old_id)["result"]["rate"],14)
+    def test_precision_gate(self):
+        for accuracy in (0,10.01,100):
+            with self.assertRaises(ValueError):
+                notes.action("point_create",{"latitude":40,"longitude":14,"accuracy":accuracy,"captured":int(time.time()*1000)})
+        with self.assertRaises(ValueError):
+            notes.action("point_create",{"latitude":40,"longitude":14,"accuracy":5,"captured":int(time.time()*1000)-15000})
+        p=notes.action("point_create",{"latitude":40,"longitude":14,"accuracy":10,"captured":int(time.time()*1000)})
+        self.assertEqual(p["accuracy"],10)
     def test_invalid_fixes_and_links(self):
         for latitude in (True,91,float("nan")):
             with self.assertRaises(ValueError):

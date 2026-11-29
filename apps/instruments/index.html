@@ -11,7 +11,7 @@
 <script src="/shared/ui.js" defer></script>
 <script src="/shared/theme.js" defer></script>
 <script src="/shared/reading.js" defer></script>
-<script src="/instruments/instruments.js" defer></script><script src="/instruments/measurements.js" defer></script>
+<script src="/instruments/instruments.js" defer></script><script src="/instruments/measurements.js" defer></script><script src="/instruments/dipole.js" defer></script><script src="/instruments/magnetic-localize.js" defer></script>
 <title>Instruments</title>
 </head>
 <body>
@@ -20,7 +20,17 @@
 <nav id="instrument-nav" class="quicknav app-nav" data-columns="2" aria-label="Sections"><a href="#instruments-section" data-fa="compass" data-fa-label="Instruments" data-fa-text="true" aria-current="page">Instruments</a><a href="#sensors-section" data-fa="layer-group" data-fa-label="Sensors" data-fa-text="true">Sensors</a></nav>
 <section id="sensors-section" hidden><div class="section-title"><h2>Sensors</h2></div><div class="sensor-status"><span id="sensor-status" role="status">Connecting…</span><button id="sensor-permission" type="button" data-fa="gear" data-fa-label="Allow step readings" hidden>Allow step readings</button></div><div id="sensor-details"></div></section>
 <section id="instruments-section">
-<div id="instrument-menu"><div id="instrument-list"></div><div class="section-title"><h2>Experimental measurements</h2><button id="measurement-saved" class="end" type="button" data-fa="save" data-fa-label="Saved measurements">Saved measurements</button></div><div id="measurement-list"></div></div>
+<div id="instrument-menu"><div id="instrument-list"></div><div class="section-title"><h2>Measurements</h2><button id="measurement-saved" class="end" type="button" data-fa="save" data-fa-label="Saved measurements">Saved measurements</button></div><div id="measurement-list"></div></div>
+<div id="dipole-view" hidden>
+<div class="section-title"><button id="dipole-back" type="button" data-fa="arrow-left" data-fa-label="Back">Back</button><h2>Magnetic localization</h2><button id="dipole-start" class="end" type="button" data-fa="play" data-fa-label="Start">Start</button><button id="dipole-stop" class="end" type="button" data-fa="pause" data-fa-label="Stop" hidden>Stop</button></div>
+<div class="dipole-setup"><button id="dipole-marker" type="button" data-fa="download" data-fa-label="Save marker" data-fa-text="true">Save marker</button><label>Marker width <input id="dipole-size" value="100" inputmode="decimal" aria-label="Marker width"> mm</label></div>
+<p class="sensor-meta">Print the marker on paper, measure its black square and keep it fixed above the source. Move the phone slowly at two heights, keeping its angle steady.</p>
+<canvas id="dipole-camera" width="1" height="1" hidden aria-label="Marker camera preview"></canvas>
+<svg id="dipole-map" viewBox="0 0 320 232" role="img" aria-label="Scan positions and estimated source"></svg>
+<div class="action-group dipole-controls"><output id="dipole-count">0 / 24</output><button id="dipole-fit" type="button" disabled>Fit source</button></div>
+<div id="dipole-status" class="sensor-meta" role="status"></div>
+<div id="dipole-result" hidden><div id="dipole-location" class="sensor-headline"></div><div id="dipole-depth" class="sensor-meta"></div><details class="measurement-details"><summary>Details</summary><p>Camera-referenced position. Sensor offset can shift the estimate.</p><div id="dipole-orientation"></div><div id="dipole-error"></div></details></div>
+</div>
 <div id="instrument-view" hidden>
 <div class="section-title"><button id="instrument-back" type="button" data-fa="arrow-left" data-fa-label="All instruments">Back</button><h2 id="instrument-title"></h2><button id="instrument-zero" class="end" type="button" data-fa="rotate-left" data-fa-label="Zero" hidden>Zero</button><button id="instrument-toggle" type="button" data-fa="play" data-fa-label="Start">Start</button></div>
 <div id="level-compare-actions" class="action-group" hidden><button id="level-compare" type="button" aria-pressed="false">Compare</button><button id="level-reference" type="button" hidden>Set reference</button><button id="level-clear" type="button" hidden>Clear reference</button></div><p id="level-placement" class="sensor-meta" hidden>Use the same edge, pointing the same way.</p>

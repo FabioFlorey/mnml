@@ -28,6 +28,22 @@ final class MonitorInstruments {
     private LocationListener listener;
     private GnssStatus.Callback gnss;
     private Location fix;
+    private final java.util.Map<String,Location> pointFixes=new java.util.HashMap<>();
+    private boolean pointMode,allowRecent;
+    private long pointStarted;
+    private static long age(Location l){return Math.max(0,(SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos())/1000000);}
+    private Location bestPointFix(){
+        Location best=null;double score=Double.POSITIVE_INFINITY;
+        for(Location l:pointFixes.values()){
+            long a=age(l);
+            if(a>3000||!l.hasAccuracy()||!Float.isFinite(l.getAccuracy())||l.getAccuracy()<=0||
+               (!allowRecent&&l.getElapsedRealtimeNanos()<pointStarted))continue;
+            // Do not prefer a slightly more accurate but older moving position.
+            double q=l.getAccuracy()+2*a/1000.0+(l.getAccuracy()>10?100:0);
+            if(q<score){score=q;best=l;}
+        }
+        return best;
+    }
     private int satellites=-1,used=-1,generation;
     private JSONArray sky;private long skyTime;
     private Callback callback;
@@ -46,7 +62,7 @@ final class MonitorInstruments {
             if(listener!=null)try{locations.removeUpdates(listener);}catch(RuntimeException ignored){}
             if(gnss!=null)try{locations.unregisterGnssStatusCallback(gnss);}catch(RuntimeException ignored){}
         }
-        listener=null;gnss=null;fix=null;satellites=used=-1;sky=null;
+        listener=null;gnss=null;fix=null;pointFixes.clear();pointMode=false;satellites=used=-1;sky=null;
         if(sound!=null){sound.cancel();sound=null;}
     }
     void destroy(){stop();audioExecutor.shutdownNow();}
@@ -56,19 +72,51 @@ final class MonitorInstruments {
         if("gps".equals(kind))startGps();
         else if("sound".equals(kind)||"spectrum".equals(kind)||"voice".equals(kind)||"room".equals(kind)){sound=new SoundSession(generation,kind);audioExecutor.execute(sound);}
     }
+    void startPoint(boolean guide,Callback cb){
+        stop();callback=cb;
+        if(!allowed("gps")){cb.update(status("Permission required"));return;}
+        pointMode=true;allowRecent=guide;pointStarted=SystemClock.elapsedRealtimeNanos();
+        startGps();
+    }
     private void startGps(){
         if(locations==null){callback.update(status("GPS unavailable"));return;}
         final int token=generation;
         try{
-            if(!locations.getAllProviders().contains(LocationManager.GPS_PROVIDER)){callback.update(status("GPS unavailable"));return;}
-            if(!locations.isProviderEnabled(LocationManager.GPS_PROVIDER)){callback.update(status("Enable device location"));return;}
+            boolean gps=locations.getAllProviders().contains(LocationManager.GPS_PROVIDER)&&locations.isProviderEnabled(LocationManager.GPS_PROVIDER);
+            boolean fused=pointMode&&android.os.Build.VERSION.SDK_INT>=31&&locations.getAllProviders().contains("fused")&&locations.isProviderEnabled("fused");
+            if(!gps&&!fused){callback.update(status(locations.isLocationEnabled()?"GPS unavailable":"Enable device location"));return;}
             listener=new LocationListener(){
-                @Override public void onLocationChanged(Location l){if(token==generation)fix=new Location(l);}
-                @Override public void onProviderDisabled(String provider){if(token==generation){fix=null;satellites=used=-1;}}
+                @Override public void onLocationChanged(Location l){
+                    if(token!=generation)return;
+                    if(pointMode){
+                        Location prior=pointFixes.get(l.getProvider());
+                        if(prior==null||l.getElapsedRealtimeNanos()>prior.getElapsedRealtimeNanos())pointFixes.put(l.getProvider(),new Location(l));
+                        ui.removeCallbacks(gpsTick);gpsTick.run();
+                    }else fix=new Location(l);
+                }
+                @Override public void onProviderDisabled(String provider){if(token==generation){fix=null;pointFixes.remove(provider);if(LocationManager.GPS_PROVIDER.equals(provider))satellites=used=-1;}}
                 @Override public void onProviderEnabled(String provider){}
                 @Override public void onStatusChanged(String provider,int status,Bundle extras){}
             };
-            locations.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000L,0f,listener,Looper.getMainLooper());
+            if(gps)locations.requestLocationUpdates(LocationManager.GPS_PROVIDER,pointMode?500L:1000L,0f,listener,Looper.getMainLooper());
+            if(fused){
+                try{
+                    android.location.LocationRequest request=new android.location.LocationRequest.Builder(500L)
+                        .setQuality(android.location.LocationRequest.QUALITY_HIGH_ACCURACY)
+                        .setMinUpdateIntervalMillis(250L).setMaxUpdateDelayMillis(0).build();
+                    locations.requestLocationUpdates("fused",request,context.getMainExecutor(),listener);
+                }catch(RuntimeException ex){if(!gps)throw ex;fused=false;}
+            }
+            if(pointMode&&allowRecent){
+                for(String provider:new String[]{LocationManager.GPS_PROVIDER,"fused"}){
+                    if(provider.equals(LocationManager.GPS_PROVIDER)?!gps:!fused)continue;
+                    try{
+                        Location recent=locations.getLastKnownLocation(provider);
+                        if(recent!=null&&age(recent)<=2000&&recent.hasAccuracy()&&recent.getAccuracy()>0&&recent.getAccuracy()<=10)
+                            pointFixes.put(provider,new Location(recent));
+                    }catch(RuntimeException ignored){}
+                }
+            }
             gnss=new GnssStatus.Callback(){
                 @Override public void onSatelliteStatusChanged(GnssStatus status){
                     if(token!=generation)return;
@@ -91,12 +139,12 @@ final class MonitorInstruments {
             Callback cb=callback;if(cb==null||listener==null)return;
             if(!allowed("gps")){stop();cb.update(status("Permission required"));return;}
             JSONObject o=status("Waiting for satellite fix");
-            try{if(!locations.isProviderEnabled(LocationManager.GPS_PROVIDER)){fix=null;put(o,"state","Enable device location");}}catch(RuntimeException ignored){}
+            try{if(pointMode?!locations.isLocationEnabled():!locations.isProviderEnabled(LocationManager.GPS_PROVIDER)){fix=null;pointFixes.clear();put(o,"state","Enable device location");}}catch(RuntimeException ignored){}
             if(satellites>=0&&SystemClock.elapsedRealtime()-skyTime<10000){put(o,"skySampleMs",skyTime);put(o,"skyAgeMs",SystemClock.elapsedRealtime()-skyTime);put(o,"satellites",satellites);put(o,"used",used);put(o,"sky",sky);}
-            Location l=fix;
+            Location l=pointMode?bestPointFix():fix;
             if(l!=null){
                 long age=Math.max(0,(SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos())/1000000);
-                put(o,"state",age>10000?"Stale fix":"Fix");put(o,"ageMs",age);put(o,"sampleMs",l.getElapsedRealtimeNanos()/1e6);
+                put(o,"state",age>10000?"Stale fix":"Fix");put(o,"provider",l.getProvider());put(o,"ageMs",age);put(o,"sampleMs",l.getElapsedRealtimeNanos()/1e6);
                 put(o,"captured",l.getTime());put(o,"latitude",l.getLatitude());put(o,"longitude",l.getLongitude());
                 if(l.hasAccuracy())put(o,"accuracy",l.getAccuracy());
                 if(l.hasAltitude())put(o,"altitude",l.getAltitude());
@@ -106,7 +154,7 @@ final class MonitorInstruments {
                 if(l.hasBearing())put(o,"bearing",l.getBearing());
                 if(l.hasBearingAccuracy())put(o,"bearingAccuracy",l.getBearingAccuracyDegrees());
             }
-            cb.update(o);if(callback==cb)ui.postDelayed(this,1000);
+            cb.update(o);if(callback==cb)ui.postDelayed(this,pointMode?500:1000);
         }
     };
     private static JSONArray array(double[] values){JSONArray a=new JSONArray();for(double v:values)a.put(Double.isFinite(v)?v:JSONObject.NULL);return a;}

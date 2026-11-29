@@ -854,3 +854,75 @@ Synthetic estimator and mocked browser tests pass, but handset
 accuracy, torch behavior, camera compatibility, acoustic input processing,
 repeatability and agreement with reference instruments have not been
 verified. Pulse and breathing are not medical or diagnostic tools.
+
+## Measurement interface cleanup (v0.87)
+
+Instruments now offers Room Decay, Pulse and Voice Hold under Measurements.
+Removed Breathing Tempo capture, its front-camera path and motion estimator.
+Existing breathing results remain read-only in Saved measurements, including
+backup compatibility. Removed repetitive warning banners and the experimental
+label from measurement screens; capture prompts, signal quality checks and
+actual result units are unchanged. New saved results contain method/input
+quality flags; legacy experimental flags are accepted but not displayed.
+No new physical handset testing was performed for this UI cleanup.
+
+## Points inside Instruments (v0.88)
+
+Points is reached from Instruments, beside GPS; no standalone launcher or
+wallpaper entry. The existing /points/ route, SQLite data, note UUID links
+and backups are retained. The Points page inherits Instruments wallpaper
+and Back returns to Instruments. Guide always displays a compass housing.
+The compass rose follows magnetic heading before a location fix and true
+north when fresh declination is available. The destination arrow appears
+only with a fresh fix and usable heading, using short-arc rotation. A
+gravity/magnetometer fallback is collected alongside the preferred
+rotation sensor during guidance. Unreliable heading or Nearby hides the
+arrow, not the housing. Save here still uses GPS alone. No handset
+validation was performed.
+
+## Full-screen Points guidance and precision (v0.89)
+
+Guide and Save here replace the visible page content rather than opening
+a modal. A linked point temporarily hides the Notes editor without
+recreating it; Back restores its draft, focus and scroll position.
+The compass is centered in portrait and placed beside the readout in
+landscape. Heading uses both screen axes from the full quaternion (or
+gravity/magnetometer frame), rather than projecting the screen top alone.
+Flat, upright, intermediate tilt and all Android display rotations are
+covered by synthetic tests. A nearly inverted frame can be ambiguous.
+
+Point sessions request GPS at 500 ms and, where supported (Android 12+),
+the framework fused provider with high accuracy and no batching. The
+app adds no Play Services dependency or external location API. Guide may
+seed from a <=2-second cached fix with <=10 m reported accuracy; Save
+requires a fix captured after the session starts. Live candidates expire
+after 3 seconds, are selected by reported accuracy and recency, and
+are not averaged across a moving path. New point saves require <=10 m
+reported accuracy in both UI and backend (backend also checks capture
+time). Guidance waits for the same accuracy limit, shows combined
+uncertainty, and identifies older, less accurate targets. Android's
+reported accuracy is an estimate, not guaranteed position error.
+Position acquisition time and actual accuracy remain handset-dependent;
+no physical acquisition-time benchmark was performed.
+
+## Magnetic localization (v0.90)
+
+Instruments adds a single-dipole inverse localization view. Save the
+printable SVG reference, measure the black square (50–200 mm), and keep
+it fixed above the scan region. Move the rear camera around it at two
+heights, holding a consistent attitude and pausing briefly at each
+position. The marker supplies metric scale and a camera pose; the
+magnetometer supplies three field components and the IMU gates motion.
+The camera must expose calibrated intrinsics and lens pose. The tool
+rejects saturated, stale, unstable, duplicate or untracked observations.
+At least 24 distinct positions and adequate 3D coverage are required.
+A bounded variable-projection least-squares fit estimates source XYZ,
+dipole moment direction and constant background field. Held-out residual
+and local ambiguity checks reject poor or unresolved fits. Strong/moderate
+fit describes model agreement, not a calibrated probability. The unknown
+camera-to-magnetometer lever arm can shift the camera-referenced position
+and depth. This is a controlled single-source scan, not freehand visual-
+inertial SLAM. Native capture runs only in the foreground, without torch
+or persistent frame storage; scan data is volatile. Synthetic metric
+marker and inverse-model tests pass; handset accuracy and camera
+compatibility have not yet been measured.

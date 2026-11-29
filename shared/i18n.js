@@ -1141,6 +1141,7 @@ Sensor unavailable|Sensore non disponibile
 Waiting for heading · hold top edge away from vertical|In attesa della direzione · non tenere il bordo superiore verticale
 Compass sensors unavailable|Sensori bussola non disponibili
 Waiting for magnetic field|In attesa del campo magnetico
+Gyroscope unavailable|Giroscopio non disponibile
 Magnetometer unavailable|Magnetometro non disponibile
 Waiting for gravity|In attesa della gravità
 Waiting for rotation|In attesa della rotazione
@@ -1318,22 +1319,17 @@ Hold steady|Tieni fermo
 Aligned|Allineato
 `);
 PeaLanguage.add(`
-Experimental measurements|Misure sperimentali
+Measurements|Misure
 Saved measurements|Misure salvate
 Room Decay|Riverbero
 Pulse|Battito
 Breathing Tempo|Ritmo respiratorio
 Voice Hold|Tenuta vocale
 Optical pulse rate|Frequenza del battito ottico
-Respiratory motion · 60 s|Movimento respiratorio · 60 s
 Voiced duration · pitch|Durata della voce · frequenza
 Place the phone and clap three times from the same position, only when ready.|Posiziona il telefono e batti le mani tre volte dallo stesso punto, solo quando è pronto.
 Lightly cover the rear camera with a fingertip. Remove it if the phone becomes warm.|Copri delicatamente la fotocamera posteriore con un dito. Rimuovilo se il telefono si scalda.
-Prop up the phone and frame your upper torso with textured background visible on both sides.|Appoggia il telefono e inquadra il busto lasciando visibile lo sfondo ai lati.
 Wait for the prompt, then sustain a comfortable vowel at a steady distance.|Attendi il segnale, poi pronuncia una vocale a lungo senza sforzo, a distanza costante.
-Experimental · not validated|Sperimentale · non validato
-Experimental estimate · not clinically or acoustically validated.|Stima sperimentale, non validata clinicamente o acusticamente.
-Torso framing preview|Anteprima inquadratura del busto
 Progress|Avanzamento
 Preparing measurement|Preparazione misura
 Preparing camera|Preparazione fotocamera
@@ -1353,12 +1349,8 @@ Cover lens|Copri l’obiettivo
 Hold still|Resta fermo
 Measuring pulse|Misurazione battito
 Insufficient optical signal|Segnale ottico insufficiente
-Frame upper torso|Inquadra il busto
-Frame torso and background|Inquadra il busto e lo sfondo
-Measuring breathing|Misurazione respiro
 Repeat capture|Ripeti acquisizione
 Rear camera with torch required|Serve una fotocamera posteriore con torcia
-Front camera unavailable|Fotocamera anteriore non disponibile
 Low-resolution camera unavailable|Fotocamera a bassa risoluzione non disponibile
 Camera interrupted|Fotocamera interrotta
 Android measurement unavailable|Misura Android non disponibile
@@ -1380,7 +1372,6 @@ Include derived trace|Includi traccia derivata
 Saved measurement|Misura salvata
 No saved measurements|Nessuna misura salvata
 Delete saved measurement?|Eliminare la misura salvata?
-experimental|sperimentale
 unprocessed_reported|ingresso dichiarato non elaborato
 microphone_processed|microfono con possibile elaborazione
 motion_sensor|sensore movimento
@@ -1391,5 +1382,53 @@ regional_agreement|concordanza regionale
 optical_flow|flusso ottico
 Includes Notes, Points and saved measurements.|Include Note, Punti e misure salvate.
 Restore replaces Notes and, if included, Points and saved measurements. Export your current backup first.|Il ripristino sostituisce Note e, se inclusi, Punti e misure salvate. Esporta prima il backup corrente.
+`);
+PeaLanguage.add(`
+Saved locations · guidance|Punti salvati · guida
+True north|Nord geografico
+`);
+PeaLanguage.add(`
+Finding position|Ricerca posizione
+Move into open sky|Spostati all’aperto
+Improving accuracy|Miglioramento precisione
+Ready to save|Pronto per salvare
+Combined estimated uncertainty|Incertezza stimata combinata
+Saved point accuracy is low|Punto salvato poco preciso
+`);
+PeaLanguage.add(`
+Magnetic localization|Localizzazione magnetica
+Locate a magnetic source|Localizza una sorgente magnetica
+Save marker|Salva riferimento
+Marker width|Larghezza riferimento
+Print the marker on paper, measure its black square and keep it fixed above the source. Move the phone slowly at two heights, keeping its angle steady.|Stampa il riferimento su carta, misura il quadrato nero e tienilo fisso sopra la sorgente. Sposta lentamente il telefono a due altezze, mantenendo lo stesso angolo.
+Marker camera preview|Anteprima riferimento
+Scan positions and estimated source|Posizioni rilevate e sorgente stimata
+Fit source|Localizza sorgente
+Camera-referenced position. Sensor offset can shift the estimate.|Posizione riferita alla fotocamera. La distanza del sensore dalla fotocamera può spostare la stima.
+Place the printed marker over the scan region|Posiziona il riferimento stampato sulla zona da esplorare
+Enter marker width between 50 and 200 mm|Inserisci una larghezza tra 50 e 200 mm
+Keep the whole marker visible|Mantieni visibile tutto il riferimento
+Keep the phone parallel to the marker|Mantieni il telefono parallelo al riferimento
+Scan marker|Inquadra riferimento
+Move to another position|Spostati in un altro punto
+Move slowly around the marker|Muoviti lentamente attorno al riferimento
+Fit source or collect more positions|Localizza o acquisisci altre posizioni
+Fitting source|Calcolo sorgente
+Collect more positions|Acquisisci altre posizioni
+Scan wider and at two heights|Esplora una zona più ampia a due altezze
+Magnetic variation too small|Variazione magnetica insufficiente
+No stable magnetic source|Nessuna sorgente stabile
+Source not resolved|Sorgente non localizzata
+Strong fit|Buona corrispondenza
+Moderate fit|Corrispondenza moderata
+Depth from marker|Profondità dal riferimento
+Dipole axis|Asse del dipolo
+Validation residual|Residuo di validazione
+Calibrated rear camera unavailable|Fotocamera posteriore calibrata non disponibile
+Camera calibration unavailable|Calibrazione fotocamera non disponibile
+Magnetometer unavailable|Magnetometro non disponibile
+Magnetometer saturated|Magnetometro saturo
+Magnetometer accuracy low|Precisione magnetometro bassa
+Scan timed out|Scansione terminata
 `);
 PeaLanguage.applyStatic();

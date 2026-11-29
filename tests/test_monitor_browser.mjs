@@ -66,7 +66,7 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  await ev("peaBack()");assert.equal(await ev("document.querySelector('#overview').hidden"),false);
  assert.equal(await ev("document.querySelectorAll('#instrument-list,#sensor-details').length"),0);
  await send("Page.navigate",{url:origin+"/instruments/"});
- await until("typeof peaMonitorSensors==='function'&&document.querySelectorAll('#instrument-list button').length===12","Instruments initialized");
+ await until("typeof peaMonitorSensors==='function'&&document.querySelectorAll('#instrument-list button[data-tool]').length===12","Instruments initialized");
  assert.equal(await ev("document.querySelector('#device-model')===null&&document.querySelector('#instruments-section').hidden===false"),true);
  assert.equal(await ev("typeof refresh==='undefined'&&typeof pingRefresh==='undefined'"),true);
  assert.equal(await ev("toolCalls.length===0&&sensorCalls.length===0"),true);
@@ -142,7 +142,7 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  const sensors=async(list,rotation=0)=>ev("peaMonitorToolSensors(toolCalls.at(-1).token,"+JSON.stringify(list)+","+rotation+")");
  const back=async()=>{await ev("peaBack()");assert.equal(await ev("document.querySelector('#instrument-menu').hidden"),false);assert.equal(await ev("instrumentTraces.size===0&&toolSnapshot===null&&document.querySelector('#instrument-graphs').childElementCount===0&&document.querySelector('#instrument-graphs-primary').childElementCount===0&&compassFrame===0&&document.querySelector('#instrument-nav').hidden===false"),true);};
  await ev("document.querySelector('.quicknav a[href=\"#instruments-section\"]').click()");
- assert.equal(await ev("document.querySelectorAll('#instrument-list button').length"),12);
+ assert.equal(await ev("document.querySelectorAll('#instrument-list button[data-tool]').length"),12);
  assert.equal(await ev("toolCalls.some(c=>c.tool)"),false);
  await openTool("compass");
  assert.equal(await ev("toolCalls.at(-1).tool"),"compass");

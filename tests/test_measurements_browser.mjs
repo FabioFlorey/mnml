@@ -48,36 +48,110 @@ try{
  const go=async path=>{await send("Page.navigate",{url:origin+path});await until("typeof PeaLanguage!=='undefined'&&document.readyState==='complete'","Load "+path);await sleep(100);};
  const api=async(op,body={})=>await ev(`fetch("/api/notes/"+${JSON.stringify(op)},{method:"POST",headers:{"Content-Type":"application/json","X-Local-Notes":"1"},body:JSON.stringify(${JSON.stringify(body)})}).then(r=>r.json())`);
  await send("Page.addScriptToEvaluateOnNewDocument",{source:"window.calls=[];window.PeaNative={pointsAllowed:()=>true,opticalAllowed:()=>true,acousticAllowed:()=>true,setPointSession:(kind,token,...coords)=>calls.push({kind,token,coords}),setOpticalSession:(kind,token)=>calls.push({kind,token}),setAcousticSession:(kind,token)=>calls.push({kind,token})};"});
- await go("/points/");
+ await go("/");
+ assert.equal(await ev("!!document.querySelector('.app-index a[href=\"/points/\"]')"),false,"Points is not a launcher app");
+ await go("/instruments/");
+ await until("!!document.querySelector('[data-points]')","Points in Instruments");
+ await ev("document.querySelector('[data-points]').click()");
+ await until("location.pathname==='/points/'&&typeof PointLibrary!=='undefined'","Open Points");
+ assert.equal(await ev("document.querySelector('header .brand').getAttribute('href')"),"/instruments/");
  await until("document.querySelector('#point-list').textContent.includes('No points')","Empty library");
  assert.equal(await ev("calls.length"),0);
  await ev("document.querySelector('#point-save').click()");
  const fix={state:"Fix",latitude:40.8,longitude:14.2,accuracy:4,captured:Date.now(),ageMs:0,distance:250,bearingTrue:1,declination:0};
+ assert.equal(await ev("!!document.querySelector('.point-view')&&!document.querySelector('dialog[open]')&&document.querySelector('main').hidden"),true,"Save is a dedicated view");
+ await ev("peaPointFix(calls.at(-1).token,"+JSON.stringify({...fix,accuracy:38})+")");
+ assert.equal(await ev("document.querySelector('.point-view button[aria-label=Save]').disabled"),true,"Reject inaccurate position");
+ assert.equal(await ev("document.querySelector('.point-result').textContent"),"±38 m");
+ await ev("peaPointFix(calls.at(-1).token,"+JSON.stringify({...fix,ageMs:3100})+")");
+ assert.equal(await ev("document.querySelector('.point-view button[aria-label=Save]').disabled"),true,"Reject stale fix");
  await ev("peaPointFix(calls.at(-1).token,"+JSON.stringify(fix)+")");
  assert.equal(await ev("document.querySelector('.point-result').textContent"),"±4 m");
- await ev("document.querySelector('.point-dialog input').value='Trailhead';document.querySelector('.point-dialog button[aria-label=Save]').click()");
+ await ev("document.querySelector('.point-view input').value='Trailhead';document.querySelector('.point-view button[aria-label=Save]').click()");
  await until("document.querySelector('#point-list').textContent.includes('Trailhead')","Saved waypoint");
  const p=(await api("points_list")).points[0];
  await ev("document.querySelector('.point-row button').click()");
  await until("calls.at(-1).kind==='guide'","Guidance starts");
  const guideToken=await ev("calls.at(-1).token");
+ assert.equal(await ev("!!document.querySelector('.point-view')&&!document.querySelector('dialog[open]')&&document.querySelector('main').hidden"),true,"Guide is a dedicated view");
+
+ const visibleCompass="(()=>{const r=document.querySelector('.point-compass').getBoundingClientRect();return r.width>0&&r.height>0})()";
+ assert.equal(await ev(visibleCompass),true,"Compass housing exists before GPS");
+ assert.equal(await ev("document.querySelector('.point-arrow').hidden"),true);
+ const magnetic={type:"android.sensor.rotation_vector",state:"Reading",accuracy:3,ageMs:0,values:[0,0,0,1,.1]};
+ await ev("peaPointHeading("+guideToken+","+JSON.stringify([magnetic])+",0)");
+ assert.equal(await ev("document.querySelector('.point-dial').getAttribute('visibility')"),"visible","Magnetic compass works before GPS");
+ assert.equal(await ev("document.querySelector('.point-reference').textContent"),"Magnetic north");
+ assert.equal(await ev("document.querySelector('.point-arrow').hidden"),true);
+
  await ev("peaPointFix("+guideToken+","+JSON.stringify(fix)+")");
  const sample={type:"android.sensor.rotation_vector",state:"Reading",accuracy:3,ageMs:0,values:[0,0,0,1,.1]};
  await ev("peaPointHeading("+guideToken+","+JSON.stringify([sample])+",0)");
  assert.equal(await ev("document.querySelector('.point-arrow').hidden"),false);
  assert.equal(await ev("document.querySelector('.point-result').textContent"),"250 m");
+ assert.equal(await ev("document.querySelector('.point-reference').textContent"),"True north");
+ await ev("peaPointFix("+guideToken+","+JSON.stringify({...fix,accuracy:25})+")");
+ assert.equal(await ev("document.querySelector('.point-result').textContent"),"—");
+ assert.equal(await ev("document.querySelector('.point-arrow').hidden"),true);
+ assert.match(await ev("document.querySelector('.point-accuracy').textContent"),/25 m/);
+ await ev("peaPointFix("+guideToken+","+JSON.stringify(fix)+")");
+ // Full attitude: pitch/roll through vertical, both landscape rotations,
+ // and heading from raw gravity + magnetometer when fusion is unavailable.
+ const quat=(axis,d)=>[...axis.map(v=>v*Math.sin(d*Math.PI/360)),Math.cos(d*Math.PI/360)];
+ const mul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
+ for(const rotation of [0,1,2,3])for(const axis of [[1,0,0],[0,1,0],[Math.SQRT1_2,Math.SQRT1_2,0]])for(const tilt of [-90,-65,0,30,65,90]){
+  const pose=mul(mul(quat([0,0,1],-37),quat(axis,tilt)),quat([0,0,1],-90*rotation));
+  const q={...sample,values:[...pose,.1]};
+  const h=await ev("PointLibrary.heading("+JSON.stringify([q])+","+rotation+")");
+  assert.ok(Math.abs(h-37)<.00001,"Tilt/rotation "+rotation+" "+tilt+" "+h);
+ }
+ const invRot=(q,v)=>{const a=[-q[0],-q[1],-q[2],q[3]],r=mul(mul(a,[...v,0]),q);return r.slice(0,3)};
+ for(const tilt of [0,45,90]){
+  const q=mul(quat([0,0,1],-37),quat([1,0,0],tilt));
+  const g={type:"android.sensor.gravity",state:"Reading",ageMs:0,values:invRot(q,[0,0,9.80665]),accuracy:3};
+  const m={type:"android.sensor.magnetic_field",state:"Reading",ageMs:0,values:invRot(q,[0,40,-20]),accuracy:3};
+  const h=await ev("PointLibrary.heading("+JSON.stringify([g,m])+",0)");
+  assert.ok(Math.abs(h-37)<.00001,"Upright magnetic fallback "+h);
+ }
+
+ assert.equal(await ev("document.querySelector('.point-arrow').style.transform"),"rotate(1deg)");
+ // Crossing north uses a two-degree short arc, not a full rotation.
+ const northAngle=d=>({...sample,values:[0,0,-Math.sin(d*Math.PI/360),Math.cos(d*Math.PI/360),.1]});
+ await ev("peaPointHeading("+guideToken+","+JSON.stringify([northAngle(359)])+",0)");
+ const from=await ev("parseFloat(document.querySelector('.point-arrow').style.transform.slice(7))");
+ await ev("peaPointHeading("+guideToken+","+JSON.stringify([northAngle(1)])+",0)");
+ const to=await ev("parseFloat(document.querySelector('.point-arrow').style.transform.slice(7))");
+ assert.ok(Math.abs((to-from)+2)<.01,"Short arc across north");
+ for(const [w,h] of [[320,480],[873,393],[1280,900]]){
+  await send("Emulation.setDeviceMetricsOverride",{width:w,height:h,deviceScaleFactor:1,mobile:w<600});await sleep(100);
+  assert.equal(await ev(visibleCompass),true);
+  assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth+1"));
+ }
+ await send("Emulation.setDeviceMetricsOverride",{width:393,height:873,deviceScaleFactor:1,mobile:true});await sleep(100);
+
  sample.accuracy=1;
  await ev("peaPointHeading("+guideToken+","+JSON.stringify([sample])+",0)");
  assert.equal(await ev("document.querySelector('.point-arrow').hidden"),true);
  assert.equal(await ev("document.querySelector('.point-result').textContent"),"250 m");
  assert.equal(await ev("PointLibrary.signed(1-359)"),2);
+ assert.equal(await ev(visibleCompass),true,"Unreliable heading leaves shell visible");
+ assert.equal(await ev("document.querySelector('.point-dial').getAttribute('visibility')"),"hidden");
+ const gravity={type:"android.sensor.gravity",state:"Reading",ageMs:0,values:[0,0,9.81],accuracy:3};
+ const mag={type:"android.sensor.magnetic_field",state:"Reading",ageMs:0,values:[0,40,-20],accuracy:3};
+ await ev("peaPointHeading("+guideToken+","+JSON.stringify([sample,gravity,mag])+",0)");
+ assert.equal(await ev("document.querySelector('.point-arrow').hidden"),false,"Reliable magnetic fallback");
+ mag.accuracy=1;
+ await ev("peaPointHeading("+guideToken+","+JSON.stringify([sample,gravity,mag])+",0)");
+ assert.equal(await ev("document.querySelector('.point-arrow').hidden"),true,"Reject unreliable fallback");
+
  await ev("peaPointFix("+guideToken+","+JSON.stringify({...fix,distance:3})+")");
  assert.equal(await ev("document.querySelector('.point-result').textContent"),"Nearby");
  await ev("peaPointBackground()");
  assert.equal(await ev("calls.at(-1).kind"),"");
  await ev("peaPointFix("+guideToken+","+JSON.stringify(fix)+")");
  assert.equal(await ev("document.querySelector('.point-arrow').hidden"),true);
- await ev("document.querySelector('.point-dialog').close()");
+ await ev("peaBack()");
+ await ev("peaBack()");await until("location.pathname==='/instruments/'","Points Back returns to Instruments");
  const folder=await api("point_folder_create",{name:"Trip"});
  await api("point_update",{id:p.id,name:"Renamed",folder:folder.id});
  const nid=await ev("crypto.randomUUID()");
@@ -85,40 +159,85 @@ try{
  await go("/notes/edit/?id="+nid);
  await until("document.querySelector('[data-type=point] button.block-page')?.textContent.includes('Renamed')","Current point name");
  await ev("document.querySelector('#title').value='Edited draft';document.querySelector('#title').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-type=point] button.block-page').click()");
- await until("!!document.querySelector('.point-dialog[open]')","Guidance from note");
- await ev("document.querySelector('.point-dialog').close()");
+ await until("!!document.querySelector('.point-view')","Guidance from note");
+ await ev("peaBack()");
  assert.equal(await ev("document.querySelector('#title').value"),"Edited draft");
  assert.equal(await ev("location.pathname"),"/notes/edit/");
+ assert.equal(await ev("!document.querySelector('.point-view')&&!document.querySelector('main').hidden"),true);
  await api("point_delete",{id:p.id});
  await go("/notes/edit/?id="+nid);
  await until("document.querySelector('[data-type=point] button.block-page')?.textContent.includes('Point unavailable')","Deleted point link");
  await go("/instruments/");
- await until("document.querySelectorAll('[data-measurement]').length===4","Experimental instruments");
+ await until("document.querySelectorAll('[data-measurement]').length===3","Measurement tools");
+ assert.deepEqual(await ev("[...document.querySelectorAll('[data-measurement]')].map(b=>b.dataset.measurement)"),["room","pulse","voice"]);
+ assert.doesNotMatch(await ev("document.querySelector('#instrument-menu').textContent"),/experimental|breathing tempo/i);
  await ev("document.querySelector('[data-measurement=voice]').click()");
+ assert.doesNotMatch(await ev("document.querySelector('.measurement-dialog').textContent"),/experimental|validated|medical|clinical/i);
  assert.equal(await ev("calls.length"),0);
  await ev("document.querySelector('.measurement-dialog button[aria-label=Start]').click()");
  const voice=await ev("calls.at(-1).token");
  await ev("peaAcousticUpdate("+voice+",{state:'Measurement complete',done:true,duration:8.4,pitch:184,source:'Unprocessed',times:[0,.1,.2],trace:[0,null,1]})");
- assert.equal(await ev("document.querySelector('.measurement-result').textContent"),"8.4 s · 184 Hz");
+ assert.equal(await ev("document.querySelector('.measurement-dialog[open] .measurement-result').textContent"),"8.4 s · 184 Hz");
  assert.equal(await ev("calls.at(-1).kind"),"");
  await ev("document.querySelector('.measurement-dialog button[aria-label=Save]').click()");
  await until("document.querySelector('.measurement-dialog button[aria-label=Save]').hidden","Explicit save");
- assert.equal((await api("measurement_list")).length,1);
- await ev("document.querySelector('.measurement-dialog').close()");
- await ev("document.querySelector('[data-measurement=breath]').click();document.querySelector('.measurement-dialog[open] button[aria-label=Start]').click()");
- const breath=await ev("calls.at(-1).token");
- await ev("peaOpticalUpdate("+breath+",{state:'Measuring breathing',progress:.2,preview:btoa(String.fromCharCode(...new Uint8Array(9216).fill(80)))})");
- assert.equal(await ev("document.querySelector('.measurement-preview').width"),96);
+ const stored=await api("measurement_list");assert.equal(stored.length,1);assert.ok(!stored[0].result.flags.includes("experimental"));
+ await ev("document.querySelector('.measurement-dialog[open]').close()");
+ await ev("document.querySelector('[data-measurement=pulse]').click();document.querySelector('.measurement-dialog[open] button[aria-label=Start]').click()");
+ const pulse=await ev("calls.at(-1).token");
+ await ev("peaOpticalUpdate("+pulse+",{state:'Measuring pulse',progress:.2})");
+ assert.equal(await ev("document.querySelector('.measurement-dialog[open] progress').value"),.2);
  await ev("peaMeasurementBackground()");
- assert.equal(await ev("document.querySelector('.measurement-preview').width"),1);
  assert.equal(await ev("calls.at(-1).kind"),"");
- await ev("peaOpticalUpdate("+breath+",{state:'Measurement complete',done:true,rate:14,cycles:7})");
- assert.equal(await ev("document.querySelector('.measurement-result').textContent"),"—");
- await ev("document.querySelector('.measurement-dialog').close()");
+ await ev("peaOpticalUpdate("+pulse+",{state:'Measurement complete',done:true,rate:72,cycles:7})");
+ assert.equal(await ev("document.querySelector('.measurement-dialog[open] .measurement-result').textContent"),"—");
+ await ev("document.querySelector('.measurement-dialog[open]').close()");
+ assert.deepEqual(errors,[]);
+ await ev("document.querySelector('[data-dipole]').click()");
+ assert.equal(await ev("!document.querySelector('#dipole-view').hidden&&document.querySelector('#instrument-menu').hidden&&!document.querySelector('dialog[open]')"),true);
+ await ev("document.querySelector('#dipole-start').click()");
+ const scan=await ev("calls.at(-1).token");
+ assert.equal(await ev("calls.at(-1).kind"),"dipole");
+ // Generate camera frames from a measured five-centimetre square.
+ await ev(`window.syntheticMarker=(p,sample)=>{
+ const w=320,h=240,K=[200,200,160,120,0],cm=5,gray=new Uint8Array(w*h).fill(230);
+ const size=K[0]*cm/-p[2],left=K[2]+(-cm/2-p[0])*K[0]/-p[2],top=K[3]+(-cm/2-p[1])*K[1]/-p[2];
+ for(let y=Math.ceil(top);y<top+size;y++)for(let x=Math.ceil(left);x<left+size;x++){
+ if(x<0||x>=w||y<0||y>=h)continue;
+ const row=Math.min(6,Math.floor((y-top)*7/size)),col=Math.min(6,Math.floor((x-left)*7/size));
+ gray[y*w+x]=Dipole.pattern[row][col]?20:230;
+ }
+ const corners=Dipole.detect(gray,w,h),pose=Dipole.pose(corners,K,cm);
+ if(!pose)throw Error("Fixture marker not visible "+p);
+ const magnetic=Dipole.field(pose.position,[.7,-1.2,2],[140000,50000,240000]).map((v,i)=>v+[20,-18,42][i]);
+ const preview=btoa(String.fromCharCode(...gray));
+ return {state:"Scan marker",width:w,height:h,preview,intrinsics:K,rotation:[0,0,0,1],magnetic,sample};
+ }`);
+ await ev("document.querySelector('#dipole-stop').click();document.querySelector('#dipole-size').value='50';document.querySelector('#dipole-start').click()");
+ const currentScan=await ev("calls.at(-1).token");
+ let dipoleSample=0;
+ for(const z of [-14,-18])for(const x of [-4,-2,0,2,4])for(const y of [-4,0,4]){
+   const p=[x,y,z];
+   for(let repeat=0;repeat<2;repeat++)await ev("peaDipoleUpdate("+currentScan+",syntheticMarker("+JSON.stringify(p)+","+(++dipoleSample)+"))");
+ }
+ assert.ok(Number((await ev("document.querySelector('#dipole-count').textContent")).split("/")[0])>=24);
+ assert.equal(await ev("document.querySelector('#dipole-fit').disabled"),false);
+ await ev("document.querySelector('#dipole-fit').click()");
+ await until("!document.querySelector('#dipole-result').hidden","Dipole result");
+ assert.match(await ev("document.querySelector('#dipole-status').textContent"),/fit/);
+ assert.equal(await ev("calls.at(-1).kind"),"");
+ assert.equal(await ev("document.querySelector('#dipole-camera').width"),1);
+ await ev("document.querySelector('#dipole-start').click();peaMeasurementBackground()");
+ assert.equal(await ev("calls.at(-1).kind"),"");
+ await ev("peaDipoleUpdate("+currentScan+",syntheticMarker([0,0,-14],999))");
+ assert.equal(await ev("document.querySelector('#dipole-camera').width"),1);
+ await ev("peaBack()");
+ assert.equal(await ev("document.querySelector('#dipole-view').hidden&&!document.querySelector('#instrument-menu').hidden"),true);
+ console.log("PASS: dedicated magnetic scan view, camera-derived marker observations, fitted source, stop/background cleanup");
  await ev("document.querySelector('#measurement-saved').click()");
  await until("document.querySelector('.measurement-dialog[open]').textContent.includes('184 Hz')","Saved result library");
  assert.deepEqual(errors,[]);
- console.log("PASS: waypoint capture, guidance uncertainty, note UUID links and drafts, explicit measurement save, camera preview cleanup, late callback rejection");
+ console.log("PASS: waypoint capture, guidance uncertainty, note UUID links and drafts, explicit measurement save, pulse capture cleanup, late callback rejection");
 }finally{
  if(ws)ws.close();if(browser)browser.kill();server.kill();await sleep(150);await fs.rm(dir,{recursive:true,force:true});
 }

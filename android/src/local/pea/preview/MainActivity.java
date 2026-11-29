@@ -355,11 +355,12 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void setOpticalSession(String kind,int token){runOnUiThread(()->{
             if(!"/instruments/".equals(currentPath))return;
             measurementCamera.stop();monitorSensors.stop();monitorInstruments.stop();
-            if(!resumed||!onPage("/instruments/")||!("pulse".equals(kind)||"breath".equals(kind)))return;
-            measurementCamera.start(kind,getWindowManager().getDefaultDisplay().getRotation(),data->{
+            if(!resumed||!onPage("/instruments/")||!("pulse".equals(kind)||"dipole".equals(kind)))return;
+            MeasurementCamera.Callback update=data->{
                 if(!resumed||!onPage("/instruments/")){measurementCamera.stop();return;}
-                web.evaluateJavascript("window.peaOpticalUpdate&&window.peaOpticalUpdate("+token+","+data+")",null);
-            });
+                web.evaluateJavascript(("dipole".equals(kind)?"window.peaDipoleUpdate&&window.peaDipoleUpdate(":"window.peaOpticalUpdate&&window.peaOpticalUpdate(")+token+","+data+")",null);
+            };
+            if("dipole".equals(kind))measurementCamera.startMagnetic(update);else measurementCamera.start(update);
         });}
         @JavascriptInterface public boolean acousticAllowed(){return "/instruments/".equals(currentPath)&&monitorInstruments.allowed("sound");}
         @JavascriptInterface public void requestAcousticPermission(){runOnUiThread(()->{
@@ -385,12 +386,10 @@ public final class MainActivity extends Activity {
             monitorSensors.stop();monitorInstruments.stop();
             if(!resumed||!(onPage("/points/")||onPage("/notes/edit/"))||!("save".equals(kind)||"guide".equals(kind)))return;
             final boolean guide="guide".equals(kind);
-            final double started=android.os.SystemClock.elapsedRealtimeNanos()/1e6;
             if(!Double.isFinite(latitude)||!Double.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180)return;
             android.location.Location target=new android.location.Location("point");target.setLatitude(latitude);target.setLongitude(longitude);
-            monitorInstruments.start("gps",data->{
+            monitorInstruments.startPoint(guide,data->{
                 if(!resumed||!(onPage("/points/")||onPage("/notes/edit/"))){monitorSensors.stop();monitorInstruments.stop();return;}
-                if("Fix".equals(data.optString("state"))&&data.optDouble("sampleMs",-1)<started){data=MonitorInstruments.status("Waiting for satellite fix");}
                 if(guide&&"Fix".equals(data.optString("state"))){
                     android.location.Location here=new android.location.Location("gps");here.setLatitude(data.optDouble("latitude"));here.setLongitude(data.optDouble("longitude"));
                     MonitorInstruments.put(data,"distance",here.distanceTo(target));MonitorInstruments.put(data,"bearingTrue",here.bearingTo(target));
@@ -400,8 +399,9 @@ public final class MainActivity extends Activity {
                 web.evaluateJavascript("window.peaPointFix&&window.peaPointFix("+token+","+data+")",null);
             });
             if(guide&&monitorInstruments.allowed("gps")){
-                int rot=monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_ROTATION_VECTOR,android.hardware.Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
-                int[] types=rot>=0?new int[]{rot}:new int[]{monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_GRAVITY,android.hardware.Sensor.TYPE_ACCELEROMETER),android.hardware.Sensor.TYPE_MAGNETIC_FIELD};
+                // Keep a gravity/magnetometer fallback available when the
+                // fused heading exists but has low accuracy or missing samples.
+                int[] types=new int[]{monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_ROTATION_VECTOR,android.hardware.Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR),monitorSensors.firstAvailable(android.hardware.Sensor.TYPE_GRAVITY,android.hardware.Sensor.TYPE_ACCELEROMETER),android.hardware.Sensor.TYPE_MAGNETIC_FIELD};
                 monitorSensors.start(json->{
                     if(!resumed||!(onPage("/points/")||onPage("/notes/edit/"))){monitorSensors.stop();monitorInstruments.stop();return;}
                     web.evaluateJavascript("window.peaPointHeading&&window.peaPointHeading("+token+","+json+","+getWindowManager().getDefaultDisplay().getRotation()+")",null);
