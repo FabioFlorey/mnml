@@ -26,13 +26,13 @@ import org.bouncycastle.openpgp.operator.bc.*;
 /** One volatile, anonymous OpenPGP session. Relays need not be recipients. */
 final class MeshProtocol {
     static final int MAX_PACKET=6144, MAX_MESSAGES=48, MAX_SEEN=2048, MAX_MEMBERS=8, MAX_KEY_TEXT=2048;
-    static final int NONCE=32, PROOF=384, LINK_TAG=32, MAX_WIRE=MAX_PACKET+LINK_TAG;
+    static final int NONCE=32, PROOF=384, LINK_TAG=16, MAX_WIRE=((MAX_PACKET+2+255)/256)*256+LINK_TAG;
     static final long TTL=900000L, SESSION_TTL=3600000L;
     static final SecureRandom RANDOM=new SecureRandom();
     // Common to all installations, never derived from a room or participant key.
     static final UUID SERVICE=UUID.fromString("6d6e6d6c-0003-4d45-5348-000000000002");
     static final String USER_ID="mnml ephemeral room key";
-    static final String CONTACT_ID="mnml private contact key";
+    static final String CONTACT_ID="mnml temporary contact key";
     private static final byte[] DOMAIN="mnml-communicator-message-v3\0".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] INVITE="mnml-communicator-invite-v3\0".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] GROUP_AAD="mnml-communicator-group-v3\0".getBytes(StandardCharsets.US_ASCII);
@@ -90,13 +90,15 @@ final class MeshProtocol {
         return new Identity(ring.generateSecretKeyRing());
     }
     MeshProtocol()throws Exception{this(generateIdentity(CONTACT_ID));}
-    MeshProtocol(Identity persistent)throws Exception{
-        direct=persistent;Identity ephemeral=generateIdentity(USER_ID);
+    MeshProtocol(Identity sessionContact)throws Exception{
+        direct=sessionContact;Identity ephemeral=generateIdentity(USER_ID);
         own=ephemeral.pair;publicRing=ephemeral.publicRing;
         username=alias(own.getPublicKey());
     }
     String username(){return username;}
-    private static String alias(PGPPublicKey key){return "mnml-"+hex(key.getFingerprint()).substring(0,12);}
+    PGPKeyPair ephemeralPair(){return own;}
+    Identity contactIdentity(){return direct;}
+    static String alias(PGPPublicKey key){return "mnml-"+hex(key.getFingerprint()).substring(0,12);}
     String contactFingerprint(){return direct.fingerprint();}
     String contactPublicKey()throws IOException{return direct.publicKey();}
     static String armor(PGPPublicKeyRing ring)throws IOException{
@@ -115,7 +117,7 @@ final class MeshProtocol {
     boolean groupReady(){return groupKey!=null;}
     boolean isHost(){return host;}
     /** Only explicitly imported, self-certified, compatible ephemeral public keys are trusted. */
-    private static PGPPublicKey parseKey(String armor,String userId,String self) throws Exception {
+    static PGPPublicKey parseKey(String armor,String userId,String self) throws Exception {
         if(armor==null||armor.length()>MAX_KEY_TEXT||!armor.trim().startsWith("-----BEGIN PGP PUBLIC KEY BLOCK-----")||!armor.trim().endsWith("-----END PGP PUBLIC KEY BLOCK-----"))throw new IllegalArgumentException("Invalid public key");
         PGPObjectFactory f=new PGPObjectFactory(PGPUtil.getDecoderStream(new ByteArrayInputStream(armor.trim().getBytes(StandardCharsets.US_ASCII))),new BcKeyFingerprintCalculator());
         Object o=f.nextObject();
@@ -221,47 +223,65 @@ final class MeshProtocol {
         byte[] out=new byte[prefix.length+1+2*NONCE];System.arraycopy(prefix,0,out,0,prefix.length);
         out[prefix.length]=(byte)(server?1:0);System.arraycopy(challenge,0,out,prefix.length+1,NONCE);System.arraycopy(clientNonce,0,out,prefix.length+1+NONCE,NONCE);return out;
     }
-    /** Ephemeral X25519 authenticates each link's framed ciphertext after the signed handshake. */
+    /** Ephemeral X25519 and directional AES-GCM. The open radio handshake
+     * confirms possession of a link secret but does not authenticate a peer identity. */
     static final class Link {
-        private final byte[] key=new byte[32];
+        private final byte[] serverKey=new byte[32],clientKey=new byte[32],confirmKey=new byte[32];
         private final boolean server;
         private int sent,received;
+        private boolean cleared;
         Link(X25519PrivateKeyParameters local,byte[] challenge,byte[] clientNonce,boolean server){
-            this.server=server;byte[] shared=new byte[32];
+            this.server=server;byte[] shared=new byte[32],material=new byte[96];
             try{
                 local.generateSecret(new X25519PublicKeyParameters(server?clientNonce:challenge,0),shared,0);
                 HKDFBytesGenerator hkdf=new HKDFBytesGenerator(new SHA256Digest());
-                hkdf.init(new HKDFParameters(shared,proofData(challenge,clientNonce,true),"mnml-link-v3".getBytes(StandardCharsets.US_ASCII)));
-                hkdf.generateBytes(key,0,key.length);
-            }finally{Arrays.fill(shared,(byte)0);}
+                hkdf.init(new HKDFParameters(shared,proofData(challenge,clientNonce,true),"mnml-encrypted-link-v5".getBytes(StandardCharsets.US_ASCII)));
+                hkdf.generateBytes(material,0,material.length);
+                System.arraycopy(material,0,serverKey,0,32);System.arraycopy(material,32,clientKey,0,32);System.arraycopy(material,64,confirmKey,0,32);
+            }finally{Arrays.fill(shared,(byte)0);Arrays.fill(material,(byte)0);}
         }
-        private byte[] mac(byte[] p,int length,boolean fromServer,int sequence)throws GeneralSecurityException{
-            Mac m=Mac.getInstance("HmacSHA256");m.init(new SecretKeySpec(key,"HmacSHA256"));
-            m.update((byte)(fromServer?1:0));m.update(java.nio.ByteBuffer.allocate(4).putInt(sequence).array());m.update(p,0,length);
-            return m.doFinal();
+        private byte[] crypt(int mode,boolean fromServer,int sequence,byte[] input)throws GeneralSecurityException{
+            if(cleared)throw new GeneralSecurityException("Link closed");
+            // Directional keys plus monotonically increasing sequence ensure a unique nonce per key.
+            byte[] nonce=java.nio.ByteBuffer.allocate(12).putInt(fromServer?1:0).putLong(sequence).array();
+            Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(mode,new SecretKeySpec(fromServer?serverKey:clientKey,"AES"),new GCMParameterSpec(128,nonce));
+            cipher.updateAAD("mnml-radio-packet-v5".getBytes(StandardCharsets.US_ASCII));cipher.updateAAD(nonce);
+            return cipher.doFinal(input);
         }
         byte[] wrap(byte[] p)throws GeneralSecurityException{
-            if(p.length<1||p.length>MAX_PACKET||sent>=MAX_MESSAGES)throw new GeneralSecurityException("Link packet");
-            byte[] out=Arrays.copyOf(p,p.length+LINK_TAG);
-            System.arraycopy(mac(p,p.length,server,sent++),0,out,p.length,LINK_TAG);return out;
+            if(p==null||p.length<1||p.length>MAX_PACKET||sent>=MAX_MESSAGES)throw new GeneralSecurityException("Link packet");
+            int size=((p.length+2+255)/256)*256;
+            byte[] padded=random(size);padded[0]=(byte)(p.length>>>8);padded[1]=(byte)p.length;System.arraycopy(p,0,padded,2,p.length);
+            try{byte[] wire=crypt(Cipher.ENCRYPT_MODE,server,sent,padded);sent++;return wire;}
+            finally{Arrays.fill(padded,(byte)0);}
         }
         byte[] unwrap(byte[] wire)throws GeneralSecurityException{
-            int n=wire.length-LINK_TAG;
-            if(n<1||n>MAX_PACKET||received>=MAX_MESSAGES||!MessageDigest.isEqual(mac(wire,n,!server,received),Arrays.copyOfRange(wire,n,wire.length)))throw new GeneralSecurityException("Link authentication");
-            received++;return Arrays.copyOf(wire,n);
+            if(wire==null||wire.length<256+LINK_TAG||wire.length>MAX_WIRE||(wire.length-LINK_TAG)%256!=0||received>=MAX_MESSAGES)throw new GeneralSecurityException("Link packet");
+            byte[] padded=crypt(Cipher.DECRYPT_MODE,!server,received,wire);
+            try{
+                int n=(padded[0]&255)*256+(padded[1]&255);
+                if(n<1||n>MAX_PACKET||((n+2+255)/256)*256!=padded.length)throw new GeneralSecurityException("Link padding");
+                received++;return Arrays.copyOfRange(padded,2,n+2);
+            }finally{Arrays.fill(padded,(byte)0);}
         }
         List<byte[]> wrap(List<byte[]> packets)throws GeneralSecurityException{
             List<byte[]> result=new ArrayList<>();for(byte[] p:packets)result.add(wrap(p));return result;
         }
-        void clear(){Arrays.fill(key,(byte)0);}
+        byte[] confirmation(boolean fromServer)throws GeneralSecurityException{
+            if(cleared)throw new GeneralSecurityException("Link closed");
+            Mac m=Mac.getInstance("HmacSHA256");m.init(new SecretKeySpec(confirmKey,"HmacSHA256"));
+            return m.doFinal(("mnml-open-link-v5:"+(fromServer?"server":"client")).getBytes(StandardCharsets.US_ASCII));
+        }
+        void clear(){cleared=true;Arrays.fill(serverKey,(byte)0);Arrays.fill(clientKey,(byte)0);Arrays.fill(confirmKey,(byte)0);}
     }
     void expire(long now){packets.values().removeIf(p->now-p.received>=TTL);messages.values().removeIf(m->now-m.received>=TTL);}
     static byte[] join(byte[]... parts){
         int n=0;for(byte[] p:parts)n+=p.length;byte[] out=new byte[n];int off=0;
         for(byte[] p:parts){System.arraycopy(p,0,out,off,p.length);off+=p.length;}return out;
     }
-    private static boolean prefix(byte[] value,byte[] start){return value.length>=start.length&&Arrays.equals(Arrays.copyOf(value,start.length),start);}
-    private static byte[] signed(byte[] payload,PGPKeyPair key)throws Exception{
+    static boolean prefix(byte[] value,byte[] start){return value.length>=start.length&&Arrays.equals(Arrays.copyOf(value,start.length),start);}
+    static byte[] signed(byte[] payload,PGPKeyPair key)throws Exception{
         PGPSignatureGenerator signature=new PGPSignatureGenerator(new BcPGPContentSignerBuilder(PGPPublicKey.RSA_GENERAL,HashAlgorithmTags.SHA256),key.getPublicKey());
         signature.init(PGPSignature.BINARY_DOCUMENT,key.getPrivateKey());signature.update(payload);
         ByteArrayOutputStream inner=new ByteArrayOutputStream();
@@ -270,7 +290,7 @@ final class MeshProtocol {
         try(OutputStream data=literal.open(inner,PGPLiteralData.BINARY,"",payload.length,new Date(0))){data.write(payload);}
         signature.generate().encode(inner);return inner.toByteArray();
     }
-    private static byte[] encrypt(byte[] clear,List<PGPPublicKey> recipients)throws Exception{
+    static byte[] encrypt(byte[] clear,List<PGPPublicKey> recipients)throws Exception{
         ByteArrayOutputStream outer=new ByteArrayOutputStream();
         PGPEncryptedDataGenerator enc=new PGPEncryptedDataGenerator(new BcPGPDataEncryptorBuilder(SymmetricKeyAlgorithmTags.AES_256)
             .setWithAEAD(AEADAlgorithmTags.GCM,6).setUseV6AEAD().setSecureRandom(RANDOM));
@@ -280,7 +300,7 @@ final class MeshProtocol {
         return outer.toByteArray();
     }
     /** Returns null for a structurally valid but unreadable envelope; malformed packets throw. */
-    private static byte[] decrypt(byte[] packet,PGPKeyPair own,int count)throws Exception{
+    static byte[] decrypt(byte[] packet,PGPKeyPair own,int count)throws Exception{
         if(packet.length<100||packet.length>MAX_PACKET)throw new IOException("Envelope size");
         PGPObjectFactory f=new PGPObjectFactory(packet,new BcKeyFingerprintCalculator());Object o=f.nextObject();
         if(!(o instanceof PGPEncryptedDataList))throw new IOException("Envelope");
@@ -291,24 +311,32 @@ final class MeshProtocol {
             PGPPublicKeyEncryptedData e=(PGPPublicKeyEncryptedData)entry;
             if(e.getAlgorithm()!=PGPPublicKey.RSA_GENERAL||!e.getKeyIdentifier().isWildcard())throw new IOException("Recipient");
         }
-        BcPublicKeyDataDecryptorFactory decryptor=new BcPublicKeyDataDecryptorFactory(own.getPrivateKey());
-        for(PGPEncryptedData entry:list){
-            PGPPublicKeyEncryptedData e=(PGPPublicKeyEncryptedData)entry;
+        BcPublicKeyDataDecryptorFactory decryptor=new BcPublicKeyDataDecryptorFactory(own);
+        boolean recovered=false;
+        for(int i=0;i<count;i++){
+            // Each candidate has its own parser: a failed AEAD read must not consume
+            // the ciphertext stream needed by a later hidden-recipient candidate.
+            PGPObjectFactory candidate=new PGPObjectFactory(packet,new BcKeyFingerprintCalculator());
+            PGPEncryptedDataList entries=(PGPEncryptedDataList)candidate.nextObject();
+            PGPPublicKeyEncryptedData e=(PGPPublicKeyEncryptedData)entries.get(i);
             PGPSessionKey session;
-            try{session=e.getSessionKey(decryptor);}catch(PGPException ex){continue;}
-            if(session.getAlgorithm()!=SymmetricKeyAlgorithmTags.AES_256)throw new IOException("Cipher");
-            byte[] clear;
-            try(InputStream data=e.getDataStream(decryptor)){clear=bounded(data,MAX_PACKET);}
-            if(f.nextObject()!=null)throw new IOException("Trailing envelope");
-            return clear;
+            try{session=e.getSessionKey(decryptor);}catch(PGPException|RuntimeException ex){continue;}
+            if(session.getAlgorithm()!=SymmetricKeyAlgorithmTags.AES_256||session.getKey().length!=32)continue;
+            recovered=true;
+            try(InputStream data=e.getDataStream(new BcSessionKeyDataDecryptorFactory(session))){
+                byte[] clear=bounded(data,MAX_PACKET);
+                if(candidate.nextObject()!=null)throw new IOException("Trailing envelope");
+                return clear;
+            }catch(PGPException|IOException|RuntimeException ex){/* try the next candidate */}
         }
+        if(recovered)throw new IOException("Envelope authentication failed");
         return null;
     }
     static final class Verified {
         final PGPPublicKey key;final byte[] payload;
         Verified(PGPPublicKey k,byte[] p){key=k;payload=p;}
     }
-    private static Verified verify(byte[] clear,Collection<PGPPublicKey> keys,int limit)throws Exception{
+    static Verified verify(byte[] clear,Collection<PGPPublicKey> keys,int limit)throws Exception{
         PGPObjectFactory f=new PGPObjectFactory(clear,new BcKeyFingerprintCalculator());
         Object first=f.nextObject(),second=f.nextObject();
         if(!(first instanceof PGPOnePassSignatureList)||!(second instanceof PGPLiteralData))return null;
@@ -384,7 +412,7 @@ final class MeshProtocol {
         }catch(Exception ignored){return null;}
     }
     private void cache(String id,byte[] packet,long now){packets.put(id,new Packet(packet,now));while(packets.size()>MAX_MESSAGES)packets.remove(packets.keySet().iterator().next());}
-    private static byte[] bounded(InputStream in,int max) throws IOException {
+    static byte[] bounded(InputStream in,int max) throws IOException {
         ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[256];int n;
         while((n=in.read(buf))!=-1){if(out.size()+n>max)throw new IOException("Oversize");out.write(buf,0,n);}return out.toByteArray();
     }

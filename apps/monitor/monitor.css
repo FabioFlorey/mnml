@@ -217,3 +217,10 @@ main>.app-nav[data-columns="2"]{--nav-columns:2;grid-template-columns:repeat(2,m
 #mesh-invite-target:not([hidden]),#mesh-contact-management:not([hidden]){display:grid;gap:.45rem}
 #mesh-chat-name,#mesh-username{font-family:"Syne Mono",monospace;overflow-wrap:anywhere}
 .mesh-message.private{border-style:dashed}
+
+#mesh-pair-panel:not([hidden]),#mesh-group-panel:not([hidden]),#mesh-invitations:not([hidden]){display:grid;gap:.45rem;margin-block:.6rem;padding:.6rem;border:1px solid var(--site-border)}
+#mesh-room{min-width:0;flex:1;background:var(--site-bg);color:var(--site-fg);border:1px solid var(--site-border);font:inherit;padding:.45rem}
+#mesh-group-contacts{display:grid;gap:.45rem}
+#mesh-group-contacts label{display:flex;align-items:center;gap:.5rem;overflow-wrap:anywhere;min-width:0}
+#mesh-invite-list article{border-bottom:1px solid var(--site-border);padding:.5rem 0;overflow-wrap:anywhere}
+#mesh-invitations h3{margin:0;font-size:.95rem}

@@ -26,46 +26,29 @@
 <div id="communicator-view" hidden>
 <div class="section-title"><button id="mesh-back" type="button" data-fa="arrow-left" data-fa-label="Back">Back</button><h2>Communicator</h2><button id="mesh-stop" class="end" type="button" data-fa="xmark" data-fa-label="End session" hidden>End session</button></div>
 <div id="mesh-setup">
-<p class="sensor-meta">One offline room with a random group key and temporary usernames. Persistent contact keys are only used for private messages.</p>
-<button id="mesh-generate" type="button">Create session</button>
-<div id="mesh-keys" hidden>
-<p class="sensor-meta"><span>Temporary username</span>: <output id="mesh-username"></output></p>
-<p class="sensor-meta">First exchange group public keys with every participant. Then one participant creates the group key and sends an encrypted invitation to each other participant.</p>
-<label for="mesh-mode">Exchange type</label>
-<select id="mesh-mode"><option value="group">Temporary group public key</option><option value="invite">Encrypted group invitation</option><option value="contact">Persistent private contact key</option></select>
-<p id="mesh-mode-hint" class="sensor-meta"></p>
-<div id="mesh-invite-target" hidden>
-<label for="mesh-invite-recipient">Invitation recipient</label>
-<select id="mesh-invite-recipient"></select><button id="mesh-invite-generate" type="button">Generate invitation</button>
+<p class="sensor-meta">Join Everyone to chat with nearby Communicator users over encrypted Bluetooth. Anyone who joins can read Everyone. Touch devices for private rooms and groups.</p>
+<button id="mesh-generate" type="button">Join Everyone</button>
 </div>
-<label for="mesh-public" id="mesh-public-label">Your public key</label>
-<textarea id="mesh-public" rows="3" readonly spellcheck="false" autocomplete="off"></textarea>
-<p class="sensor-meta" id="mesh-fingerprint-label">Your key fingerprint</p><output id="mesh-fingerprint" class="mesh-fingerprint"></output>
-<div class="mesh-actions"><button id="mesh-copy" type="button">Copy</button><button id="mesh-share-nfc" type="button">Share by NFC</button></div>
-<label for="mesh-import" id="mesh-import-label">Participant public key</label>
-<textarea id="mesh-import" maxlength="2048" rows="4" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste public key"></textarea>
-<div class="mesh-actions"><button id="mesh-preview" type="button">Verify key</button><button id="mesh-invite-accept" type="button" hidden>Accept invitation</button><button id="mesh-receive-nfc" type="button">Receive by NFC</button></div>
-<p class="sensor-meta" id="mesh-verify-hint" hidden>Compare this fingerprint with the other phone through a trusted channel.</p>
-<output id="mesh-preview-fp" class="mesh-fingerprint" hidden></output>
-<button id="mesh-trust" type="button" hidden>Trust public key</button>
-<p id="mesh-nfc-status" class="sensor-meta" role="status"></p><button id="mesh-nfc-stop" type="button" hidden>Stop NFC</button>
-<p class="sensor-meta">For NFC, one phone shares and the other receives. Swap roles for the return tap. Keep both screens unlocked.</p>
-<div id="mesh-contact-management" hidden>
-<label for="mesh-contact-remove-select">Saved private contacts</label><select id="mesh-contact-remove-select"></select><button id="mesh-contact-remove" type="button">Remove contact</button>
-</div>
-<p id="mesh-trusted" class="sensor-meta"></p>
-<p id="mesh-group-state" class="sensor-meta"></p>
-<button id="mesh-group-create" type="button">Create group key</button>
-<button id="mesh-start" type="button" disabled>Join room</button>
-</div></div>
 <p id="mesh-status" class="sensor-meta" role="status"></p>
 <div id="mesh-chat" hidden>
-<div class="mesh-meta"><span id="mesh-members"></span><span id="mesh-chat-name"></span></div>
+<div class="mesh-meta"><span id="mesh-chat-name"></span><button id="mesh-pair" type="button">Touch devices</button></div>
+<div id="mesh-pair-panel" hidden>
+<p class="sensor-meta">One phone shares its contact key and the other receives. Compare fingerprints, confirm, then swap roles and tap again.</p>
+<p class="sensor-meta">Your temporary key fingerprint</p><output id="mesh-fingerprint" class="mesh-fingerprint"></output>
+<div class="mesh-actions"><button id="mesh-share-nfc" type="button">Share by NFC</button><button id="mesh-receive-nfc" type="button">Receive by NFC</button><button id="mesh-nfc-stop" type="button" hidden>Stop NFC</button></div>
+<p id="mesh-nfc-status" class="sensor-meta" role="status"></p>
+<output id="mesh-preview-fp" class="mesh-fingerprint" hidden></output>
+<button id="mesh-trust" type="button" hidden>Trust touched contact</button>
+</div>
+<div class="mesh-actions"><label for="mesh-filter">Show</label><select id="mesh-filter"><option value="all">All my rooms</option><option value="private">Private and groups</option><option value="groups">My groups</option></select></div>
+<div class="mesh-actions"><label for="mesh-room">Room</label><select id="mesh-room"><option value="public">Everyone</option></select><button id="mesh-leave" type="button" hidden>Leave group</button></div>
+<p id="mesh-room-hint" class="sensor-meta"></p>
+<div class="mesh-actions"><button id="mesh-new-group" type="button">New touched group</button><button id="mesh-forget-contact" type="button" hidden>Forget contact</button></div>
+<div id="mesh-group-panel" hidden><p class="sensor-meta">Choose at least two touched contacts. Each gets an encrypted invitation.</p><div id="mesh-group-contacts"></div><button id="mesh-create-group" type="button" disabled>Create group</button></div>
+<div id="mesh-invitations" hidden><h3>Group invitations</h3><div id="mesh-invite-list"></div></div>
 <div id="mesh-messages" role="log" aria-live="polite"></div>
-<label for="mesh-private-to">Send to</label><select id="mesh-private-to"><option value="">Entire room</option></select>
-<p id="mesh-private-hint" class="sensor-meta" hidden>Only the selected contact can read this private message. The contact must be in this room.</p>
-<form id="mesh-compose"><textarea id="mesh-text" maxlength="320" rows="2" placeholder="Message" aria-label="Message" required></textarea><button id="mesh-send" type="submit" data-fa="arrow-right" data-fa-label="Send">Send</button></form>
-<p class="sensor-meta">No saved chat history. Delivery is not confirmed. Messages expire locally after 15 minutes. The session ends after one hour or when you leave.</p>
+<form id="mesh-compose"><textarea id="mesh-text" maxlength="320" rows="2" placeholder="Message" aria-label="Message" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required></textarea><button id="mesh-send" type="submit" data-fa="arrow-right" data-fa-label="Send">Send</button></form>
+<p class="sensor-meta">Nothing is saved by Communicator. Keys, contacts, rooms, drafts and chat history are discarded when the session ends or the app is backgrounded. Delivery is not confirmed.</p>
 </div></div>
 <div id="heart-view" hidden>
 <div class="section-title"><button id="heart-back" type="button" data-fa="arrow-left" data-fa-label="Back">Back</button><h2>Heart</h2><button id="heart-start" class="end" type="button" data-fa="play" data-fa-label="Start">Start</button><button id="heart-stop" class="end" type="button" data-fa="xmark" data-fa-label="Stop" hidden>Stop</button></div>

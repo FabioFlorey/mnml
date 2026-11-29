@@ -67,6 +67,12 @@ public final class MainActivity extends Activity {
     private MeasurementCamera measurementCamera;
     private HeartCapture heartCapture;
     private MeshRadio meshRadio;
+    private boolean meshPrivacy;
+    private void setMeshPrivacy(boolean enabled){
+        meshPrivacy=enabled;
+        if(enabled)getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+    }
     private volatile String armedCapture="";
     private volatile long captureUntil,captureBytes;
     private volatile int captureSeconds;
@@ -88,7 +94,13 @@ public final class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.BLACK);
         FrameLayout root=new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
-        web=new WebView(this);
+        web=new WebView(this){
+            @Override public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo attrs){
+                android.view.inputmethod.InputConnection connection=super.onCreateInputConnection(attrs);
+                if(meshPrivacy&&attrs!=null)attrs.imeOptions|=android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+                return connection;
+            }
+        };
         web.clearCache(true); // HTTP cache only; never clear Notes, cards, or preferences.
         web.setSaveEnabled(false);
         web.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
@@ -151,7 +163,7 @@ public final class MainActivity extends Activity {
                 tetrisTilt.stop();
                 diceShake.stop();
                 monitorSensors.stop();
-                monitorInstruments.stop();measurementCamera.stop();stopHeart();if(meshRadio!=null)meshRadio.stop();
+                monitorInstruments.stop();measurementCamera.stop();stopHeart();if(meshRadio!=null)meshRadio.stop();setMeshPrivacy(false);
                 clearNotesAwake();
                 currentPath=page(Uri.parse(url))?Uri.parse(url).getPath():"";
                 AndroidSystem.setNotesRecording(resumed&&"/notes/edit/".equals(currentPath));
@@ -385,29 +397,32 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void requestMeshPermission(){runOnUiThread(()->{
             if(resumed&&onPage("/instruments/")&&meshRadio!=null&&!meshRadio.allowed())requestPermissions(meshRadio.permissions(),24);
         });}
+        @JavascriptInterface public void meshPrivacy(boolean enabled){runOnUiThread(()->{
+            if(onPage("/instruments/"))setMeshPrivacy(enabled);
+        });}
         @JavascriptInterface public void meshPrepare(int token){runOnUiThread(()->{
             if(!resumed||!onPage("/instruments/")||meshRadio==null)return;
-            monitorSensors.stop();monitorInstruments.stop();measurementCamera.stop();stopHeart();stop(false);
+            monitorSensors.stop();monitorInstruments.stop();measurementCamera.stop();stopHeart();stop(false);setMeshPrivacy(true);
             meshRadio.prepare(data->{
                 if(!resumed||!onPage("/instruments/")){meshRadio.stop();stop(false);return;}
                 if(data.optBoolean("done"))stop(false);
                 web.evaluateJavascript("window.peaMeshUpdate&&window.peaMeshUpdate("+token+","+data+")",null);
             });
         });}
-        @JavascriptInterface public void meshPreview(String type,String key,int request){runOnUiThread(()->{
-            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.previewKey(type,key,request);
+        @JavascriptInterface public void meshTrustTap(String fingerprint){runOnUiThread(()->{
+            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.trustTap(fingerprint);
         });}
-        @JavascriptInterface public void meshImport(String type,String key,String fingerprint){runOnUiThread(()->{
-            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.importKey(type,key,fingerprint);
+        @JavascriptInterface public void meshCreateGroup(String selected){runOnUiThread(()->{
+            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.createGroup(selected);
         });}
-        @JavascriptInterface public void meshCreateGroup(){runOnUiThread(()->{
-            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.createGroup();
+        @JavascriptInterface public void meshAcceptInvitation(String id){runOnUiThread(()->{
+            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.acceptInvitation(id);
         });}
-        @JavascriptInterface public void meshInvitation(String recipient){runOnUiThread(()->{
-            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.invitation(recipient);
+        @JavascriptInterface public void meshDeclineInvitation(String id){runOnUiThread(()->{
+            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.declineInvitation(id);
         });}
-        @JavascriptInterface public void meshAcceptInvitation(String text){runOnUiThread(()->{
-            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.acceptInvitation(text);
+        @JavascriptInterface public void meshLeaveGroup(String id){runOnUiThread(()->{
+            if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.leaveGroup(id);
         });}
         @JavascriptInterface public void meshRemoveContact(String fingerprint){runOnUiThread(()->{
             if(resumed&&onPage("/instruments/")&&meshRadio!=null)meshRadio.removeContact(fingerprint);
@@ -699,7 +714,7 @@ public final class MainActivity extends Activity {
         if(resumed&&onPage("/instruments/"))web.evaluateJavascript("window.peaMeshNfc&&window.peaMeshNfc("+token+","+request+","+JSONObject.quote(state)+","+JSONObject.quote(key)+")",null);
     }
     private void startMeshNfc(String mode,String type,String recipient,int token,int request){
-        stop(false);
+        stop(false);meshRadio.clearTap();
         if("stop".equals(mode)){meshNfcEvent(token,request,"Stopped","");return;}
         if(!meshRadio.canExchange()){meshNfcEvent(token,request,"Create a session first","");return;}
         if(adapter==null||!adapter.isEnabled()){meshNfcEvent(token,request,"Enable NFC","");return;}
@@ -725,7 +740,8 @@ public final class MainActivity extends Activity {
                     runOnUiThread(()->{
                         if(epoch!=nfcEpoch||!resumed||!reading||!onPage("/instruments/")||!meshRadio.canExchange())return;
                         stop(false);
-                        meshNfcEvent(token,request,result.isEmpty()?"Not a communicator public key":"Public key received. Verify and import.",result);
+                        meshNfcEvent(token,request,result.isEmpty()?"Not a communicator public key":"Public key received. Verify and import.","");
+                        if(!result.isEmpty())meshRadio.receivedTap(result);
                     });
                 },NfcAdapter.FLAG_READER_NFC_A|NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK|NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS,null);
                 meshNfcEvent(token,request,"Ready to receive. Tap the sharing phone.","");

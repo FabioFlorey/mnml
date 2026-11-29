@@ -1652,4 +1652,53 @@ Setup retained for a short text exchange.|Configurazione conservata per un breve
 Setup expired. Create a new session.|Configurazione scaduta. Crea una nuova sessione.
 `);
 
+PeaLanguage.add(`
+Everyone|Tutti
+Join Everyone|Entra in Tutti
+Tap Join Everyone|Tocca Entra in Tutti
+Ready to join public room|Pronto per la stanza pubblica
+Join Everyone to chat with nearby Communicator users. Public messages are not confidential. Tap phones to unlock private rooms and groups.|Entra in Tutti per chattare con gli utenti di Comunicatore nelle vicinanze. I messaggi pubblici non sono riservati. Avvicina i telefoni per sbloccare stanze e gruppi privati.
+Touch devices|Avvicina dispositivi
+One phone shares its contact key and the other receives. Compare fingerprints, confirm, then swap roles and tap again.|Un telefono condivide la chiave di contatto e l'altro la riceve. Confronta le impronte, conferma, poi inverti i ruoli e avvicina di nuovo i telefoni.
+Your persistent key fingerprint|Impronta della tua chiave permanente
+Trust touched contact|Conferma contatto NFC
+Touched contact trusted|Contatto NFC attendibile
+NFC verification expired|Verifica NFC scaduta
+New touched group|Nuovo gruppo NFC
+Choose at least two touched contacts. Each gets an encrypted invitation.|Scegli almeno due contatti NFC. Ognuno riceve un invito cifrato.
+Create group|Crea gruppo
+Group invitations|Inviti di gruppo
+Invited by|Invitato da
+Decline|Rifiuta
+New group invitation|Nuovo invito di gruppo
+Group created; invitations queued|Gruppo creato; inviti in coda
+Select at least two touched contacts|Seleziona almeno due contatti NFC
+Unable to accept invitation|Impossibile accettare l'invito
+Invitation declined|Invito rifiutato
+Leave group|Esci dal gruppo
+Leave group?|Uscire dal gruppo?
+Group left|Gruppo abbandonato
+Forget contact|Dimentica contatto
+Forget contact and leave its groups?|Dimenticare il contatto e lasciare i relativi gruppi?
+Public room: anyone nearby can read and join.|Stanza pubblica: chiunque nelle vicinanze può leggere e partecipare.
+Private room: encrypted to this touched contact.|Stanza privata: cifrata per questo contatto NFC.
+Touched group: only holders of this group's key can read.|Gruppo NFC: solo chi possiede la chiave del gruppo può leggere.
+No saved chat history. Delivery is not confirmed. Messages expire locally after 15 minutes; group keys are discarded at session end.|Nessuna cronologia salvata. La consegna non è confermata. I messaggi scadono localmente dopo 15 minuti; le chiavi dei gruppi vengono eliminate alla fine della sessione.
+`);
+PeaLanguage.add(`
+Join Everyone to chat with nearby Communicator users over encrypted Bluetooth. Anyone who joins can read Everyone. Touch devices for private rooms and groups.|Entra in Tutti per chattare con gli utenti di Comunicatore nelle vicinanze tramite Bluetooth cifrato. Chiunque entri può leggere Tutti. Avvicina i dispositivi per stanze e gruppi privati.
+Your temporary key fingerprint|Impronta della tua chiave temporanea
+Everyone: encrypted Bluetooth links; anyone who joins can read.|Tutti: collegamenti Bluetooth cifrati; chiunque entri può leggere.
+Nothing is saved by Communicator. Keys, contacts, rooms, drafts and chat history are discarded when the session ends or the app is backgrounded. Delivery is not confirmed.|Comunicatore non salva nulla. Chiavi, contatti, stanze, bozze e cronologia vengono eliminati al termine della sessione o quando l'app passa in secondo piano. La consegna non è confermata.
+Unable to generate session keys|Impossibile generare le chiavi di sessione
+Unable to remove old Communicator storage|Impossibile rimuovere i vecchi dati di Comunicatore
+Unable to trust contact|Impossibile confermare il contatto
+`);
+PeaLanguage.add(`
+All my rooms|Tutte le mie stanze
+Private and groups|Private e gruppi
+My groups|I miei gruppi
+No joined rooms|Nessuna stanza attiva
+No joined rooms. Choose All my rooms to see invitations.|Nessuna stanza attiva. Scegli Tutte le mie stanze per vedere gli inviti.
+`);
 PeaLanguage.applyStatic();

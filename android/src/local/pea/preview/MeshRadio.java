@@ -11,17 +11,18 @@ import java.util.*;
 
 final class MeshRadio {
     interface Callback {void update(JSONObject value);}
-    private static final UUID PIPE=UUID.fromString("6d6e6d6c-0003-4d45-5348-000000000003"), AUTH=UUID.fromString("6d6e6d6c-0003-4d45-5348-000000000004");
+    private static final UUID PIPE=UUID.fromString("6d6e6d6c-0005-4d45-5348-000000000003"), AUTH=UUID.fromString("6d6e6d6c-0005-4d45-5348-000000000004");
     private final Context context;
     private final Handler main=new Handler(Looper.getMainLooper());
     private Session active;
-    private final MeshIdentityStore identityStore;
-    private MeshProtocol prepared;
+    private final boolean legacyRemoved;
+    private MeshRooms prepared;
+    private String tappedKey="",tappedFingerprint="";
+    private long tappedAt;
     private Callback callback;
-    private long generation,preparedAt,backgroundSince=-1;
-    private static final long SETUP_BACKGROUND_LIMIT=300000L;
+    private long generation,preparedAt;
     private boolean generating;
-    MeshRadio(Context c){context=c;identityStore=new MeshIdentityStore(c);}
+    MeshRadio(Context c){context=c;legacyRemoved=MeshIdentityStore.purgeLegacy(c);}
     String[] permissions(){return Build.VERSION.SDK_INT>=31?new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_ADVERTISE,Manifest.permission.BLUETOOTH_CONNECT}:new String[]{Manifest.permission.ACCESS_FINE_LOCATION};}
     boolean allowed(){for(String p:permissions())if(context.checkSelfPermission(p)!=PackageManager.PERMISSION_GRANTED)return false;return true;}
     static void put(JSONObject o,String k,Object v){try{o.put(k,v);}catch(JSONException e){throw new IllegalStateException(e);}}
@@ -29,101 +30,88 @@ final class MeshRadio {
     private void fail(String state){Callback cb=callback;stop();if(cb!=null){JSONObject o=new JSONObject();put(o,"state",state);put(o,"done",true);cb.update(o);}}
     void prepare(Callback cb){
         if(generating){JSONObject o=new JSONObject();put(o,"state","Try again shortly");put(o,"done",true);cb.update(o);return;}
-        stop();callback=cb;final long request=generation;generating=true;
+        stop();callback=cb;if(!legacyRemoved){fail("Unable to remove old Communicator storage");return;}final long request=generation;generating=true;
         update("Generating ephemeral key…",false);
         new Thread(()->{
-            MeshProtocol p=null;try{
-                p=new MeshProtocol(identityStore.loadIdentity());
-                for(String contact:identityStore.loadContacts())p.loadContact(contact);
+            MeshRooms p=null;try{
+                p=new MeshRooms();
             }catch(Exception e){if(p!=null)p.clear();p=null;}
-            final MeshProtocol result=p;
+            final MeshRooms result=p;
             main.post(()->{
                 generating=false;
                 if(generation!=request){if(result!=null)result.clear();return;}
-                if(result==null){fail("Unable to load or generate identity");return;}
+                if(result==null){fail("Unable to generate session keys");return;}
                 prepared=result;preparedAt=SystemClock.elapsedRealtime();
                 try{
-                    JSONObject o=new JSONObject();put(o,"publicKey",result.publicKey());put(o,"fingerprint",result.fingerprint());put(o,"username",result.username());put(o,"contactKey",result.contactPublicKey());put(o,"contactFingerprint",result.contactFingerprint());state(o,result);put(o,"state","Exchange public keys");cb.update(o);
+                    JSONObject o=new JSONObject();put(o,"sessionReady",true);put(o,"fingerprint",result.fingerprint());put(o,"username",result.username());state(o,result);put(o,"state","Ready to join public room");cb.update(o);
                     main.postDelayed(()->{if(generation==request)fail("Session expired. Create a new key.");},MeshProtocol.SESSION_TTL);
                 }catch(Exception e){fail("Unable to generate public key");}
             });
         },"mnml-ephemeral-key").start();
     }
-    boolean canExchange(){return prepared!=null&&active==null&&backgroundSince<0&&SystemClock.elapsedRealtime()-preparedAt<MeshProtocol.SESSION_TTL;}
-    /** Setup can survive a brief app switch for text exchange; an active radio/chat never does. */
-    void background(){
-        if(active!=null||prepared==null){stop();return;}
-        if(backgroundSince>=0)return;
-        backgroundSince=SystemClock.elapsedRealtime();
-        final long request=generation,pausedAt=backgroundSince;
-        main.postDelayed(()->{if(generation==request&&backgroundSince==pausedAt)stop();},SETUP_BACKGROUND_LIMIT);
-    }
-    boolean foreground(){
-        long now=SystemClock.elapsedRealtime();
-        if(prepared!=null&&(now-preparedAt>=MeshProtocol.SESSION_TTL||backgroundSince>=0&&now-backgroundSince>=SETUP_BACKGROUND_LIMIT))stop();
-        backgroundSince=-1;
-        return prepared!=null;
-    }
+    boolean canExchange(){return prepared!=null&&SystemClock.elapsedRealtime()-preparedAt<MeshProtocol.SESSION_TTL;}
+    void background(){stop();}
+    boolean foreground(){return prepared!=null;}
     String shareText(String type,String recipient){
-        if(!canExchange())return "";
+        try{return canExchange()&&"contact".equals(type)?prepared.publicKey():"";}catch(Exception e){return "";}
+    }
+    void clearTap(){tappedKey=tappedFingerprint="";tappedAt=0;}
+    void receivedTap(String key){
+        clearTap();if(!canExchange())return;
         try{
-            if("group".equals(type))return prepared.publicKey();
-            if("contact".equals(type))return prepared.contactPublicKey();
-            if("invite".equals(type))return prepared.invite(recipient);
-        }catch(Exception ignored){}
-        return "";
+            tappedFingerprint=prepared.preview(key);tappedKey=key;tappedAt=SystemClock.elapsedRealtime();
+            final long stamp=tappedAt;
+            main.postDelayed(()->{if(tappedAt==stamp&&!tappedKey.isEmpty()){clearTap();if(callback!=null){JSONObject expired=new JSONObject();put(expired,"tapFingerprint","");put(expired,"state","NFC verification expired");callback.update(expired);}}},60000);
+            JSONObject o=new JSONObject();put(o,"tapFingerprint",tappedFingerprint);put(o,"state","Compare the fingerprint before trusting.");callback.update(o);
+        }catch(Exception e){update("Invalid public key",false);}
     }
-    private static void state(JSONObject o,MeshProtocol protocol){
-        put(o,"members",protocol.members());put(o,"memberKeys",new JSONArray(protocol.memberFingerprints()));
-        put(o,"contacts",new JSONArray(protocol.contactFingerprints()));put(o,"groupReady",protocol.groupReady());put(o,"host",protocol.isHost());
+    void trustTap(String fingerprint){
+        if(!canExchange()||tappedKey.isEmpty()||!tappedFingerprint.equals(fingerprint)||SystemClock.elapsedRealtime()-tappedAt>60000){clearTap();update("NFC verification expired",false);return;}
+        try{
+            prepared.trust(tappedKey,fingerprint);
+            clearTap();JSONObject o=new JSONObject();state(o,prepared);put(o,"openRoom","dm:"+fingerprint);put(o,"state","Touched contact trusted");callback.update(o);
+        }catch(Exception e){update("Unable to trust contact",false);}
     }
-    void createGroup(){
-        if(!canExchange())return;
-        try{prepared.createGroup();JSONObject o=new JSONObject();state(o,prepared);put(o,"state","Group key created. Share invitations.");callback.update(o);}
-        catch(Exception e){update("Unable to create group key",false);}
+    private static void state(JSONObject o,MeshRooms protocol){
+        put(o,"contacts",new JSONArray(protocol.contacts()));
+        JSONArray groups=new JSONArray(),invites=new JSONArray();
+        for(MeshRooms.Group g:protocol.groups()){
+            JSONObject item=new JSONObject();put(item,"id",g.id);put(item,"label",g.label);put(item,"members",g.roster.size());groups.put(item);
+        }
+        for(MeshRooms.Invitation i:protocol.invitations()){
+            JSONObject item=new JSONObject();put(item,"id",i.group.id);put(item,"label",i.group.label);put(item,"from",i.from);put(item,"members",i.group.roster.size());invites.put(item);
+        }
+        put(o,"groups",groups);put(o,"invitations",invites);
     }
-    void invitation(String recipient){
-        if(!canExchange())return;
-        try{JSONObject o=new JSONObject();put(o,"invite",prepared.invite(recipient));put(o,"inviteRecipient",recipient);put(o,"state","Group invitation ready");callback.update(o);}
-        catch(Exception e){update("Unable to create invitation",false);}
+    void publishState(String label){
+        if(prepared==null||callback==null)return;
+        JSONObject o=new JSONObject();state(o,prepared);put(o,"state",label);callback.update(o);
     }
-    void acceptInvitation(String text){
-        if(!canExchange())return;
-        try{String fp=prepared.acceptInvite(text);JSONObject o=new JSONObject();state(o,prepared);put(o,"invitedBy",fp);put(o,"state","Group invitation accepted");callback.update(o);}
-        catch(Exception e){update("Invalid invitation or group roster mismatch",false);}
+    void createGroup(String selection){
+        if(active==null||!active.ready||selection==null||selection.length()>512)return;
+        try{
+            JSONArray json=new JSONArray(selection);if(json.length()>MeshRooms.MAX_CONTACTS)throw new IllegalArgumentException();
+            ArrayList<String> fps=new ArrayList<>();for(int i=0;i<json.length();i++)fps.add(json.getString(i));
+            MeshRooms.Group g=prepared.createGroup(fps,SystemClock.elapsedRealtime(),System.currentTimeMillis());
+            JSONObject o=new JSONObject();state(o,prepared);put(o,"openRoom",g.id);put(o,"state","Group created; invitations queued");callback.update(o);
+        }catch(Exception e){update("Select at least two touched contacts",false);}
     }
+    void acceptInvitation(String id){
+        if(active==null||!active.ready)return;
+        try{
+            prepared.expire(SystemClock.elapsedRealtime());prepared.acceptInvitation(id);
+            JSONObject o=new JSONObject();state(o,prepared);put(o,"openRoom",id);put(o,"state","Group invitation accepted");callback.update(o);
+            for(MeshRooms.Message m:prepared.recover(id,SystemClock.elapsedRealtime()))active.message(m,false);
+        }catch(Exception e){update("Unable to accept invitation",false);}
+    }
+    void declineInvitation(String id){if(prepared!=null){prepared.decline(id);publishState("Invitation declined");}}
+    void leaveGroup(String id){if(prepared!=null){prepared.leave(id);publishState("Group left");}}
     void removeContact(String fp){
         if(!canExchange())return;
-        try{
-            List<String> old=prepared.contactKeys();prepared.removeContact(fp);
-            try{identityStore.saveContacts(prepared.contactKeys());}catch(Exception e){for(String key:old)prepared.loadContact(key);throw e;}
-            JSONObject o=new JSONObject();state(o,prepared);put(o,"state","Contact removed");callback.update(o);
-        }catch(Exception e){update("Unable to save contacts",false);}
-    }
-    void previewKey(String type,String key,int request){
-        if(!canExchange())return;
-        JSONObject o=new JSONObject();put(o,"previewRequest",request);put(o,"keyType",type);
-        try{put(o,"preview","contact".equals(type)?prepared.previewContact(key):prepared.previewKey(key));put(o,"state","Compare the fingerprint before trusting.");}
-        catch(Exception e){put(o,"preview","");put(o,"state",e instanceof IllegalArgumentException?e.getMessage():"Invalid public key");}
-        callback.update(o);
-    }
-    void importKey(String type,String key,String fingerprint){
-        if(!canExchange()||fingerprint==null||!fingerprint.matches("[a-f0-9]{40}"))return;
-        try{
-            String fp;
-            if("contact".equals(type)){
-                List<String> old=prepared.contactKeys();boolean existed=prepared.contactFingerprints().contains(fingerprint);
-                fp=prepared.importContact(key,fingerprint);
-                try{identityStore.saveContacts(prepared.contactKeys());}
-                catch(Exception e){if(!existed)prepared.removeContact(fp);for(String prior:old)prepared.loadContact(prior);update("Unable to save contacts",false);return;}
-            }else if("group".equals(type))fp=prepared.importKey(key,fingerprint);
-            else return;
-            JSONObject o=new JSONObject();state(o,prepared);put(o,"imported",fp);put(o,"keyType",type);put(o,"state","Public key trusted");callback.update(o);
-        }catch(Exception e){update(e instanceof IllegalArgumentException?e.getMessage():"Invalid public key",false);}
+        prepared.removeContact(fp);publishState("Contact removed");
     }
     void start(){
-        if(!canExchange())return;
-        if(prepared.members()<1||!prepared.groupReady()){update("Group key required",false);return;}
+        if(!canExchange()||active!=null)return;
         if(!allowed()){update("Permission required",false);return;}
         try{
             if(Build.VERSION.SDK_INT<31){
@@ -137,13 +125,13 @@ final class MeshRadio {
             Session s=new Session(manager,adapter,prepared);active=s;s.begin();
         }catch(Exception e){fail("Unable to start communicator");}
     }
-    void stop(){generation++;backgroundSince=-1;Session s=active;active=null;if(s!=null)s.close();if(prepared!=null)prepared.clear();prepared=null;callback=null;}
+    void stop(){generation++;clearTap();Session s=active;active=null;if(s!=null)s.close();if(prepared!=null)prepared.clear();prepared=null;callback=null;}
     void send(String text,String recipient){Session s=active;if(s==null||!s.ready||text==null||text.length()>320)return;try{
-        MeshProtocol.Message m=s.protocol.create(text,recipient,SystemClock.elapsedRealtime());
+        MeshRooms.Message m=s.protocol.send(recipient,text,SystemClock.elapsedRealtime());
         if(m==null){s.status("Room message limit reached");return;}s.message(m,true);s.status("Message queued");
     }catch(Exception e){s.status("Unable to send message");}}
     private final class Session {
-        final BluetoothManager manager;final BluetoothAdapter adapter;final MeshProtocol protocol;
+        final BluetoothManager manager;final BluetoothAdapter adapter;final MeshRooms protocol;
         final BluetoothLeScanner scanner;final BluetoothLeAdvertiser advertiser;
         final LinkedHashMap<BluetoothDevice,Long> nearby=new LinkedHashMap<>(),retry=new LinkedHashMap<>();
         final HashMap<BluetoothDevice,Inbound> inbound=new HashMap<>();
@@ -157,21 +145,21 @@ final class MeshRadio {
             final X25519PrivateKeyParameters ephemeral=new X25519PrivateKeyParameters(MeshProtocol.RANDOM);
             final byte[] challenge=ephemeral.generatePublicKey().getEncoded();
             MeshProtocol.Link link;
-            final MeshProtocol.Decoder authDecoder=new MeshProtocol.Decoder(1,MeshProtocol.NONCE+MeshProtocol.PROOF),decoder=new MeshProtocol.Decoder(MeshProtocol.MAX_MESSAGES,MeshProtocol.MAX_WIRE);
+            final MeshProtocol.Decoder authDecoder=new MeshProtocol.Decoder(1,MeshProtocol.NONCE+32),decoder=new MeshProtocol.Decoder(MeshProtocol.MAX_MESSAGES,MeshProtocol.MAX_WIRE);
             MeshProtocol.Encoder authEncoder=new MeshProtocol.Encoder(Collections.singletonList(challenge)),encoder;
             byte[] clientProof;int phase,mtu=20;
             boolean authorized(){return phase==3;}
         }
-        Session(BluetoothManager m,BluetoothAdapter a,MeshProtocol p){manager=m;adapter=a;protocol=p;scanner=a.getBluetoothLeScanner();advertiser=a.getBluetoothLeAdvertiser();}
+        Session(BluetoothManager m,BluetoothAdapter a,MeshRooms p){manager=m;adapter=a;protocol=p;scanner=a.getBluetoothLeScanner();advertiser=a.getBluetoothLeAdvertiser();}
         boolean live(){return active==this&&!closed;}
         void post(Runnable r){main.post(()->{if(live())try{r.run();}catch(RuntimeException e){fail("Bluetooth connection interrupted");}});}
-        void status(String state){if(!live()||callback==null)return;JSONObject o=new JSONObject();put(o,"state",state);put(o,"members",protocol.members());put(o,"ready",ready);put(o,"starting",!ready);callback.update(o);}
-        void message(MeshProtocol.Message m,boolean own){if(!live()||callback==null)return;JSONObject o=new JSONObject();put(o,"id",m.id);put(o,"text",m.text);put(o,"author",m.author);put(o,"privateMessage",m.privateMessage);if(m.privateMessage)put(o,"contact",m.contact);put(o,"time",System.currentTimeMillis());put(o,"own",own);callback.update(o);}
-        void receive(byte[] p){if(p!=null){MeshProtocol.Message m=protocol.accept(p,SystemClock.elapsedRealtime());if(m!=null)message(m,false);}}
+        void status(String state){if(!live()||callback==null)return;JSONObject o=new JSONObject();put(o,"state",state);state(o,protocol);put(o,"ready",ready);put(o,"starting",!ready);callback.update(o);}
+        void message(MeshRooms.Message m,boolean own){if(!live()||callback==null)return;JSONObject o=new JSONObject();put(o,"id",m.id);put(o,"room",m.room);put(o,"text",m.text);put(o,"author",m.author);put(o,"age",Math.max(0,SystemClock.elapsedRealtime()-m.received));put(o,"time",System.currentTimeMillis());put(o,"own",own||m.own);callback.update(o);}
+        void receive(byte[] p){if(p!=null){int before=protocol.invitations().size();MeshRooms.Message m=protocol.accept(p,SystemClock.elapsedRealtime());if(m!=null)message(m,false);if(before!=protocol.invitations().size())publishState("New group invitation");}}
         void fail(String state){if(live())MeshRadio.this.fail(state);}
         void begin(){
             server=manager.openGattServer(context,serverCallback);if(server==null){fail("Bluetooth LE unavailable");return;}
-            BluetoothGattService svc=new BluetoothGattService(MeshProtocol.SERVICE,BluetoothGattService.SERVICE_TYPE_PRIMARY);
+            BluetoothGattService svc=new BluetoothGattService(MeshRooms.SERVICE,BluetoothGattService.SERVICE_TYPE_PRIMARY);
             for(UUID uuid:new UUID[]{AUTH,PIPE})svc.addCharacteristic(new BluetoothGattCharacteristic(uuid,BluetoothGattCharacteristic.PROPERTY_READ|BluetoothGattCharacteristic.PROPERTY_WRITE,BluetoothGattCharacteristic.PERMISSION_READ|BluetoothGattCharacteristic.PERMISSION_WRITE));
             if(!server.addService(svc)){fail("Bluetooth LE unavailable");return;}
             status("Connecting…");main.postDelayed(tick,1000);
@@ -187,8 +175,8 @@ final class MeshRadio {
         final BluetoothGattServerCallback serverCallback=new BluetoothGattServerCallback(){
             @Override public void onServiceAdded(int status,BluetoothGattService service){post(()->{
                 if(status!=BluetoothGatt.GATT_SUCCESS){fail("Bluetooth LE unavailable");return;}
-                advertiser.startAdvertising(new AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_POWER).setConnectable(true).setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM).build(),new AdvertiseData.Builder().setIncludeDeviceName(false).setIncludeTxPowerLevel(false).addServiceUuid(new ParcelUuid(MeshProtocol.SERVICE)).build(),adCallback);
-                scanner.startScan(Collections.singletonList(new ScanFilter.Builder().setServiceUuid(new ParcelUuid(MeshProtocol.SERVICE)).build()),new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build(),scanCallback);
+                advertiser.startAdvertising(new AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_POWER).setConnectable(true).setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM).build(),new AdvertiseData.Builder().setIncludeDeviceName(false).setIncludeTxPowerLevel(false).addServiceUuid(new ParcelUuid(MeshRooms.SERVICE)).build(),adCallback);
+                scanner.startScan(Collections.singletonList(new ScanFilter.Builder().setServiceUuid(new ParcelUuid(MeshRooms.SERVICE)).build()),new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build(),scanCallback);
             });}
             @Override public void onConnectionStateChange(BluetoothDevice d,int status,int state){post(()->{
                 if(state==BluetoothProfile.STATE_CONNECTED&&status==BluetoothGatt.GATT_SUCCESS){
@@ -215,13 +203,13 @@ final class MeshRadio {
                         if(AUTH.equals(c.getUuid())&&p.phase==1){
                             byte[] proof=p.authDecoder.add(f);if(proof!=null)p.clientProof=proof;
                             if(p.authDecoder.ended){
-                                if(p.clientProof==null||p.clientProof.length!=MeshProtocol.NONCE+MeshProtocol.PROOF)throw new IllegalArgumentException("Proof");
+                                if(p.clientProof==null||p.clientProof.length!=MeshProtocol.NONCE+32)throw new IllegalArgumentException("Proof");
                                 byte[] nonce=Arrays.copyOf(p.clientProof,MeshProtocol.NONCE);
-                                if(!protocol.verifyProof(p.challenge,nonce,false,Arrays.copyOfRange(p.clientProof,MeshProtocol.NONCE,p.clientProof.length)))throw new IllegalArgumentException("Proof");
+                                p.link=new MeshProtocol.Link(p.ephemeral,p.challenge,nonce,true);
+                                if(!java.security.MessageDigest.isEqual(p.link.confirmation(false),Arrays.copyOfRange(p.clientProof,MeshProtocol.NONCE,p.clientProof.length)))throw new IllegalArgumentException("Proof");
                                 int authorized=0;for(Inbound other:inbound.values())if(other.phase>=2)authorized++;
                                 if(authorized>=2)throw new IllegalArgumentException("Busy");
-                                p.link=new MeshProtocol.Link(p.ephemeral,p.challenge,nonce,true);
-                                p.authEncoder=new MeshProtocol.Encoder(Collections.singletonList(protocol.prove(p.challenge,nonce,true)));p.phase=2;
+                                p.authEncoder=new MeshProtocol.Encoder(Collections.singletonList(p.link.confirmation(true)));p.phase=2;
                             }
                             ok=true;
                         }else if(PIPE.equals(c.getUuid())&&p.authorized()){byte[] wire=p.decoder.add(f);if(wire!=null)receive(p.link.unwrap(wire));ok=true;}
@@ -248,7 +236,7 @@ final class MeshRadio {
                     for(BluetoothDevice d:nearby.keySet()){long last=retry.getOrDefault(d,-60000L);if(!inbound.containsKey(d)&&now-last>15000&&last<oldest){best=d;oldest=last;}}
                     if(best!=null){retry.put(best,now);while(retry.size()>32)retry.remove(retry.keySet().iterator().next());clientSince=clientProgress=now;payload=20;phase=0;client=best.connectGatt(context,false,clientCallback,BluetoothDevice.TRANSPORT_LE);}
                 }
-                status(ready?"Room active":"Connecting…");main.postDelayed(this,1500+MeshProtocol.RANDOM.nextInt(1500));
+                if(ready)publishState("");else status("Connecting…");main.postDelayed(this,1500+MeshProtocol.RANDOM.nextInt(1500));
             }catch(RuntimeException e){fail("Bluetooth connection interrupted");}
         }};
         void disconnect(){BluetoothGatt g=client;client=null;characteristic=authPipe=messagePipe=null;outgoing=null;incoming=null;remotePackets.clear();challenge=clientNonce=authReceived=null;clientEphemeral=null;if(link!=null)link.clear();link=null;phase=0;if(g!=null){try{g.disconnect();}catch(RuntimeException ignored){}try{g.close();}catch(RuntimeException ignored){}}}
@@ -267,12 +255,13 @@ final class MeshRadio {
                     if(phase==0){
                         if(authReceived==null||authReceived.length!=MeshProtocol.NONCE){disconnect();return;}
                         challenge=authReceived;clientEphemeral=new X25519PrivateKeyParameters(MeshProtocol.RANDOM);clientNonce=clientEphemeral.generatePublicKey().getEncoded();
-                        byte[] signature=protocol.prove(challenge,clientNonce,false),proof=new byte[MeshProtocol.NONCE+signature.length];
+                        link=new MeshProtocol.Link(clientEphemeral,challenge,clientNonce,false);
+                        byte[] signature=link.confirmation(false),proof=new byte[MeshProtocol.NONCE+signature.length];
                         System.arraycopy(clientNonce,0,proof,0,MeshProtocol.NONCE);System.arraycopy(signature,0,proof,MeshProtocol.NONCE,signature.length);
                         phase=1;outgoing=new MeshProtocol.Encoder(Collections.singletonList(proof));write();
                     }else{
-                        if(!protocol.verifyProof(challenge,clientNonce,true,authReceived)){disconnect();return;}
-                        link=new MeshProtocol.Link(clientEphemeral,challenge,clientNonce,false);clientEphemeral=null;
+                        if(!java.security.MessageDigest.isEqual(link.confirmation(true),authReceived)){disconnect();return;}
+                        clientEphemeral=null;
                         phase=3;characteristic=messagePipe;incoming=new MeshProtocol.Decoder(MeshProtocol.MAX_MESSAGES,MeshProtocol.MAX_WIRE);read();
                     }
                 }else if(phase==3){
@@ -288,7 +277,7 @@ final class MeshRadio {
             });}
             @Override public void onMtuChanged(BluetoothGatt g,int mtu,int status){post(()->{if(g!=client)return;clientProgress=SystemClock.elapsedRealtime();if(status==BluetoothGatt.GATT_SUCCESS)payload=Math.max(20,Math.min(244,mtu-3));if(!g.discoverServices())disconnect();});}
             @Override public void onServicesDiscovered(BluetoothGatt g,int status){post(()->{
-                if(g!=client)return;BluetoothGattService svc=g.getService(MeshProtocol.SERVICE);authPipe=svc==null?null:svc.getCharacteristic(AUTH);messagePipe=svc==null?null:svc.getCharacteristic(PIPE);
+                if(g!=client)return;BluetoothGattService svc=g.getService(MeshRooms.SERVICE);authPipe=svc==null?null:svc.getCharacteristic(AUTH);messagePipe=svc==null?null:svc.getCharacteristic(PIPE);
                 if(status!=BluetoothGatt.GATT_SUCCESS||authPipe==null||messagePipe==null){disconnect();return;}clientProgress=SystemClock.elapsedRealtime();characteristic=authPipe;incoming=new MeshProtocol.Decoder(1,MeshProtocol.NONCE);read();
             });}
             @Override public void onCharacteristicRead(BluetoothGatt g,BluetoothGattCharacteristic c,int status){byte[] f=c.getValue();handleRead(g,f==null?null:f.clone(),status);}
@@ -296,7 +285,7 @@ final class MeshRadio {
             @Override public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic c,int status){post(()->{
                 if(g!=client)return;if(status!=BluetoothGatt.GATT_SUCCESS){disconnect();return;}clientProgress=SystemClock.elapsedRealtime();
                 if(outgoing!=null){write();return;}
-                if(phase==1){phase=2;authReceived=null;incoming=new MeshProtocol.Decoder(1,MeshProtocol.PROOF);read();}else disconnect();
+                if(phase==1){phase=2;authReceived=null;incoming=new MeshProtocol.Decoder(1,32);read();}else disconnect();
             });}
         };
         void close(){
