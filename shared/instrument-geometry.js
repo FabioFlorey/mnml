@@ -63,6 +63,80 @@ const InstrumentGeometry=(()=>{
   return Math.asin(clamp(x*Math.cos(angle)+y*Math.sin(angle),-1,1))*180/Math.PI;
  }
  function vialOffset(slope,travel,range=10){return clamp(slope/range,-1,1)*travel;}
- return {node,line,path,group,ring,rectangle,camera,gravity,clamp,dot,vialSlope,vialOffset};
+ function angularArc(v){
+  if(!Array.isArray(v)||v.length!==3||!v.every(Number.isFinite))return null;
+  const speed=Math.hypot(...v)*180/Math.PI;
+  if(speed<1e-6)return {speed:0,limit:360,axis:null,points:[]};
+  const axis=v.map(x=>x/Math.hypot(...v));
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const seed=Math.abs(axis[2])<.9?[0,0,1]:[0,1,0];
+  const u=cross(seed,axis);const n=Math.hypot(...u);for(let i=0;i<3;i++)u[i]/=n;
+  const w=cross(axis,u),limit=Math.max(360,Math.ceil(speed/360)*360),sweep=2*Math.PI*speed/limit;
+  const start=-Math.PI/2,at=a=>u.map((x,i)=>x*Math.cos(a)+w[i]*Math.sin(a));
+  const count=Math.max(2,Math.ceil(sweep*24/Math.PI));
+  const points=Array.from({length:count+1},(_,i)=>at(start+sweep*i/count));
+  return {speed,limit,axis,points};
+ }
+ function vibrationScale(samples,peak){
+  let maximum=Number.isFinite(peak)?Math.max(0,peak):0;
+  for(const p of samples)if(Array.isArray(p)&&p.length===3&&p.every(Number.isFinite))maximum=Math.max(maximum,...p.map(Math.abs));
+  maximum=Math.max(.5,maximum);
+  const power=10**Math.floor(Math.log10(maximum)),n=maximum/power;
+  return power*(n<=1?1:n<=2?2:n<=5?5:10);
+ }
+ // Orthonormal camera in world coordinates with +Z up, for objects
+ // whose pose is measured relative to gravity/world rather than the phone.
+ function worldCamera(direction=[-.45,-.75,.52]){
+  const unit=v=>{const n=Math.hypot(...v);return v.map(x=>x/n);};
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const eye=unit(direction),right=unit(cross([0,0,1],eye)),up=cross(eye,right);
+  return {eye,right,up,project:(v,cx=0,cy=0,scale=1)=>[cx+scale*dot(v,right),cy-scale*dot(v,up)]};
+ }
+ function fieldScale(v,minimum=100){
+  const n=Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)?Math.hypot(...v):0;
+  const max=Math.max(minimum,n),power=10**Math.floor(Math.log10(max)),ratio=max/power;
+  return power*(ratio<=1?1:ratio<=2?2:ratio<=5?5:10);
+ }
+ // Unit quaternion in Android's device-to-world convention (x,y,z,w).
+ function rotate(q,v){
+  const [x,y,z,w]=q,[a,b,c]=v,t=[2*(y*c-z*b),2*(z*a-x*c),2*(x*b-y*a)];
+  return [a+w*t[0]+y*t[2]-z*t[1],b+w*t[1]+z*t[0]-x*t[2],c+w*t[2]+x*t[1]-y*t[0]];
+ }
+ function multiplyQuaternion(a,b){
+  const [x,y,z,w]=a,[u,v,t,s]=b;
+  const r=[w*u+x*s+y*t-z*v,w*v-x*t+y*s+z*u,w*t+x*v-y*u+z*s,w*s-x*u-y*v-z*t],n=Math.hypot(...r);
+  return n>1e-8?r.map(x=>x/n):null;
+ }
+ // Both frames have +Z up. Align yaw once, using the device axis whose
+ // horizontal projection is largest; never follow later magnetic yaw.
+ function magneticYawAnchor(absolute,game){
+  const basis=[[1,0,0],[0,1,0],[0,0,1]].map(v=>[rotate(absolute,v),rotate(game,v)]);
+  const score=([a,g])=>Math.min(Math.hypot(a[0],a[1]),Math.hypot(g[0],g[1]));
+  basis.sort((a,b)=>score(b)-score(a));const [a,g]=basis[0];
+  if(score(basis[0])<.25)return null;
+  const yaw=Math.atan2(a[1],a[0])-Math.atan2(g[1],g[0]);
+  return [0,0,Math.sin(yaw/2),Math.cos(yaw/2)];
+ }
+ // Heading-following, gravity-level camera. Only yaw is removed from
+ // the entire scene. The phone retains its actual pitch and roll.
+ function handheldFrame(q,rotation=0,previous=null){
+  const right=rotate(q,[[1,0,0],[0,1,0],[-1,0,0],[0,-1,0]][rotation]||[1,0,0]);
+  const top=rotate(q,[[0,1,0],[-1,0,0],[0,-1,0],[1,0,0]][rotation]||[0,1,0]);
+  let heading=Math.hypot(right[0],right[1])>=.18?Math.atan2(right[1],right[0]):Number.isFinite(previous)?previous:Math.atan2(top[1],top[0])-Math.PI/2;
+  const yaw=[0,0,-Math.sin(heading/2),Math.cos(heading/2)];
+  return {heading,yaw,phone:multiplyQuaternion(yaw,q)};
+ }
+ // Read the magnetometer in the plane of the actual display. Azimuth
+ // encodes direction, radius encodes the complete |B|, and signed depth
+ // distinguishes through-screen from behind-screen. At the axial pole
+ // the azimuth is undefined: use a sized circle with a dot or cross.
+ function fieldDisplay(v,limit,radius){
+  if(!Array.isArray(v)||v.length!==3||!v.every(Number.isFinite)||!(limit>0)||!(radius>0))return null;
+  const magnitude=Math.hypot(...v);if(magnitude<1e-8)return null;
+  const planar=Math.hypot(v[0],v[1]),length=radius*Math.min(1,magnitude/limit);
+  const axial=planar/magnitude<.01;
+  return {magnitude,length,axial,offset:axial?[0,0]:[length*v[0]/planar,-length*v[1]/planar],behind:v[2]<0,inclination:Math.atan2(v[2],planar)*180/Math.PI};
+ }
+ return {node,line,path,group,ring,rectangle,camera,worldCamera,gravity,clamp,dot,vialSlope,vialOffset,angularArc,vibrationScale,fieldScale,rotate,multiplyQuaternion,magneticYawAnchor,handheldFrame,fieldDisplay};
 })();
 if(typeof module!=="undefined")module.exports=InstrumentGeometry;

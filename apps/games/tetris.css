@@ -27,3 +27,5 @@
 body:has(#tetris-game){height:100dvh;min-height:0;overflow:hidden}
 body:has(#tetris-game) #game-settings{min-width:44px;padding:0;border:0;color:var(--site-muted)}
 @media(orientation:landscape) and (max-height:550px){.tetris-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,160px);grid-template-rows:minmax(0,1fr);align-items:stretch;width:100%}.tetris-board-wrap{grid-column:1;grid-row:1}.tetris-stats{grid-column:2;grid-row:1;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}}
+
+#game-settings-cancel{border:0;background:transparent}

@@ -23,8 +23,8 @@ final class MorseAudio {
         for(AudioDeviceInfo d:audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS))if(d.getType()==AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)return d;
         return null;
     }
-    void start(String text,boolean rx,MorseLight.Callback cb){
-        stop();Session s=new Session(cb,rx);active=s;
+    void start(String text,boolean rx,int hz,MorseLight.Callback cb){
+        stop();Session s=new Session(cb,rx,hz);active=s;
         worker.post(()->{try{if(rx)s.receive();else s.send(text);}catch(Exception e){s.emit(rx?"Microphone unavailable":"Audio unavailable",true,0,false,0);}finally{s.release();}});
     }
     void stop(){
@@ -38,8 +38,9 @@ final class MorseAudio {
         volatile boolean cancelled;
         volatile AudioTrack track;
         volatile AudioRecord record;
-        final MorseTone.Detector detector=new MorseTone.Detector();
-        Session(MorseLight.Callback cb,boolean rx){callback=cb;this.rx=rx;}
+        final int hz;
+        final MorseTone.Detector detector;
+        Session(MorseLight.Callback cb,boolean rx,int hz){callback=cb;this.rx=rx;this.hz=hz;detector=new MorseTone.Detector(hz);}
         boolean live(){return active==this&&!cancelled;}
         void emit(String state,boolean done,double level,boolean signal,int progress){
             if(!live())return;
@@ -74,7 +75,7 @@ final class MorseAudio {
                     emit("Sending",false,p>0?1:0,p>0,i*100/pulses.length);
                     for(int offset=0;offset<duration&&live();){
                         routed=t.getRoutedDevice();if(routed==null||routed.getType()!=AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)throw new IllegalStateException();
-                        int n=Math.min(pcm.length,duration-offset);MorseTone.fill(pcm,n,offset,duration,p>0);
+                        int n=Math.min(pcm.length,duration-offset);MorseTone.fill(pcm,n,offset,duration,p>0,hz);
                         int count=t.write(pcm,0,n,AudioTrack.WRITE_BLOCKING);
                         if(count<=0){if(!live())return;throw new IllegalStateException();}
                         offset+=count;total+=count;
@@ -110,7 +111,7 @@ final class MorseAudio {
                     if(!live())break;
                     frames+=pcm.length;
                     detector.sample(pcm,frames*1000/rate);
-                    if(detector.blocks>=20&&detector.blocks%3==0)emit("Listening",false,Math.min(1,detector.level*25),detector.signal,0);
+                    if(detector.blocks>=20&&detector.blocks%3==0)emit("Listening",false,detector.level,detector.signal,0);
                 }
                 if(live())emit("Stopped",true,0,false,100);
             }finally{Arrays.fill(pcm,(short)0);}

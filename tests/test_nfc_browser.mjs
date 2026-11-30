@@ -25,7 +25,7 @@ try{
  const until=async(expression,message)=>{for(let i=0;i<100;i++){if(await ev(expression))return;await sleep(40);}throw Error(message);};
  await send("Page.enable");await send("Runtime.enable");
  await send("Page.addScriptToEvaluateOnNewDocument",{source:`
- window.calls=[];window.allow=false;window.confirm=()=>allow;window.prompt=()=>"Fixture saved";
+ window.calls=[];window.confirm=window.prompt=()=>{throw Error("Native dialog regression")};
  const mk=(text,format="text")=>({tnf:1,type:btoa("T"),id:"",payload:btoa(text),data:btoa(JSON.stringify({text,format})),format,label:format,text,title:""});
  const message=records=>({records,data:btoa(JSON.stringify(records.map(r=>r.data))),size:records.reduce((n,r)=>n+atob(r.payload).length+4,0)});
  const describe=data=>message(JSON.parse(atob(data)).map(x=>{const r=JSON.parse(atob(x));return mk(r.text,r.format);}));
@@ -35,6 +35,16 @@ try{
  ndefCombine(data){return JSON.stringify(describe(btoa(data)));},ndefDescribe(data){try{return JSON.stringify(describe(data));}catch{return JSON.stringify({error:"Invalid NDEF"});}},
  writeNdef(...args){calls.push(["write",...args]);peaNfcEvent("writing","Write");},emulateNdef(...args){calls.push(["emulate",...args]);peaNfcEvent("emulating","Ready");}};
  `});
+ const answer=async(value=true)=>{
+  await until("!!document.querySelector('.app-question[open]')","mnml question");
+  if(value===false)await ev("document.querySelector('.app-question[open] [aria-label=Cancel]').click()");
+  else{
+   if(typeof value==="string")await ev("document.querySelector('.app-question[open] input').value="+JSON.stringify(value));
+   await ev("document.querySelector('.app-question[open] button[type=submit]').click()");
+  }
+
+  await sleep(60);
+ };
  for(const [width,height] of [[393,873],[873,393]]){
   await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:2.75,mobile:true});
   await send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:5});
@@ -55,11 +65,20 @@ try{
   assert.equal(await ev("document.querySelector('.nfc-memory').open"),true);
   assert.match(await ev("document.querySelector('.nfc-memory textarea').value"),/41 42 43 44/);
   assert.equal(await ev("document.querySelector('#tag-info').value"),"NDEF: Not detected");
-  await ev("document.querySelector('#read-save').click()");
+  await ev("document.querySelector('#read-save').click()");await answer("Fixture saved");
   assert.match(await ev("JSON.parse(localStorage.getItem('pea-nfc-library-v1'))[0].info"),/Page 004/);
   await ev("localStorage.removeItem('pea-nfc-library-v1');location.reload()");
   await until("typeof peaNfcEvent==='function'&&calls.length===0","Reload");
   await ev("document.querySelector('#read-clear').click()");
+  await ev("location.hash='write'");await until("!document.querySelector('#compose').hidden","Compose page");
+  await until("!!document.querySelector('#ndef-format+.app-selection button')","JS selection");
+  assert.equal(await ev("document.querySelector('#ndef-format').getClientRects().length"),0);
+  await ev("document.querySelector('#ndef-format+.app-selection button').click()");
+  await until("!!document.querySelector('.app-choice-dialog[open]')","NDEF format dialog");
+  const original=await ev("document.querySelector('#ndef-format').value");
+  await ev("peaBack()");await sleep(60);
+  assert.equal(await ev("document.querySelector('#ndef-format').value"),original);
+  await ev("location.hash='read'");await until("!document.querySelector('#read').hidden","Read page");
 
   await ev("document.querySelector('#continuous').checked=true;document.querySelector('#read-start').click()");
   assert.deepEqual(await ev("calls.at(-1)"),["read",true,false]);
@@ -71,7 +90,7 @@ try{
   assert.equal(await ev("document.querySelectorAll('#read-records article').length"),2);
   await ev("document.querySelector('#read-records details').open=true");
   await until("document.querySelector('#read-records details textarea')?.value.includes('68 65 6C 6C 6F')","hex view");
-  await ev("document.querySelector('#read-stop').click();document.querySelector('#read-save').click()");
+  await ev("document.querySelector('#read-stop').click();document.querySelector('#read-save').click()");await answer("Fixture saved");
   assert.equal(await ev("JSON.parse(localStorage.getItem('pea-nfc-library-v1')).length"),1);
   await ev("document.querySelector('#read-edit').click()");
   await until("!document.querySelector('#write-options').hidden","Write tab");
@@ -83,14 +102,14 @@ try{
   await ev("document.querySelector('#ndef-text').value='third';document.querySelector('#ndef-text').dispatchEvent(new Event('input'));document.querySelector('#add-record').click()");
   assert.equal(await ev("document.querySelectorAll('#compose-records article').length"),3);
   await ev("document.querySelector('#replace-existing').checked=true;document.querySelector('#compose-start').click()");
-  assert.equal(await ev("calls.filter(c=>c[0]==='write').length"),0,"declined overwrite");
+  await answer(false);assert.equal(await ev("calls.filter(c=>c[0]==='write').length"),0,"declined overwrite");
   await ev("document.querySelector('#replace-existing').checked=false;document.querySelector('#compose-start').click()");
   assert.deepEqual(await ev("calls.at(-1).slice(2)"),[false,false]);
   assert.equal(await ev("document.querySelector('#ndef-text').disabled"),true);
   await ev("peaNfcEvent('idle','Written and verified.')");
   assert.equal(await ev("document.querySelector('#compose-status').textContent"),"Written and verified.");
-  await ev("allow=true;document.querySelector('#replace-existing').checked=true;document.querySelector('#format-tag').checked=true;document.querySelector('#compose-start').click()");
-  assert.deepEqual(await ev("calls.at(-1).slice(2)"),[true,true]);
+  await ev("document.querySelector('#replace-existing').checked=true;document.querySelector('#format-tag').checked=true;document.querySelector('#compose-start').click()");
+  await answer(true);await answer(true);await until("calls.at(-1)[0]==='write'","confirmed write");assert.deepEqual(await ev("calls.at(-1).slice(2)"),[true,true]);
   await ev("location.hash='emulate'");
   await until("document.querySelector('#write-options').hidden&&!document.querySelector('#compose-start').disabled","Emulate tab");
   assert.equal(await ev("calls.at(-1)[0]"),"stop");
@@ -101,7 +120,7 @@ try{
   assert.equal(await ev("document.querySelectorAll('#saved-tags article').length"),1);
   await send("Page.reload");
   await until("typeof peaNfcEvent==='function' && document.querySelectorAll('#saved-tags article').length===1","saved library persists on reload");
-  await ev("allow=true;window.exported=null;AppUI.download=async(blob,name)=>{exported={name,data:btoa(String.fromCharCode(...new Uint8Array(await blob.arrayBuffer())))};return true;};document.querySelector('#saved-tags button[aria-label=\"Export saved item\"]').click()");
+  await ev("window.exported=null;AppUI.download=async(blob,name)=>{exported={name,data:btoa(String.fromCharCode(...new Uint8Array(await blob.arrayBuffer())))};return true;};document.querySelector('#saved-tags button[aria-label=\"Export saved item\"]').click()");
   await until("exported!==null","binary export");
   assert.deepEqual(await ev("exported"),{name:"tag.ndef",data:await ev("fixture.data")});
 
@@ -111,12 +130,12 @@ try{
   await ev("peaNfcEvent('suspended','')");
   assert.equal(await ev("document.querySelectorAll('#compose-records article').length"),2);
   await ev("const f=new File([Uint8Array.from(atob(fixture.data),c=>c.charCodeAt(0))],'test.ndef',{type:'application/octet-stream'});const dt=new DataTransfer();dt.items.add(f);document.querySelector('#ndef-file').files=dt.files;document.querySelector('#ndef-file').dispatchEvent(new Event('change'))");
-  await until("document.querySelector('#compose-status').textContent.startsWith('Imported 2')","NDEF import");
+  await answer(true);await until("document.querySelector('#compose-status').textContent.startsWith('Imported 2')","NDEF import");
   assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true);
   await ev("location.hash='library'");
   await until("!document.querySelector('#library').hidden","library");
   await ev("document.querySelector('#saved-tags button[aria-label=\"Delete saved item\"]').click()");
-  assert.equal(await ev("JSON.parse(localStorage.getItem('pea-nfc-library-v1')).length"),0);
+  await answer(true);assert.equal(await ev("JSON.parse(localStorage.getItem('pea-nfc-library-v1')).length"),0);
   console.log("PASS",width+"x"+height,"continuous scan, hex, multi-record editing, import, saved library and write/emulation");
  }
 }finally{

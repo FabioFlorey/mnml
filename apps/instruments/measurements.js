@@ -38,11 +38,12 @@
  function stop(s=current,status="Stopped"){
  if(!s)return;
  token++;if(s.running){if(optical(s.kind))window.PeaNative?.setOpticalSession?.("",token);else window.PeaNative?.setAcousticSession?.("",token);}
- s.running=false;s.start.hidden=!!s.readOnly;s.stop.hidden=true;s.finish.hidden=true;s.finish.disabled=false;s.progress.hidden=true;
+ s.running=false;if(s.history)s.history.disabled=false;s.start.hidden=!!s.readOnly;s.stop.hidden=true;s.finish.hidden=true;s.finish.disabled=false;s.progress.hidden=true;
  if(status)s.status.textContent=t(status);
  }
  function closeView(){
   if(!dialog)return false;
+  document.querySelector(".measurement-history-dialog[open]")?.close();
   stop(current);releaseAudio(current);current=null;dialog.remove();dialog=null;
   document.getElementById("instrument-menu").hidden=false;
   document.getElementById("instrument-nav").hidden=false;
@@ -105,7 +106,7 @@
  const isOpt=optical(s.kind),n=window.PeaNative;
  if(!(isOpt?n?.setOpticalSession:n?.setAcousticSession)){s.status.textContent=t("Android measurement unavailable");return;}
  if(!(isOpt?n.opticalAllowed?.():n.acousticAllowed?.())){s.status.textContent=t("Permission required");if(!s.requested){s.requested=true;if(isOpt)n.requestOpticalPermission?.();else n.requestAcousticPermission?.();}return;}
- releaseAudio(s);s.dialog.querySelector(".pulse-placement")?.removeAttribute("hidden");s.running=true;s.saved=false;s.result=null;s.pitchTimes=[];s.pitchValues=[];s.pitchStart=performance.now();s.head.textContent="—";s.graph.setAttribute("hidden","");s.legend.textContent="";s.detailValues.replaceChildren();s.save.hidden=true;s.traceOption.hidden=true;s.start.hidden=true;s.stop.hidden=false;s.finish.hidden=s.kind!=="voice";s.finish.disabled=false;s.progress.hidden=s.kind==="voice"||s.kind==="pitch";s.progress.value=0;
+ releaseAudio(s);s.dialog.querySelector(".pulse-placement")?.removeAttribute("hidden");s.running=true;if(s.history)s.history.disabled=true;s.saved=false;s.result=null;s.pitchTimes=[];s.pitchValues=[];s.pitchStart=performance.now();s.head.textContent="—";s.graph.setAttribute("hidden","");s.legend.textContent="";s.detailValues.replaceChildren();s.save.hidden=true;s.traceOption.hidden=true;s.start.hidden=true;s.stop.hidden=false;s.finish.hidden=s.kind!=="voice";s.finish.disabled=false;s.progress.hidden=s.kind==="voice"||s.kind==="pitch";s.progress.value=0;
  s.status.textContent=t("Preparing measurement");
  if(isOpt)n.setOpticalSession(s.kind,++token);else n.setAcousticSession(s.kind,++token);
  }
@@ -133,7 +134,13 @@
  if(s.include.checked&&Array.isArray(data.times))for(const k of ["times","trace","trace2","markers"])if(Array.isArray(data[k]))result[k]=data[k];
  try{await api("save",{kind:s.kind,result});s.saved=true;s.save.hidden=true;s.traceOption.hidden=true;s.status.textContent=t("Saved");}catch(e){s.status.textContent=e.message;}finally{s.save.disabled=false;}
  },"save");s.save.hidden=true;
- const toolbar=el("div",undefined,"action-group measurement-toolbar");toolbar.append(s.start,s.stop);d.querySelector(".section-title").append(toolbar);controls.append(s.finish,s.save);
+ const toolbar=el("div",undefined,"action-group measurement-toolbar");
+ if(!saved&&["room","pulse","voice"].includes(kind)){
+  s.history=button("Saved measurements",()=>openHistory(s),"clock-rotate-left");
+  AppIcons.set(s.history,"clock-rotate-left","Saved measurements");s.history.id="measurement-history";
+  toolbar.append(s.history);
+ }
+ toolbar.append(s.start,s.stop);d.querySelector(".section-title").append(toolbar);controls.append(s.finish,s.save);
  s.traceOption=el("label",undefined,"sensor-meta");s.include=el("input");s.include.type="checkbox";s.include.checked=true;s.traceOption.append(s.include,document.createTextNode(" "+t("Include derived trace")));s.traceOption.hidden=true;
  const detail=el("details",undefined,"measurement-details"),summary=el("summary",t("Details"));s.detailValues=el("dl");detail.append(summary,s.detailValues);
  if(group&&!saved)d.append(makeToolkitTabs(group,kind,mode=>{closeView();selectToolkitMode(group,mode);}));
@@ -182,10 +189,45 @@
  label.append(el("strong",t(kind==="voice"?"Voice":def.title)),el("small",t(kind==="voice"?"Hold · Pitch":def.hint)));b.append(AppIcons.svg(def.icon),label,AppIcons.svg("chevron-right"));b.onclick=()=>open(kind);
  document.getElementById("instrument-list").append(b);
  }
- document.getElementById("measurement-saved").onclick=async()=>{
- const d=modal("Saved measurements");
- try{const rows=await api("list");if(d!==dialog||!d.isConnected)return;if(!rows.length)d.append(el("p",t("No saved measurements")));
- for(const r of rows){const def=definition(r.kind);if(!def)continue;const b=button(t(def.title)+" · "+resultText(r.kind,r.result),()=>open(r.kind,r),"file-lines");d.append(b);}
- }catch(e){d.append(el("p",e.message));}
- };
+ // Saved readings belong to their capturing instrument, not to the
+ // root Tools catalog. A dialog leaves the live/last result untouched.
+ async function openHistory(owner){
+  if(owner!==current||owner.running||!owner.dialog.isConnected||owner.history.disabled)return;
+  const kinds=owner.kind==="pulse"?["pulse","breath"]:[owner.kind];
+  const d=el("dialog",undefined,"measurement-history-dialog"),head=el("div",undefined,"app-dialog-head"),title=el("h2",t("Saved measurements")),body=el("div",undefined,"measurement-history-list");
+  d.setAttribute("aria-label",t("Saved measurements"));
+  const back=button("Back",()=>list(),"arrow-left");back.hidden=true;
+  const close=button("Close",()=>d.close(),"xmark");head.append(back,title,close);d.append(head,body);document.body.append(d);
+  let rows=[],generation=0;
+  d.addEventListener("close",()=>{generation++;d.remove();if(owner===current)owner.history.focus({preventScroll:true});},{once:true});
+  function list(){
+   generation++;back.hidden=true;title.textContent=t("Saved measurements");body.className="measurement-history-list";body.replaceChildren();
+   if(!rows.length){body.append(el("p",t("No saved measurements"),"sensor-meta"));return;}
+   for(const r of rows){
+    const def=definition(r.kind);if(!def)continue;
+    const b=el("button");b.type="button";b.className="measurement-history-row";
+    const text=el("span");text.append(el("strong",t(def.title)),el("small",resultText(r.kind,r.result)));
+    b.append(AppIcons.svg("file-lines"),text,AppIcons.svg("chevron-right"));b.onclick=()=>inspect(r);body.append(b);
+   }
+  }
+  function inspect(r){
+   const view=++generation;back.hidden=false;title.textContent=t(definition(r.kind).title);body.className="measurement-history-detail";body.replaceChildren();
+   const s={kind:r.kind,dialog:d,saved:true,head:el("div","—","measurement-result"),status:el("p","","sensor-meta"),graph:svgNode("svg",{viewBox:"0 0 320 152",class:"history-chart measurement-chart",role:"img",hidden:""}),legend:el("div",undefined,"sensor-meta"),detailValues:el("dl"),save:el("button"),traceOption:el("span")};
+   const details=el("details",undefined,"measurement-details");details.append(el("summary",t("Details")),s.detailValues);
+   const remove=button("Delete",async()=>{
+    if(!await AppUI.ask("Delete saved measurement?")||!d.open||view!==generation)return;
+    remove.disabled=true;
+    try{await api("delete",{id:r.id});rows=rows.filter(x=>x.id!==r.id);if(d.open&&view===generation)list();}
+    catch(e){if(d.open&&view===generation){s.status.textContent=e.message;remove.disabled=false;}}
+   },"trash-can");
+   body.append(s.head,s.graph,s.legend,details,remove,s.status);showResult(s,{...r.result});
+  }
+  d.showModal();const request=++generation;
+  try{
+   const stored=await api("list");
+   if(!d.open||request!==generation||owner!==current)return;
+   rows=stored.filter(r=>kinds.includes(r.kind)&&definition(r.kind));list();
+  }catch(e){if(d.open&&request===generation)body.append(el("p",e.message,"sensor-meta"));}
+ }
+
 })();

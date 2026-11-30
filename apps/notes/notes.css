@@ -162,7 +162,8 @@ body[data-view] main{padding-bottom:max(1rem,env(safe-area-inset-bottom))}
 
 .notes-filters{display:flex;align-items:stretch;gap:.45rem;margin:0 0 .4rem}
 .notes-filters>a{display:flex;flex:1;align-items:center;justify-content:center;gap:.25rem;min-height:44px;min-width:0;border-bottom:1px solid var(--site-border);text-decoration:none;color:var(--site-muted);font:.8rem/1.2 "Pixelify Sans",monospace;text-align:center;overflow-wrap:anywhere}
-.notes-filters>a[aria-current=page]{border-bottom:2px solid var(--site-accent);color:var(--site-fg)}
+.notes-filters>a.icon-only{border-bottom:1px solid var(--site-border);min-height:44px;min-width:44px}
+.notes-filters>a[aria-current=page]{border-bottom:2px solid var(--site-accent);color:var(--site-accent)}
 .notes-filters>a span{color:var(--site-muted);font-variant-numeric:tabular-nums}
 
 .notes-filters[hidden]{display:none}
@@ -174,3 +175,95 @@ body[data-view] main{padding-bottom:max(1rem,env(safe-area-inset-bottom))}
 .notes-collection-name span:last-child{color:var(--site-fg);overflow-wrap:anywhere}
 .notes-collection-end{flex:none;color:var(--site-muted)}
 .notes-collection-end span:last-child{color:var(--site-muted)}
+
+.calendar-grid button{border:0;min-height:44px;background:transparent}
+.calendar-grid button[aria-pressed=true]{color:var(--site-accent);box-shadow:inset 0 -2px var(--site-accent);border:0}
+.calendar-grid button.today{border:0;text-decoration:underline}
+
+/* Single row: filters, create, sort. Folder/tag scopes hide only filters. */
+.notes-toolbar{display:flex;align-items:stretch;gap:0;flex-wrap:nowrap;margin:.3rem 0 .5rem}
+.notes-toolbar>.notes-filters{flex:3 1 0;min-width:0;margin:0;gap:0}
+.notes-toolbar>.notes-filters>a{flex:1 1 0;padding:0;min-width:44px}
+.notes-toolbar>#new-note,.notes-toolbar>#note-sort{flex:1 1 0;min-width:44px;min-height:44px;height:44px;margin:0;padding:0;border:0;background:transparent}
+.notes-toolbar>#new-note{color:var(--site-accent)}
+.notes-toolbar>#note-sort:hover,.notes-toolbar>#note-sort:focus-visible{color:var(--site-accent)}
+.notes-toolbar>.notes-filters[hidden]{display:none}
+
+/* Pastels are semantic choices, not raw user-supplied CSS. Their muted
+   dark equivalents keep foreground text readable. Monochrome uses only
+   luminance, with separate grey values for every choice. */
+[data-block-color=grey]{--note-pastel:#d9dce1;--note-mono:12%}
+[data-block-color=pink]{--note-pastel:#f1bfd0;--note-mono:16%}
+[data-block-color=peach]{--note-pastel:#f5cca9;--note-mono:20%}
+[data-block-color=yellow]{--note-pastel:#f2e3a1;--note-mono:24%}
+[data-block-color=green]{--note-pastel:#bfe4c8;--note-mono:28%}
+[data-block-color=blue]{--note-pastel:#bdd9f3;--note-mono:32%}
+[data-block-color=lavender]{--note-pastel:#d7c7f1;--note-mono:36%}
+[data-block-color]{--note-block-fill:light-dark(color-mix(in srgb,var(--note-pastel,var(--site-bg)) 75%,var(--site-bg)),color-mix(in srgb,var(--note-pastel,var(--site-bg)) 18%,var(--site-bg)))}
+[data-theme=monochrome] [data-block-color]{--note-block-fill:color-mix(in srgb,var(--site-fg) var(--note-mono,0%),var(--site-bg))}
+.note-block[data-block-color]>.block-content{background:var(--note-block-fill);padding:.35rem .5rem;min-height:44px}
+.note-block[data-type=transcript]>.block-content>.block-text{font-size:.875em;line-height:1.55;color:color-mix(in srgb,var(--site-fg) 76%,var(--note-block-fill,var(--site-bg)))}
+.block-menu .block-palette{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:0}
+.block-menu .block-color{display:grid;place-items:center;min-height:44px;min-width:44px;padding:0;border:0;background:transparent}
+.block-swatch{display:grid;place-items:center;width:25px;height:25px;border:1px solid var(--site-border);background:var(--note-block-fill);color:var(--site-muted)}
+.block-swatch .fa-icon{width:12px;height:12px}
+.block-color[aria-pressed=true] .block-swatch{outline:2px solid var(--site-accent);outline-offset:3px}
+
+.block-color[data-block-color=none]{--note-block-fill:var(--site-bg)}
+
+/* Entire note rows are the navigation target; actions live on hold. */
+#note-list .note-row{padding-right:0;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+#note-list .note-row>.row-menu{position:static;width:0;height:0}
+#note-list .note-row>.row-menu>summary[hidden]{display:none}
+#note-list .note-row:has(>.row-menu[open]){z-index:35}
+#note-list .note-row>.row-menu>.app-menu-panel{position:fixed;inset:auto;z-index:36;margin:0;overscroll-behavior:contain}
+#blocks{display:flex;flex-direction:column;align-items:stretch}
+.note-block{width:100%;flex:none;min-height:44px}
+.note-block>.block-content{min-height:44px;align-items:flex-start}
+.note-block>.block-content>.block-text{min-height:44px;padding-block:.3rem}
+.block-menu{position:fixed;inset:auto;z-index:46;overscroll-behavior:contain}
+#selection-tools{z-index:45;max-width:calc(100% - 16px);gap:0;flex-wrap:wrap;justify-content:center;padding:.15rem;background:var(--site-bg)}
+#selection-tools>button{min-width:44px;min-height:44px;border:0;background:transparent;padding:0}
+.notes-find-dialog{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
+.notes-find-dialog .notes-find-case{display:flex;align-items:center;gap:.45rem;min-height:44px;color:var(--site-muted)}
+.notes-find-preview{white-space:pre-wrap;overflow-wrap:anywhere;min-height:2em}
+.notes-find-preview mark{background:var(--site-accent);color:var(--site-bg)}
+.notes-find-dialog .action-group{flex-wrap:wrap}
+
+/* Mobile accessory: fixed to the visible keyboard edge, not the document.
+   No row of swatches until Color is selected. Large targets remain usable
+   at 320px, with horizontal scrolling only on exceptionally narrow views. */
+#selection-tools{transform:none;max-width:none;bottom:0;padding:0 6px;min-height:44px;display:flex;flex-wrap:nowrap;justify-content:space-evenly;align-items:center;border:0;border-top:1px solid var(--site-border);overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x}
+#selection-tools>button{flex:0 0 44px;margin:0}
+#selection-tools[data-mode=selection]{justify-content:space-between}
+#selection-tools[data-mode=selection]>button{flex:1 0 44px}
+body.notes-accessory-visible main{padding-bottom:calc(58px + env(safe-area-inset-bottom))}
+#selection-tools[hidden]{display:none!important}
+.block-menu[data-mode=color]{grid-template-columns:1fr;padding:6px;overscroll-behavior:contain}
+.block-menu[data-mode=color] .block-palette{grid-template-columns:repeat(4,minmax(44px,1fr))}
+.block-menu[data-mode=color] .block-color{min-height:48px}
+.block-menu[data-mode=color]>.icon-label{justify-content:center}
+.block-menu[data-mode=actions]{grid-template-columns:1fr 1fr}
+.block-menu button:disabled{opacity:.35}
+.note-block .block-text{scroll-margin-block:50px 68px}
+
+/* A paragraph is a line of document content, not a toolbar button.
+   The grip occupies its own horizontal gutter and must never establish
+   the paragraph height. The accessory remains the full-size action target. */
+.note-block:is([data-type=text],[data-type=transcript],[data-type=h1],[data-type=h2],[data-type=h3],[data-type=bullet],[data-type=number],[data-type=task],[data-type=quote]){
+ min-height:0;margin:0;padding-inline-start:47px;
+}
+.note-block:is([data-type=text],[data-type=transcript],[data-type=h1],[data-type=h2],[data-type=h3],[data-type=bullet],[data-type=number],[data-type=task],[data-type=quote])>.block-handle{
+ position:absolute;inset-block:0;inset-inline-start:0;width:44px;min-height:0;height:auto;
+ align-items:flex-start;padding:2px 0 0!important;
+}
+.note-block:is([data-type=text],[data-type=transcript],[data-type=h1],[data-type=h2],[data-type=h3],[data-type=bullet],[data-type=number],[data-type=task],[data-type=quote])>.block-content{
+ min-height:0;
+}
+.note-block:is([data-type=text],[data-type=transcript],[data-type=h1],[data-type=h2],[data-type=h3],[data-type=bullet],[data-type=number],[data-type=task],[data-type=quote])>.block-content>.block-text{
+ min-height:1lh;margin-block:0;padding-block:0;
+}
+.note-block:is([data-type=text],[data-type=transcript],[data-type=h1],[data-type=h2],[data-type=h3],[data-type=bullet],[data-type=number],[data-type=task],[data-type=quote])[data-block-color]>.block-content{
+ padding-block:0;min-height:0;
+}
+.note-block[data-type=task]>.block-content>input[type=checkbox]{align-self:center;margin-block:0}

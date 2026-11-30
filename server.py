@@ -340,6 +340,27 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") not in HOSTS:
             return self.reply(403,b"Forbidden")
         path = urlsplit(self.path).path
+        if path.startswith("/api/rss/media/"):
+            if self.headers.get("Sec-Fetch-Site") not in (None,"same-origin","none") or self.headers.get("Origin") not in (None,"http://"+self.headers.get("Host","")):return self.reply(403,b"Forbidden")
+            try:
+                match=re.fullmatch(r"/api/rss/media/(\d{1,15})/([0-9a-f]{32})",path)
+                if not match:raise ValueError("Invalid resource")
+                raw,kind,meta=rss.get_article_media(int(match[1]),match[2],self.headers.get("Range"),self.check_import_connection)
+            except Exception:return self.reply(404,b"Media unavailable")
+            self.send_response(meta.get("status",200))
+            self.send_header("Content-Type",kind)
+            self.send_header("Content-Length",str(len(raw)))
+            if meta.get("content_range"):
+                self.send_header("Content-Range",meta["content_range"])
+                self.send_header("Accept-Ranges","bytes")
+            self.send_header("Cache-Control","no-store")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Cross-Origin-Resource-Policy","same-origin")
+            self.send_header("Content-Security-Policy","default-src 'none'; frame-ancestors 'none'; sandbox")
+            self.end_headers()
+            try:self.wfile.write(raw)
+            except (BrokenPipeError,ConnectionResetError):pass
+            return
         if path.startswith(("/api/rss/image/","/api/rss/icon/")):
             if self.headers.get("Sec-Fetch-Site") not in (None,"same-origin","none"):return self.reply(403,b"Forbidden")
             try:
@@ -380,7 +401,8 @@ class Handler(BaseHTTPRequestHandler):
                 if candidate.is_file() and candidate.suffix in (".ttf",".png"):file=candidate
         if file is None or not file.is_file() or file.suffix not in TYPES:
             return self.reply(404,b"Not found")
-        return self.reply(200,file.read_bytes(),TYPES[file.suffix],"no-cache")
+        cache="private, max-age=86400" if os.environ.get("PEA_NATIVE_DIR") and file.suffix in (".css",".js",".ttf",".woff",".woff2") and path!="/sw.js" else "no-cache"
+        return self.reply(200,file.read_bytes(),TYPES[file.suffix],cache)
     def log_message(self,*args): pass
 if __name__ == "__main__":
     print(f"Local Apps: http://127.0.0.1:{PORT}",flush=True)

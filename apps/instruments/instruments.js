@@ -490,12 +490,13 @@ function syncToolkitTabs(){
 }
 function nativeTool(){
  if(tool==="magnetic"&&magneticMode==="ac")return "magnetic_ac";
+ if(tool==="magnetic"&&magneticMode==="finder")return "magnetic_finder";
  if(tool==="motion")return "motion_"+motionMode;
  if(tool==="environment")return "environment_"+environmentMode;
  if(tool==="level")return compareMode?"level":"level_absolute";
  return tool;
 }
-let magneticMode="field";
+let magneticMode="field",magneticAnchor=null;
 let sessionSteps=0,lastStepCounter=null,lastStepStamp=null;
 let traceTimer=0,tracePausedAt=null,tool=null,toolActive=false,toolToken=0,toolSnapshot=null,toolReference=null,toolPeaks={},toolCalibration=null,toolCalibrationSource=null,toolSoundSource=null,toolSoundSamples=[],toolRotation=0,toolWanted=false,toolPermissionPending=false;
 const privateTool=t=>t==="gps"||t==="sound"||t==="spectrum";
@@ -589,8 +590,9 @@ function levelVial(x,y,angle,length,slope,range=10){
  return v;
 }
 function compareGraphic(delta){
- const G=InstrumentGeometry,nodes=G.rectangle(stageCamera,160,105,282,76,11),face=nodes.at(-1);
- face.append(levelVial(0,0,0,246,delta,5));
+ const G=InstrumentGeometry,nodes=G.rectangle(stageCamera,160,105,282,106,16),face=nodes.at(-1);
+ face.append(svgNode("rect",{x:-132,y:-44,width:264,height:88,rx:6,class:"level-beam-inner"}),levelVial(0,0,0,246,delta,5));
+ for(const [x,label] of [[-104,"−5°"],[0,"0°"],[104,"+5°"]])face.append(gText(x,35,label));
  graphic(nodes,mText("Relative level bubble"));
 }
 function syncCompare(){
@@ -603,7 +605,7 @@ function pressureAltitude(p,reference=1013.25){return finite(p)&&p>0&&finite(ref
 function magneticDifference(v,ref){return v&&finite(ref)?Math.hypot(...v)-ref:null;}
 function direction(angle){return ["N","NE","E","SE","S","SW","W","NW"][Math.round(angle/45)%8];}
 function graphic(nodes,label){
- cancelCompass();const svg=$("instrument-graphic");delete svg.dataset.placement;svg.setAttribute("viewBox","0 0 320 210");svg.toggleAttribute("hidden",!nodes.length);svg.setAttribute("aria-label",mText(label));svg.replaceChildren(...nodes);
+ cancelCompass();const svg=$("instrument-graphic");delete svg.dataset.placement;delete svg.dataset.motionGeometry;delete svg.dataset.fieldScale;delete svg.dataset.fieldFrame;delete svg.dataset.fieldView;delete svg.dataset.fieldPose;svg.setAttribute("viewBox","0 0 320 210");svg.toggleAttribute("hidden",!nodes.length);svg.setAttribute("aria-label",mText(label));svg.replaceChildren(...nodes);
 }
 const gLine=(x1,y1,x2,y2,accent=false)=>svgNode("line",{x1,y1,x2,y2,class:accent?"instrument-accent":"instrument-line"});
 const gCircle=(cx,cy,r,accent=false)=>svgNode("circle",{cx,cy,r,class:accent?"instrument-accent":"instrument-line"});
@@ -668,24 +670,24 @@ function compassGraphic(h=null){
  }else{compassAngle=compassTarget;applyCompassAngle();}
 }
 function levelGraphic(l=null){
- const G=InstrumentGeometry,nodes=G.rectangle(stageCamera,160,105,296,124,12),plane=nodes.at(-1);
- // Box beam, end blocks and the four fixed spirit vials. The phone's
- // rotation changes the measured bubble displacement, not the vial axes.
- plane.append(svgNode("rect",{x:-140,y:-54,width:280,height:108,rx:7,class:"level-beam-inner"}));
- for(const x of [-136,136])plane.append(svgNode("rect",{x:x-5,y:-45,width:10,height:90,rx:3,class:"instrument-line"}));
- for(const x of [-70,0,70])plane.append(G.line([x,-46],[x,46],"instrument-line"));
- const vials=[[-105,Math.PI/2],[-35,0],[35,Math.PI/4],[105,-Math.PI/4]];
- for(const [x,a] of vials)plane.append(levelVial(x,0,a,a===0?62:76,l?G.vialSlope(l.x,l.y,a):null));
+ const G=InstrumentGeometry,nodes=G.rectangle(stageCamera,160,119,284,198,16),plane=nodes.at(-1);
+ // A four-cell machined housing: no collisions between the vials at
+ // overhead or oblique poses. Vial angles stay in the physical plane.
+ plane.append(svgNode("rect",{x:-134,y:-91,width:268,height:182,rx:9,class:"level-beam-inner"}));
+ plane.append(G.line([-128,0],[128,0],"instrument-line"),G.line([0,-85],[0,85],"instrument-line"));
+ const vials=[[-67,-45,0,108],[67,-45,Math.PI/2,80],[-67,45,Math.PI/4,99],[67,45,-Math.PI/4,99]];
+ for(const [x,y,a,len] of vials){
+  plane.append(levelVial(x,y,a,len,l?G.vialSlope(l.x,l.y,a):null));
+  // Put the axis labels outside the vial rather than on its bubble.
+  plane.append(gText(x+(a===Math.PI/2?39:0),y+(a===Math.PI/2?3:-29),String(Math.round(a*180/Math.PI))+"°"));
+ }
  graphic(nodes,readingText(l?"Spirit level":"Level housing; waiting for gravity"));
+ $("instrument-graphic").setAttribute("viewBox","0 0 320 242");
  $("instrument-graphic").dataset.placement=l?.face==="Face down"?"face-down":l&&l.tilt>=65?"standing":"plane";
 }
-function orientationGraphic(q,relative=false){
- if(!q){
-  graphic([svgNode("rect",{x:112,y:16,width:96,height:178,rx:9,class:"instrument-case"}),svgNode("rect",{x:120,y:31,width:80,height:148,rx:3,class:"instrument-line"}),gLine(145,23,175,23)],readingText("Phone outline; orientation unavailable"));return;
- }
+function phoneWireframe(q,project,camera,topClass="orientation-top"){
  const verts=[[-.62,-1,-.12],[.62,-1,-.12],[.62,1,-.12],[-.62,1,-.12],[-.62,-1,.12],[.62,-1,.12],[.62,1,.12],[-.62,1,.12]];
- const project=v=>[160+83*(v[0]-.48*v[1]),105-75*(v[2]+.38*v[1]+.18*v[0])];
- const camera=[-.48,-1,.4664],world=verts.map(v=>rotateVector(q,v)),p=world.map(project);
+ const world=verts.map(v=>rotateVector(q,v)),p=world.map(project);
  const faces=[{v:[0,1,2,3],n:[0,0,-1]},{v:[4,5,6,7],n:[0,0,1]},{v:[0,1,5,4],n:[0,-1,0]},{v:[1,2,6,5],n:[1,0,0]},{v:[2,3,7,6],n:[0,1,0]},{v:[3,0,4,7],n:[-1,0,0]}];
  const visible=faces.map(f=>dot(rotateVector(q,f.n),camera)>1e-6);
  const edges=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
@@ -694,12 +696,20 @@ function orientationGraphic(q,relative=false){
  for(const [a,b] of edges){const shown=faces.some((f,i)=>visible[i]&&f.v.includes(a)&&f.v.includes(b));(shown?front:rear).push(line(p[a],p[b],shown?"instrument-case":"instrument-rear"));}
  const points=v=>v.map(x=>project(rotateVector(q,x)).join(",")).join(" ");
  const screen=svgNode("polygon",{points:points([[-.49,-.82,.121],[.49,-.82,.121],[.49,.77,.121],[-.49,.77,.121]]),class:visible[1]?"orientation-screen":"orientation-screen-hidden"});
- const top=line(project(rotateVector(q,[-.34,.9,.121])),project(rotateVector(q,[.34,.9,.121])),visible[1]?"orientation-top":"instrument-rear");
+ const top=line(project(rotateVector(q,[-.34,.9,.121])),project(rotateVector(q,[.34,.9,.121])),visible[1]?topClass:"instrument-rear");
  // Distinguish the physical top even when the display is facing away.
- const topEdge=line(p[2],p[3],visible[4]||visible[0]?"orientation-top":"instrument-rear");
+ const topEdge=line(p[2],p[3],visible[4]||visible[0]?topClass:"instrument-rear");
+ return [...rear,screen,...front,top,topEdge];
+}
+function orientationGraphic(q,relative=false){
+ if(!q){
+  graphic([svgNode("rect",{x:112,y:16,width:96,height:178,rx:9,class:"instrument-case"}),svgNode("rect",{x:120,y:31,width:80,height:148,rx:3,class:"instrument-line"}),gLine(145,23,175,23)],readingText("Phone outline; orientation unavailable"));return;
+ }
+ const cam=InstrumentGeometry.worldCamera(),project=v=>cam.project(v,160,128,100);
  const base=project([0,0,0]),axes=[];
- for(const [v,label] of [[[1.25,0,0],relative?"X":"E"],[[0,1.25,0],relative?"Y":"N"],[[0,0,1.25],"Up"]]){const end=project(v);axes.push(gLine(...base,...end),gText(end[0],end[1]-5,label==="W"?cardinal(270):mText(label)));}
- graphic([...axes,...rear,screen,...front,top,topEdge],readingText("Device orientation wireframe"));
+ for(const [v,label] of [[[1.32,0,0],relative?"X":"E"],[[0,1.32,0],relative?"Y":"N"],[[0,0,1.32],"Up"]]){const end=project(v);axes.push(gLine(...base,...end),gText(end[0],end[1]-5,label==="W"?cardinal(270):mText(label)));}
+ graphic([...axes,...phoneWireframe(q,project,cam.eye)],readingText("Device orientation wireframe"));
+ $("instrument-graphic").setAttribute("viewBox","0 0 320 260");
 }
 function activityGraphic(count){
  const nodes=InstrumentGeometry.ring(stageCamera,160,105,90,12,84,0),face=nodes.at(-1),p=(a,r)=>[r*Math.sin(a),-r*Math.cos(a)];
@@ -717,6 +727,7 @@ function idleGraphic(){
  else if(tool==="altitude")meterGraphic(null,-10,10,0,"Relative barometric altitude");
  else if(tool==="activity")activityGraphic(null);
  else if(tool==="motion")motionGraphic(null,null,motionMode==="rotation"?"Rotation speed":"G-force");
+ else if(tool==="vibration")vibrationGraphic(null);
  else if(tool==="sound")meterGraphic(null,-100,0,null,"Digital microphone amplitude, dBFS");
  else graphic([],"Instrument");
 }
@@ -787,6 +798,7 @@ function toolDisplay(head,items=[],secondary=[]){
  toolRows(items.map(([k,v])=>[k,typeof v==="string"?(/^[-+]?\d/.test(v)&&k!=="Source"&&k!=="Input"?mNumber(v):mText(v)):v]));toolRows(secondary.map(([k,v])=>[k,typeof v==="string"?(/^[-+]?\d/.test(v)&&k!=="Source"&&k!=="Input"?mNumber(v):mText(v)):v]),true);
 }
 function resetToolReadings(){
+ magneticAnchor=null;
  stageCamera=InstrumentGeometry.camera();toolSnapshot=null;toolReference=null;toolPeaks={};toolCalibration=null;toolCalibrationSource=null;toolSoundSource=null;toolSoundSamples=[];sessionSteps=0;lastStepCounter=null;lastStepStamp=null;resetInstrumentGraphs();
  toolDisplay("");idleGraphic();$("instrument-zero").hidden=true;$("instrument-calibrate").hidden=true;
 }
@@ -805,6 +817,7 @@ function stopTool(clear=false){
 }
 function suspendTool(){toolWanted=false;toolPermissionPending=false;stopTool();if(tool)toolMessage("Stopped · resume to measure");}
 function resumeToolReadings(){
+ magneticAnchor=null;
  // A measurement session survives pause. Only the live sample cache and
  // short-term derivative/calibration input windows need a fresh start.
  toolSnapshot=null;toolSoundSource=null;toolSoundSamples=[];soundStamp=null;altitudePoints=[];stepPoints=[];
@@ -832,7 +845,7 @@ function chooseTool(id,mode=null){
  if(!instruments[id])return;
  stopTool(true);tool=id;if(id==="level"&&mode)compareMode=mode==="compare";motionMode=id==="motion"&&mode==="rotation"?"rotation":"acceleration";environmentMode=id==="environment"&&Object.hasOwn(environmentKeys,mode)?mode:"light";magneticMode=id==="magnetic"?mode||"field":"field";mode=magneticMode;syncMagneticTabs(id==="magnetic"?mode:null);$("magnetic-hint").hidden=true;$("magnetic-hint").textContent=id==="magnetic"?mText(mode==="ac"?"Hold still near the area to scan.":mode==="finder"?"Tap Zero away from the magnet, then sweep the phone.":""):"";syncCompare();syncToolkitTabs();tracePausedAt=null;toolWanted=true;$("instrument-details").open=false;toolPermissionPending=false;
  $("instrument-menu").hidden=true;$("instrument-view").hidden=false;$("instrument-nav").hidden=true;$("instrument-view").dataset.tool=tool;idleGraphic();window.scrollTo(0,0);
- $("instrument-title").textContent=groupFor(id)?toolkitTitle(groupFor(id)):tr(instruments[id].title);$("instrument-note").textContent=mText(id==="magnetic"&&mode==="ac"?"Measures 50/60 Hz magnetic field, not electrical current. A low reading does not establish that a wire is safe.":id==="magnetic"&&mode==="field"?"Absolute magnetic field vector in phone coordinates.":instruments[id].note);
+ $("instrument-title").textContent=groupFor(id)?toolkitTitle(groupFor(id)):tr(instruments[id].title);$("instrument-note").textContent=mText(id==="magnetic"&&mode==="ac"?"Measures 50/60 Hz magnetic field, not electrical current. A low reading does not establish that a wire is safe.":id==="magnetic"&&mode==="field"?"Magnetic field viewed from the phone; world reference when available, without position tracking.":instruments[id].note);
  toolMessage("Waiting for readings…");startTool();
 }
 function closeTool(){
@@ -872,7 +885,12 @@ function updateToolSensors(list,rotation=0){
    if(field.accuracy===0||field.accuracy===1)toolMessage("Low magnetic accuracy");
    secondary=v.map((x,i)=>[["X","Y","Z"][i],rounded(x,2)+" µT"]);
    $("instrument-zero").hidden=magneticMode!=="finder";
-   if(magneticMode==="field"){fieldGraphic(v);$("magnetic-hint").textContent="";}
+   if(magneticMode==="field"){
+    const pose=fieldPose(list,field),world=pose.q?InstrumentGeometry.rotate(pose.q,v):v;
+    secondary=world.map((x,i)=>[(pose.frame==="world"?["East","Magnetic north","Up"]:pose.frame==="local"?["X","Y","Up"]:["X","Y","Z"])[i],rounded(x,2)+" µT"]);
+    if(strength>1e-8)items.push(["Screen inclination",rounded(Math.atan2(v[2],Math.hypot(v[0],v[1]))*180/Math.PI,1)+"°"]);
+    fieldGraphic(v,pose);$("magnetic-hint").textContent="";
+   }
    else{
     finderGraphic(delta);
     if(!finite(delta))toolMessage("Set reference");
@@ -921,6 +939,7 @@ function updateToolSensors(list,rotation=0){
   const s=get("linear_acceleration");
   if(s&&finite(s.rms)){head=fmt(s.rms,3," m/s²");items=[["Vibration RMS",head],["Vibration peak",fmt(s.peak,3," m/s²")],["Sample rate",fmt(s.sampleHz,1," Hz")]];}
   else toolMessage("Waiting for linear acceleration");
+  vibrationGraphic(s&&finite(s.rms)?s:null);
  }else if(tool==="environment"){
   const k=environmentKeys[environmentMode],sensor=get(k),label=sensorType({type:"android.sensor."+k})[0];
   if(sensor&&finite(sensor.values[0])){head=sensorSummary(sensor);items=[[label,head]];const v=sensor.values[0],ranges={light:[0,Math.max(1000,Math.ceil(v/1000)*1000)],proximity:[0,Math.max(5,finite(sensor.maximumRange)?sensor.maximumRange:5,v)],temperature:[-20,60],humidity:[0,100]};const [lo,hi]=ranges[environmentMode];meterGraphic(v,Math.min(lo,v),Math.max(hi,v),null,label);}
@@ -1071,7 +1090,7 @@ function sensorInstrumentTraces(list,rotation){
  else if(tool==="magnetic"){
   if(magneticMode==="ac")specs=[["AC field RMS","µT",["50 Hz","60 Hz"],[field?.ac50,field?.ac60],{sources:same(field,2),bounds:[0,5],maxAge:500}]];
   else{
-   const m=mag("magnetic_field"),strength=["Field strength","µT",["Magnitude"],[m],{sources:same(field,1),bounds:[0,100]}],change=["Field change","µT",["Δ"],[finite(m)&&finite(toolReference)?m-toolReference:null],{sources:same(field,1),bounds:[-20,20]}],axes=["Field axes","µT",["X","Y","Z"],v("magnetic_field"),{sources:same(field,3)}];
+   const m=mag("magnetic_field"),strength=["Field strength","µT",["Magnitude"],[m],{sources:same(field,1),bounds:[0,100]}],change=["Field change","µT",["Δ"],[finite(m)&&finite(toolReference)?m-toolReference:null],{sources:same(field,1),bounds:[-20,20]}],axes=["Phone field axes","µT",["X","Y","Z"],v("magnetic_field"),{sources:same(field,3)}];
    specs=magneticMode==="finder"?[change,strength,axes]:[strength,axes];
   }
  }
@@ -1125,22 +1144,171 @@ function spectrumGraphic(bands){
  nodes.push(gText(160,207,readingText("Hz · logarithmic")));
  graphic(nodes,readingText(bands.length?"Live spectrum amplitude dBFS versus frequency":"Spectrum axes; waiting for audio"));
 }
-function fieldGraphic(v){
- const n=unitVector(v),cam=InstrumentGeometry.camera([.36,.52,.78]),project=p=>cam.project(p,160,105,84),center=project([0,0,0]),nodes=[];
+// A paired orientation must be fresh and close to the magnetic sample.
+ // Game rotation is independent of the magnetometer. Its yaw origin is
+ // aligned once to the absolute sensor, not continuously re-zeroed.
+function fieldPose(list,field){
+ const G=InstrumentGeometry;
+ const fresh=s=>s&&finite(s.ageMs)&&s.ageMs>=0&&s.ageMs<=500;
+ const paired=(a,b)=>fresh(a)&&fresh(b)&&Math.abs(finite(a.sampleMs)&&finite(b.sampleMs)?a.sampleMs-b.sampleMs:a.ageMs-b.ageMs)<=150;
+ const absolute=toolSensor(list,"rotation_vector")||toolSensor(list,"geomagnetic_rotation_vector"),game=toolSensor(list,"game_rotation_vector");
+ const aq=paired(field,absolute)&&!(finite(absolute.accuracy)&&absolute.accuracy<2)?quaternion(absolute):null;
+ const gq=paired(field,game)?quaternion(game):null;
+ if(gq){
+  if(!magneticAnchor&&aq&&paired(absolute,game))magneticAnchor=G.magneticYawAnchor(aq,gq);
+  if(magneticAnchor)return {q:G.multiplyQuaternion(magneticAnchor,gq),frame:"world"};
+  return {q:gq,frame:"local"};
+ }
+ // Do not jump to a magnetic heading after the independent reference
+ // has been established: a missing/stale game sample means phone axes.
+ if(!magneticAnchor&&aq)return {q:aq,frame:"world"};
+ return {q:null,frame:"phone"};
+}
+function fieldGraphic(v,pose=null){
+ const magnetic=tool==="magnetic",frame=pose?.frame||"phone",q=pose?.q;
+ const G=InstrumentGeometry,limit=magnetic?G.fieldScale(v):1;
+ const screen=p=>{const [x,y,z]=p;return [[x,y,z],[y,-x,z],[-x,-y,z],[-y,x,z]][toolRotation]||p;};
+ const inverse=q?[-q[0],-q[1],-q[2],q[3]]:null;
+ // The whole reference sphere is seen through the fixed display plane.
+ // Never apply the device pose to the handset silhouette.
+ const worldToView=p=>magnetic?screen(inverse?G.rotate(inverse,p):p):p;
+ const field=magnetic&&v?screen(v):v,n=unitVector(field);
+ const cam=magnetic?G.camera([0,0,1]):G.camera([.36,.52,.78]);
+ const project=p=>cam.project(p,160,magnetic?119:105,magnetic?98:84),center=project([0,0,0]),nodes=[];
  const curves=[];
- for(const axis of [0,1,2])curves.push(Array.from({length:97},(_,i)=>{const a=i*2*Math.PI/96,p=[0,0,0];p[(axis+1)%3]=Math.cos(a);p[(axis+2)%3]=Math.sin(a);return p;}));
+ for(const axis of [0,1,2])curves.push(Array.from({length:97},(_,i)=>{const a=i*2*Math.PI/96,p=[0,0,0];p[(axis+1)%3]=Math.cos(a);p[(axis+2)%3]=Math.sin(a);return worldToView(p);}));
  for(const visible of [false,true])for(const curve of curves){
   let d="";for(let i=1;i<curve.length;i++){const a=curve[i-1],b=curve[i];if((InstrumentGeometry.dot(a.map((x,j)=>x+b[j]),cam.eye)>0)!==visible)continue;d+="M"+project(a).join(" ")+"L"+project(b).join(" ");}
-  nodes.push(svgNode("path",{d,class:visible?"instrument-case":"instrument-rear"}));
+  nodes.push(svgNode("path",{d,class:visible?"instrument-case":"instrument-rear",...(magnetic?{"data-field-grid":""}:{})}));
  }
- for(const [p,label] of [[[1,0,0],"X"],[[0,1,0],"Y"],[[0,0,1],"Z"]]){
-  const a=project(p.map(x=>-x)),b=project(p);nodes.push(InstrumentGeometry.line(a,center,"instrument-rear"),gLine(...center,...b),gText(b[0],b[1]-7,label));
+ const labels=frame==="world"?["E","N",mText("Up")]:frame==="local"?["X","Y",mText("Up")]:["X","Y","Z"];
+ for(const [i,p] of [[1,0,0],[0,1,0],[0,0,1]].entries()){
+  const point=worldToView(p),a=project(point.map(x=>-x)),b=project(point);
+  const axis=G.line(center,b,"instrument-line");if(magnetic)axis.dataset.fieldAxis=labels[i];
+  const dx=b[0]-center[0],dy=b[1]-center[1],length=Math.hypot(dx,dy),off=length>1e-5?12/length:0;
+  // A pole viewed head-on has no unique screen direction. Place
+  // its label to the side and mark the depth instead of inventing one.
+  const axial=magnetic&&length<8;
+  const label=axial?labels[i]+(point[2]>0?" ⊙":" ⊗"):labels[i];
+  const positive=axial?gText(160+54,119+3,label):gText(b[0]+dx*off,b[1]+dy*off+3,label);
+  nodes.push(G.line(a,center,"instrument-rear"),axis,positive);
+  if(magnetic&&i===2&&q){
+   positive.dataset.fieldPole="up";
+   const down=axial?gText(160-54,119+3,mText("Down")+(point[2]>0?" ⊗":" ⊙")):gText(a[0]-dx*off,a[1]-dy*off+3,mText("Down"));
+   down.dataset.fieldPole="down";nodes.push(down);
+  }
  }
- if(n){const end=project(n);nodes.push(gLine(...center,...end,true),gCircle(...end,4,true));}
- nodes.push(gCircle(...center,3));
- graphic(nodes,"Magnetic field direction relative to phone axes");
+ let handset=null;
+ if(magnetic){
+  const outline=gCircle(...center,98);outline.dataset.fieldGrid="";nodes.push(outline);
+  // Flat front elevation; the screen, earpiece and body are static
+  // even when display rotation or sensor orientation changes.
+  handset=svgNode("g",{"data-field-phone":"","aria-hidden":"true"});
+  handset.append(svgNode("rect",{x:140,y:80,width:40,height:78,rx:4,class:"instrument-case"}),
+   svgNode("rect",{x:144,y:87,width:32,height:65,rx:2,class:"instrument-line"}),
+   G.line([156,84],[164,84],"instrument-line"));
+
+ }
+ const arrowNodes=[],reading=magnetic?G.fieldDisplay(field,limit,98):null;
+ if(n){
+  const end=magnetic?center.map((x,i)=>x+reading.offset[i]):project(n);
+  const shaft=G.line(center,end,"instrument-accent");shaft.dataset.fieldVector="";
+  if(magnetic){shaft.dataset.fieldLength=String(reading.length);shaft.dataset.fieldInclination=String(reading.inclination);}
+  arrowNodes.push(shaft);
+  const dx=end[0]-center[0],dy=end[1]-center[1],len=Math.hypot(dx,dy),head=Math.min(8,len*.35);
+  if(len>1e-6){
+   const x=dx/len,y=dy/len,arrow=G.path([[end[0]-head*x-head*.5*y,end[1]-head*y+head*.5*x],end,[end[0]-head*x+head*.5*y,end[1]-head*y-head*.5*x]],"instrument-accent");
+   if(magnetic)arrow.dataset.fieldTip="";arrowNodes.push(arrow);
+  }else if(magnetic){
+   // No azimuth for a vector directed through the display. Circle
+   // radius retains exactly the same strength scale; dot/cross gives
+   // its signed depth. There is deliberately no artificial arrow.
+   shaft.setAttribute("visibility","hidden");
+   const ring=gCircle(...center,reading.length,true);ring.dataset.fieldAxialRing="";arrowNodes.push(ring);
+   const toward=!reading.behind,mark=gCircle(...center,4.5,true);mark.dataset.fieldDepth=toward?"toward":"away";arrowNodes.push(mark);
+   if(toward)arrowNodes.push(svgNode("circle",{cx:center[0],cy:center[1],r:1.6,class:"field-depth-dot"}));
+   else arrowNodes.push(G.line([center[0]-2.5,center[1]-2.5],[center[0]+2.5,center[1]+2.5],"instrument-accent"),G.line([center[0]-2.5,center[1]+2.5],[center[0]+2.5,center[1]-2.5],"instrument-accent"));
+  }else arrowNodes.push(gCircle(...end,2.4,true));
+ }
+ if(magnetic&&arrowNodes.length){
+  // Viewer depth, not the sign of a raw sensor axis. Draw the back
+  // arrow before the handset and distinguish it even on monochrome.
+  const behind=reading.behind,group=svgNode("g",{"data-field-arrow-depth":behind?"behind":"front"});
+  group.append(...arrowNodes);
+  if(behind){nodes.push(group);if(handset)nodes.push(handset);}
+  else{if(handset)nodes.push(handset);nodes.push(group);}
+ }else{if(handset)nodes.push(handset);nodes.push(...arrowNodes);}
+ if(!reading?.axial)nodes.push(gCircle(...center,2));
+ const frameLabel=frame==="world"?"Magnetic reference":frame==="local"?"Local reference":"Phone axes";
+ if(magnetic)nodes.push(gText(160,239,mNumber(String(limit))+" µT · "+mText(frameLabel)));
+ graphic(nodes,magnetic?mText(frameLabel):"Acceleration direction relative to phone axes");
+ if(magnetic){const svg=$("instrument-graphic");svg.setAttribute("viewBox","0 0 320 248");svg.dataset.fieldScale=String(limit);svg.dataset.fieldFrame=frame;svg.dataset.fieldView="handheld";svg.dataset.fieldPose=q?"tracked":"relative";}
+}
+// A phone-relative, fixed oblique view keeps all three axes visible even
+// on a flat phone. These are vectors in sensor space, not device attitude.
+function motionFrame(cam,project,extent=1){
+ const nodes=[],center=project([0,0,0]);
+ for(let i=0;i<3;i++){
+  const p=[0,0,0];p[i]=extent;
+  const a=project(p.map(x=>-x)),b=project(p);
+  nodes.push(InstrumentGeometry.line(a,center,"instrument-rear"),InstrumentGeometry.line(center,b,"instrument-line"),gText(b[0],b[1]-6,["X","Y","Z"][i]));
+ }
+ return nodes;
+}
+function rotationGraphic(v){
+ const cam=InstrumentGeometry.camera([.42,.54,.73]),project=p=>cam.project(p,160,103,84),nodes=[];
+ for(const front of [false,true])for(let axis=0;axis<3;axis++){
+  let d="";
+  for(let i=0;i<96;i++){
+   const point=a=>{const p=[0,0,0];p[(axis+1)%3]=Math.cos(a);p[(axis+2)%3]=Math.sin(a);return p;};
+   const a=point(i*2*Math.PI/96),b=point((i+1)*2*Math.PI/96);
+   if((dot(a.map((x,j)=>x+b[j]),cam.eye)>=0)!==front)continue;
+   d+="M"+project(a).join(" ")+"L"+project(b).join(" ");
+  }
+  nodes.push(svgNode("path",{d,class:front?"instrument-case":"instrument-rear"}));
+ }
+ nodes.push(gCircle(160,103,84),...motionFrame(cam,project,1.14));
+ const rotation=InstrumentGeometry.angularArc(v);
+ if(rotation?.axis){
+  const axis=rotation.axis,p=project(axis.map(x=>x*1.08)),q=project(axis.map(x=>-x*1.08));
+  const line=InstrumentGeometry.line(q,p,"instrument-accent");line.dataset.rotationAxis="";nodes.push(line);
+  const arc=rotation.points.map(v=>project(v.map(x=>x*.76)));
+  const path=InstrumentGeometry.path(arc,"instrument-accent");path.dataset.rotationArc="";nodes.push(path);
+  const end=arc.at(-1),prev=arc.at(-2),dx=end[0]-prev[0],dy=end[1]-prev[1],len=Math.hypot(dx,dy);
+  if(len>1e-4){
+   const ux=dx/len,uy=dy/len,head=Math.min(7,arc.reduce((sum,p,i)=>i?sum+Math.hypot(p[0]-arc[i-1][0],p[1]-arc[i-1][1]):0)*.35);
+   nodes.push(InstrumentGeometry.path([[end[0]-head*ux-head*.55*uy,end[1]-head*uy+head*.55*ux],end,[end[0]-head*ux+head*.55*uy,end[1]-head*uy-head*.55*ux]],"instrument-accent"));
+  }
+  nodes.push(gCircle(...p,2.4,true));
+ }
+ nodes.push(gCircle(160,103,2),gText(160,202,mNumber(String(rotation?.limit||360))+" °/s / 360°"));
+ graphic(nodes,"Rotation speed");
+ $("instrument-graphic").dataset.motionGeometry="rotation";
+}
+function vibrationGraphic(sensor){
+ const cam=InstrumentGeometry.camera([.42,.54,.73]),project=p=>cam.project(p,160,100,58),nodes=[];
+ const points=Array.isArray(sensor?.vibrationWindow)?sensor.vibrationWindow.slice(-128).filter(p=>Array.isArray(p)&&p.length===3&&p.every(finite)):[];
+ const latest=vector(sensor);
+ const limit=InstrumentGeometry.vibrationScale([...points,...(latest?[latest]:[])],sensor?.peak);
+ for(const front of [false,true])for(let axis=0;axis<3;axis++)for(const a of [-1,1])for(const b of [-1,1]){
+  const p=[0,0,0],q=[0,0,0];p[axis]=-1;q[axis]=1;p[(axis+1)%3]=q[(axis+1)%3]=a;p[(axis+2)%3]=q[(axis+2)%3]=b;
+  if((dot(p.map((x,j)=>x+q[j]),cam.eye)>=0)!==front)continue;
+  nodes.push(InstrumentGeometry.line(project(p),project(q),front?"instrument-case":"instrument-rear"));
+ }
+ nodes.push(...motionFrame(cam,project,1.18),gCircle(160,100,2));
+ const sampleProject=p=>project(p.map(x=>x/limit));
+ if(points.length>1){
+  const path=InstrumentGeometry.path(points.map(sampleProject),"instrument-accent");path.dataset.vibrationTrace="";nodes.push(path);
+ }
+ if(latest){
+  const end=sampleProject(latest);nodes.push(InstrumentGeometry.line([160,100],end,"instrument-line"),gCircle(...end,3,true));
+ }
+ nodes.push(gText(160,202,"±"+mNumber(rounded(limit,2))+" m/s²"));
+ graphic(nodes,"Vibration RMS");
+ $("instrument-graphic").dataset.motionGeometry="vibration";
 }
 function motionGraphic(v,value,label){
+ if(label==="Rotation speed"){rotationGraphic(v);return;}
  fieldGraphic(v);
  $("instrument-graphic").setAttribute("aria-label",mText(label)+" · X / Y / Z");
 }
@@ -1152,14 +1320,20 @@ function syncMagneticTabs(mode){
  for(const b of tabs.querySelectorAll?.("button")||[])b.setAttribute("aria-pressed",String(b.dataset.magneticMode===mode));
 }
 function finderGraphic(delta){
- // Fixed signed deviation scale, logarithmic extension beyond 20 µT.
- const scale=v=>Math.sign(v)*Math.min(1,Math.log1p(Math.abs(v)/5)/Math.log(21));
- const nodes=[...InstrumentGeometry.rectangle(stageCamera,160,108,288,68,10),gLine(30,108,290,108),gLine(160,94,160,122),gText(160,142,"0"),gText(30,142,"−100"),gText(290,142,"+100"),gText(160,176,"µT Δ")];
- if(finite(delta)){
-  const x=160+130*scale(delta);nodes.push(svgNode("rect",{x:Math.min(160,x),y:96,width:Math.max(1,Math.abs(x-160)),height:24,rx:3,class:"magnetic-fill"}));
-  nodes.push(gCircle(x,108,5,true));
+ // Signed logarithmic scale with honest labeled ticks. All marks lie on
+ // the same projected face; the unit is kept outside the 3D housing.
+ const G=InstrumentGeometry,limit=finite(delta)?G.fieldScale([delta,0,0]):100;
+ const pos=v=>118*Math.sign(v)*Math.log1p(Math.abs(v)/5)/Math.log1p(limit/5);
+ const nodes=G.rectangle(stageCamera,160,103,278,98,15),face=nodes.at(-1);
+ face.append(svgNode("rect",{x:-130,y:-40,width:260,height:80,rx:6,class:"level-beam-inner"}),G.line([-118,0],[118,0]));
+ for(const v of [-limit,-10,0,10,limit]){
+  const x=pos(v);face.append(G.line([x,-6],[x,6],"instrument-line"),gText(x,26,v>0?"+"+v:String(v)));
  }
- const face=nodes.find(n=>n.tagName==="g"),scaleNodes=nodes.splice(nodes.indexOf(face)+1);const contents=svgNode("g",{transform:"translate(-160 -108)"});contents.append(...scaleNodes);face.append(contents);
+ if(finite(delta)){
+  const x=pos(delta);
+  face.append(svgNode("rect",{x:Math.min(0,x),y:-9,width:Math.max(.5,Math.abs(x)),height:18,rx:2,class:"magnetic-fill"}),gCircle(x,0,3,true));
+ }
+ nodes.push(gText(160,182,"µT Δ"));
  graphic(nodes,mText("Relative magnetic field"));
 }
 function magneticACGraphic(field){

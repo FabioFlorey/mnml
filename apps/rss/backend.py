@@ -1,7 +1,7 @@
 """Local RSS/Atom subscriptions, with bounded public HTTP(S) fetching."""
 import io, re, datetime as dt, email.utils, hashlib, http.client, ipaddress, json, os, pathlib, socket, sqlite3, ssl, threading, time, xml.etree.ElementTree as ET
 from html.parser import HTMLParser
-from . import features, advanced, matching
+from . import features, advanced, matching, media_content
 from urllib.parse import urlsplit,urljoin
 
 DB=pathlib.Path(__file__).resolve().parents[2]/"data"/"rss.sqlite3"
@@ -12,6 +12,7 @@ IMAGE_LOCK=threading.Lock()
 ACTIVE_LOCK=threading.Lock()
 ACTIVE=set()
 MAX_BYTES=2*1024*1024
+MAX_FEED_BYTES=8*1024*1024
 SCHEMAS=set()
 IMAGE_FAILURES={}
 ALERT_LOCK=threading.Lock()
@@ -65,8 +66,8 @@ def checked_url(url):
     if p.port not in (None,80,443): raise ValueError("Use a standard HTTP(S) port")
     return p
 
-def fetch(url,discovery=False,image=False,validators=None,html=False,budget=15,media_types=None,max_bytes=None,check_active=None,media_type_limits=None):
-    limit=MAX_BYTES if max_bytes is None else max_bytes
+def fetch(url,discovery=False,image=False,validators=None,html=False,budget=15,media_types=None,max_bytes=None,check_active=None,media_type_limits=None,byte_range=None):
+    limit=(MAX_BYTES if image or html else MAX_FEED_BYTES) if max_bytes is None else max_bytes
     deadline=time.monotonic()+budget
     for _ in range(5):
         if check_active:check_active()
@@ -87,7 +88,7 @@ def fetch(url,discovery=False,image=False,validators=None,html=False,budget=15,m
             raise last or OSError("Connection failed")
         conn._create_connection=connect_addr
         try:
-            extra={}
+            extra={"Range":byte_range} if byte_range else {}
             if validators and validators.get("url")==url:
                 if validators.get("etag"):extra["If-None-Match"]=validators["etag"]
                 if validators.get("modified"):extra["If-Modified-Since"]=validators["modified"]
@@ -101,7 +102,7 @@ def fetch(url,discovery=False,image=False,validators=None,html=False,budget=15,m
                 url=new;continue
             meta={"url":url,"etag":r.getheader("ETag"),"modified":r.getheader("Last-Modified")}
             if r.status==304 and extra:return None,url,meta
-            if r.status!=200: raise ValueError("HTTP "+str(r.status))
+            if r.status!=200 and not (byte_range and r.status==206): raise ValueError("HTTP "+str(r.status))
             if r.getheader("Content-Encoding","identity").lower()!="identity": raise ValueError("Unsupported feed encoding")
             if media_types is not None:
                 kind=r.getheader("Content-Type","").split(";",1)[0].strip().lower()
@@ -110,6 +111,19 @@ def fetch(url,discovery=False,image=False,validators=None,html=False,budget=15,m
                 declared=r.getheader("Content-Length")
                 if declared is not None and not 0<int(declared)<=limit:raise ValueError("Media file exceeds import size limit or is empty")
                 meta["content_type"]=kind
+                if byte_range:
+                    meta["status"]=r.status
+                    if r.status==200 and not byte_range.startswith("bytes=0-"):raise ValueError("Server does not support seeking")
+                    if r.status==206:
+                        match=re.fullmatch(r"bytes (\d{1,15})-(\d{1,15})/(\d{1,15})",r.getheader("Content-Range",""))
+                        asked=re.fullmatch(r"bytes=(\d{1,15})-(\d{1,15})",byte_range)
+                        if not match or not asked:raise ValueError("Invalid media range")
+                        start,end,total=map(int,match.groups());lo,hi=map(int,asked.groups())
+                        if not (start==lo<=end<=hi and end<total and total<=8*1024**3 and end-start+1<=limit):raise ValueError("Invalid media range")
+                        if declared is not None and int(declared)!=end-start+1:raise ValueError("Invalid media length")
+                        meta["content_range"]=match[0]
+                        declared=str(end-start+1)
+
             body=io.BytesIO();size=0
             while True:
                 if check_active:check_active()
@@ -119,7 +133,7 @@ def fetch(url,discovery=False,image=False,validators=None,html=False,budget=15,m
                 size+=len(chunk)
                 if size>limit:
                     if discovery:return body.getvalue(),url
-                    raise ValueError("Media file exceeds import size limit" if media_types else "Feed exceeds 2 MiB")
+                    raise ValueError("Media file exceeds import size limit" if media_types else f"Response exceeds {limit//(1024*1024)} MiB")
                 body.write(chunk)
             if media_types is not None and (not size or declared is not None and size!=int(declared)):raise ValueError("Incomplete media download")
             return (body.getvalue(),url,meta) if validators is not None or media_types is not None else (body.getvalue(),url)
@@ -241,7 +255,7 @@ def cached_picture(url,icon=False):
     with IMAGE_LOCK:
         if cache_mb and path.is_file():
             raw=path.read_bytes();os.utime(path,None);return raw,image_kind(raw)
-    if not IMAGE_SLOTS.acquire(blocking=False):raise ValueError("Image busy")
+    if not IMAGE_SLOTS.acquire(timeout=3):raise ValueError("Image busy")
     try:
         with IMAGE_LOCK:
             if IMAGE_FAILURES.get(key,0)>time.monotonic():raise ValueError("Image unavailable")
@@ -265,6 +279,43 @@ def get_image(item_id):
     if not r or not r["image"]:raise ValueError("No image")
     return cached_picture(r["image"])
 
+def media_for_item(item_id,key):
+    # Derive a resource from the stored item, never a request-supplied URL.
+    with db() as c:
+        r=c.execute("SELECT COALESCE(t.blocks,'[]') feed,COALESCE(e.blocks,'[]') extracted,COALESCE(e.content,t.content,i.summary) content,e.item_id IS NOT NULL has_extract FROM items i LEFT JOIN reader_content t ON t.item_id=i.id LEFT JOIN reader_extracted e ON e.item_id=i.id WHERE i.id=?",(item_id,)).fetchone()
+        if not r:raise ValueError("Article not found")
+        blocks=media_content.combined(r["feed"],r["extracted"],r["content"],r["has_extract"])
+        for b in blocks:
+            if b["kind"] in media_content.MEDIA_KINDS and media_content.media_key(b)==key:return b
+        raise ValueError("Media not found")
+
+MEDIA_SLOTS=threading.BoundedSemaphore(3)
+MEDIA_CHUNK=4*1024*1024
+MEDIA_LIMIT=32*1024*1024
+def get_article_media(item_id,key,range_header=None,check_active=None):
+    b=media_for_item(item_id,key);kind=b["kind"]
+    if kind in media_content.STREAMS:raise ValueError("Use adaptive stream player")
+    if kind=="image":
+        raw,mime=cached_picture(b["url"]);return raw,mime,{}
+    if not MEDIA_SLOTS.acquire(blocking=False):raise ValueError("Media busy")
+    try:
+        # Browser clients request open-ended ranges; limit each upstream
+        # response to 4 MiB. A non-range origin may return a small full file.
+        lo=0;hi=MEDIA_CHUNK-1
+        if range_header:
+            m=re.fullmatch(r"bytes=(\d{1,15})-(\d{0,15})",range_header)
+            if not m:raise ValueError("Unsupported media range")
+            lo=int(m[1]);hi=min(lo+MEDIA_CHUNK-1,int(m[2])) if m[2] else lo+MEDIA_CHUNK-1
+            if lo>hi or hi>=8*1024**3:raise ValueError("Invalid media range")
+        raw,_,meta=fetch(b["url"],budget=25,media_types=media_content.TYPES[kind],max_bytes=MEDIA_LIMIT,check_active=check_active,byte_range=f"bytes={lo}-{hi}")
+        return raw,meta["content_type"],meta
+    finally:MEDIA_SLOTS.release()
+
+def stream_info(item_id,key):
+    b=media_for_item(int(item_id),key)
+    if b["kind"] not in media_content.STREAMS:raise ValueError("Not an adaptive stream")
+    return json.dumps(b,ensure_ascii=False)
+
 def get_icon(feed_id):
     with db() as c:r=c.execute("SELECT f.url,(SELECT i.url FROM items i WHERE i.feed_id=f.id AND i.url<>'' ORDER BY i.id DESC LIMIT 1) article_url FROM feeds f WHERE f.id=?",(feed_id,)).fetchone()
     if not r:raise ValueError("Feed not found")
@@ -274,20 +325,21 @@ def get_icon(feed_id):
 def extract_article(d):
     item=int(d["id"])
     with db() as c:r=c.execute("SELECT i.url,COALESCE(t.video,0) video FROM items i LEFT JOIN reader_content t ON t.item_id=i.id WHERE i.id=?",(item,)).fetchone()
-    if not r or not r["url"] or r["video"]:raise ValueError("No public article to extract")
+    if not r or not r["url"] or media_content.youtube(r["url"]) or media_content.kind_of(r["url"]) in ("video","audio",*media_content.STREAMS):raise ValueError("No public article to extract")
     url=advanced.clean_link(r["url"])
     if not FETCH_SLOTS.acquire(blocking=False):raise ValueError("Reader busy; retry")
     try:
-        raw,_=fetch(url,html=True,discovery=True)
+        raw,final=fetch(url,html=True,discovery=True)
         content=advanced.extract_html(raw)
+        blocks=media_content.html_blocks(raw.decode("utf-8",errors="replace"),final,public=True)
     finally:FETCH_SLOTS.release()
     with db() as c:
         if not c.execute("SELECT 1 FROM items WHERE id=? AND url=?",(item,r["url"])).fetchone():raise ValueError("Article changed")
-        c.execute("INSERT OR REPLACE INTO reader_extracted VALUES(?,?)",(item,content))
+        c.execute("INSERT OR REPLACE INTO reader_extracted(item_id,content,blocks) VALUES(?,?,?)",(item,content,media_content.encode(blocks)))
         return features.article(c,{"id":item})
 
 def parse(raw,base):
-    if len(raw)>MAX_BYTES or b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():raise ValueError("Unsupported XML declaration or size")
+    if len(raw)>MAX_FEED_BYTES or b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():raise ValueError("Unsupported XML declaration or size")
     try:root=ET.fromstring(raw)
     except ET.ParseError:raise ValueError("Invalid RSS/Atom XML")
     kind=local(root.tag)
@@ -305,13 +357,26 @@ def parse(raw,base):
         summary=plain(value(e,"description","summary","content","encoded"),800)
         stamp=date(value(e,"pubdate","published","updated","date"))
         guid=value(e,"guid","id") or link or title_i+"|"+summary
-        raw_content=value(e,"encoded","content","description","summary")
+        # Select actual textual content; Media RSS content is an enclosure,
+        # not an HTML body. Atom XHTML children retain their markup here.
+        raw_content=""
+        for tag in ("encoded","content","description","summary"):
+            for node in children(e,tag):
+                if node.tag.startswith(media_content.MRSS):continue
+                raw_content=media_content.inner_html(node)
+                if raw_content:break
+            if raw_content:break
         if not raw_content:
-            raw_content=next((x.text or "" for x in e.iter() if local(x.tag)=="description" and x.text),"")
+            raw_content=next((x.text or "" for x in e.iter() if x.tag==media_content.MRSS+"description" and x.text),"")
         content=readable(raw_content)
         if not summary:summary=plain(raw_content,800)
-        video=int((urlsplit(link).hostname or "").lower() in advanced.YOUTUBE_HOSTS)
-        items.append((hashlib.sha256(guid.encode()).hexdigest(),title_i,link,summary,stamp,article_image(e,base),content,video))
+        entry_base=media_content.safe_url(root.get(media_content.XML_BASE),base) or base
+        if container is not root:entry_base=media_content.safe_url(container.get(media_content.XML_BASE),entry_base) or entry_base
+        blocks=media_content.entry_blocks(e,raw_content,entry_base,link)
+        if not content:content="\n\n".join(b["text"] for b in blocks if b["kind"]=="text")[:30000]
+        video=int(any(b["kind"] in ("video","external",*media_content.STREAMS) for b in blocks) or (urlsplit(link).hostname or "").lower() in advanced.YOUTUBE_HOSTS)
+        image=next((b["url"] for b in blocks if b["kind"]=="image"),"") or article_image(e,base)
+        items.append((hashlib.sha256(guid.encode()).hexdigest(),title_i,link,summary,stamp,image,content,video,media_content.encode(blocks)))
     return title,items
 
 class FeedLinks(HTMLParser):
@@ -473,14 +538,14 @@ def refresh_one(fid):
             if not current or current["url"]!=r["url"]:raise ValueError("Feed changed during refresh")
             c.execute("UPDATE feeds SET title=? WHERE id=? AND title=? AND title<>?",(title,fid,urlsplit(r["url"]).hostname,title))
             count=0
-            for guid,t,url,summary,published,image,content,video in items:
+            for guid,t,url,summary,published,image,content,video,blocks in items:
                 cur=c.execute("INSERT OR IGNORE INTO items(feed_id,guid,title,url,summary,published,added,image) VALUES(?,?,?,?,?,?,?,?)",(fid,guid,t,url,summary,published,now,image));count+=cur.rowcount
                 if image:c.execute("UPDATE items SET image=? WHERE feed_id=? AND guid=? AND image<>?",(image,fid,guid,image))
                 if cur.rowcount and url and features.preferences(c)["dedup"]:
                     c.execute("UPDATE items SET read=1 WHERE feed_id=? AND guid=? AND EXISTS(SELECT 1 FROM items other WHERE other.url=? AND other.read=1)",(fid,guid,url))
                 inserted=bool(cur.rowcount)
                 item_id=c.execute("SELECT id FROM items WHERE feed_id=? AND guid=?",(fid,guid)).fetchone()[0]
-                c.execute("INSERT OR REPLACE INTO reader_content VALUES(?,?,?)",(item_id,content,video))
+                c.execute("INSERT OR REPLACE INTO reader_content(item_id,content,video,blocks) VALUES(?,?,?,?)",(item_id,content,video,blocks))
                 if inserted:
                     key=hashlib.sha256((url or r["url"]+"|"+guid).encode()).hexdigest()
                     c.execute("INSERT OR IGNORE INTO reader_alerts(key,item_id) SELECT ?,i.id"+features.JOINS+" WHERE i.id=? AND i.read=0 AND "+features.HIDE+" AND "+features.NOTIFY,(key,item_id))

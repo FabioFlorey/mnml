@@ -148,36 +148,14 @@
   const l=layout(dice.length,tw,td);
   dice.forEach((d,i)=>Object.assign(d,{x:coin()?0:l.points[i].x-tw/2,z:coin()?0:l.points[i].y-td/2,y:height(d.sides,d.q)}));
  }
- // Fit the projected invisible tray and the maximum launch height. Camera
- // movement never changes the physics coordinates or the rolled outcome.
+ // Frame the invisible physical arena, not the current object bounds.
+ // Neither landing nor the answer reveal changes scale or screen origin.
  let view={scale:1,x:0,y:0};
  function fitView(){
-  const {w,h,tw,td}=bounds,points=[];
-  if(coin()){
-   // Frame a fixed world-space launch envelope, never track the flying
-   // coin with the camera. The circular plane is horizontal in 3D.
-   const extent=axis=>1.9*Math.hypot(axis[0],axis[2]),limits=axis=>[-extent(axis)+Math.min(0,axis[1]*4.5),extent(axis)+Math.max(0,axis[1]*4.5)];
-   const [minX,maxX]=limits(right),[low,high]=limits(up);
-   const scale=Math.min(Math.min(w,h)*.24,(w-24)/(maxX-minX),(h-24)/(high-low));
-   view={scale,x:w/2-(minX+maxX)*scale/2,y:h/2+(low+high)*scale/2};return;
-  }
-  if(!motion&&dice.length){
-   for(const d of dice){
-    const c=[d.x,d.y,d.z];
-    if(d.sides===0){const x=dot(c,right),y=-dot(c,up),r=E.ballRadius;points.push([x-r,y-r],[x+r,y+r]);}
-    else for(const v of E.meshes[d.sides].vertices){const p=add(c,rotate(d.q,v));points.push([dot(p,right),-dot(p,up)]);}
-   }
-   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
-   const scale=Math.min(Math.min(w,h)*.31,(w-32)/Math.max(.5,maxX-minX),(h-32)/Math.max(.5,maxY-minY));
-   view={scale,x:w/2-(minX+maxX)*scale/2,y:h/2-(minY+maxY)*scale/2};return;
-  }
-  const top=Math.max(3.8,...dice.map(d=>d.y+(d.sides===0?E.ballRadius:d.sides===2?1.36:1)));
-  for(const x of [-tw/2,tw/2])for(const z of [-td/2,td/2])for(const y of [0,top]){
-   const v=[x,y,z];points.push([dot(v,right),-dot(v,up)]);
-  }
-  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
-  const scale=Math.min(bounds.r,(w-12)/(maxX-minX),(h-12)/(maxY-minY));
-  view={scale,x:w/2-(minX+maxX)*scale/2,y:h/2-(minY+maxY)*scale/2};
+  const {w,h,tw,td}=bounds;
+  const unit=Math.min(w,h);
+  view=coin()?E.playfieldView(w,h,right,up,4.2,4.2,6.1,unit*.145):
+   E.playfieldView(w,h,right,up,tw+.3,td+.3,6.5,bounds.r);
  }
  function screen(x,y,z){const v=[x,y,z];return [view.x+dot(v,right)*view.scale,view.y-dot(v,up)*view.scale];}
  // The physical sphere spins normally. Once a throw has settled, the
@@ -328,11 +306,6 @@
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   if(wheel()){drawWheel(ctx,w,h,theme(),wheelAngle,hasRolled,bottleRoll,bottlePitch);return;}
   fitView();const c=theme(),r=view.scale;
-  if(coin()){
-   ctx.save();ctx.strokeStyle=c.fg;ctx.globalAlpha=.38;ctx.lineWidth=.6;ctx.setLineDash([]);ctx.beginPath();
-   for(let i=0;i<=96;i++){const a=i*TAU/96,p=screen(1.9*Math.cos(a),0,1.9*Math.sin(a));if(i)ctx.lineTo(...p);else ctx.moveTo(...p);}
-   ctx.closePath();ctx.stroke();ctx.restore();
-  }
   dice.forEach((d,i)=>{
    const b=targets.children[i];if(!b)return;
    const [px,py]=screen(d.x,d.y,d.z);
@@ -499,7 +472,7 @@
    if(state!=="moving"){m.acc=0;break;}
   }
   m.bodies.forEach((b,i)=>Object.assign(dice[i],readBody(b)));
-  if(state!=="moving"&&now-lastInput>=720){finish(state==="settled");return;}
+  if(state!=="moving"&&now-lastInput>=720){if(!m.reduced)render();finish(state==="settled");return;}
   if(!m.reduced)render();frame=requestAnimationFrame(tick);
  }
  function startThrow(force=2.6,direction=null){
@@ -520,7 +493,7 @@
   // slides across the floor or gets pushed by camera tilt.
   const end=[d.x+dx*.28,d.z+dz*.28],length=Math.hypot(...end);
   if(length>.36){end[0]*=.36/length;end[1]*=.36/length;}
-  const plan={coin:true,chosen,from:coinAngle,target,start:[d.x,d.y,d.z],end,lift:Math.max(.35,Math.min(2.15,1.3+force*.18,3.05-d.y*.65)),began:now,duration:Math.max(900,Math.min(1500,800+force*130))};
+  const plan={coin:true,chosen,from:coinAngle,target,start:[d.x,d.y,d.z],end,lift:Math.max(.35,Math.min(3.2,2.1+force*.24,4.1-d.y*.65)),began:now,duration:Math.max(1200,Math.min(1800,1050+force*160))};
   motion=plan;hasRolled=false;$("dice-roll").disabled=true;$("dice-total").textContent="…";canvas.setAttribute("aria-label","Coin flipping");
   cancelAnimationFrame(frame);
   function finishCoin(){

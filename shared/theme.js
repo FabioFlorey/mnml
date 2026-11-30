@@ -1,6 +1,7 @@
 "use strict";
 const PeaAppearance=(()=>{
- const root=document.documentElement,button=document.getElementById("theme"),base=["light","dark","monochrome"],icons={light:"sun",dark:"moon",monochrome:"monochrome",custom:"gear",preset:"gear"};
+ const root=document.documentElement;let button=null,initialized=false;
+ const base=["light","dark","monochrome"],icons={light:"sun",dark:"moon",monochrome:"monochrome",custom:"gear",preset:"gear"};
  const KEY="pea-appearance-v1",THEME="phone-monitor-theme",MAX_IMAGE=700000;
  const apps=["launcher","settings","monitor","instruments","rss","notes","media","codes","nfc","games"];
  const defaults={light:{background:"#f5f5f5",accent:"#0a67c3"},dark:{background:"#111111",accent:"#ff5ca8"},monochrome:{background:"#000000",accent:"#ffffff"}};
@@ -44,6 +45,7 @@ const PeaAppearance=(()=>{
   if(!selectable(active))active="dark";
   root.dataset.theme=active==="preset"?"custom":active;
   const app=location.pathname.split("/")[1]||"launcher",p=palette(),custom=active==="custom",enabled=custom&&!!data.wallpaper&&data.apps.includes(app==="points"?"instruments":app);
+  root.style.backgroundColor=p.background;
   const vars=["--site-bg","--site-fg","--site-muted","--site-border","--site-accent","color-scheme","--pea-wallpaper","--pea-wallpaper-opacity"];
   for(const name of vars)root.style.removeProperty(name);
   if(custom||active==="preset"){
@@ -60,9 +62,12 @@ const PeaAppearance=(()=>{
    root.style.setProperty("--pea-wallpaper",'url("'+data.wallpaper+'")');
    root.style.setProperty("--pea-wallpaper-opacity",String(data.opacity/100));
   }
+  // The head script paints the stored palette before any body content.
+  // The deferred UI phase updates the theme button after icons/language.
+  const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=p.background;
+  if(!initialized)return;
   const cycle=themes(),next=cycle[(cycle.indexOf(active)+1)%cycle.length];
   if(button)AppIcons.set(button,icons[next],"Switch to "+next+" theme");
-  const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=p.background;
   window.PeaNative?.setTheme?.(active,p.background,luminance(p.background)>.179,p.accent,document.documentElement.lang==="it"?"it":"en");
   window.dispatchEvent(new CustomEvent("pea-appearance"));
  }
@@ -76,11 +81,18 @@ const PeaAppearance=(()=>{
   if(contrast(background,accent)<4.5)throw Error("Choose an accent with at least 4.5:1 contrast against the background.");
   update({custom:{background,accent}},true);
  }
- function savePreset(name,background,accent){if(typeof name!=="string"||!name||name.length>40||!valid({background,accent}))throw Error("Invalid theme.");update({preset:{name,background,accent}});select("preset");}
+ function savePreset(name,background,accent){if(typeof name!=="string"||!name||name.length>40||!valid({background,accent}))throw Error("Invalid theme.");const next=normalize({...data,preset:{name,background,accent}},active);localStorage.setItem(KEY,JSON.stringify(next));data=next;select("preset");}
  function reset(){localStorage.removeItem(KEY);data=normalize(null,"dark");select("dark");}
  function saveWallpaper(image,opacity,selection){if(image!==""&&!validImage(image))throw Error("Invalid wallpaper.");if(!Number.isInteger(opacity)||opacity<5||opacity>30||!Array.isArray(selection))throw Error("Invalid wallpaper options.");update({wallpaper:image,opacity,apps:selection,custom:data.custom||(image?palette():null)},!!image);}
  apply();
- button?.addEventListener("click",()=>{const cycle=themes();select(cycle[(cycle.indexOf(active)+1)%cycle.length]);});
+ function init(){
+  if(initialized)return;
+  initialized=true;button=document.getElementById("theme");
+  apply();
+  button?.addEventListener("click",()=>{const cycle=themes();select(cycle[(cycle.indexOf(active)+1)%cycle.length]);});
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+
  window.addEventListener("storage",e=>{if(e.key===KEY||e.key===THEME||e.key===null){active=storedTheme();data=load(active);apply();}});
  if(!window.PeaNative&&"serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
  return {themes,apps:[...apps],select,palette,savePalette,savePreset,reset,saveWallpaper,contrast,settings:()=>JSON.parse(JSON.stringify(data)),current:()=>active};

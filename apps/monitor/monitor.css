@@ -59,7 +59,7 @@ main>section{padding-top:.65rem}
 .series-3.history-line{stroke:var(--site-fg);stroke-dasharray:3 2}
 .series-3.history-dot,.legend.series-3::before{fill:var(--site-fg);color:var(--site-fg)}
 
-#instrument-list{margin-top:1rem;border-top:1px solid var(--site-border)}
+#instrument-list{margin-top:0;border-top:0}
 #instrument-list button{display:flex;align-items:center;text-align:left;width:100%;border:0;border-bottom:1px solid var(--site-border);gap:.6rem;min-height:54px;padding:.7rem 0}
 #instrument-list button>span{display:flex;flex-direction:column;gap:.22rem;flex:1;min-width:0}
 #instrument-list strong{font:.95rem "Pixelify Sans",monospace;color:var(--site-fg)}
@@ -331,7 +331,7 @@ audio.mesh-media{width:min(230px,65vw);height:44px}
 
 #instrument-status:empty{display:none}
 #instrument-graphic[data-placement=standing] .instrument-accent{stroke-width:2.5}
-#instrument-graphic[data-placement=face-down] .instrument-case{stroke-dasharray:3 2}
+
 .measurement-toolbar{margin:0;gap:0;flex-shrink:0}
 .measurement-toolbar button{min-width:44px;min-height:44px}
 .heart-options{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0}
@@ -351,13 +351,69 @@ audio.mesh-media{width:min(230px,65vw);height:44px}
 #dipole-map .dipole-marker-box{stroke-width:.6;vector-effect:non-scaling-stroke}
 :is(.heart-placement,.pulse-placement) [stroke-width]{stroke-width:.8;vector-effect:non-scaling-stroke}
 
-#morse-view .toolkit-modes{margin:0 0 .7rem}
-#morse-view textarea{width:100%;resize:vertical;min-height:7rem;font:1rem/1.5 var(--ui-font);padding:.6rem;box-sizing:border-box}
-#morse-code{font:.9rem/1.6 var(--ui-font);color:var(--site-muted);overflow-wrap:anywhere;white-space:pre-wrap;min-height:2rem;margin:.5rem 0}
-#morse-output{white-space:pre-wrap;overflow-wrap:anywhere;min-height:8rem;font:1.15rem/1.6 var(--ui-font);border-bottom:1px solid var(--site-border);padding:.6rem 0;max-height:48dvh;overflow:auto}
-#morse-signal{display:block;width:100%;height:auto;color:var(--site-muted);border-bottom:1px solid var(--site-border)}
-#morse-signal.signal{color:var(--site-accent)}
-#morse-count{margin-left:auto;color:var(--site-muted)}
+/* Morse follows the same flat, underlined selection and compact
+   reading controls as the other tools. No native form styling. */
+#morse-view .section-title{margin:0 0 .4rem;min-height:44px}
+#morse-view .section-title button{border:0;background:transparent;color:var(--site-muted)}
+#morse-view .section-title button:not(:disabled):hover{color:var(--site-accent)}
+#morse-view .section-title button.end{margin-left:auto}
+.morse-selectors{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.morse-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-bottom:1px solid var(--site-border);gap:0;margin:0 0 .75rem;min-width:0}
+.morse-tabs button{min-width:0;min-height:44px;padding:.25rem .1rem;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted);font:.85rem "Pixelify Sans",monospace}
+.morse-tabs button[aria-pressed=true]{color:var(--site-accent);border-bottom-color:var(--site-accent)}
+#morse-carriers{margin-top:-.25rem}
+.morse-editor{border-bottom:1px solid var(--site-border);display:flex;flex-direction:column;gap:.25rem}
+#morse-view textarea{appearance:none;display:block;width:100%;resize:none;min-height:5rem;font:1rem/1.5 "Syne Mono",monospace;color:var(--site-fg);background:transparent;border:0;border-radius:0;padding:.4rem 0;box-shadow:none}
+#morse-view textarea:focus{outline:none}
+.morse-editor:focus-within{border-bottom-color:var(--site-accent)}
+#morse-count{align-self:flex-end;font:.75rem "Pixelify Sans",monospace;color:var(--site-muted);padding-bottom:.25rem}
+#morse-code{font:.9rem/1.6 "Syne Mono",monospace;color:var(--site-accent);overflow-wrap:anywhere;white-space:pre-wrap;margin:.65rem 0;letter-spacing:.08em}
+#morse-output{white-space:pre-wrap;overflow-wrap:anywhere;min-height:4rem;font:1.15rem/1.6 "Syne Mono",monospace;border-bottom:1px solid var(--site-border);padding:.6rem 0;max-height:40dvh;overflow:auto}
+#morse-output:empty::before{content:"—";color:var(--site-muted)}
+#morse-trace{margin:.65rem 0 0}
+#morse-signal{display:block;width:100%;height:auto;max-height:112px;color:var(--site-muted)}
+#morse-signal .morse-grid{color:var(--site-border)}
+#morse-signal.signal #morse-wave{stroke:var(--site-accent)}
+#morse-progress{height:2px;background:var(--site-border);margin:.35rem 0}
+#morse-progress span{display:block;height:100%;width:0;background:var(--site-accent)}
+.morse-status-row{display:flex;align-items:center;gap:.45rem;min-height:1.5rem;color:var(--site-muted);font:.8rem "Pixelify Sans",monospace}
+#morse-frequency,#morse-duration{margin-left:auto;font-variant-numeric:tabular-nums}
+#morse-frequency:not([hidden])+#morse-duration{margin-left:0}
 
-#morse-frequency{margin-left:auto;color:var(--site-muted);font-variant-numeric:tabular-nums}
-#morse-frequency:not([hidden])+#morse-count{margin-left:.5rem}
+#level-reference,#level-clear{border:0;background:transparent}
+
+#instruments-section:has(#instrument-menu:not([hidden])){padding-top:0}
+.measurement-history-list{max-height:62dvh;overflow:auto}
+.measurement-history-list .measurement-history-row{display:flex;width:100%;min-height:54px;gap:.6rem;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--site-border);padding:.5rem 0}
+.measurement-history-row>span{display:flex;flex-direction:column;flex:1;min-width:0}
+.measurement-history-row strong{font:.95rem "Pixelify Sans",monospace}
+.measurement-history-row small{font:.73rem "Syne Mono",monospace;color:var(--site-muted)}
+.measurement-history-row>.fa-icon{width:var(--app-icon);height:var(--app-icon)}
+.measurement-history-row>.fa-chevron-right{color:var(--site-muted)}
+.measurement-history-detail{text-align:center}
+.measurement-history-detail .measurement-details{text-align:left}
+.measurement-history-detail .measurement-result{font-size:clamp(1.4rem,6vw,2.4rem)}
+
+#instrument-graphic[data-motion-geometry] .instrument-accent{stroke-width:1.05;fill:none;stroke-opacity:1;vector-effect:non-scaling-stroke}
+#instrument-graphic[data-motion-geometry=vibration] [data-vibration-trace]{stroke-width:.8;stroke-opacity:.9}
+
+#dipole-map .dipole-grid{stroke:var(--site-fg);stroke-width:.55;stroke-opacity:.36;opacity:1;vector-effect:non-scaling-stroke}
+#dipole-map .dipole-marker-box{stroke:var(--site-accent);fill:none;stroke-width:.9}
+
+#instrument-graphic[data-field-view=handheld] [data-field-grid]{stroke-opacity:.38;stroke-width:.7}
+#instrument-graphic[data-field-view=handheld] [data-field-grid].instrument-rear{stroke-opacity:.17;stroke-width:.55}
+#instrument-graphic[data-field-view=handheld] [data-field-axis]{stroke-opacity:.65}
+#instrument-graphic[data-field-view=handheld] [data-field-phone] .instrument-case{stroke-opacity:1;stroke-width:1}
+#instrument-graphic[data-field-view=handheld] [data-field-vector],#instrument-graphic[data-field-view=handheld] [data-field-tip]{stroke-width:1.7;stroke-opacity:1}
+#instrument-graphic .field-depth-dot{fill:var(--site-accent);stroke:none}
+
+#instrument-graphic[data-field-view=handheld] [data-field-pole]{fill:var(--site-fg);paint-order:stroke;stroke:var(--site-bg);stroke-width:2px;stroke-linejoin:round}
+
+/* Depth is redundant with dash and draw order; do not rely on hue alone.
+   Keep the active palette, including monochrome and custom themes. */
+#instrument-graphic[data-field-view=handheld] [data-field-arrow-depth=behind] .instrument-accent{stroke:color-mix(in srgb,var(--site-accent) 60%,var(--site-bg));stroke-dasharray:3 2;stroke-opacity:1}
+#instrument-graphic[data-field-view=handheld] [data-field-arrow-depth=behind] [data-field-tip]{stroke-dasharray:none}
+#instrument-graphic[data-field-view=handheld] [data-field-arrow-depth=behind] .field-depth-dot{fill:color-mix(in srgb,var(--site-accent) 60%,var(--site-bg))}
+
+#instrument-graphic[data-field-view=handheld] [data-field-axial-ring]{stroke-width:1.7}
+#instrument-graphic[data-field-view=handheld] [data-field-phone] .instrument-line{stroke-width:.7;stroke-opacity:.9}

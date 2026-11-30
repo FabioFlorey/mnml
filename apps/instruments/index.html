@@ -5,11 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111111">
 <link rel="icon" href="/shared/icons/icon-192.png">
+<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
+<script src="/shared/theme.js"></script>
 <link rel="stylesheet" href="/shared/base.css">
 <link rel="stylesheet" href="/monitor/monitor.css">
 <script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script>
 <script src="/shared/ui.js" defer></script>
-<script src="/shared/theme.js" defer></script>
+
 <script src="/shared/reading.js" defer></script>
 <script src="/shared/instrument-geometry.js" defer></script><script src="/instruments/instruments.js" defer></script><script src="/instruments/measurements.js" defer></script><script src="/instruments/dipole.js" defer></script><script src="/instruments/magnetic-localize.js" defer></script>
 <script src="/instruments/heart-engine.js" defer></script><script src="/instruments/heart.js" defer></script>
@@ -22,15 +26,16 @@
 <nav id="instrument-nav" class="quicknav app-nav" data-columns="2" aria-label="Sections"><a href="#instruments-section" data-fa="compass" data-fa-label="Tools" aria-current="page">Tools</a><a href="#sensors-section" data-fa="layer-group" data-fa-label="Sensors">Sensors</a></nav>
 <section id="sensors-section" hidden><div class="section-title"><h2>Sensors</h2></div><div class="sensor-status"><span id="sensor-status" role="status">Connecting…</span><button id="sensor-permission" type="button" data-fa="gear" data-fa-label="Allow step readings" hidden>Allow step readings</button></div><div id="sensor-details"></div></section>
 <section id="instruments-section">
-<div id="instrument-menu"><div class="section-title"><h2>Tools</h2><button id="measurement-saved" class="end" type="button" data-fa="save" data-fa-label="Saved measurements">Saved measurements</button></div><div id="instrument-list"></div></div>
+<div id="instrument-menu"><div id="instrument-list"></div></div>
 <div id="communicator-menu" hidden><div class="section-title"><button id="communicator-back" type="button" data-fa="arrow-left" data-fa-label="Back">Back</button><h2>Comms</h2></div><nav class="app-index" aria-label="Comms"><a id="communicator-bluetooth" href="#bluetooth"><span class="app-name"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20l7-6L5 5m7-3 7 6L5 19"/></svg>Bluetooth</span><span data-fa="arrow-right" data-fa-label="Open"></span></a><a id="communicator-morse" href="#morse"><span class="app-name"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 12h1m4 0h5m4 0h5M12 3v3m0 12v3"/></svg>Morse</span><span data-fa="arrow-right" data-fa-label="Open"></span></a></nav></div>
 <div id="morse-view" hidden>
 <div class="section-title"><button id="morse-back" type="button" data-fa="arrow-left" data-fa-label="Back">Back</button><h2>Morse</h2><button id="morse-start" class="end" type="button" data-fa="play" data-fa-label="Start">Start</button><button id="morse-stop" type="button" data-fa="stop" data-fa-label="Stop" hidden>Stop</button></div>
-<nav class="toolkit-modes" aria-label="Morse medium"><button id="morse-light" type="button" aria-pressed="true">Light</button><button id="morse-audio" type="button" aria-pressed="false">Audio</button></nav><nav class="toolkit-modes" aria-label="Morse"><button id="morse-tx" type="button" aria-pressed="true">Send</button><button id="morse-rx" type="button" aria-pressed="false">Receive</button></nav>
-<div id="morse-sender"><textarea id="morse-text" rows="4" maxlength="80" placeholder="Text" aria-label="Text" autocomplete="off" autocorrect="off" spellcheck="false"></textarea><div id="morse-code" aria-hidden="true"></div></div>
+<div class="morse-selectors"><nav class="morse-tabs" aria-label="Morse medium"><button id="morse-light" type="button" aria-pressed="true">Light</button><button id="morse-audio" type="button" aria-pressed="false">Audio</button></nav><nav class="morse-tabs" aria-label="Morse"><button id="morse-tx" type="button" aria-pressed="true">Send</button><button id="morse-rx" type="button" aria-pressed="false">Receive</button></nav></div>
+<nav id="morse-carriers" class="morse-tabs" aria-label="Frequency" hidden><button type="button" data-hz="18000" aria-pressed="false">18 kHz</button><button type="button" data-hz="19000" aria-pressed="false">19 kHz</button><button type="button" data-hz="20000" aria-pressed="true">20 kHz</button></nav>
+<div id="morse-sender"><div class="morse-editor"><textarea id="morse-text" rows="3" maxlength="80" placeholder="Text" aria-label="Text" autocomplete="off" autocorrect="off" spellcheck="false"></textarea><span id="morse-count">0/80</span></div><div id="morse-code" aria-hidden="true" hidden></div></div>
 <div id="morse-receiver" hidden><div id="morse-output" role="log" aria-live="polite"></div></div>
-<svg id="morse-signal" viewBox="0 0 320 84" role="img" aria-label="Light signal"><path id="morse-wave" d="M0 74 H320" fill="none" stroke="currentColor" stroke-width=".8" vector-effect="non-scaling-stroke"/></svg>
-<div class="sensor-status"><span id="morse-status" role="status"></span><span id="morse-frequency" hidden>20 kHz</span><span id="morse-count"></span></div>
+<div id="morse-trace" hidden><svg id="morse-signal" viewBox="0 0 320 84" role="img" aria-label="Light signal"><path class="morse-grid" d="M0 10H320M0 42H320M0 74H320M40 10V74M80 10V74M120 10V74M160 10V74M200 10V74M240 10V74M280 10V74" fill="none" stroke="currentColor" stroke-width=".55" vector-effect="non-scaling-stroke"/><path id="morse-wave" d="M0 74 H320" fill="none" stroke="currentColor" stroke-width=".8" vector-effect="non-scaling-stroke"/></svg><div id="morse-progress" hidden><span></span></div></div>
+<div class="morse-status-row"><span id="morse-status" role="status"></span><span id="morse-frequency" hidden>20 kHz</span><span id="morse-duration"></span></div>
 </div>
 <div id="communicator-view" hidden>
 <div class="mesh-heading"><button id="mesh-back" type="button" data-fa="arrow-left" data-fa-label="Back">Back</button><h2 id="mesh-title">Bluetooth</h2><button id="mesh-room-invite" type="button" data-fa="nfc" data-fa-label="Add member" hidden>Add member</button><button id="mesh-details" type="button" data-fa="ellipsis" data-fa-label="Room details" hidden>Room details</button><button id="mesh-stop" type="button" data-fa="stop" data-fa-label="End session" hidden>End session</button></div>

@@ -40,7 +40,7 @@ const NotesAudio=(()=>{
  function render(parent,b,asset,remove,transcribe){
   const box=el("div",undefined,"audio-block"),meta=el("div",undefined,"audio-meta");
   const title=el("span",b.label||tr("Voice note"),"audio-title");
-  const action=button("",()=>{if(confirm(tr("Permanently delete this recording from this note and its history? This cannot be undone.")))remove();});
+  const action=button("",async()=>{if((await AppUI.ask("Permanently delete this recording from this note and its history? This cannot be undone.")))remove();});
   action.className="audio-delete";action.setAttribute("aria-label",tr("Delete voice note"));
   AppIcons.set(action,"trash-can","Delete voice note");
   meta.append(title);
@@ -235,7 +235,7 @@ const NotesAudio=(()=>{
   const cancelLive=button("",()=>endLive(true));AppIcons.set(cancelLive,"stop","Stop transcription");cancelLive.hidden=true;
   let stream=null,recorder=null,spool=null,chunks=[],bytes=0,blob=null,url=null,started=0,duration=0,interval=null,requesting=false,saving=false,closed=false,failed=false,interrupted=false;
   function release(){clearInterval(interval);window.PeaNative?.setNotesAwake?.("recording",false);stream?.getTracks().forEach(t=>t.stop());stream=null;}
-  function close(){if(!saving&&!finalizing&&(!(blob||bytes||finalizing||recorder?.state==="recording")||confirm(tr("Discard unsaved recording?")))){dialog.close();dispose();}}
+  async function close(){if(!saving&&!finalizing&&(!(blob||bytes||finalizing||recorder?.state==="recording")||(await AppUI.ask("Discard unsaved recording?")))&&!closed&&!saving&&!finalizing){dialog.close();dispose();}}
   function endLive(cancel=false){
    if(!live)return;
    if(cancel){transcriptionAwake(liveAwake,false);priorCancellation=live.stop();live=null;liveFailed=true;cancelLive.hidden=true;transcript.readOnly=recorder?.state==="recording";liveStatus.textContent="Live transcript incomplete";return;}
@@ -247,7 +247,8 @@ const NotesAudio=(()=>{
   }
   const record=button("● Record",async()=>{
    if(requesting||finalizing||recorder?.state==="recording"||saving||document.hidden)return;
-   if(blob&&!confirm(tr("Replace unsaved recording?")))return;
+   if(blob&&!(await AppUI.ask("Replace unsaved recording?")))return;
+   if(closed||requesting||finalizing||saving||document.hidden)return;
    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder||!MediaRecorder.isTypeSupported(MIME)){status.textContent=tr("WebM audio recording is unavailable in this browser.");return;}
    requesting=true;interrupted=false;record.disabled=true;store.disabled=true;liveToggle.disabled=true;status.textContent=tr("Microphone permission required");
    window.PeaNative?.setNotesAwake?.("recording",true);
@@ -314,7 +315,8 @@ const NotesAudio=(()=>{
   const stopButton=button("■ Stop",stop);stopButton.disabled=true;
   const store=button("Save",async()=>{
    if(!blob||saving||(!long&&failed)||blob.size>byteLimit)return;
-   if(live&&!confirm(tr("Save with the current, incomplete transcript?")))return;
+   if(live&&!(await AppUI.ask("Save with the current, incomplete transcript?")))return;
+   if(closed||!blob||saving||document.hidden)return;
    if(live)endLive(true);
    saving=true;store.disabled=true;record.disabled=true;
    try{await save(blob,duration,transcript.hidden?"":transcript.value.trim(),spool?.id);blob=null;bytes=0;saving=false;close();}

@@ -381,6 +381,83 @@ class RSS(unittest.TestCase):
         self.assertGreater(advanced.interval_seconds(15,0,3,True,3600),900)
         self.fetch_feed(f)
         self.assertEqual(rss.state()["feeds"][0]["failures"],0)
+    def test_multimedia_blocks_enclosures_and_backup(self):
+        from apps.rss import media_content as mc
+        raw=b"""<rss xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>Media</title><item><title>Mixed</title><guid>mix</guid><link>https://example.org/news/story</link><content:encoded><![CDATA[<p>First paragraph.</p><img src="first.png" alt="First image"><p>Second paragraph.</p><img data-src="/second.jpg"><video><source src="/clip.webm" type="video/webm"></video><script>window.evil=true</script><img src="http://127.0.0.1/secret"><iframe src="https://malicious.example/"></iframe><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe>]]></content:encoded><enclosure url="https://example.org/podcast.mp3" type="audio/mpeg"/><media:content url="https://example.org/movie.mp4" type="video/mp4"/><media:thumbnail url="https://example.org/thumb.jpg"/></item></channel></rss>"""
+        fid=self.feed()
+        with patch.object(rss,"fetch",return_value=(raw,"https://example.org/feed",{"url":"https://example.org/feed","etag":"media","modified":None})):
+            self.assertEqual(rss.refresh(fid)["new"],1)
+        item=rss.action("query",{})["items"][0]
+        article=rss.action("article",{"id":item["id"]})
+        blocks=article["blocks"]
+        self.assertEqual([b["kind"] for b in blocks],["text","image","text","image","video","external","audio","video","image"])
+        self.assertEqual(blocks[1]["url"],"https://example.org/news/first.png")
+        self.assertEqual(blocks[1]["label"],"First image")
+        self.assertEqual(item["image"],blocks[1]["url"])
+        self.assertEqual(blocks[4]["url"],"https://example.org/clip.webm")
+        self.assertNotIn("evil",str(blocks))
+        self.assertNotIn("127.0.0.1",str(blocks))
+        self.assertEqual(item["video"],1)
+        self.assertEqual(rss.media_for_item(item["id"],blocks[4]["key"])["url"],blocks[4]["url"])
+        with self.assertRaises(ValueError):rss.media_for_item(item["id"],"0"*32)
+        with patch.object(rss,"fetch",return_value=(b"abcd",blocks[4]["url"],{"status":206,"content_type":"video/webm","content_range":"bytes 12-15/100"})) as fetch:
+            data,mime,meta=rss.get_article_media(item["id"],blocks[4]["key"],"bytes=12-15")
+            self.assertEqual((data,mime,meta["status"]),(b"abcd","video/webm",206))
+            self.assertEqual(fetch.call_args.kwargs["byte_range"],"bytes=12-15")
+        with self.assertRaises(ValueError):rss.get_article_media(item["id"],blocks[4]["key"],"bytes=0-9,20-30")
+        backup=rss.action("backup",{})
+        rss.action("restore",backup)
+        self.assertEqual(rss.action("article",{"id":item["id"]})["blocks"],blocks)
+        # v0.99 backup rows lack the new columns and must still restore.
+        for table in ("reader_content","reader_extracted"):
+            for row in backup["tables"][table]:row.pop("blocks",None)
+        rss.action("restore",backup)
+        self.assertEqual(rss.action("article",{"id":item["id"]})["blocks"],[])
+        self.assertEqual(mc.safe_url("https://192.168.1.1/a"),"")
+        self.assertEqual(mc.safe_url("javascript:alert(1)"),"")
+        with self.assertRaises(ValueError):mc.decode('[{"kind":"image","url":"http://127.0.0.1/x","label":""}]')
+
+    def test_adaptive_streams(self):
+        import json
+        raw=b"""<rss xmlns:media="http://search.yahoo.com/mrss/"><channel><title>Streams</title><item><title>Adaptive</title><guid>adaptive</guid><link>https://example.org/article</link><description><![CDATA[<p>Streaming article</p><video><source src="/playlist" type="application/vnd.apple.mpegurl"></video><a href="/dash.mpd">Dash</a>]]></description><media:content url="https://example.org/manifest" type="application/dash+xml"/><enclosure url="https://example.org/audio.m3u8" type="audio/x-mpegurl"/></item></channel></rss>"""
+        fid=self.feed()
+        with patch.object(rss,"fetch",return_value=(raw,"https://example.org/feed",{"url":"https://example.org/feed","etag":None,"modified":None})):
+            self.assertEqual(rss.refresh(fid)["new"],1)
+        item=rss.action("query",{})["items"][0]
+        article=rss.action("article",{"id":item["id"]})
+        blocks=[b for b in article["blocks"] if b["kind"] in ("hls","dash")]
+        self.assertEqual([b["kind"] for b in blocks],["hls","dash","dash","hls"])
+        self.assertEqual(item["video"],1)
+        self.assertEqual(json.loads(rss.stream_info(item["id"],blocks[0]["key"]))["url"],"https://example.org/playlist")
+        with self.assertRaises(ValueError):rss.stream_info(item["id"],"0"*32)
+        with self.assertRaises(ValueError):rss.get_article_media(item["id"],blocks[0]["key"])
+        backup=rss.action("backup",{})
+        rss.action("restore",backup)
+        self.assertEqual(rss.action("article",{"id":item["id"]})["blocks"],article["blocks"])
+
+    def test_nested_media_description(self):
+        raw=b"""<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/"><title>Video feed</title><entry><id>one</id><title>Video</title><link href="https://www.youtube.com/watch?v=abcdefghijk"/><media:group><media:description>Video description</media:description><media:thumbnail url="https://example.org/thumb.jpg"/></media:group></entry></feed>"""
+        _,items=rss.parse(raw,"https://example.org/feed")
+        self.assertEqual(items[0][3],"Video description")
+        self.assertEqual(items[0][6],"Video description")
+        self.assertEqual(items[0][7],1)
+
+    def test_atom_xhtml_and_full_article_media(self):
+        raw=b"""<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://example.org/"><title>Atom</title><entry><id>one</id><title>Atom media</title><link href="https://example.org/post"/><content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>Before</p><img src="/photo.png"/><p>After</p></div></content><link rel="enclosure" href="episode.ogg" type="audio/ogg"/></entry></feed>"""
+        fid=self.feed()
+        with patch.object(rss,"fetch",return_value=(raw,"https://example.org/atom",{"url":"https://example.org/atom","etag":None,"modified":None})):
+            self.assertEqual(rss.refresh(fid)["new"],1)
+        item=rss.action("query",{})["items"][0]
+        a=rss.action("article",{"id":item["id"]})
+        self.assertEqual([b["kind"] for b in a["blocks"]],["text","image","text","audio"])
+        self.assertEqual(a["blocks"][-1]["url"],"https://example.org/episode.ogg")
+        page=b"""<html><nav><img src="/banner.png"></nav><main><article><p>First paragraph of the article includes enough words to be safely distinguished from the navigation.</p><img src="/extra.png"><p>Second paragraph of the public article contains additional readable supporting details about the main topic.</p><video src="/film.mp4"></video></article></main></html>"""
+        with patch.object(rss,"fetch",return_value=(page,"https://example.org/post")):
+            a=rss.action("extract",{"id":item["id"]})
+        self.assertEqual([b["kind"] for b in a["blocks"]],["text","image","text","video","image","audio"])
+        self.assertNotIn("banner.png",str(a["blocks"]))
+        self.assertTrue(a["extracted"])
+
     def test_extract_images_and_backup(self):
         self.fetch_feed(self.feed())
         i=rss.action("query",{"q":"quantum"})["items"][0]
@@ -434,6 +511,18 @@ class RSS(unittest.TestCase):
             return b"<html><head><title>Example</title></head></html>",url
         with patch.object(rss,"fetch",side_effect=response):
             self.assertEqual(rss.discover({"url":"https://example.org"})["feeds"][0]["url"],"https://example.org/feed")
+    def test_age_retention_read_unread_bookmarked(self):
+        import time
+        fid=self.feed()["id"]
+        now=int(time.time())
+        with rss.db() as c:
+            for n,age,read,saved in [("old read",10,1,0),("old unread",10,0,0),("old saved",10,0,1),("recent read",1,1,0),("recent unread",1,0,0)]:
+                cur=c.execute("INSERT INTO items(feed_id,guid,title,url,summary,published,added,read) VALUES(?,?,?,?,?,?,?,?)",(fid,n,n,"https://example.org/"+n.replace(" ","-"),"",now-age*86400,now,read))
+                if saved:c.execute("INSERT INTO reader_bookmarks(item_id,saved) VALUES(?,?)",(cur.lastrowid,now))
+        rss.action("preferences",{"days":7})
+        with rss.db() as c:
+            rss.prune(c,fid)
+            self.assertEqual({r[0] for r in c.execute("SELECT title FROM items")},{"old saved","recent read","recent unread"})
     def test_retention_preserves_bookmarks(self):
         self.fetch_feed(self.feed())
         i=rss.action("query",{"q":"quantum"})["items"][0]

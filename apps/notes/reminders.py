@@ -174,8 +174,8 @@ def tick(c,now=None,sender=notify,remover=remove):
         c.commit()
         if not claimed:continue
         try:sender({**block,"note_id":key[0],"note_title":display_title(row["title"],blocks),"delivery":now})
-        except Exception:
-            logging.exception("Reminder notification failed")
+        except Exception as error:
+            reminder_diagnostic("Reminder notification failed",error)
             continue
         following=row["next_due"]
         if following is not None and following<=now:following=next_after(block,now)
@@ -186,12 +186,22 @@ def tick(c,now=None,sender=notify,remover=remove):
         if not updated:remover(*key)
 
 
+_reminder_log_times={}
+def reminder_diagnostic(operation,error):
+    key=(operation,type(error).__name__)
+    now=time.monotonic()
+    if now-_reminder_log_times.get(key,float("-inf"))<60:return
+    if len(_reminder_log_times)>=32:_reminder_log_times.pop(next(iter(_reminder_log_times)))
+    _reminder_log_times[key]=now
+    logging.warning("%s (%s)",*key)
+
+
 def loop():
     from . import backend
     while True:
         try:
             with backend.db() as c:tick(c)
-        except Exception:logging.exception("Reminder scheduler")
+        except Exception as error:reminder_diagnostic("Reminder scheduler",error)
         time.sleep(15)
 
 def test_notification():

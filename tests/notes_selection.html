@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../shared/base.css"><link rel="stylesheet" href="../apps/notes/notes.css">
+<div id="blocks"></div><div id="selection-tools" hidden></div><button id="add-block">Add</button><button id="find-replace">Find</button>
+<pre id="result">RUNNING</pre>
+<script src="../shared/i18n.js"></script><script src="../shared/icons.js"></script><script src="../shared/ui.js"></script><script src="../apps/notes/blocks.js"></script>
+<script>
+(async()=>{
+ const root=document.getElementById("blocks"),out=document.getElementById("result");
+ const wait=()=>new Promise(r=>setTimeout(r,80)),eq=(label,a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(label+": "+JSON.stringify(a)+" != "+JSON.stringify(b));};
+ const text=t=>({type:"text",runs:[{text:t,marks:[]}]});
+ const button=label=>[...document.querySelectorAll("button")].find(b=>!b.closest("[hidden]")&&(b.getAttribute("aria-label")||b.textContent)===label);
+ let changes=0;NoteBlocks.init(root,{update:()=>changes++});
+ try{
+  NoteBlocks.load([text("alpha beta alpha"),text("Alpha [literal]"),{type:"toggle",runs:[{text:"Collapsed",marks:[]}],content:"alpha hidden"}]);
+  const n=root.children[0].querySelector(".block-text");n.focus();const range=document.createRange();range.setStart(n.firstChild,0);range.setEnd(n.firstChild,5);getSelection().removeAllRanges();getSelection().addRange(range);await wait();
+  eq("selection toolbar visible",document.querySelector("#selection-tools").hidden,false);
+  button("Bold").click();await wait();eq("bold preserved",NoteBlocks.blocks()[0].runs[0],{text:"alpha",marks:["bold"]});
+  button("Italic").click();await wait();eq("italic preserved",NoteBlocks.blocks()[0].runs[0],{text:"alpha",marks:["bold","italic"]});
+  button("Block background").click();await wait();root.querySelector(".block-color[data-block-color=pink]").click();eq("block background",NoteBlocks.blocks()[0].color,"pink");
+  document.getElementById("find-replace").click();await wait();
+  const d=document.querySelector(".notes-find-dialog"),[find,replace]=d.querySelectorAll("input[type=text]");
+  find.value="alpha";find.dispatchEvent(new Event("input"));eq("all matches including hidden",d.querySelector(".notes-find-count").textContent,"1 / 4");
+  replace.value="omega";button("Replace all").click();await wait();
+  eq("replacement retains formatting",NoteBlocks.blocks()[0].runs,[{text:"omega",marks:["bold","italic"]},{text:" beta omega",marks:[]}]);
+  eq("replace case insensitive",NoteBlocks.blocks()[1].runs[0].text,"omega [literal]");
+  eq("replace collapsed toggle",NoteBlocks.blocks()[2].content,"omega hidden");
+  eq("one sync per replace",changes,4);
+  find.value="[literal]";find.dispatchEvent(new Event("input"));eq("literal regex metacharacters",d.querySelector(".notes-find-count").textContent,"1 / 1");
+  button("Show match").click();await wait();eq("match selected",getSelection().toString(),"[literal]");
+  button("Delete block").click();await wait();eq("delete selected block",NoteBlocks.blocks().length,2);
+  out.textContent="PASS: selection formatting, color, find/replace, collapsed content, literal match, delete block";
+ }catch(e){out.textContent="FAIL: "+e.message;}
+})();
+</script>

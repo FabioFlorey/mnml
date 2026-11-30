@@ -15,7 +15,7 @@
  const hex=data=>Array.from(bytes(data),n=>n.toString(16).padStart(2,"0").toUpperCase()).join(" ");
  function element(tag,text,cls){const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;}
  function button(icon,label,action,disabled=false){const node=element("button");node.type="button";AppIcons.set(node,icon,label);node.disabled=disabled;node.onclick=action;return node;}
- function report(action){try{return action();}catch(e){say(e.message||"Unable to process NDEF.");}}
+ function report(action){try{const value=action();value?.catch?.(e=>say(e.message||"Unable to process NDEF."));return value;}catch(e){say(e.message||"Unable to process NDEF.");}}
  function fields(){const [label,hint]=examples[format.value];$("ndef-label").textContent=tr(label);value.placeholder=tr(hint);$("ndef-title-field").hidden=format.value!=="poster";controls();}
  function readyRecord(){return !!value.value.trim()&&(format.value!=="poster"||!!title.value.trim());}
  function controls(){
@@ -73,15 +73,15 @@
     ["arrow-up","Move record up",()=>move(i,-1),i===0],
     ["arrow-down","Move record down",()=>move(i,1),i===records.length-1],
     ["pen","Edit record",()=>edit(i),!examples[r.format]],
-    ["trash-can","Remove record",()=>{if(editing>=0||value.value.trim()){if(!confirm(tr("Discard the unfinished record?")))return;}records.splice(i,1);fieldsReset();renderCompose();},false]
+    ["trash-can","Remove record",async()=>{if(editing>=0||value.value.trim()){if(!(await AppUI.ask("Discard the unfinished record?")))return;}records.splice(i,1);fieldsReset();renderCompose();},false]
    ]){const b=button(icon,label,fn,disabled);b.dataset.disabled=String(disabled);actions.append(b);}
    target.append(recordView(r,i,actions));
   });
   let size="";if(records.length){try{const m=combined();size=m.records.length+" records · "+m.size+" bytes";}catch(e){size=e.message;}}
   $("message-size").textContent=size;controls();
  }
- function move(i,delta){const j=i+delta;if(j<0||j>=records.length)return;if(editing>=0||value.value.trim()){if(!confirm(tr("Discard the unfinished record?")))return;}[records[i],records[j]]=[records[j],records[i]];fieldsReset();renderCompose();}
- function edit(i){const r=records[i];if(!examples[r.format])return;if(value.value.trim()&&!confirm(tr("Discard the unfinished record?")))return;editing=i;format.value=r.format;value.value=r.text;title.value=r.title;AppIcons.set($("add-record"),"check","Update record",true);fields();value.focus();}
+ async function move(i,delta){const j=i+delta;if(j<0||j>=records.length)return;if(editing>=0||value.value.trim()){if(!(await AppUI.ask("Discard the unfinished record?")))return;}[records[i],records[j]]=[records[j],records[i]];fieldsReset();renderCompose();}
+ async function edit(i){const r=records[i];if(!examples[r.format])return;if(value.value.trim()&&!(await AppUI.ask("Discard the unfinished record?")))return;editing=i;format.value=r.format;value.value=r.text;title.value=r.title;AppIcons.set($("add-record"),"check","Update record",true);fields();value.focus();}
  function addRecord(){
   if(!readyRecord())throw Error("Complete the record first.");
   const m=nativeResult(PeaNative.ndefEncode(format.value,value.value,title.value));
@@ -90,8 +90,8 @@
   records=next;fieldsReset();renderCompose();
  }
  function prepare(){if(readyRecord())addRecord();else if(value.value.trim()||editing>=0)throw Error("Complete or cancel the record first.");return combined();}
- function loadDraft(message){
-  if((records.length||value.value.trim())&&!confirm(tr("Replace the current NDEF draft?")))return false;
+ async function loadDraft(message){
+  if((records.length||value.value.trim())&&!(await AppUI.ask("Replace the current NDEF draft?")))return false;
   records=message.records.slice();fieldsReset();renderCompose();return true;
  }
  function view(){
@@ -137,8 +137,8 @@
   catch{say("Unable to save: local storage is full or unavailable.");return false;}
  }
  try{const parsed=JSON.parse(localStorage.getItem(storageKey)||"[]");if(!Array.isArray(parsed))throw Error();library=parsed.filter(x=>x&&typeof x.name==="string"&&typeof x.id==="string"&&typeof x.info==="string"&&typeof x.data==="string");}catch{libraryError="Unable to load saved NFC items.";}
- function saveItem(item,defaultName){
-  const name=prompt(tr("Save as"),defaultName);if(!name?.trim())return;
+ async function saveItem(item,defaultName){
+  const name=await AppUI.ask("Save as",defaultName);if(!name?.trim())return;
   if(store([...library,{id:crypto.randomUUID(),name:name.trim(),date:Date.now(),info:item.info||"",data:item.data||"",kind:item.kind||"NDEF message",uid:item.uid||""}]))say("Saved to library.");
  }
  function renderLibrary(){
@@ -147,28 +147,30 @@
    const row=element("article",null,"nfc-record"),heading=element("div",null,"nfc-record-heading"),actions=element("div",null,"nfc-record-actions");
    heading.append(element("strong",item.name));row.append(heading,element("p",item.kind+" · "+new Date(item.date).toLocaleString(),"nfc-record-text"));
    actions.append(button("inspect","Inspect saved tag",()=>report(()=>{remember({uid:item.uid||"",kind:item.name,info:item.info||"Saved NDEF message",message:item.data?describe(item.data):null});location.hash="read";})),
-    button("pen","Use saved NDEF in editor",()=>report(()=>{if(loadDraft(describe(item.data)))location.hash="write";}),!item.data),
+    button("pen","Use saved NDEF in editor",()=>report(async()=>{if(await loadDraft(describe(item.data)))location.hash="write";}),!item.data),
     button("file-export","Export saved item",()=>exportTag(item)),
-    button("trash-can","Delete saved item",()=>{if(confirm(tr("Delete this saved item?"))&&store(library.filter(x=>x.id!==item.id)))renderLibrary();}));
+    button("trash-can","Delete saved item",async()=>{if((await AppUI.ask("Delete this saved item?"))&&store(library.filter(x=>x.id!==item.id)))renderLibrary();}));
    row.append(actions);list.append(row);
   }
  }
  $("read-save").onclick=()=>{const item=history[selected];if(item)saveItem({...item,data:item.message?.data||""},item.kind);};
- $("read-edit").onclick=()=>report(()=>{const m=history[selected]?.message;if(m&&loadDraft(m))location.hash="write";});
+ $("read-edit").onclick=()=>report(async()=>{const m=history[selected]?.message;if(m&&await loadDraft(m))location.hash="write";});
  $("read-export").onclick=()=>{const item=history[selected];if(item)exportTag({...item,data:item.message?.data||""});};
  $("add-record").onclick=()=>report(addRecord);$("cancel-record").onclick=fieldsReset;
  value.oninput=title.oninput=controls;format.onchange=()=>{fields();};
- $("new-message").onclick=()=>{if((records.length||value.value.trim())&&!confirm(tr("Discard the current NDEF draft?")))return;records=[];fieldsReset();renderCompose();say("");};
+ $("new-message").onclick=async()=>{if((records.length||value.value.trim())&&!(await AppUI.ask("Discard the current NDEF draft?")))return;records=[];fieldsReset();renderCompose();say("");};
  $("import-message").onclick=()=>$("ndef-file").click();
- $("ndef-file").onchange=async()=>{const file=$("ndef-file").files[0];$("ndef-file").value="";if(!file)return;try{if(file.size<1||file.size>65534)throw Error("NDEF file must contain 1–65534 bytes.");const m=describe(base64(new Uint8Array(await file.arrayBuffer())));if(loadDraft(m))say("Imported "+m.records.length+" records.");}catch(e){say(e.message);}};
+ $("ndef-file").onchange=async()=>{const file=$("ndef-file").files[0];$("ndef-file").value="";if(!file)return;try{if(file.size<1||file.size>65534)throw Error("NDEF file must contain 1–65534 bytes.");const m=describe(base64(new Uint8Array(await file.arrayBuffer())));if(await loadDraft(m))say("Imported "+m.records.length+" records.");}catch(e){say(e.message);}};
  $("save-message").onclick=()=>report(()=>{const m=prepare();saveItem({data:m.data},"NDEF message");});
  $("export-message").onclick=()=>report(()=>exportTag({data:prepare().data}));
- $("compose-start").onclick=()=>report(()=>{
+ $("compose-start").onclick=()=>report(async()=>{
   if(active)return;const m=prepare();
   if(mode==="write"){
-   if(initialize.checked&&!confirm(tr("Format an unformatted tag? Existing data may be lost.")))return;
-   if(replace.checked&&!confirm(tr("Replace the existing NDEF message on the next tag?")))return;
-   active=true;controls();PeaNative.writeNdef(m.data,replace.checked,initialize.checked);
+   const init=initialize.checked,overwrite=replace.checked;
+   if(init&&!(await AppUI.ask("Format an unformatted tag? Existing data may be lost.")))return;
+   if(overwrite&&!(await AppUI.ask("Replace the existing NDEF message on the next tag?")))return;
+   if(mode!=="write"||active||document.hidden||init!==initialize.checked||overwrite!==replace.checked)return;
+   active=true;controls();PeaNative.writeNdef(m.data,overwrite,init);
   }else if(mode==="emulate"){
    if(m.size>2048)throw Error("Emulation supports NDEF messages up to 2048 bytes.");
    active=true;controls();PeaNative.emulateNdef(m.data);

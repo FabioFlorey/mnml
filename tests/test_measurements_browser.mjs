@@ -47,7 +47,7 @@ try{
  const until=async(expression,message)=>{for(let i=0;i<150;i++){if(await ev(expression))return;await sleep(40);}throw Error(message);};
  const go=async path=>{await send("Page.navigate",{url:origin+path});await until("typeof PeaLanguage!=='undefined'&&document.readyState==='complete'","Load "+path);await sleep(100);};
  const api=async(op,body={})=>await ev(`fetch("/api/notes/"+${JSON.stringify(op)},{method:"POST",headers:{"Content-Type":"application/json","X-Local-Notes":"1"},body:JSON.stringify(${JSON.stringify(body)})}).then(r=>r.json())`);
- await send("Page.addScriptToEvaluateOnNewDocument",{source:"window.calls=[];window.meshPermission=false;window.PeaNative={morseAllowed:()=>true,morseAvailable:()=>true,morseStart:(token,receive,text,sound)=>calls.push({kind:'morse-start',token,receive,text,sound}),morseStop:()=>calls.push({kind:'morse-stop'}),meshAllowed:()=>meshPermission,requestMeshPermission:()=>calls.push({kind:'mesh-permission'}),meshPrepare:token=>calls.push({kind:'mesh-prepare',token}),meshTrustTap:(fp,room)=>calls.push({kind:'mesh-trust-tap',fp,room}),meshCreateGroup:selected=>calls.push({kind:'mesh-group',selected}),meshAcceptInvitation:id=>calls.push({kind:'mesh-accept-invite',id}),meshDeclineInvitation:id=>calls.push({kind:'mesh-decline-invite',id}),meshLeaveGroup:id=>calls.push({kind:'mesh-leave-group',id}),meshRemoveContact:fp=>calls.push({kind:'mesh-remove-contact',fp}),meshStart:()=>calls.push({kind:'mesh-start'}),meshStop:()=>calls.push({kind:'mesh-stop'}),meshNfc:(mode,type,recipient,token,request)=>calls.push({kind:'mesh-nfc',mode,type,recipient,token,request}),meshSend:(text,recipient,reply,mime,media)=>calls.push({kind:'mesh-send',text,recipient,reply,mime,media}),meshPick:(kind,token)=>calls.push({kind:'mesh-pick',type:kind,token}),meshCapture:(kind,token)=>calls.push({kind:'mesh-capture',type:kind,token}),meshDeleteForMe:(id,room)=>calls.push({kind:'mesh-delete',id,room}),monitorToolAllowed:()=>true,pointsAllowed:()=>true,opticalAllowed:()=>true,acousticAllowed:()=>true,setHeartSession:(duration,token)=>calls.push({kind:'heart',duration,token}),setMonitorTool:(kind,token)=>calls.push({kind,token}),setPointSession:(kind,token,...coords)=>calls.push({kind,token,coords}),setOpticalSession:(kind,token)=>calls.push({kind,token}),setAcousticSession:(kind,token)=>calls.push({kind,token})};"});
+ await send("Page.addScriptToEvaluateOnNewDocument",{source:"window.calls=[];window.meshPermission=false;window.PeaNative={morseAllowed:()=>true,morseAvailable:()=>true,morseStart:(token,receive,text,sound,hz)=>calls.push({kind:'morse-start',token,receive,text,sound,hz}),morseStop:()=>calls.push({kind:'morse-stop'}),meshAllowed:()=>meshPermission,requestMeshPermission:()=>calls.push({kind:'mesh-permission'}),meshPrepare:token=>calls.push({kind:'mesh-prepare',token}),meshTrustTap:(fp,room)=>calls.push({kind:'mesh-trust-tap',fp,room}),meshCreateGroup:selected=>calls.push({kind:'mesh-group',selected}),meshAcceptInvitation:id=>calls.push({kind:'mesh-accept-invite',id}),meshDeclineInvitation:id=>calls.push({kind:'mesh-decline-invite',id}),meshLeaveGroup:id=>calls.push({kind:'mesh-leave-group',id}),meshRemoveContact:fp=>calls.push({kind:'mesh-remove-contact',fp}),meshStart:()=>calls.push({kind:'mesh-start'}),meshStop:()=>calls.push({kind:'mesh-stop'}),meshNfc:(mode,type,recipient,token,request)=>calls.push({kind:'mesh-nfc',mode,type,recipient,token,request}),meshSend:(text,recipient,reply,mime,media)=>calls.push({kind:'mesh-send',text,recipient,reply,mime,media}),meshPick:(kind,token)=>calls.push({kind:'mesh-pick',type:kind,token}),meshCapture:(kind,token)=>calls.push({kind:'mesh-capture',type:kind,token}),meshDeleteForMe:(id,room)=>calls.push({kind:'mesh-delete',id,room}),monitorToolAllowed:()=>true,pointsAllowed:()=>true,opticalAllowed:()=>true,acousticAllowed:()=>true,setHeartSession:(duration,token)=>calls.push({kind:'heart',duration,token}),setMonitorTool:(kind,token)=>calls.push({kind,token}),setPointSession:(kind,token,...coords)=>calls.push({kind,token,coords}),setOpticalSession:(kind,token)=>calls.push({kind,token}),setAcousticSession:(kind,token)=>calls.push({kind,token})};"});
  await go("/");
  assert.equal(await ev("!!document.querySelector('.app-index a[href=\"/points/\"]')"),false,"Points is not a launcher app");
  await go("/instruments/");
@@ -375,6 +375,10 @@ try{
  await ev("peaBack()");
  assert.equal(await ev("document.querySelector('#dipole-view').hidden&&!document.querySelector('#instrument-menu').hidden&&document.querySelector('#magnetic-modes').hidden"),true);
  console.log("PASS: dedicated magnetic scan view, camera-derived marker observations, fitted source, stop/background cleanup");
+ assert.equal(await ev("document.querySelector('[data-communicator] strong').textContent"),"Comms");
+ assert.equal(await ev("document.querySelector('[data-communicator] small').textContent"),"Bluetooth · Morse");
+ assert.equal(await ev("document.querySelector('[data-communicator] small').getClientRects().length>0"),true);
+ assert.equal(await ev("getComputedStyle(document.querySelector('[data-communicator] small')).fontFamily===getComputedStyle(document.querySelector('[data-toolkit=navigation] small')).fontFamily"),true);
  await ev("document.querySelector('[data-communicator]').click();document.querySelector('#communicator-morse').click()");
  assert.equal(await ev("document.querySelector('#morse-view').hidden"),false);
  await ev("document.querySelector('#morse-text').value='Ciao SOS';document.querySelector('#morse-text').dispatchEvent(new Event('input'))");
@@ -397,10 +401,17 @@ try{
  await ev("peaMorseUpdate("+rxMorse+",{state:'Listening',text:'LATE'})");
  assert.equal(await ev("document.querySelector('#morse-output').textContent"),"");
  await ev("document.querySelector('#morse-audio').click();document.querySelector('#morse-tx').click()");
- assert.equal(await ev("document.querySelector('#morse-frequency').hidden"),false);
+ assert.equal(await ev("document.querySelector('#morse-carriers').hidden"),false);
  assert.equal(await ev("document.querySelector('#morse-frequency').textContent"),"20 kHz");
+ assert.equal(await ev("getComputedStyle(document.querySelector('#morse-audio')).borderLeftWidth"),"0px");
+ assert.equal(await ev("getComputedStyle(document.querySelector('#morse-text')).backgroundColor"),"rgba(0, 0, 0, 0)");
+ assert.equal(await ev("document.querySelector('#morse-trace').hidden"),true);
+ await ev("document.querySelector('[data-hz=\"19000\"]').click()");
+ assert.equal(await ev("document.querySelector('[data-hz=\"19000\"]').getAttribute('aria-pressed')"),"true");
+
  await ev("document.querySelector('#morse-text').value='SOS';document.querySelector('#morse-text').dispatchEvent(new Event('input'));document.querySelector('#morse-start').click()");
  assert.equal(await ev("calls.at(-1).sound"),true);
+ assert.equal(await ev("calls.at(-1).hz"),19000);
  assert.equal(await ev("calls.at(-1).receive"),false);
  const audioTx=await ev("calls.at(-1).token");
  await ev("peaMorseUpdate("+audioTx+",{state:'Sent',done:true,level:0})");
@@ -616,8 +627,28 @@ try{
  await ev("peaBack();peaBack()");
  assert.equal(await ev("document.querySelector('#communicator-view').hidden&&!document.querySelector('#instrument-menu').hidden&&document.querySelector('#mesh-fingerprint').textContent===''"),true);
  console.log("PASS: Communicator public room, NFC trust, independent direct and group rooms, invitation acceptance, safe rendering, bounded history and cleanup");
- await ev("document.querySelector('#measurement-saved').click()");
- await until("document.querySelector('.measurement-view').textContent.includes('184 Hz')","Saved result library");
+ // Saved readings are local to the instrument that recorded them.
+ assert.equal(await ev("document.querySelector('#instrument-menu h2')===null&&document.querySelector('#measurement-saved')===null"),true,"No redundant Tools heading or global history");
+ await api("measurement_save",{kind:"pulse",result:{rate:72,cycles:7,flags:["regional_agreement"]}});
+ await api("measurement_save",{kind:"room",result:{duration:.68,low:.6,high:.76,flags:["three_claps"]}});
+ await ev("document.querySelector('[data-measurement=voice]').click();document.querySelector('#measurement-history').click()");
+ await until("document.querySelector('.measurement-history-dialog').textContent.includes('184 Hz')","Voice history");
+ assert.equal(await ev("document.querySelectorAll('.measurement-history-row').length"),1);
+ await ev("document.querySelector('.measurement-history-row').click()");
+ assert.equal(await ev("document.querySelector('.measurement-history-detail .measurement-result').textContent"),"8.4 s · 184 Hz");
+ await ev("document.querySelector('.measurement-history-dialog [aria-label=Back]').click()");
+ await ev("peaBack()");
+ await until("!document.querySelector('.measurement-history-dialog')","History closed");
+ assert.equal(await ev("document.querySelector('.measurement-view [data-toolkit-mode=voice]').getAttribute('aria-pressed')"),"true");
+ await ev("peaBack();document.querySelector('[data-heart]').click();document.querySelector('[data-toolkit-mode=pulse]').click();document.querySelector('#measurement-history').click()");
+ await until("document.querySelector('.measurement-history-dialog').textContent.includes('72 bpm')","Optical history");
+ assert.equal(await ev("document.querySelectorAll('.measurement-history-row').length"),1);
+ await ev("peaBack();peaBack();document.querySelector('[data-tool=sound]').click();document.querySelector('[data-toolkit-mode=room]').click();document.querySelector('#measurement-history').click()");
+ await until("document.querySelector('.measurement-history-dialog').textContent.includes('0.68 s')","Room history");
+ assert.equal(await ev("document.querySelectorAll('.measurement-history-row').length"),1);
+ await ev("peaBack();peaBack()");
+ assert.equal((await api("measurement_list")).length,3,"Existing saved measurements preserved");
+ console.log("PASS: clean Tools menu, scoped measurement histories, result details and return navigation");
  assert.deepEqual(errors,[]);
  console.log("PASS: waypoint capture, guidance uncertainty, note UUID links and drafts, explicit measurement save, pulse capture cleanup, late callback rejection");
 }finally{

@@ -17,7 +17,7 @@ public final class RssJob extends JobService {
         new Thread(()->{
             boolean retry=false;
             try{EmbeddedRuntime.prepare(this).callAttr("refresh_background",task);}
-            catch(Throwable e){android.util.Log.w("PEA","RSS job failed",e);retry=true;}
+            catch(Throwable e){AppDiagnostics.warn("RSS job failed",e);retry=true;}
             final boolean again=retry;
             new Handler(Looper.getMainLooper()).post(()->{if(run==task&&!task.cancelled){run=null;jobFinished(params,again);}});
         },"pea-rss-job").start();

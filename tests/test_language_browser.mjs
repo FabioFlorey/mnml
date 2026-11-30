@@ -70,7 +70,38 @@ try{
   await until("document.querySelectorAll('#note-list .note-row').length===1","Pinned fixture list");
   assert.equal(await ev("document.querySelector('#note-scope [aria-current=page]').dataset.noteView"),"all");
   assert.equal(await ev("document.querySelector('#note-filters [aria-current=page]').dataset.noteFilter"),"pinned");
+  assert.equal(await ev("(()=>{const links=[...document.querySelectorAll('#note-filters a')];return links.length===3&&links.every((a,i)=>a.classList.contains('icon-only')&&a.querySelector('.fa-'+['list','thumbtack','folder-unfiled'][i])&&a.getAttribute('aria-label')&&a.querySelector('[data-icon-count]')&&[...a.childNodes].every(n=>n.nodeType===1||!n.textContent.trim())&&a.getBoundingClientRect().height>=44&&a.getBoundingClientRect().width>=44)})()"),true,"Notes filter icons, counts and accessible targets");
+
+  assert.equal(await ev("(()=>{const a=[...document.querySelectorAll('.notes-toolbar a,.notes-toolbar button')];const r=a.map(x=>x.getBoundingClientRect());return a.length===5&&r.every(x=>x.height>=44&&x.width>=44&&Math.abs(x.top-r[0].top)<1)&&!!a[3].querySelector('.fa-file-circle-plus')&&!!a[4].querySelector('.fa-sort-notes')&&a.every(x=>x.classList.contains('icon-only'))})()"),true,"Five icons in one row");
+  await ev("document.querySelector('#note-sort').click()");
+  await until("!!document.querySelector('.app-choice-dialog[open]')","Sort dialog");
+  assert.equal(await ev("document.querySelectorAll('.app-choice-dialog .app-choice-row').length"),3);
+  assert.equal(await ev("document.querySelector('.app-choice-row[aria-pressed=true]').textContent"),await ev("document.querySelector('#sort').selectedOptions[0].textContent"));
+  await ev("document.querySelectorAll('.app-choice-row')[1].click()");
+  await until("document.querySelector('#sort').value==='oldest'&&!document.querySelector('.app-choice-dialog')","Sort applied");
+  await ev("document.querySelector('#note-sort').click()");
+  await until("!!document.querySelector('.app-choice-dialog[open]')","Sort reopened");
+  await ev("peaBack()");
+  await until("!document.querySelector('.app-choice-dialog')","Sort canceled");
+  assert.equal(await ev("document.querySelector('#sort').value"),"oldest");
   assert.match(await ev("document.querySelector('#note-list').textContent"),/Pinned fixture/);
+  assert.equal(await ev("document.querySelectorAll('#note-list .row-menu summary:not([hidden])').length"),0,"No row ellipsis");
+  const rowPoint=await ev("(()=>{const r=document.querySelector('#note-list .note-row .note-meta').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+  const prior=await ev("location.href");
+  await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[rowPoint]});
+  await sleep(650);
+  await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  await until("!!document.querySelector('#note-list .row-menu[open]')","Hold opens note options");
+  assert.equal(await ev("location.href"),prior,"Hold does not open note");
+  assert.equal(await ev("(()=>{const p=document.querySelector('#note-list .row-menu[open] .app-menu-panel'),r=p.getBoundingClientRect();return r.top>=0&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&[...p.querySelectorAll('button')].every(b=>{const x=b.getBoundingClientRect();return b.contains(document.elementFromPoint(x.x+x.width/2,x.y+x.height/2))})})()"),true,"Note actions are tappable");
+  await ev("peaBack()");
+  await until("!document.querySelector('#note-list .row-menu[open]')","Back closes note options");
+  await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[rowPoint]});
+  await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  await until("location.pathname==='/notes/edit/'","Note opens from metadata");
+  await go("/notes/?scope=pinned");
+  await until("document.querySelectorAll('#note-list .note-row').length===1","Returned to pinned");
+
   await ev("document.querySelector('[data-note-filter=unfiled]').click()");
   await until("new URLSearchParams(location.search).get('scope')==='unfiled'&&document.querySelector('#note-list')?.textContent.includes('Unfiled fixture')","Unfiled filter");
   assert.equal(await ev("document.querySelector('#note-list .note-row').textContent.includes('Pinned fixture')"),false);

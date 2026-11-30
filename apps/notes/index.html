@@ -5,11 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111111">
 <link rel="icon" href="/shared/icons/icon-192.png">
+<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
+<script src="/shared/theme.js"></script>
 <link rel="stylesheet" href="/shared/base.css">
 <link rel="stylesheet" href="/notes/notes.css">
 <script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script>
 <script src="/shared/ui.js" defer></script>
-<script src="/shared/theme.js" defer></script>
+
 <script src="/notes/offline.js" defer></script>
 <script src="/notes/notes.js" defer></script>
 <title>Notes</title>
@@ -18,5 +22,4 @@
 <div class="topline"><h1>Notes</h1><span id="status" role="status"></span></div>
 <div id="recovery" hidden></div>
 
-<div class="list-controls action-group"><a id="new-note" class="notes-button primary-action" href="/notes/edit/" data-fa="file-circle-plus" data-fa-label="New note">+ Note</a><label class="sort-control"><span class="sr-only">Sort</span><select id="sort" aria-label="Sort notes"><option value="newest">Recently edited</option><option value="oldest">Oldest</option><option value="title">Title</option></select></label></div>
-<div id="note-filters" class="notes-filters" role="group" aria-label="Note filters"><a href="/notes/" data-note-filter="all">All<span id="scope-all"></span></a><a href="/notes/?scope=pinned" data-note-filter="pinned">Pinned<span id="scope-pinned"></span></a><a href="/notes/?scope=unfiled" data-note-filter="unfiled">Unfiled<span id="scope-unfiled"></span></a></div><div id="note-list"></div><button id="more" type="button" hidden data-fa="chevron-down" data-fa-label="More notes">MORE</button></main></body></html>
+<div class="list-controls notes-toolbar"><div id="note-filters" class="notes-filters" role="group" aria-label="Note filters"><a href="/notes/" data-note-filter="all" data-fa="list" data-fa-label="All notes" aria-label="All notes"><span id="scope-all" data-icon-count aria-hidden="true"></span></a><a href="/notes/?scope=pinned" data-note-filter="pinned" data-fa="thumbtack" data-fa-label="Pinned notes" aria-label="Pinned notes"><span id="scope-pinned" data-icon-count aria-hidden="true"></span></a><a href="/notes/?scope=unfiled" data-note-filter="unfiled" data-fa="folder-unfiled" data-fa-label="Unfiled notes" aria-label="Unfiled notes"><span id="scope-unfiled" data-icon-count aria-hidden="true"></span></a></div><a id="new-note" class="notes-button primary-action" href="/notes/edit/" data-fa="file-circle-plus" data-fa-label="New note"></a><button id="note-sort" type="button" data-fa="sort-notes" data-fa-label="Sort notes" aria-label="Sort notes" aria-haspopup="dialog"></button><select hidden id="sort" aria-label="Sort notes"><option value="newest">Recently edited</option><option value="oldest">Oldest</option><option value="title">Title</option></select></div><div id="note-list"></div><button id="more" type="button" hidden data-fa="chevron-down" data-fa-label="More notes">MORE</button></main></body></html>

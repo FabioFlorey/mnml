@@ -22,7 +22,7 @@ rss.discover=lambda d: {"feeds":[{"url":"https://example.org/new.xml","title":"N
 rss.refresh=lambda d: {"new":0}
 def extract_fixture(d):
  with rss.db() as c:
-  c.execute("INSERT OR REPLACE INTO reader_extracted VALUES(?,?)",(int(d["id"]),"Extracted synthetic article text."))
+  c.execute("INSERT OR REPLACE INTO reader_extracted(item_id,content) VALUES(?,?)",(int(d["id"]),"Extracted synthetic article text."))
   return rss.features.article(c,d)
 rss.extract_article=extract_fixture
 original_action=rss.action
@@ -333,6 +333,40 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
   accent.remove();muted.remove();return result;
  }`);
  assert.deepEqual(await ev("titleColors()"),{unread:true,read:true});
+ // The article menu is now a gesture-only context menu. Test actual
+ // touch holds and hit-testing, including the bottom edge.
+ assert.equal(await ev("document.querySelectorAll('.rss-item .app-action-menu summary:not([hidden])').length"),0,"No redundant ellipsis");
+ for(const [width,height] of [[393,873],[320,640],[873,393]]){
+  await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:true});
+  for(const nearBottom of [false,true]){
+   const selector="#articles article:nth-child(8) .rss-article-title";
+   await ev(`(()=>{const n=document.querySelector(${JSON.stringify(selector)});const r=n.getBoundingClientRect();window.scrollBy(0,r.top+r.height/2-(${nearBottom}?innerHeight-16:innerHeight*.38));})()`);
+   await sleep(120);
+   const pt=await ev(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+   const url=await ev("location.href");
+   await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[pt]});
+   await sleep(650);
+   await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+   await until("!!document.querySelector('.rss-item .app-action-menu[open]')","Article hold menu open");
+   assert.equal(await ev("location.href"),url,"Hold does not open article");
+   await sleep(60);
+   const geometry=await ev(`(()=>{
+    const m=document.querySelector(".rss-item .app-action-menu[open]"),p=m.querySelector(".app-menu-panel"),r=p.getBoundingClientRect(),a=m.articlePress;
+    const buttons=[...p.querySelectorAll("button")].filter(b=>!b.disabled);
+    const hits=buttons.filter(b=>{const x=b.getBoundingClientRect();return x.top>=r.top&&x.bottom<=r.bottom;}).map(b=>{const x=b.getBoundingClientRect();return b.contains(document.elementFromPoint(x.x+x.width/2,x.y+x.height/2));});
+    return {fits:r.left>=0&&r.right<=innerWidth+.5&&r.top>=0&&r.bottom<=innerHeight+.5,up:r.bottom<=a.y+.5,hits,anchorY:a.y,panelTop:r.top,panelBottom:r.bottom,viewportHeight:innerHeight};
+   })()`);
+   assert.ok(geometry.fits,"Menu fits viewport: "+JSON.stringify(geometry));
+   assert.ok(geometry.hits.length>0&&geometry.hits.every(Boolean),"Menu is above adjacent entries: "+JSON.stringify(geometry));
+   if(nearBottom){assert.ok(geometry.anchorY>=geometry.viewportHeight-30,"Hold near bottom: "+JSON.stringify(geometry));assert.ok(geometry.up,"Menu opens upward: "+JSON.stringify(geometry));}
+   await ev("peaBack()");
+   assert.equal(await ev("!!document.querySelector('.rss-item .app-action-menu[open]')"),false);
+  }
+ }
+ await send("Emulation.setDeviceMetricsOverride",{width:393,height:873,deviceScaleFactor:2.75,mobile:true});
+ await ev("window.scrollTo(0,0)");
+ await sleep(80);
+ console.log("PASS: gesture-only article context menu visible and clickable, no navigation after hold, upward at bottom; Back closes");
 
  await ev("document.querySelector('#articles article .rss-article-title').click()");
  await until("document.querySelector('.rss-detail-title')?.textContent==='Page article 85'&&!!document.querySelector('[aria-label=\"Next article\"]')","Unread neighbor ready");

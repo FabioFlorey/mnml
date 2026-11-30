@@ -11,8 +11,9 @@ MAX_IMAGE=8*1024*1024
 MAX_NOTE_IMAGES=24*1024*1024
 AUDIO_CHUNK=1024*1024
 MAX_NOTE_TEXT=8*1024*1024
-TYPES={"text","h1","h2","h3","bullet","number","task","quote","code","divider","toggle","table","image","video","page","link","web","reminder","audio","point"}
+TYPES={"text","transcript","h1","h2","h3","bullet","number","task","quote","code","divider","toggle","table","image","video","page","link","web","reminder","audio","point"}
 MARKS={"bold","italic","strike","code"}
+BLOCK_COLORS={"grey","pink","peach","yellow","green","blue","lavender"}
 def text(v,n=512*1024):
     if not isinstance(v,str) or len(v.encode())>n:raise ValueError("Invalid text")
     return v
@@ -64,6 +65,10 @@ def validate_blocks(v):
                 x["runs"].append({"text":text(r.get("text","")),"marks":sorted(set(marks))})
             if t=="task":x["checked"]=bool(b.get("checked",False))
             if t=="toggle":x["content"]=text(b.get("content",""))
+        if "color" in b:
+            color=b["color"]
+            if not isinstance(color,str) or color not in BLOCK_COLORS:raise ValueError("Invalid block color")
+            x["color"]=color
         out.append(x)
     if len(encode(out).encode())>MAX_NOTE_TEXT:raise ValueError("Note too large")
     return out

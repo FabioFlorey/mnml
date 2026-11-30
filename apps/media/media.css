@@ -36,7 +36,7 @@ body{--media-stage-height:clamp(180px,42dvh,420px);height:100dvh;min-height:0;ov
 .custom-row button,.transform-row button{border:0;background:transparent;color:var(--site-accent)}
 .transform-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--site-border)}
 .crop-actions{justify-content:flex-end;margin:.1rem 0}
-.media-actions{position:relative;flex:0 0 auto;z-index:15;display:none;align-items:center;justify-content:space-around;background:var(--site-bg);padding:.25rem max(1rem,env(safe-area-inset-right)) max(.25rem,env(safe-area-inset-bottom));border-top:1px solid var(--site-border)}
+.media-actions{position:relative;flex:0 0 auto;z-index:15;display:none;align-items:center;justify-content:space-around;background:var(--site-bg);padding:.25rem max(1rem,env(safe-area-inset-right)) max(.25rem,env(safe-area-inset-bottom))}
 #media-workspace:has(#images:not([hidden])) ~ #image-actions:not([hidden]),#media-workspace:has(#video:not([hidden])) ~ #video-tools:not([hidden]),#media-workspace:has(#audio:not([hidden])) ~ #audio-tools:not([hidden]){display:flex}
 .media-actions button{border:0;background:transparent;color:var(--site-accent);min-height:44px;min-width:44px}
 .media-actions button:disabled{color:var(--site-muted);cursor:default}
@@ -270,3 +270,5 @@ button.video-fit.icon-only{position:absolute;z-index:4;right:.3rem;top:.3rem;dis
 .studio-sources button.media-import{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.65rem;min-width:0;padding:.3rem}
 
 .film-handle.film-editing{outline:2px solid var(--site-accent);z-index:5}
+
+#ratio-open{border:0;border-bottom:1px solid var(--site-border);padding:.25rem 0}

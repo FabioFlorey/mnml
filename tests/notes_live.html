@@ -13,7 +13,7 @@
  let recorder,worklet,requests=0,saved=[],calls=[],startGate,pushGate,finishGate,allowConfirm=true,offset=0;
  const actualNow=performance.now.bind(performance);Object.defineProperty(performance,"now",{value:()=>actualNow()+offset});
  localStorage.setItem("notes-record-seconds","1200");
- window.PeaNative={};window.confirm=()=>allowConfirm;
+ window.PeaNative={};window.confirm=()=>{throw Error("Native confirm regression");};
  Object.defineProperty(navigator,"mediaDevices",{value:{getUserMedia:async()=>{requests++;return {getTracks:()=>[{stop(){}}]};}}});
  window.MediaRecorder=class{
   static isTypeSupported(){return true;}
@@ -54,8 +54,8 @@
   startGate=defer();await open();layout();ok(requests===1,"explicit microphone");
   button("Stop recording").click();
   ok(!dialog().querySelector(".audio-playback").hidden&&!button("Save recording").disabled,"preview/save blocked by startup");
-  allowConfirm=false;button("Save recording").click();ok(dialog().open&&saved.length===0,"declined partial save");
-  allowConfirm=true;button("Save recording").click();await until(()=>!dialog(),"partial save");ok(saved.length===1&&calls.includes("cancel"),"cancel slow startup");
+  button("Save recording").click();await until(()=>document.querySelector(".app-question[open]"),"partial save confirmation");document.querySelector(".app-question [aria-label=Cancel]").click();await sleep(60);ok(dialog().open&&saved.length===0,"declined partial save");
+  button("Save recording").click();await until(()=>document.querySelector(".app-question[open]"),"partial save confirmation");document.querySelector(".app-question button[type=submit]").click();await until(()=>!dialog(),"partial save");ok(saved.length===1&&calls.includes("cancel"),"cancel slow startup");
   startGate.resolve();startGate=null;recorder=worklet=null;
 
   finishGate=defer();await open();worklet.send();worklet.send();

@@ -26,20 +26,29 @@
  function svg(tag,a,text){const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(a||{}))n.setAttribute(k,v);if(text)n.textContent=text;return n;}
  function draw(fit){
   map.replaceChildren();
-  const extent=Math.max(10,...observations.flatMap(o=>o.p.map(Math.abs)),...(fit?.source.map(Math.abs)||[]))+3;
-  const cam=InstrumentGeometry.camera([.38,.60,.7]),project=p=>cam.project([p[0],-p[1],-p[2]],160,116,79/extent),line=(a,b,cls)=>InstrumentGeometry.line(project(a),project(b),cls);
-  const step=Math.max(5,Math.ceil(extent/30)*5),edge=Math.floor(extent/step)*step;
+  const G=InstrumentGeometry,size=Number($("dipole-size").value.replace(",","."))/20||5;
+  const measured=observations.map(o=>o.p).concat(fit?.source?[fit.source]:[]);
+  const extent=Math.max(10,size,...measured.flatMap(p=>p.slice(0,2).map(Math.abs)))+2;
+  const step=Math.max(5,Math.ceil(extent/30)*5),edge=Math.ceil(extent/step)*step;
+  const height=Math.max(10,...measured.map(p=>-p[2])),zTop=-Math.ceil(height/step)*step;
+  const cam=G.worldCamera([-.48,-.68,.64]),raw=p=>cam.project([p[0],-p[1],-p[2]]);
+  // Fit the real marker plane and sample positions using a single equal
+  // world scale. The solver's negative Z points toward the camera.
+  const bounds=[...[-edge,edge].flatMap(x=>[-edge,edge].map(y=>[x,y,0])),[0,0,zTop],...measured].map(raw);
+  const x0=Math.min(...bounds.map(p=>p[0])),x1=Math.max(...bounds.map(p=>p[0])),y0=Math.min(...bounds.map(p=>p[1])),y1=Math.max(...bounds.map(p=>p[1]));
+  const scale=Math.min(270/Math.max(1,x1-x0),186/Math.max(1,y1-y0)),cx=160-scale*(x0+x1)/2,cy=112-scale*(y0+y1)/2;
+  const project=p=>cam.project([p[0],-p[1],-p[2]],cx,cy,scale),line=(a,b,cls)=>G.line(project(a),project(b),cls);
   for(let i=-edge;i<=edge;i+=step){map.append(line([i,-edge,0],[i,edge,0],"dipole-grid"),line([-edge,i,0],[edge,i,0],"dipole-grid"));}
-  const size=Number($("dipole-size").value.replace(",","."))/20||5;
-  map.append(InstrumentGeometry.path([[-size,-size,0],[size,-size,0],[size,size,0],[-size,size,0]].map(project),"dipole-marker-box",true));
-  for(const [axis,label] of [[[edge,0,0],"X"],[[0,edge,0],"Y"],[[0,0,-edge],"Z"]]){
+  map.append(G.path([[-edge,-edge,0],[edge,-edge,0],[edge,edge,0],[-edge,edge,0]].map(project),"instrument-case",true));
+  map.append(G.path([[-size,-size,0],[size,-size,0],[size,size,0],[-size,size,0]].map(project),"dipole-marker-box",true));
+  for(const [axis,label] of [[[edge,0,0],"X"],[[0,edge,0],"Y"],[[0,0,zTop],"−Z"]]){
    map.append(line([0,0,0],axis,"instrument-case"));const p=project(axis);map.append(svg("text",{x:p[0]+5,y:p[1]-4,class:"instrument-text"},label));
   }
   for(const o of observations){const p=project(o.p);map.append(line([o.p[0],o.p[1],0],o.p,"instrument-rear"),svg("circle",{cx:p[0],cy:p[1],r:2.5,class:"dipole-observation"}));}
   if(fit?.source){const p=project(fit.source),a=fit.source.map((v,i)=>v-fit.orientation[i]*extent*.18),b=fit.source.map((v,i)=>v+fit.orientation[i]*extent*.18),end=project(b);
    map.append(line([fit.source[0],fit.source[1],0],fit.source,"instrument-rear"),svg("circle",{cx:p[0],cy:p[1],r:7,class:"dipole-target"}),line(a,b,"dipole-axis"),svg("circle",{cx:end[0],cy:end[1],r:3,class:"dipole-north"}));
   }
-  map.append(svg("text",{x:160,y:226,"text-anchor":"middle",class:"instrument-text"},fmt(edge*2)+" cm"));
+  map.append(svg("text",{x:160,y:226,"text-anchor":"middle",class:"instrument-text"},fmt(step)+" cm / grid"));
  }
  function frame(d){
   const w=d.width,h=d.height;if(!Number.isInteger(w)||!Number.isInteger(h)||w<80||h<80||w*h>120000||typeof d.preview!=="string")return null;

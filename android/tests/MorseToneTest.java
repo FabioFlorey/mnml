@@ -31,6 +31,22 @@ public final class MorseToneTest {
         }
         Arrays.fill(pcm,(short)0);feed(detector,pcm,time,70);
         check(detector.decoder.value().equals("SOS CIAO 123"),"Round trip: "+detector.decoder.value());
+        for(int hz:new int[]{18000,19000,20000}){
+            MorseTone.Detector rx=new MorseTone.Detector(hz);long[] clock={0};
+            int[] pulses=MorseCode.encode("HELLO");
+            for(int k=-1;k<=pulses.length;k++){
+                int length=k<0?35:k==pulses.length?70:(int)Math.round(Math.abs(pulses[k])*300/40.0);
+                boolean high=k>=0&&k<pulses.length&&pulses[k]>0;
+                for(int i=0;i<length;i++){
+                    for(int j=0;j<pcm.length;j++){
+                        double t=(clock[0]*48+j)/48000.0;
+                        pcm[j]=(short)(160*random.nextGaussian()+9000*Math.sin(2*Math.PI*880*t)+3500*Math.sin(2*Math.PI*3310*t)+180*Math.sin(2*Math.PI*(hz+250)*t)+(high?130*Math.sin(2*Math.PI*(hz+15)*t):0));
+                    }
+                    feed(rx,pcm,clock,1);
+                }
+            }
+            check(rx.decoder.value().equals("HELLO"),"Noisy "+hz+" Hz: "+rx.decoder.value());
+        }
         System.out.println("PASS: bounded tapered 20 kHz PCM, frequency discrimination and low-level noisy Morse decode");
     }
 }

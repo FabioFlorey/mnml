@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../shared/base.css"><link rel="stylesheet" href="../apps/notes/notes.css">
+<main><div id="blocks"></div><div id="selection-tools" hidden></div><button id="add-block">Add</button><button id="find-replace">Find</button></main>
+<pre id="result">RUNNING</pre>
+<script src="../shared/i18n.js"></script><script src="../shared/icons.js"></script><script src="../shared/ui.js"></script><script src="../apps/notes/blocks.js"></script>
+<script>
+(async()=>{
+ const root=document.getElementById("blocks"),out=document.getElementById("result"),tools=document.getElementById("selection-tools");
+ const wait=()=>new Promise(r=>setTimeout(r,60));
+ const eq=(label,a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(label+": "+JSON.stringify(a)+" != "+JSON.stringify(b));};
+ const text=t=>({type:"text",runs:t?[{text:t,marks:[]}]:[]});
+ const field=i=>root.children[i].querySelector(".block-text");
+ const value=i=>NoteBlocks.blocks()[i].runs.map(r=>r.text).join("");
+ const button=label=>[...document.querySelectorAll("button")].find(b=>!b.closest("[hidden]")&&(b.getAttribute("aria-label")||b.textContent)===label);
+ function input(i,t){const n=field(i);n.focus();n.textContent=t;getSelection().selectAllChildren(n);getSelection().collapseToEnd();n.dispatchEvent(new Event("input",{bubbles:true}));}
+ function caret(i){const n=field(i);n.focus();getSelection().selectAllChildren(n);getSelection().collapseToEnd();}
+ function enter(n){n.dispatchEvent(new InputEvent("beforeinput",{inputType:"insertLineBreak",bubbles:true,cancelable:true}));}
+ function visible(n){const r=n.getBoundingClientRect();return r.top>=-1&&r.bottom<=innerHeight+1&&r.left>=-1&&r.right<=innerWidth+1;}
+ NoteBlocks.init(root,{update(){}});
+ try{
+  NoteBlocks.load([text("First")]);caret(0);await wait();
+  eq("accessory editing",tools.dataset.mode,"editing");eq("accessory visible",tools.hidden,false);
+  eq("fits keyboard-short viewport",visible(tools),true);
+  eq("touch targets",[...tools.querySelectorAll("button:not([hidden])")].every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44),true);
+  enter(field(0));await wait();eq("IME line break creates new row",NoteBlocks.blocks().length,2);eq("caret advances",document.activeElement===field(1),true);
+  input(1,"/");await wait();eq("one Color command",[...root.querySelectorAll(".block-menu button")].filter(b=>b.textContent==="Color").length,1);eq("no swatches in slash list",root.querySelectorAll(".block-color").length,0);
+  input(1,"/color");await wait();eq("direct palette",root.querySelector(".block-menu").dataset.mode,"color");eq("eight swatches",root.querySelectorAll(".block-color").length,8);eq("palette in viewport",visible(root.querySelector(".block-menu")),true);
+  root.querySelector(".block-color[data-block-color=peach]").click();await wait();
+  eq("command consumed",value(1),"");eq("color applied",NoteBlocks.blocks()[1].color,"peach");eq("typing focus restored",document.activeElement===field(1),true);
+  document.execCommand("insertText",false,"New paragraph");eq("continuous typing",value(1),"New paragraph");
+  button("Block background").click();await wait();root.querySelector(".block-color[data-block-color=none]").click();await wait();
+  eq("color removal",NoteBlocks.blocks()[1].color,undefined);eq("text retained",value(1),"New paragraph");
+  button("Block actions").click();await wait();eq("compact menu",root.querySelector(".block-menu").dataset.mode,"actions");eq("one color action",root.querySelectorAll(".block-color").length,0);
+  button("Change block type").click();await wait();eq("type menu",root.querySelector(".block-menu").dataset.mode,"types");button("Heading 2").click();await wait();
+  eq("type changed",NoteBlocks.blocks()[1].type,"h2");eq("text preserved",value(1),"New paragraph");
+  caret(1);button("Insert below").click();await wait();eq("insert new paragraph",NoteBlocks.blocks()[2],text(""));eq("new caret",document.activeElement===field(2),true);
+  input(2,"/color");button("Close").click();await wait();eq("cancel preserves command",value(2),"/color");
+  input(2,"/color");enter(field(2));await wait();eq("enter command not extra block",NoteBlocks.blocks().length,3);eq("color stays open",root.querySelector(".block-menu").dataset.mode,"color");
+  root.querySelector(".block-color[data-block-color=grey]").click();await wait();eq("new grey paragraph",NoteBlocks.blocks()[2],{...text(""),color:"grey"});
+  out.textContent="PASS: keyboard-height accessory, IME new block, single slash color, palette, restored caret, compact actions, type conversion, cancellation";
+ }catch(e){out.textContent="FAIL: "+e.message;}
+})();
+</script>

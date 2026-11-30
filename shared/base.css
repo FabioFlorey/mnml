@@ -4,18 +4,18 @@
 :root{--site-bg:#f5f5f5;--site-fg:#2d2224;--site-border:#ddd;--site-muted:#666;--site-accent:#0a67c3;color-scheme:light}
 [data-theme=dark]{--site-bg:#111;--site-fg:#f5f5f5;--site-border:#2a2a2a;--site-muted:#999;--site-accent:#ff5ca8;color-scheme:dark}
 [data-theme=monochrome]{--site-bg:#000;--site-fg:#fff;--site-border:#444;--site-muted:#aaa;--site-accent:#fff;color-scheme:dark}
-*{box-sizing:border-box}[hidden]{display:none!important}html{scrollbar-gutter:stable;scroll-padding-top:4rem}body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:var(--site-bg);color:var(--site-fg);font:1rem/1.5 "Syne Mono",monospace}
+*{box-sizing:border-box}[hidden]{display:none!important}html{background:var(--site-bg);color:var(--site-fg);scrollbar-gutter:stable;scroll-padding-top:4rem}body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:var(--site-bg);color:var(--site-fg);font:1rem/1.5 "Syne Mono",monospace}
 html[data-wallpaper] body{isolation:isolate}
 html[data-wallpaper] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--pea-wallpaper) center/cover no-repeat;opacity:var(--pea-wallpaper-opacity,.15)}
 header #global-settings{display:inline-grid;place-items:center;min-width:44px;min-height:44px;color:var(--site-muted);text-decoration:none}
 header #global-settings:hover,header #global-settings:focus-visible{color:var(--site-accent)}
-header,footer{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.2rem max(1rem,env(safe-area-inset-right));border-bottom:1px solid var(--site-border);background:var(--site-bg);font:1rem "Pixelify Sans",monospace}header{position:sticky;top:0;z-index:10;padding-top:max(.2rem,env(safe-area-inset-top))}footer{margin-top:auto;border:0;border-top:1px solid var(--site-border);color:var(--site-muted);padding-bottom:max(.5rem,env(safe-area-inset-bottom));font-size:.75rem}
+header,footer{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.2rem max(1rem,env(safe-area-inset-right));border-bottom:1px solid var(--site-border);background:var(--site-bg);font:1rem "Pixelify Sans",monospace}header{position:sticky;top:0;z-index:10;padding-top:max(.2rem,env(safe-area-inset-top))}footer{margin-top:auto;border:0;color:var(--site-muted);padding-bottom:max(.5rem,env(safe-area-inset-bottom));font-size:.75rem}
 .brand{color:var(--site-fg);text-decoration:none}.brand::before{content:"> ";color:var(--site-accent)}.cursor{animation:blink 1s step-end infinite}@keyframes blink{0%,50%{opacity:1}51%,100%{opacity:0}}
 main{width:min(100% - 2rem,48rem);margin-inline:auto;padding-block:1.25rem 2rem;flex:1}
 h1,h2{font-family:"Press Start 2P",monospace;font-weight:400;line-height:1.5}h1{font-size:clamp(.95rem,4.3vw,1.55rem);margin:0}h2{font-size:.69rem;margin:0}
 .topline,.subline{display:flex;justify-content:space-between;align-items:center;gap:.5rem}.topline{margin-bottom:.4rem}.subline{font-size:.76rem;color:var(--site-muted)}
 button{background:var(--site-bg);color:var(--site-fg);border:1px solid var(--site-border);border-radius:0;min-height:44px;padding:.3rem .6rem;font:.85rem "Pixelify Sans",monospace;cursor:pointer}button:hover,a:hover{color:var(--site-accent);border-color:var(--site-accent)}button:focus-visible,a:focus-visible{outline:2px solid var(--site-accent);outline-offset:3px}
-section{border-bottom:1px solid var(--site-border);padding:1rem 0}.section-title{display:flex;align-items:center;gap:.55rem;margin-bottom:.55rem}.section-title>span{font:.85rem "Pixelify Sans",monospace;color:var(--site-muted)}.section-title .end{margin-left:auto;text-align:right;color:var(--site-accent);font-size:.8rem}
+section{padding:1rem 0}.section-title{display:flex;align-items:center;gap:.55rem;margin-bottom:.55rem}.section-title>span{font:.85rem "Pixelify Sans",monospace;color:var(--site-muted)}.section-title .end{margin-left:auto;text-align:right;color:var(--site-accent);font-size:.8rem}
 ::selection{background:var(--site-accent);color:var(--site-bg)}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .subheading{margin-top:1rem;padding-top:.75rem;border-top:1px solid var(--site-border)}.subheading h3{margin:0;font:.85rem "Pixelify Sans",monospace;color:var(--site-muted)}
 button:disabled{opacity:.5;cursor:default}
@@ -144,3 +144,31 @@ main>.app-nav>a>.fa-icon{flex:none}
 .list-chevron{width:var(--app-icon);height:var(--app-icon);flex:0 0 var(--app-icon);color:var(--site-muted)}
 :is(button,a,summary)>.fa-icon{width:var(--app-icon);height:var(--app-icon)}
 :is(button,a,summary).icon-only{background:transparent}
+
+/* Common controls: ordinary actions are quiet. Preview cards retain their
+   graphical frame; compact selectors use an accent underline. */
+button{border:0;background:transparent}
+.visual-card,.projection-card{border:1px solid var(--site-border)}
+.visual-card[aria-pressed=true],.projection-card[aria-pressed=true]{border-color:var(--site-accent)}
+button[aria-pressed=true]:not(.visual-card):not(.projection-card){color:var(--site-accent)}
+.app-select-backing{display:none!important}
+.app-selection{display:block;min-width:0;max-width:100%}
+.app-selection-button{display:flex;width:100%;min-height:44px;align-items:center;justify-content:space-between;gap:.45rem;padding:.3rem 0;text-align:left;color:var(--site-fg);font:.85rem/1.35 var(--ui-font);border:0;border-bottom:1px solid var(--site-border);background:transparent;overflow-wrap:anywhere}
+.app-selection-button::after{content:"";width:.45rem;height:.45rem;flex:none;border-right:1px solid var(--site-muted);border-bottom:1px solid var(--site-muted);transform:rotate(45deg);margin-right:.3rem}
+.app-segments{display:flex;flex-wrap:wrap;gap:0;align-items:stretch}
+.app-segments button{flex:1 1 auto;min-width:44px;min-height:44px;padding:.25rem .4rem;border:0;border-bottom:2px solid var(--site-border);background:transparent;color:var(--site-muted);font:.85rem/1.35 var(--ui-font)}
+.app-segments button[aria-pressed=true]{border-bottom-color:var(--site-accent);color:var(--site-accent)}
+label.settings-row.app-segment-setting{grid-template-columns:1fr;gap:0}
+.app-choice-list{display:flex;flex-direction:column;max-height:62dvh;overflow:auto}
+.app-choice-list .app-choice-row{display:block;width:100%;min-height:44px;text-align:left;border:0;border-bottom:1px solid var(--site-border);background:transparent;overflow-wrap:anywhere}
+.app-choice-list .app-choice-row[aria-pressed=true]{border-bottom-color:var(--site-accent);color:var(--site-accent)}
+.app-calendar-nav{display:flex;align-items:center;justify-content:space-between}
+.app-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;align-items:center}
+.app-calendar-grid span{color:var(--site-muted);font:.8rem var(--ui-font)}
+.app-calendar-grid button{padding:0;min-height:44px;border:0;background:transparent}
+.app-calendar-grid button[aria-pressed=true]{color:var(--site-accent);box-shadow:inset 0 -2px var(--site-accent)}
+/* Theme all editable fields, including dynamically constructed dialogs. */
+:is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden],[type=button],[type=submit]),textarea){appearance:none;border-radius:0;background:var(--site-bg);color:var(--site-fg);font-family:var(--content-font);border:1px solid var(--site-border)}
+
+/* Keep the icon's source text from flashing for a frame before SVG setup. */
+[data-fa]:not(.icon-only):not(.icon-label){visibility:hidden}

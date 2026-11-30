@@ -34,6 +34,16 @@ sys.modules["java"]=types.SimpleNamespace(jclass=lambda _: NativeStub)
 import pea_runtime as runtime
 
 def main():
+    # Expected disconnects are quiet. Genuine failures remain visible,
+    # but repeated failures do not expose private exception text.
+    runtime._diagnostic_times.clear()
+    with patch.object(runtime.logging,"warning") as warn,patch.object(runtime.time,"monotonic",side_effect=[0,1,61]):
+        runtime.diagnostic("Fixture",ValueError("private fixture text"))
+        runtime.diagnostic("Fixture",ValueError("private fixture text"))
+        runtime.diagnostic("Fixture",ValueError("private fixture text"))
+        assert warn.call_count==2
+        assert all("private fixture" not in str(c) for c in warn.call_args_list)
+    print("PASS: bounded sanitized diagnostic warnings")
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
         runtime.PORT=sock.getsockname()[1]

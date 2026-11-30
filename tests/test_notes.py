@@ -25,6 +25,25 @@ class Notes(unittest.TestCase):
         self.temp.cleanup()
     def create(self,**kwargs):
         return notes.action("save",{"id":str(uuid.uuid4()),"revision":0,"title":"Test","blocks":[paragraph("Rich text example")],**kwargs})
+    def test_block_colors_and_transcripts(self):
+        blocks=[{**paragraph("Normal text"),"color":"grey"},{"type":"transcript","runs":[{"text":"Searchable generated speech","marks":[]}],"color":"lavender"}]
+        n=self.create(blocks=blocks)
+        self.assertEqual(n["blocks"],blocks)
+        self.assertEqual(notes.action("get",{"id":n["id"]})["blocks"],blocks)
+        self.assertEqual(notes.action("list",{"q":"generated speech"})["total"],1)
+        notes.action("template",{"name":"Pastel template","blocks":blocks})
+        self.assertEqual(notes.action("templates",{})["templates"][0]["blocks"],blocks)
+        updated=notes.action("save",{**n,"blocks":[paragraph("Other text")]})
+        self.assertEqual(notes.action("revision",{"id":n["id"],"revision":1})["blocks"],blocks)
+        restored=notes.action("revision",{"id":n["id"],"revision":1,"current":updated["revision"],"restore":True})
+        self.assertEqual(restored["blocks"],blocks)
+        backup=notes.action("backup",{})
+        notes.action("restore_backup",{"confirm":True,"backup":backup})
+        self.assertEqual(notes.action("get",{"id":n["id"]})["blocks"],blocks)
+        for invalid in ("#ff0000",["grey"],"unknown",None):
+            with self.assertRaises(ValueError):notes.features.validate_blocks([{**paragraph("Text"),"color":invalid}])
+        self.assertEqual(notes.features.validate_blocks([paragraph("Old text")]),[paragraph("Old text")])
+
     def test_deleted_note_rejects_unacknowledged_create_and_recording_copy(self):
         block,asset=self.audio()
         note=self.create(blocks=[block],assets=[asset])

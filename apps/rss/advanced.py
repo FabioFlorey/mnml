@@ -98,6 +98,8 @@ def compressed_image(raw,icon=False):
 def schema(c):
     c.execute("CREATE TABLE IF NOT EXISTS reader_history(item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,opened INTEGER NOT NULL)")
     c.execute("CREATE TABLE IF NOT EXISTS reader_extracted(item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,content TEXT NOT NULL)")
+    if "blocks" not in [r[1] for r in c.execute("PRAGMA table_info(reader_extracted)")]:
+        c.execute("ALTER TABLE reader_extracted ADD COLUMN blocks TEXT NOT NULL DEFAULT '[]'")
     rule_sql="""CREATE TABLE IF NOT EXISTS reader_rules(
         id INTEGER PRIMARY KEY,keyword TEXT NOT NULL,
         mode TEXT NOT NULL CHECK(mode IN ('hide','highlight','notify')),
@@ -241,6 +243,7 @@ def restore_backup(c,d,check_url):
     if not c.in_transaction:c.execute("BEGIN IMMEDIATE")
     c.execute("DELETE FROM reader_alerts")
     for t in reversed(TABLES):c.execute("DELETE FROM "+t)
+    legacy_media=False
     for t in TABLES:
         cols=[r[1] for r in c.execute("PRAGMA table_info("+t+")")]
         rows=tables[t]
@@ -250,6 +253,11 @@ def restore_backup(c,d,check_url):
                 legacy={"id","keyword","mode"}
                 if legacy<=set(row)<=legacy|{"kind","field"}:
                     row={"kind":"keyword","field":"all",**row,"scope":"general","folder_id":None,"feed_id":None}
+            if t in ("reader_content","reader_extracted") and isinstance(row,dict):
+                if "blocks" not in row:legacy_media=True
+                row={"blocks":"[]",**row}
+                from . import media_content
+                media_content.decode(row["blocks"])
             if not isinstance(row,dict) or set(row)!=set(cols) or any(not isinstance(v,(str,int,type(None))) for v in row.values()):raise ValueError("Invalid backup row")
             if t=="reader_rules":
                 matching.validate(row["keyword"],row["kind"])
@@ -266,5 +274,6 @@ def restore_backup(c,d,check_url):
                     row={**row,"url":url}
                 if row["image"]:check_url(row["image"])
             c.execute(insert,[row[k] for k in cols])
+    if legacy_media:c.execute("UPDATE reader_validators SET etag=NULL,modified=NULL")
     if c.execute("PRAGMA foreign_key_check").fetchone():raise ValueError("Invalid backup references")
     return {"feeds":len(tables["feeds"]),"articles":len(tables["items"])}

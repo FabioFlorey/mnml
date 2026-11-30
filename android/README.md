@@ -1186,3 +1186,13 @@ distortion can create audible components; use low volume and avoid
 exposing nearby people or animals unnecessarily. Synthetic encoder,
 decoder and UI tests passed; actual multi-device optical/audio
 transmission, range and acoustic output level are not verified.
+
+## v0.100 — mobile editor, reader and instruments
+
+Notes uses an editing accessory above the keyboard, long-press selection actions, compact paragraphs, and a single /color picker. Backgrounds and transcript blocks are stored as validated semantic fields in the existing note and backup format. Older app versions cannot read new transcript blocks reliably; use the current build to restore new backups. Existing blocks are not automatically reclassified.
+
+The RSS reader supports sanitized typed text/image/audio/video blocks, a bounded range proxy, and foreground native Media3 HLS/DASH playback. An optional Widevine license URL must be authorized by the provider; authenticated subscription services, cookies and arbitrary DRM systems are not supported. Network requests are restricted to public destinations. Stream decoder initialization was tested; full physical playback and Widevine interoperability were not verified.
+
+Magnetics Field fixes the handset front elevation and shows magnetic magnitude by arrow length at the indicated scale, with a dashed subdued back arrow and axial dot/cross. Level and Motion use revised wireframes. These are sensor displays, not calibrated reference instruments. Optical and acoustic Morse detectors use improved adaptive rejection and support 18/19/20 kHz audio. Real-world range and physical measurement behavior remain unverified.
+
+App-owned routine diagnostics are suppressed and repeated warning categories are bounded; Android, Chromium and vendor system logs are not fully controllable. Version code 100, version name 0.100, signed using the existing local preview key. Bluetooth wire protocol remains 7.

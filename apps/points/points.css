@@ -79,3 +79,6 @@
 .point-compass :is(.instrument-line,.point-ring,.point-tick){stroke:var(--site-fg);stroke-width:.6;stroke-opacity:.5;vector-effect:non-scaling-stroke}
 .point-compass .instrument-rear{stroke:var(--site-fg);stroke-width:.55;stroke-dasharray:2.5 3.5;stroke-opacity:.28;opacity:1;vector-effect:non-scaling-stroke}
 .point-arrow svg path{stroke-width:0}
+
+.point-dialog>input,.point-save-form>input{appearance:none;padding:.45rem;color:var(--site-fg);font:inherit;background:transparent;border:0;border-bottom:1px solid var(--site-border);border-radius:0}
+.point-dialog>.app-selection,.point-save-form>.app-selection{width:100%;margin:.35rem 0}

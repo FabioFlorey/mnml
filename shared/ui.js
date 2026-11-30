@@ -119,7 +119,120 @@ const AppUI=(()=>{
    dialog.showModal();if(input){input.focus();input.select();}
   });
  }
- function discard(edited){return !edited||confirm(typeof tr==="function"?tr("Discard unsaved edits?"):"Discard unsaved edits?");}
+ // A single theme-aware choice dialog, including nested modal workflows.
+ function choose(title,options,selected=""){
+  return new Promise(resolve=>{
+   const dialog=document.createElement("dialog"),head=document.createElement("div"),h=document.createElement("h2"),close=document.createElement("button"),list=document.createElement("div");
+   dialog.className="app-choice-dialog";dialog.setAttribute("aria-label",title);head.className="app-dialog-head";h.textContent=title;
+   close.type="button";AppIcons.set(close,"xmark","Cancel");close.onclick=()=>dialog.close();head.append(h,close);list.className="app-choice-list";
+   let answer=null,focus=null;
+   for(const option of options){
+    const row=document.createElement("button");row.type="button";row.className="app-choice-row";row.textContent=option.label;row.disabled=!!option.disabled;
+    row.setAttribute("aria-pressed",String(option.value===selected));if(option.value===selected&&!row.disabled)focus=row;
+    row.onclick=()=>{answer=option.value;dialog.close();};list.append(row);
+   }
+   dialog.append(head,list);document.body.append(dialog);
+   dialog.addEventListener("close",()=>{dialog.remove();resolve(answer);},{once:true});
+   dialog.showModal();(focus||list.querySelector("button:not(:disabled)")||close).focus();
+  });
+ }
+ // Existing select elements remain the source of truth for application
+ // state, persistence, form submission and change handlers. They are never
+ // presented as native dropdowns. Hidden backing selects already paired
+ // with a bespoke visual selector are deliberately left alone.
+ const managed=new WeakMap(),segmented=new Set(["game-speed","game-sensitivity","pref-layout","font-size","scan-retail","card-ecc","code-ecc"]);
+ function selectionLabel(n){
+  const explicit=n.getAttribute("aria-label");if(explicit)return explicit;
+  const label=n.labels?.[0];if(label){const copy=label.cloneNode(true);copy.querySelectorAll("select,input,button,.app-selection").forEach(x=>x.remove());const text=copy.textContent.trim();if(text)return text;}
+  return typeof tr==="function"?tr("Choose"):"Choose";
+ }
+ function choiceOptions(n){return [...n.options].map(o=>({value:o.value,label:o.textContent,disabled:o.disabled||!!o.closest("optgroup[disabled]")}));}
+ function watchValue(n,key,refresh){
+  const p=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),key);
+  if(!p?.get||!p.set)return;
+  Object.defineProperty(n,key,{configurable:true,get(){return p.get.call(this);},set(value){p.set.call(this,value);refresh();}});
+ }
+ function applyChoice(n,value){
+  if(!n.isConnected||n.disabled||n.closest("[hidden]")||value===null||!choiceOptions(n).some(o=>o.value===value&&!o.disabled)||n.value===value)return;
+  n.value=value;n.dispatchEvent(new Event("input",{bubbles:true}));n.dispatchEvent(new Event("change",{bubbles:true}));
+ }
+ function attachSelect(n){
+  if(managed.has(n)||n.hidden||n.multiple)return;
+  const box=document.createElement("span"),tabs=segmented.has(n.id),label=selectionLabel(n);
+  box.className="app-selection "+(tabs?"app-segments":"app-selection-launch");box.setAttribute("role","group");box.setAttribute("aria-label",label);n.classList.add("app-select-backing");n.after(box);
+  if(tabs&&n.parentElement.matches(".settings-row"))n.parentElement.classList.add("app-segment-setting");
+  let signature="",opening=false;
+  function refresh(){
+   if(!n.isConnected)return;
+   const options=choiceOptions(n),sig=JSON.stringify([options,n.value,n.disabled,n.hidden]);
+   box.hidden=n.hidden;
+   if(signature===sig)return;signature=sig;
+   if(tabs){
+    // Reuse focusable controls when only value/disabled state changes.
+    if(box.children.length!==options.length||options.some((o,i)=>box.children[i]?.dataset.choice!==o.value||box.children[i]?.textContent!==o.label)){
+     box.replaceChildren(...options.map(o=>{const b=document.createElement("button");b.type="button";b.dataset.choice=o.value;b.textContent=o.label;b.onclick=()=>applyChoice(n,o.value);return b;}));
+    }
+    options.forEach((o,i)=>{const b=box.children[i];b.disabled=n.disabled||o.disabled;b.setAttribute("aria-pressed",String(n.value===o.value));});
+   }else{
+    let b=box.firstElementChild;
+    if(!b){b=document.createElement("button");b.type="button";b.className="app-selection-button";b.setAttribute("aria-haspopup","dialog");b.onclick=async()=>{if(opening||n.disabled)return;opening=true;try{applyChoice(n,await choose(selectionLabel(n),choiceOptions(n),n.value));}finally{opening=false;}};box.append(b);}
+    b.textContent=options.find(o=>o.value===n.value)?.label||"—";b.setAttribute("aria-label",label+": "+b.textContent);b.disabled=n.disabled||!options.length;
+   }
+  }
+  managed.set(n,refresh);watchValue(n,"value",refresh);watchValue(n,"selectedIndex",refresh);
+  n.addEventListener("input",refresh);n.addEventListener("change",refresh);refresh();
+ }
+ function attachDate(n){
+  if(managed.has(n)||n.hidden)return;
+  const b=document.createElement("button");b.type="button";b.className="app-selection-button app-date-button";b.setAttribute("aria-haspopup","dialog");
+  n.classList.add("app-select-backing");n.after(b);
+  function refresh(){b.textContent=n.value||"—";b.disabled=n.disabled;b.hidden=n.hidden;b.setAttribute("aria-label",selectionLabel(n)+": "+b.textContent);}
+  b.onclick=async()=>{
+   const initial=n.value,answer=await calendar(selectionLabel(n),initial,n.min,n.max);
+   if(answer===null||!n.isConnected||n.disabled||n.closest("[hidden]")||n.value!==initial)return;
+   n.value=answer;n.dispatchEvent(new Event("input",{bubbles:true}));n.dispatchEvent(new Event("change",{bubbles:true}));
+  };
+  managed.set(n,refresh);watchValue(n,"value",refresh);n.addEventListener("change",refresh);refresh();
+ }
+ function calendar(title,value,min="",max=""){
+  return new Promise(resolve=>{
+   const date=value?new Date(value+"T12:00:00"):new Date(),month=new Date(date.getFullYear(),date.getMonth(),1),dialog=document.createElement("dialog"),head=document.createElement("div"),h=document.createElement("h2"),close=document.createElement("button"),nav=document.createElement("div"),prev=document.createElement("button"),next=document.createElement("button"),caption=document.createElement("span"),grid=document.createElement("div");
+   dialog.className="app-choice-dialog";dialog.setAttribute("aria-label",title);head.className="app-dialog-head";h.textContent=title;close.type=prev.type=next.type="button";
+   AppIcons.set(close,"xmark","Cancel");AppIcons.set(prev,"chevron-left","Previous month");AppIcons.set(next,"chevron-right","Next month");
+   close.onclick=()=>dialog.close();prev.onclick=()=>{month.setMonth(month.getMonth()-1);draw();};next.onclick=()=>{month.setMonth(month.getMonth()+1);draw();};
+   head.append(h,close);nav.className="app-calendar-nav";nav.append(prev,caption,next);grid.className="app-calendar-grid";let answer=null;
+   function draw(){
+    const locale=typeof PeaLanguage!=="undefined"?PeaLanguage.locale():undefined;
+    caption.textContent=month.toLocaleDateString(locale,{month:"long",year:"numeric"});grid.replaceChildren();
+    for(let i=0;i<7;i++){const span=document.createElement("span");span.textContent=new Date(2024,0,1+i).toLocaleDateString(locale,{weekday:"narrow"});grid.append(span);}
+    for(let i=0;i<(month.getDay()+6)%7;i++)grid.append(document.createElement("span"));
+    for(let day=1;day<=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();day++){
+     const d=new Date(month.getFullYear(),month.getMonth(),day),key=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(day).padStart(2,"0")].join("-"),b=document.createElement("button");
+     b.type="button";b.textContent=String(day);b.disabled=!!(min&&key<min||max&&key>max);b.setAttribute("aria-pressed",String(key===value));b.setAttribute("aria-label",d.toLocaleDateString(locale,{dateStyle:"full"}));b.onclick=()=>{answer=key;dialog.close();};grid.append(b);
+    }
+   }
+   draw();dialog.append(head,nav,grid);document.body.append(dialog);dialog.addEventListener("close",()=>{dialog.remove();resolve(answer);},{once:true});dialog.showModal();
+  });
+ }
+ if(typeof document!=="undefined"){
+  const selector="select:not([hidden]),input[type=date]:not([hidden])";
+  function scan(root){if(root.matches?.(selector))root.tagName==="SELECT"?attachSelect(root):attachDate(root);for(const n of root.querySelectorAll?.(selector)||[])n.tagName==="SELECT"?attachSelect(n):attachDate(n);}
+  function init(){
+   scan(document);
+   const observer=new MutationObserver(records=>{
+    const dirty=new Set();
+    for(const r of records){
+     const n=r.target.nodeType===1?r.target:r.target.parentElement,source=n?.closest("select,input[type=date]");
+     if(source){if(managed.has(source))dirty.add(source);else if(source.matches(selector))scan(source);}
+     if(r.type==="childList")for(const a of r.addedNodes)if(a.nodeType===1)scan(a);
+    }
+    for(const n of dirty)managed.get(n)?.();
+   });
+   observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden","disabled","selected","value","label"]});
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+ }
+ async function discard(edited){return !edited||!!(await ask("Discard unsaved edits?"));}
  function back(){
   const dialogs=[...document.querySelectorAll("dialog[open]")];
   const modal=document.activeElement?.closest("dialog[open]")||dialogs.at(-1);
@@ -142,5 +255,5 @@ const AppUI=(()=>{
   return true;
  }
  if(typeof window!=="undefined")window.peaBack=back;
- return {formatTime,parseTime,nearingLimit,number,report,dismiss,offerOriginal,menu,discard,download,ask,back};
+ return {formatTime,parseTime,nearingLimit,number,report,dismiss,offerOriginal,menu,discard,download,ask,choose,calendar,back};
 })();

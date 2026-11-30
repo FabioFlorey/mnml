@@ -127,7 +127,7 @@
  file.onchange=async()=>{const ticket=++fileEpoch,image=file.files[0];try{await importImage(image);}finally{if(ticket===fileEpoch)file.value="";}};
  $("scan-clear").onclick=()=>{clearResult();status(scanStatus,"");};
  $("scan-copy").onclick=async()=>{if(!result)return;try{await navigator.clipboard.writeText(result.text);status(scanStatus,"Copied.");}catch{$("scan-text").focus();$("scan-text").select();status(scanStatus,"Select and copy the content.");}};
- $("scan-generate").onclick=()=>{if(!result||!AppUI.discard($("code-text").value&&$("code-text").value!==result.text))return;$("code-text").value=result.text;$("code-format").value=result.format||"qrcode";location.hash="generate";};
+ $("scan-generate").onclick=async()=>{const selected=result;if(!selected||!await AppUI.discard($("code-text").value&&$("code-text").value!==selected.text)||result!==selected)return;$("code-text").value=result.text;$("code-format").value=result.format||"qrcode";location.hash="generate";};
  for(const id of ["code-format","code-text","code-ecc"])$(id).addEventListener("input",render);
  $("code-clear").onclick=()=>{$("code-text").value="";render();$("code-text").focus();};
  $("code-save").onclick=()=>{

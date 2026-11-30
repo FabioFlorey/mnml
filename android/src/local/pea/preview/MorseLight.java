@@ -42,10 +42,13 @@ final class MorseLight {
         CameraDevice device;CameraCaptureSession capture;ImageReader reader;String id;
         boolean torchOn,locked,canLock,finished,signal,candidate;
         long first=-1,lastPublish,candidateAt,lastFrame;
-        double baseline;
+        int exposureCompensation;
+        final MorseOptical optical=new MorseOptical();
+        final double[] tiles=new double[MorseOptical.N];
+        final int[] counts=new int[MorseOptical.N];
         int candidateCount;
         int[] pulses;int index;
-        final MorseCode.Decoder decoder=new MorseCode.Decoder();
+        final MorseCode.Decoder decoder=optical.decoder;
         final Runnable next=this::pulse,timeout=()->finish("Stopped");
         Session(Callback cb,boolean rx){callback=cb;receive=rx;}
         boolean live(){return active==this&&!cancelled&&!finished;}
@@ -69,6 +72,9 @@ final class MorseLight {
             if(!live())return;id=choose(false);if(id==null){finish("Unavailable");return;}
             CameraCharacteristics info=cameras.getCameraCharacteristics(id);
             canLock=Boolean.TRUE.equals(info.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE));
+            android.util.Range<Integer> range=info.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+            android.util.Rational step=info.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP);
+            if(range!=null&&step!=null&&step.doubleValue()>0)exposureCompensation=Math.max(range.getLower(),Math.min(range.getUpper(),(int)Math.round(-1.5/step.doubleValue())));
             StreamConfigurationMap map=info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
             Size[] sizes=map==null?null:map.getOutputSizes(ImageFormat.YUV_420_888);
             Size size=sizes==null?null:Arrays.stream(sizes).filter(x->x.getWidth()>=160&&x.getHeight()>=120&&x.getWidth()<=640&&x.getHeight()<=480).min(Comparator.comparingLong(x->Math.abs((long)x.getWidth()*x.getHeight()-320L*240))).orElse(null);
@@ -93,6 +99,7 @@ final class MorseLight {
             try{CaptureRequest.Builder b=device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
                 b.addTarget(reader.getSurface());b.set(CaptureRequest.CONTROL_AE_MODE,CaptureRequest.CONTROL_AE_MODE_ON);
                 b.set(CaptureRequest.FLASH_MODE,CaptureRequest.FLASH_MODE_OFF);
+                b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,exposureCompensation);
                 if(canLock)b.set(CaptureRequest.CONTROL_AE_LOCK,locked);
                 capture.setRepeatingRequest(b.build(),null,worker);
             }catch(Exception e){finish("Camera unavailable");}
@@ -103,26 +110,21 @@ final class MorseLight {
                 if(im==null)return;
                 long now=im.getTimestamp()/1000000L;
                 Image.Plane p=im.getPlanes()[0];ByteBuffer bytes=p.getBuffer();int base=bytes.position(),row=p.getRowStride(),pixel=p.getPixelStride();
-                // Average the brightest 2% of sparse luma samples; no RGB,
-                // image copying, image rendering or frame persistence.
-                int[] hist=new int[256];int n=0;
-                for(int y=0;y<im.getHeight();y+=4)for(int x=0;x<im.getWidth();x+=4){
-                    int i=base+y*row+x*pixel;if(i<bytes.limit()){hist[bytes.get(i)&255]++;n++;}
+                // Coarse per-tile bright-weighted means. The localized
+                // contrast detector ignores static bright backgrounds.
+                Arrays.fill(tiles,0);Arrays.fill(counts,0);
+                for(int y=0;y<im.getHeight();y+=2)for(int x=0;x<im.getWidth();x+=2){
+                    int i=base+y*row+x*pixel;
+                    if(i>=bytes.limit())continue;
+                    int tile=(y*MorseOptical.ROWS/im.getHeight())*MorseOptical.COLS+x*MorseOptical.COLS/im.getWidth();
+                    int v=bytes.get(i)&255;tiles[tile]+=v*v;counts[tile]++;
                 }
-                int left=Math.max(1,n/50),count=left,sum=0;
-                for(int i=255;i>=0&&left>0;i--){int k=Math.min(left,hist[i]);sum+=k*i;left-=k;}
-                double value=(double)sum/count;
-                if(first<0){first=now;baseline=value;}
-                if(now-first<1200){baseline=.9*baseline+.1*value;return;}
-                if(!locked){locked=true;request();decoder.sample(false,now);emit("Listening",false,value/255,0);return;}
-                double threshold=Math.max(9,baseline*.16);
-                boolean high=value>baseline+threshold*(signal?.55:1);
-                if(high!=candidate){candidate=high;candidateAt=now;candidateCount=1;}
-                else candidateCount++;
-                if(candidate!=signal&&candidateCount>=2){signal=candidate;decoder.sample(signal,candidateAt);}
-                else if(candidate==signal)decoder.sample(signal,now);
-                if(!signal&&!candidate)baseline=.995*baseline+.005*value;
-                if(now-lastPublish>=100){lastPublish=now;emit(baseline>239?"Too bright":"Listening",false,value/255,0);}
+                for(int i=0;i<tiles.length;i++)tiles[i]=Math.sqrt(tiles[i]/Math.max(1,counts[i]));
+                if(first<0)first=now;
+                if(now-first<1200){if(now-lastPublish>=100){lastPublish=now;emit("Calibrating",false,0,0);}return;}
+                if(!locked){locked=true;request();return;}
+                optical.sample(tiles,now);signal=optical.signal;
+                if(now-lastPublish>=80){lastPublish=now;emit(optical.frames<=12?"Calibrating":"Listening",false,optical.level,0);}
                 lastFrame=now;
             }catch(Exception e){finish("Camera interrupted");}
         }

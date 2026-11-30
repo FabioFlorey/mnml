@@ -303,3 +303,24 @@ for(const chosen of [1,2]){
  assert.ok(peak>.8);
 }
 console.log("PASS: coin plane launch, multi-turn flight, contact and exact landed face");
+
+// The fixed playfield camera must contain every corner of the entire
+// launch envelope for both phone orientations and extreme tilt.
+for(const [w,h] of [[320,550],[700,230],[760,720]]){
+ for(const [roll,pitch] of [[0,0],[45,0],[0,45],[55,-55],[-60,20]]){
+  const c=E.overheadCamera(roll,pitch);
+  const a=E.playfieldView(w,h,c.right,c.up,4.2,4.2,6.1,Math.min(w,h)*.145);
+  for(const x of [-2.1,2.1])for(const z of [-2.1,2.1])for(const y of [0,6.1]){
+   const X=a.x+E.dot([x,y,z],c.right)*a.scale,Y=a.y-E.dot([x,y,z],c.up)*a.scale;
+   assert.ok(X>=11.99&&X<=w-11.99&&Y>=11.99&&Y<=h-11.99,"Flight envelope inside view");
+  }
+  assert.ok(a.scale<=Math.min(w,h)*.145+1e-8);
+ }
+}
+const impactPlan={from:0,target:6*Math.PI,chosen:1,start:[0,.12,0],end:[.2,0],lift:3};
+const contact=E.coinFlight(impactPlan,.82),rebound=E.coinFlight(impactPlan,.88),landed=E.coinFlight(impactPlan,1);
+assert.ok(Math.abs(contact.y-E.height(2,contact.q))<1e-8);
+assert.ok(rebound.y>E.height(2,rebound.q));
+assert.ok(Math.abs(landed.y-E.height(2,landed.q))<1e-8);
+assert.equal(E.result(2,landed.q),1);
+console.log("PASS: fixed launch envelope for all camera tilts, contact, rebound and stable final pose");

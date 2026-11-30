@@ -196,12 +196,26 @@
  // A toss in world space above the y=0 plane. The support height is
  // computed from the actual rotating mesh, so no frame intersects the plane.
  // Parabolic lift is presentation physics, not a collision-derived outcome.
+ // The entire invisible playfield has one camera, independent of
+ // whether a body is moving, resting, or revealing a result.
+ function playfieldView(w,h,right,up,width,depth,top,scaleLimit){
+  const points=[];
+  for(const x of [-width/2,width/2])for(const z of [-depth/2,depth/2])for(const y of [0,top]){
+   const v=[x,y,z];points.push([dot(v,right),-dot(v,up)]);
+  }
+  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  const scale=Math.min(scaleLimit,Math.max(1,w-24)/(maxX-minX),Math.max(1,h-24)/(maxY-minY));
+  return {scale,x:w/2-(minX+maxX)*scale/2,y:h/2-(minY+maxY)*scale/2};
+ }
  function coinFlight(plan,t){
-  const f=Math.max(0,Math.min(1,t)),ease=1-(1-f)**2;
-  const angle=plan.from+(plan.target-plan.from)*ease;
+  const f=Math.max(0,Math.min(1,t)),impact=.82,u=Math.min(1,f/impact),ease=1-(1-u)**2;
+  const rebound=Math.max(0,(f-impact)/(1-impact));
+  // Complete the flip at contact, then a short damped rim rock/rebound.
+  const rock=rebound>0?.27*Math.sin(rebound*2*Math.PI)*(1-rebound):0;
+  const angle=plan.from+(plan.target-plan.from)*ease+rock;
   const q=qmul(axis([1,0,0],angle),settled(2,1,-.28));
   const resting=height(2,q),ground=height(2,settled(2,plan.chosen,-.28));
-  const y=Math.max(resting,plan.start[1]*(1-f)+ground*f+4*plan.lift*f*(1-f));
+  const y=rebound>0?resting+.22*Math.sin(Math.PI*rebound)*(1-rebound):Math.max(resting,plan.start[1]*(1-u)+ground*u+4*plan.lift*u*(1-u));
   return {angle,q,x:plan.start[0]+(plan.end[0]-plan.start[0])*ease,y,z:plan.start[2]+(plan.end[1]-plan.start[2])*ease};
  }
  function result(sides,q){
@@ -353,5 +367,5 @@
   return simulation.elapsed>=18?"unsettled":"moving";
  }
  function readBody(body){const q=body.quaternion;return {x:body.position.x,y:body.position.y,z:body.position.z,q:[q.w,q.x,q.y,q.z]};}
- return {overheadCamera,wheelNormalize,spinnerDegrees,spinnerTarget,types,meshes,ballRadius,ballLines,ballWindow,ballSurface,windowWidth,ballTextLayout,ballPixel,ballAnswers,ballAnswer,scrambleText,energize,add,sub,mul,dot,cross,unit,qmul,axis,rotate,slerp,settled,uniform,layout,height,coinFlight,result,createWorld,readBody,isResting,launchScale,nudge,settleCoin,advance};
+ return {overheadCamera,wheelNormalize,spinnerDegrees,spinnerTarget,types,meshes,ballRadius,ballLines,ballWindow,ballSurface,windowWidth,ballTextLayout,ballPixel,ballAnswers,ballAnswer,scrambleText,energize,add,sub,mul,dot,cross,unit,qmul,axis,rotate,slerp,settled,uniform,layout,height,playfieldView,coinFlight,result,createWorld,readBody,isResting,launchScale,nudge,settleCoin,advance};
 });

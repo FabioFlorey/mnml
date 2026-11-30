@@ -488,7 +488,7 @@ Background: Wi-Fi only|In background: solo Wi-Fi
 Background: charging only|In background: solo in carica
 Android schedules background checks at intervals of at least 15 minutes. Battery restrictions may delay them.|Android pianifica i controlli in background almeno ogni 15 minuti. Le restrizioni della batteria possono ritardarli.
 Articles per feed|Articoli per feed
-Article age (days, 0 = unlimited)|Età articoli (giorni, 0 = illimitata)
+Delete unbookmarked after (days, 0 = never)|Elimina non salvati dopo (giorni, 0 = mai)
 Image cache (MiB)|Cache immagini (MiB)
 Filter rules|Regole filtro
 Add rule|Aggiungi regola
@@ -1543,6 +1543,7 @@ Invalid recording|Registrazione non valida
 `);
 PeaLanguage.add(`
 Comms|Comunicazioni
+Bluetooth · Morse|Bluetooth · Morse
 Bluetooth mesh · Offline messages|Mesh Bluetooth · Messaggi offline
 One anonymous offline room. Exchange fresh public keys with every participant before joining.|Una stanza anonima offline. Scambia nuove chiavi pubbliche con ogni partecipante prima di entrare.
 Create session|Crea sessione
@@ -1784,5 +1785,63 @@ Audio signal|Segnale audio
 Light signal|Segnale luminoso
 Preparing microphone|Preparazione microfono
 Audio unavailable|Audio non disponibile
+`);
+PeaLanguage.add(`
+Calibrating|Calibrazione
+`);
+PeaLanguage.add(`
+Media unavailable|Media non disponibile
+Watch on YouTube|Guarda su YouTube
+Seek|Posizione
+`);
+PeaLanguage.add(`
+Open stream|Apri stream
+Stream unavailable|Stream non disponibile
+Widevine license URL|URL licenza Widevine
+Use an HTTPS license URL|Usa un URL HTTPS per la licenza
+`);
+PeaLanguage.add(`
+Magnetic world|Riferimento magnetico
+Local world|Riferimento locale
+Phone axes|Assi del telefono
+Phone field axes|Campo negli assi del telefono
+Magnetic field viewed from the phone; world reference when available, without position tracking.|Campo magnetico visto dal telefono; riferimento spaziale quando disponibile, senza rilevamento della posizione.
+Magnetic reference|Riferimento magnetico
+Local reference|Riferimento locale
+`);
+PeaLanguage.add(`
+Down|Basso
+`);
+PeaLanguage.add(`
+Screen inclination|Inclinazione rispetto allo schermo
+`);
+PeaLanguage.add(`
+Transcript|Trascrizione
+Block background|Sfondo blocco
+No color|Nessun colore
+Light grey|Grigio chiaro
+Pastel pink|Rosa pastello
+Pastel peach|Pesca pastello
+Pastel yellow|Giallo pastello
+Pastel green|Verde pastello
+Pastel blue|Blu pastello
+Pastel lavender|Lavanda pastello
+`);
+PeaLanguage.add(`
+Find and replace|Trova e sostituisci
+Find|Trova
+Replace with|Sostituisci con
+Match case|Maiuscole/minuscole
+Show match|Mostra risultato
+Replace all|Sostituisci tutto
+No matches|Nessun risultato
+Replacement too large|Sostituzione troppo grande
+Block actions|Azioni blocco
+Delete this note permanently?|Eliminare definitivamente questa nota?
+`);
+PeaLanguage.add(`
+Color|Colore
+Change block type|Cambia tipo di blocco
+Insert below|Inserisci sotto
 `);
 PeaLanguage.applyStatic();

@@ -17,6 +17,11 @@ paths.inspect=[24,24,"M12 4C6.5 4 2.4 8.3 0 12c2.4 3.7 6.5 8 12 8s9.6-4.3 12-8c-
 paths.gamepad=[24,24,"M6 5h12c2.4 0 4 2.2 4.5 5.2l1 5.2c.7 3.8-2.5 5.4-5.2 2.8L15 15H9l-3.3 3.2C3 20.8-.2 19.2.5 15.4l1-5.2C2 7.2 3.6 5 6 5zm-.5 3v2.5H3v2h2.5V15h2v-2.5H10v-2H7.5V8zm11 1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm3 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"];
 paths.monochrome=[24,24,"M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 2v18a9 9 0 0 1 0-18z"];
 const ns="http://www.w3.org/2000/svg";
+// Unfiled notes: a folder outline with an open, empty interior.
+paths["folder-unfiled"]=[24,24,"M2 4h7l3 3h10v13H2zm2 2v12h16V9h-9L8 6zm3 6h10v2H7z"];
+// Sort order: descending list bars beside a downward arrow.
+paths["sort-notes"]=[24,24,"M2 3h12v2H2zm0 6h9v2H2zm0 6h6v2H2zM18 3h2v15l3-3v3l-4 4-4-4v-3l3 3z"];
+paths["circle-half-stroke"]=[24,24,"M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 2v18a9 9 0 0 1 0-18z"];
 function svg(name){const icon=paths[name];if(!icon)throw Error("Unknown icon "+name);const s=document.createElementNS(ns,"svg");s.setAttribute("class","fa-icon fa-"+name);s.setAttribute("viewBox","0 0 "+icon[0]+" "+icon[1]);s.setAttribute("aria-hidden","true");s.setAttribute("focusable","false");for(const d of [].concat(icon[2])){const p=document.createElementNS(ns,"path");p.setAttribute("fill","currentColor");p.setAttribute("d",d);s.append(p);}return s;}
 function set(node,name,label,withText=false){if(!node)return node;label=typeof PeaLanguage==="undefined"?label:PeaLanguage.t(label);node.classList.add(withText?"icon-label":"icon-only");node.classList.remove(withText?"icon-only":"icon-label");node.removeAttribute("title");if(node.getAttribute("aria-hidden")!=="true"){node.setAttribute("aria-label",label);}node.replaceChildren(svg(name));if(withText)node.append(document.createTextNode(label));return node;}
 function apply(root=document){for(const n of root.querySelectorAll("[data-fa]")){

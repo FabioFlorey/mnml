@@ -69,3 +69,5 @@
 
 .codes-app .card-row>.fa-icon:first-child{color:var(--site-fg)}
 .codes-app .card-row>.fa-icon:last-child{color:var(--site-muted)}
+
+.code-format-row .format-picker,.format-picker{border:0;border-bottom:1px solid var(--site-border);padding:.35rem 0;background:transparent}

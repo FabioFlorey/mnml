@@ -213,6 +213,10 @@ try{
  // from a stationary flip. Use real tilted canvas frames and the flight
  // samples actually passed to the renderer, not a center-lock assertion.
  await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"no-preference"}]});
+ // The only pixels at rest belong to the coin, not an arena outline.
+ await ev("peaDiceTilt(tiltCalls.at(-1).token,0,0)");
+ const coinFootprint=await ev(`(()=>{const c=document.querySelector('#dice-board'),a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let min=c.width,max=-1;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(a[(y*c.width+x)*4+3]>16){min=Math.min(min,x);max=Math.max(max,x);}return (max-min+1)/Math.min(c.width,c.height);})()`);
+ assert.ok(coinFootprint>.20&&coinFootprint<.43,"Only a smaller coin is visible: "+coinFootprint);
  await ev("peaDiceTilt(tiltCalls.at(-1).token,0,45);window.coinFrames=[];{const flight=PeaDice.coinFlight;PeaDice.coinFlight=(p,t)=>{const pose=flight(p,t);coinFrames.push({t,...pose,clearance:pose.y-PeaDice.height(2,pose.q)});return pose;};}");
  await ev("document.querySelector('#dice-roll').click()");
  await until("!document.querySelector('#dice-roll').disabled","Coin flight lands");
@@ -305,8 +309,13 @@ try{
  await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"no-preference"}]});
  await ev(`window.worlds=0;window.pulses=0;{const create=PeaDice.createWorld,energize=PeaDice.energize;
  PeaDice.createWorld=(...a)=>{worlds++;return create(...a);};PeaDice.energize=(...a)=>{pulses++;return energize(...a);};}`);
+ // Measure the real camera used by each render. A landing, answer
+ // reveal, or changing result text must not change its origin or scale.
+ await ev("window.cameraFrames=[];{const view=PeaDice.playfieldView;PeaDice.playfieldView=(...a)=>{const v=view(...a);cameraFrames.push({...v,w:a[0],h:a[1]});return v;};}");
  for(const mode of ["dice","coin","ball"]){
   await ev("document.querySelector('#dice-mode-open').click();document.querySelector('[data-mode="+mode+"]').click()");
+  await sleep(100);
+  await ev("window.cameraFrames=[];peaDiceTilt(tiltCalls.at(-1).token,15,-25)");
   const w0=await ev("worlds"),p0=await ev("pulses");
   await ev("peaDiceShake(shakeCalls.at(-1).token,3.8,1,0,.2)");
   for(let i=0;i<6;i++){
@@ -320,6 +329,11 @@ try{
    assert.equal(await ev("PeaDice.ballAnswers.includes(document.querySelector('#dice-total').textContent)"),false);
   }
   await until("!document.querySelector('#dice-roll').disabled","Continuous "+mode+" settles after stopping");
+  if(mode==="ball")await until("PeaDice.ballAnswers.includes(document.querySelector('#dice-total').textContent)","Pixel noise resolves into answer");
+  await sleep(100);
+  const cameras=await ev("cameraFrames");
+  assert.ok(cameras.length>5,"Rendered animation frames");
+  assert.ok(cameras.every(v=>["scale","x","y","w","h"].every(k=>Math.abs(v[k]-cameras[0][k])<1e-6)),mode+" camera/viewport must not jump at start, landing or reveal "+JSON.stringify([cameras[0],cameras.at(-1)]));
   if(mode==="ball"){
    await until("PeaDice.ballAnswers.includes(document.querySelector('#dice-total').textContent)","Pixel noise resolves into answer");
    const oldAnswer=await ev("document.querySelector('#dice-total').textContent");

@@ -11,6 +11,10 @@ def schema(c):
     c.execute("CREATE TABLE IF NOT EXISTS reader_categories(id INTEGER PRIMARY KEY,category TEXT NOT NULL,subcategory TEXT NOT NULL DEFAULT '',position INTEGER NOT NULL DEFAULT 0,UNIQUE(category,subcategory))")
     c.execute("CREATE TABLE IF NOT EXISTS reader_bookmarks(item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE, saved INTEGER NOT NULL)")
     c.execute("CREATE TABLE IF NOT EXISTS reader_content(item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,content TEXT NOT NULL,video INTEGER NOT NULL DEFAULT 0)")
+    if "blocks" not in [r[1] for r in c.execute("PRAGMA table_info(reader_content)")]:
+        c.execute("ALTER TABLE reader_content ADD COLUMN blocks TEXT NOT NULL DEFAULT '[]'")
+        if c.execute("SELECT 1 FROM sqlite_master WHERE name='reader_validators'").fetchone():
+            c.execute("UPDATE reader_validators SET etag=NULL,modified=NULL")
     c.execute("CREATE TABLE IF NOT EXISTS reader_validators(feed_id INTEGER PRIMARY KEY REFERENCES feeds(id) ON DELETE CASCADE,url TEXT,etag TEXT,modified TEXT,last_attempt INTEGER)")
     c.execute("INSERT OR IGNORE INTO reader_categories(category,subcategory) SELECT DISTINCT category,'' FROM feeds")
     c.execute("INSERT OR IGNORE INTO reader_categories(category,subcategory) SELECT DISTINCT category,subcategory FROM feeds WHERE subcategory<>''")
@@ -125,9 +129,13 @@ def query(c,d):
 def article(c,d):
     if "alert" in d and not c.execute("SELECT 1 FROM reader_alerts WHERE key=? AND item_id=?",(str(d["alert"]),int(d["id"]))).fetchone():
         raise ValueError("This notification's article is no longer available")
-    r=c.execute("SELECT "+FIELDS+",COALESCE(e.content,t.content,i.summary) content,(e.item_id IS NOT NULL) extracted,f.title source,f.category,f.subcategory"+JOINS+" WHERE i.id=?",(int(d["id"]),)).fetchone()
+    r=c.execute("SELECT "+FIELDS+",COALESCE(e.content,t.content,i.summary) content,COALESCE(t.blocks,'[]') feed_blocks,COALESCE(e.blocks,'[]') extracted_blocks,(e.item_id IS NOT NULL) extracted,f.title source,f.category,f.subcategory"+JOINS+" WHERE i.id=?",(int(d["id"]),)).fetchone()
     if not r:raise ValueError("Article not found")
     result=dict(r)
+    from . import media_content
+    result["blocks"]=media_content.combined(result.pop("feed_blocks"),result.pop("extracted_blocks"),result["content"],result["extracted"])
+    for block in result["blocks"]:
+        if block["kind"] in media_content.MEDIA_KINDS:block["key"]=media_content.media_key(block)
     advanced.viewed(c,r["id"])
     # Neighbors in the same category/subcategory in chronological order.
     stamp=r["published"] or r["added"]

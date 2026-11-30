@@ -213,6 +213,121 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  await openTool("magnetic");await sensors([sample("magnetic_field",[30,40,0])]);
  assert.equal(await ev("document.querySelector('#instrument-title').textContent"),"Magnetics");
  assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"50 µT");
+ const fieldVectorLength=()=>ev("(()=>{const n=document.querySelector('[data-field-vector]');return Math.hypot(+n.getAttribute('x2')- +n.getAttribute('x1'),+n.getAttribute('y2')- +n.getAttribute('y1'))})()");
+ const half=await fieldVectorLength();
+ await sensors([sample("magnetic_field",[60,80,0])]);
+ assert.ok(Math.abs((await fieldVectorLength())/half-2)<1e-4);
+ assert.equal(await ev("document.querySelector('#instrument-graphic').dataset.fieldScale"),"100");
+ await sensors([sample("magnetic_field",[0,0,0])]);
+ assert.equal(await ev("!!document.querySelector('[data-field-vector]')"),false);
+ await sensors([sample("magnetic_field",[30,40,0])]);
+
+ const identity=[0,0,0,1],q90=[0,0,Math.SQRT1_2,Math.SQRT1_2];
+ const frame=()=>ev("document.querySelector('#instrument-graphic').dataset.fieldFrame");
+ const shaft=()=>ev("document.querySelector('[data-field-vector]').outerHTML");
+ const phone=()=>ev("document.querySelector('[data-field-phone]').innerHTML.replace(/-?\\d+\\.\\d+(?:e[+-]?\\d+)?/gi,x=>String(Math.round(Number(x)*1000)/1000))");
+ assert.equal(await frame(),"phone");
+ await sensors([sample("magnetic_field",[30,40,-20]),sample("rotation_vector",identity),sample("game_rotation_vector",identity)]);
+ assert.equal(await frame(),"world");
+ const originalArrow=await shaft(),originalPhone=await phone();
+ const axes=()=>ev("[...document.querySelectorAll('[data-field-axis]')].map(n=>n.outerHTML).join('')");
+ const originalAxes=await axes();
+ const pitch=[Math.SQRT1_2,0,0,Math.SQRT1_2];
+ await sensors([sample("magnetic_field",[30,-20,-40]),sample("rotation_vector",pitch),sample("game_rotation_vector",pitch)]);
+ assert.equal(await phone(),originalPhone,"Phone is static during pitch");
+ assert.notEqual(await shaft(),originalArrow,"Pitch rotates the field around the phone");
+ assert.notEqual(await axes(),originalAxes);
+ const roll=[0,Math.sin(Math.PI/8),0,Math.cos(Math.PI/8)];
+ const rawRoll=await ev("InstrumentGeometry.rotate("+JSON.stringify([0,-roll[1],0,roll[3]])+",[30,40,-20])");
+ await sensors([sample("magnetic_field",rawRoll),sample("rotation_vector",roll),sample("game_rotation_vector",roll)]);
+ assert.equal(await phone(),originalPhone,"Phone is static during roll");
+ assert.notEqual(await shaft(),originalArrow);
+
+ await sensors([sample("magnetic_field",[40,-30,-20]),sample("rotation_vector",q90),sample("game_rotation_vector",q90)]);
+ assert.notEqual(await shaft(),originalArrow);
+ assert.equal(await phone(),originalPhone);
+ assert.notEqual(await axes(),originalAxes);
+ const rotatedArrow=await shaft(),rotatedAxes=await axes();
+ // Magnetic disturbance: the independently tracked reference stays
+ // unchanged while the measured field vector changes.
+ await sensors([sample("magnetic_field",[30,-40,-20]),sample("rotation_vector",identity),sample("game_rotation_vector",q90)]);
+ assert.equal(await frame(),"world");
+ assert.equal(await axes(),rotatedAxes);
+ assert.notEqual(await shaft(),rotatedArrow);
+ await sensors([sample("magnetic_field",[40,-30,-20],{sampleMs:1000}),sample("rotation_vector",q90,{sampleMs:1000}),sample("game_rotation_vector",q90,{sampleMs:700,ageMs:320})]);
+ assert.equal(await frame(),"phone");
+ assert.ok(await ev("!!document.querySelector('[data-field-vector]')"),"Raw measured field remains visible when orientation is stale");
+ await sensors([sample("magnetic_field",[40,-30,-20]),sample("rotation_vector",q90),sample("game_rotation_vector",q90)]);
+ assert.equal(await shaft(),rotatedArrow);
+ assert.equal(await axes(),rotatedAxes);
+ await sensors([sample("magnetic_field",[40,-30,-20]),sample("rotation_vector",q90),sample("game_rotation_vector",q90)],1);
+ assert.notEqual(await shaft(),rotatedArrow,"Display rotation remaps the physical measurement");
+ assert.equal(await phone(),originalPhone,"Handset stays front-facing after display rotation");
+ await ev("document.querySelector('#instrument-toggle').click();document.querySelector('#instrument-toggle').click()");
+ assert.equal(await ev("magneticAnchor===null"),true);
+ await sensors([sample("magnetic_field",[30,40,0]),sample("game_rotation_vector",identity)]);
+ assert.equal(await frame(),"local");
+ await sensors([sample("magnetic_field",[30,40,0]),sample("rotation_vector",identity)]);
+ assert.equal(await frame(),"world");
+ await sensors([sample("magnetic_field",[30,40,0])]);
+ assert.equal(await frame(),"phone");
+ // Check the actual projected vertical poles against independent,
+ // physically known gravity samples. Android gravity is proper
+ // acceleration (upwards), not the downward gravitational force.
+ for(const [pose,gravity] of [
+  [identity,[0,0,9.81]],
+  [[Math.SQRT1_2,0,0,Math.SQRT1_2],[0,9.81,0]],
+  [[1,0,0,0],[0,0,-9.81]],
+  [[-Math.SQRT1_2,0,0,Math.SQRT1_2],[0,-9.81,0]],
+  [[0,Math.SQRT1_2,0,Math.SQRT1_2],[-9.81,0,0]]
+ ]){
+  for(const rotation of [0,1,2,3]){
+   await sensors([sample("magnetic_field",[0,25,-40]),sample("rotation_vector",pose),sample("gravity",gravity)],rotation);
+   const expected=[[gravity[0],-gravity[1]],[gravity[1],gravity[0]],[-gravity[0],gravity[1]],[-gravity[1],-gravity[0]]][rotation];
+   const actual=await ev("(()=>{const u=document.querySelector('[data-field-pole=up]'),d=document.querySelector('[data-field-pole=down]');return {x:+u.getAttribute('x')-+d.getAttribute('x'),y:+u.getAttribute('y')-+d.getAttribute('y'),up:u.textContent,down:d.textContent}})()");
+   if(Math.hypot(...expected)<1e-8){
+    assert.ok(actual.up.endsWith(gravity[2]>0?"⊙":"⊗"));
+    assert.ok(actual.down.endsWith(gravity[2]>0?"⊗":"⊙"));
+   }else{
+    assert.ok(actual.x*expected[0]+actual.y*expected[1]>0);
+    assert.ok(Math.abs(actual.x*expected[1]-actual.y*expected[0])<1e-6);
+   }
+   assert.equal(await phone(),originalPhone,"No pose or display rotation changes the silhouette");
+  }
+ }
+ await sensors([sample("magnetic_field",[30,40,0])]);
+ assert.equal(await ev("document.querySelectorAll('[data-field-pole]').length"),0,"No world vertical labels without a pose");
+ assert.equal(await frame(),"phone");
+ const depth=()=>ev("(()=>{const a=document.querySelector('[data-field-arrow-depth]'),p=document.querySelector('[data-field-phone]'),line=a.querySelector('[data-field-vector]');return {depth:a.dataset.fieldArrowDepth,dash:getComputedStyle(line).strokeDasharray,stroke:getComputedStyle(line).stroke,before:!!(a.compareDocumentPosition(p)&Node.DOCUMENT_POSITION_FOLLOWING)}})()");
+ for(const theme of ["dark","light","monochrome"]){
+  await ev("PeaAppearance.select("+JSON.stringify(theme)+")");
+  // Toward the eye and away from it, with equal projected vector length.
+  await sensors([sample("magnetic_field",[20,-50,20]),sample("rotation_vector",identity)]);
+  const front=await depth();
+  assert.equal(front.depth,"front");assert.equal(front.before,false);assert.equal(front.dash,"none");
+  await sensors([sample("magnetic_field",[-20,50,-20]),sample("rotation_vector",identity)]);
+  const behind=await depth();
+  assert.equal(behind.depth,"behind");assert.equal(behind.before,true);assert.notEqual(behind.dash,"none");assert.notEqual(behind.stroke,front.stroke);
+ }
+ await ev("PeaAppearance.select('dark')");
+ await sensors([sample("magnetic_field",[50,0,0]),sample("rotation_vector",identity)]);
+ const fifty=await fieldVectorLength();
+ assert.ok(Math.abs(fifty-49)<1e-5);
+ await sensors([sample("magnetic_field",[30,0,40]),sample("rotation_vector",identity)]);
+ assert.ok(Math.abs(await fieldVectorLength()-fifty)<1e-5,"Total strength, not transverse component, determines arrow length");
+ await sensors([sample("magnetic_field",[30,0,-40]),sample("rotation_vector",identity)]);
+ assert.ok(Math.abs(await fieldVectorLength()-fifty)<1e-5);
+ await sensors([sample("magnetic_field",[60,0,80]),sample("rotation_vector",identity)]);
+ assert.ok(Math.abs(await fieldVectorLength()-2*fifty)<1e-5,"Double strength doubles arrow length on same scale");
+ for(const z of [50,-50]){
+  await sensors([sample("magnetic_field",[0,0,z]),sample("rotation_vector",identity)]);
+  assert.equal(await ev("document.querySelector('[data-field-depth]').dataset.fieldDepth"),z>0?"toward":"away");
+  assert.ok(Math.abs(Number(await ev("document.querySelector('[data-field-axial-ring]').getAttribute('r')"))-fifty)<1e-5);
+  assert.equal(await ev("document.querySelector('[data-field-vector]').getAttribute('visibility')"),"hidden");
+  assert.equal(await phone(),originalPhone);
+ }
+ console.log("PASS: static front elevation, rotating world reference, total strength scale, signed axial marker and depth styling across themes");
+
  assert.equal(await ev("document.querySelector('#instrument-zero').hidden"),true);
  assert.equal(await ev("document.querySelector('#magnetic-modes [aria-pressed=true]').dataset.magneticMode"),"field");
  assert.equal(await ev("document.querySelector('#magnetic-modes').hidden"),false);
@@ -340,6 +455,13 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"180.00 °/s");
  assert.equal(await ev("instrumentTraces.has('G-force')"),false);
  assert.equal(await ev("instrumentTraces.has('Angular velocity')"),true);
+ const arc=await ev("document.querySelector('[data-rotation-arc]').getAttribute('d')");
+ await sensors([sample("gyroscope",[0,0,-Math.PI])]);
+ assert.notEqual(await ev("document.querySelector('[data-rotation-arc]').getAttribute('d')"),arc);
+ await sensors([sample("gyroscope",[0,0,0])]);
+ assert.equal(await ev("!!document.querySelector('[data-rotation-arc]')"),false);
+ assert.equal(await ev("document.querySelector('#instrument-graphic').dataset.motionGeometry"),"rotation");
+
  await ev("document.querySelector('[data-toolkit-mode=vibration]').click()");
  assert.equal(await ev("toolCalls.at(-1).tool"),"vibration");
  await back();
@@ -425,11 +547,15 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
   await sleep(70);assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true);
  }
  await back();assert.equal(await ev("toolCalls.at(-1).tool"),"");
- await openTool("vibration");await sensors([sample("linear_acceleration",[0,1,0],{rms:.4,peak:1.2,sampleHz:98})]);
+ await openTool("vibration");await sensors([sample("linear_acceleration",[0,1,0],{rms:.4,peak:1.2,sampleHz:98,vibrationWindow:[[0,0,0],[.4,.2,.1],[-.2,.3,-.4],[0,1,0]]})]);
  assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"0.400 m/s²");
  assert.match(await ev("document.querySelector('#instrument-readings').textContent"),/98.0 Hz/);
  assert.equal(await ev("instrumentTraces.size"),2);
- assert.equal(await ev("!!document.querySelector('#instrument-graphs-primary .history-chart')&&document.querySelector('#instrument-graphic').hasAttribute('hidden')"),true,"Vibration trace is primary");
+ assert.equal(await ev("!!document.querySelector('#instrument-graphs-primary .history-chart')&&!document.querySelector('#instrument-graphic').hasAttribute('hidden')&&!!document.querySelector('[data-vibration-trace]')"),true,"Vibration has both measured 3D and time traces");
+ assert.equal(await ev("document.querySelector('[data-vibration-trace]').getAttribute('d').split('L').length"),4);
+ await sensors([]);
+ assert.equal(await ev("!!document.querySelector('[data-vibration-trace]')"),false,"No invented samples");
+ assert.equal(await ev("getComputedStyle(document.querySelector('#instruments-section')).borderBottomWidth"),"0px");
  assert.equal(await ev("document.querySelector('#instrument-list [data-tool=vibration]')===null&&document.querySelector('#instrument-list [data-tool=spectrum]')===null"),true);
 
  await back();

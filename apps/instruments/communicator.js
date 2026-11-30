@@ -319,7 +319,7 @@
  // Light and audio Morse are separate foreground modes within Comms.
  const morseView=$("morse-view"),morseText=$("morse-text"),morseOutput=$("morse-output");
  const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,?!/-@",codes=[".-","-...","-.-.","-..",".","..-.","--.","....","..",".---","-.-",".-..","--","-.","---",".--.","--.-",".-.","...","-","..-","...-",".--","-..-","-.--","--..","-----",".----","..---","...--","....-",".....","-....","--...","---..","----.",".-.-.-","--..--","..--..","-.-.--","-..-.","-....-",".--.-."];
- let morseOpen=false,morseRx=false,morseSound=false,morseActive=false,morseToken=0,morseSamples=[],morsePermissionPending=false,morsePermissionTimer=0;
+ let morseOpen=false,morseRx=false,morseSound=false,morseHz=20000,morseActive=false,morseToken=0,morseSamples=[],morsePermissionPending=false,morsePermissionTimer=0;
  function morseInput(){
   const text=morseText.value.normalize("NFD").replace(/\p{M}/gu,"").toUpperCase().trim().replace(/\s+/g," ");
   let units=0,space=0,parts=[];
@@ -329,17 +329,22 @@
    units+=space+code.length-1+[...code].reduce((n,c)=>n+(c==="."?1:3),0);
    parts.push(code);space=3;
   }
-  return text&&text.length<=80&&units<=600?{text,code:parts.join(" ")}:null;
+  return text&&text.length<=80&&units<=600?{text,code:parts.join(" "),units}:null;
  }
  function morseStatus(s=""){$("morse-status").textContent=s?t(s):"";}
  function morseControls(){
   const native=window.PeaNative,valid=morseInput();
-  $("morse-code").textContent=valid?.code||"";
-  $("morse-count").textContent=morseRx?"":morseText.value.length+"/80";
+  $("morse-code").textContent=valid?.code||"";$("morse-code").hidden=!valid;
+  $("morse-count").textContent=morseText.value.length+"/80";$("morse-duration").textContent=!morseRx&&valid?Math.ceil(valid.units*.3)+" s":"";
   $("morse-tx").setAttribute("aria-pressed",String(!morseRx));$("morse-rx").setAttribute("aria-pressed",String(morseRx));
   $("morse-light").setAttribute("aria-pressed",String(!morseSound));$("morse-audio").setAttribute("aria-pressed",String(morseSound));
   $("morse-light").disabled=$("morse-audio").disabled=$("morse-tx").disabled=$("morse-rx").disabled=morseActive||morsePermissionPending;
-  $("morse-frequency").hidden=!morseSound;
+  $("morse-frequency").hidden=!morseSound||!morseActive;
+  $("morse-frequency").textContent=(morseHz/1000)+" kHz";
+  $("morse-carriers").hidden=!morseSound;
+  for(const b of $("morse-carriers").querySelectorAll("button")){b.disabled=morseActive||morsePermissionPending;b.setAttribute("aria-pressed",String(Number(b.dataset.hz)===morseHz));}
+  $("morse-trace").hidden=!morseRx&&!morseActive;
+  $("morse-progress").hidden=morseRx||!morseActive;
   $("morse-signal").setAttribute("aria-label",t(morseSound?"Audio signal":"Light signal"));
   $("morse-sender").hidden=morseRx;$("morse-receiver").hidden=!morseRx;
   $("morse-start").hidden=morseActive;$("morse-stop").hidden=!morseActive;
@@ -349,7 +354,7 @@
  function stopMorse(clear=false){
   const was=morseActive;morseActive=false;morseToken++;
   if(was)window.PeaNative?.morseStop?.();
-  morseSamples=[];$("morse-wave").setAttribute("d","M0 74 H320");$("morse-signal").classList.remove("signal");
+  morseSamples=[];$("morse-progress").firstElementChild.style.width="0%";$("morse-wave").setAttribute("d","M0 74 H320");$("morse-signal").classList.remove("signal");
   if(clear){morsePermissionPending=false;clearTimeout(morsePermissionTimer);morseText.value="";morseOutput.textContent="";morseStatus();}
   morseControls();
  }
@@ -360,12 +365,16 @@
   e.preventDefault();if(!categoryOpen||morseOpen)return;
   // Do not retain a Bluetooth session while using the optical tool.
   if(active||preparing||starting||fingerprint)stop();
-  morseOpen=true;morseRx=false;morseSound=false;morseView.hidden=false;$("communicator-menu").hidden=true;window.peaAppBack=morseBack;morseStatus();morseControls();window.scrollTo(0,0);
+  morseOpen=true;morseRx=false;morseSound=false;morseHz=20000;morseView.hidden=false;$("communicator-menu").hidden=true;window.peaAppBack=morseBack;morseStatus();morseControls();window.scrollTo(0,0);
  };
  $("morse-back").onclick=morseBack;
  function morseMedium(sound){if(morseActive||morsePermissionPending||morseSound===sound)return;stopMorse();morseSound=sound;morseOutput.textContent="";morseStatus();morseControls();}
  $("morse-light").onclick=()=>morseMedium(false);
  $("morse-audio").onclick=()=>morseMedium(true);
+ for(const b of $("morse-carriers").querySelectorAll("button"))b.onclick=()=>{
+  if(morseActive||morsePermissionPending)return;
+  stopMorse();morseHz=Number(b.dataset.hz);morseOutput.textContent="";morseStatus();morseControls();
+ };
  $("morse-tx").onclick=()=>{if(!morseActive){morseRx=false;morseStatus();morseControls();}};
  $("morse-rx").onclick=()=>{if(!morseActive){morseRx=true;morseStatus();morseControls();}};
  morseText.oninput=morseControls;
@@ -379,7 +388,7 @@
    native.morsePermission?.(morseRx,morseSound);return;
   }
   morseActive=true;morseSamples=[];morseOutput.textContent="";morseStatus(morseRx?(morseSound?"Preparing microphone":"Preparing camera"):"Sending");morseControls();
-  native.morseStart(++morseToken,morseRx,morseRx?"":valid.text,morseSound);
+  native.morseStart(++morseToken,morseRx,morseRx?"":valid.text,morseSound,morseHz);
  };
  $("morse-stop").onclick=()=>{stopMorse();morseStatus("Stopped");};
  window.peaMorsePermission=()=>{morsePermissionPending=false;clearTimeout(morsePermissionTimer);if(morseOpen){morseStatus(window.PeaNative?.morseAllowed?.(morseRx,morseSound)?"Ready":"Permission required");morseControls();}};
@@ -389,6 +398,7 @@
   morseStatus(typeof data.state==="string"?data.state:"");
   const level=Number(data.level);if(Number.isFinite(level)){morseSamples.push(Math.max(0,Math.min(1,level)));morseSamples=morseSamples.slice(-80);$("morse-wave").setAttribute("d",morseSamples.map((x,i)=>(i?"L":"M")+(320-morseSamples.length*4+i*4)+" "+(74-x*64)).join(" "));}
   $("morse-signal").classList.toggle("signal",!!data.signal);
+  if(Number.isFinite(data.progress))$("morse-progress").firstElementChild.style.width=Math.max(0,Math.min(100,data.progress))+"%";
   if(data.done){morseActive=false;morseControls();}
  };
  const morseBackground=window.peaMeasurementBackground;
@@ -487,8 +497,8 @@
  $("mesh-group-close").onclick=()=>$("mesh-group-panel").close();
  $("mesh-group-panel").addEventListener("close",()=>{selection.clear();groupChoices();});
  $("mesh-create-group").onclick=()=>{if(ready)window.PeaNative.meshCreateGroup(JSON.stringify([...selection]));};
- $("mesh-leave").onclick=()=>{if(groups.some(g=>g.id===room)&&confirm(t("Leave group?")))window.PeaNative.meshLeaveGroup(room);};
- $("mesh-forget-contact").onclick=()=>{if(room.startsWith("dm:")&&confirm(t("Forget contact and leave its groups?")))window.PeaNative.meshRemoveContact(room.slice(3));};
+ $("mesh-leave").onclick=async()=>{const target=room,epoch=token;if(groups.some(g=>g.id===target)&&await AppUI.ask("Leave group?")&&room===target&&token===epoch&&active)window.PeaNative.meshLeaveGroup(target);};
+ $("mesh-forget-contact").onclick=async()=>{const target=room,epoch=token;if(target.startsWith("dm:")&&await AppUI.ask("Forget contact and leave its groups?")&&room===target&&token===epoch&&active)window.PeaNative.meshRemoveContact(target.slice(3));};
  for(const event of ["copy","cut","paste","dragstart","drop","contextmenu"])view.addEventListener(event,e=>e.preventDefault());
  $("mesh-details").onclick=()=>{$("mesh-room-details").showModal();};
  $("mesh-details-close").onclick=()=>$("mesh-room-details").close();
@@ -527,7 +537,7 @@
   pending={text,room,mime};controls();window.PeaNative.meshSend(text,room,reply,mime,media);
  };
  const entry=document.createElement("button"),label=document.createElement("span"),title=document.createElement("strong"),hint=document.createElement("small");
- entry.type="button";entry.dataset.communicator="";title.textContent=t("Comms");hint.textContent="";label.append(title,hint);entry.append(AppIcons.svg("share-nodes"),label,AppIcons.svg("chevron-right"));entry.onclick=openCategory;$("instrument-list").append(entry);
+ entry.type="button";entry.dataset.communicator="";entry.setAttribute("aria-label",t("Comms"));title.textContent=t("Comms");hint.textContent=t("Bluetooth · Morse");label.append(title,hint);entry.append(AppIcons.svg("share-nodes"),label,AppIcons.svg("chevron-right"));entry.onclick=openCategory;$("instrument-list").append(entry);
  window.peaMeshForeground=available=>{if(!available&&(active||preparing||starting||fingerprint))stop();};
  const background=window.peaMeasurementBackground;window.peaMeasurementBackground=(controlledHandoff=false)=>{background?.();if(!(controlledHandoff===true&&picking&&!voice?.recorder)&&(opened||active||preparing||starting||fingerprint))stop();};
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&(voice?.recorder||!picking)&&(opened||active||preparing||starting||fingerprint))stop();});window.addEventListener("pagehide",()=>{if(opened||active||preparing||starting||fingerprint)stop();if(opened)close();if(categoryOpen)categoryBack();});

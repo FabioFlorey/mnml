@@ -51,7 +51,7 @@ final class MonitorSensors implements SensorEventListener {
         if(magneticAC&&e.sensor.getType()==Sensor.TYPE_MAGNETIC_FIELD)ac.add(time,values,e.sensor.getMaximumRange());
         if(vibration&&e.sensor.getType()==Sensor.TYPE_LINEAR_ACCELERATION&&values.length>=3&&Float.isFinite(values[0])&&Float.isFinite(values[1])&&Float.isFinite(values[2])){
             double power=(double)values[0]*values[0]+(double)values[1]*values[1]+(double)values[2]*values[2];
-            vibrationSamples.addLast(new double[]{time,power});
+            vibrationSamples.addLast(new double[]{time,power,values[0],values[1],values[2]});
             while(!vibrationSamples.isEmpty()&&(time-vibrationSamples.peekFirst()[0]>1000000000L||vibrationSamples.size()>512))vibrationSamples.removeFirst();
         }
     }
@@ -149,6 +149,16 @@ final class MonitorSensors implements SensorEventListener {
                     if(vibrationSamples.size()>=2){
                         double sum=0,peak=0;for(double[] point:vibrationSamples){sum+=point[1];peak=Math.max(peak,point[1]);}
                         put(row,"rms",Math.sqrt(sum/vibrationSamples.size()));put(row,"peak",Math.sqrt(peak));
+                        JSONArray window=new JSONArray();
+                        int stride=Math.max(1,(vibrationSamples.size()+126)/127),index=0;
+                        for(double[] point:vibrationSamples){
+                            if(index%stride==0||index==vibrationSamples.size()-1){
+                                JSONArray xyz=new JSONArray();
+                                xyz.put((Object)point[2]);xyz.put((Object)point[3]);xyz.put((Object)point[4]);window.put(xyz);
+                            }
+                            index++;
+                        }
+                        put(row,"vibrationWindow",window);
                         double span=(vibrationSamples.peekLast()[0]-vibrationSamples.peekFirst()[0])/1e9;
                         if(span>0)put(row,"sampleHz",(vibrationSamples.size()-1)/span);
                     }

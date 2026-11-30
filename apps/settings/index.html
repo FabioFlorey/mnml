@@ -3,8 +3,12 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111111"><title>Settings</title>
+<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
+<script src="/shared/theme.js"></script>
 <link rel="stylesheet" href="/shared/base.css"><link rel="stylesheet" href="/settings/settings.css">
-<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script><script src="/shared/ui.js" defer></script><script src="/shared/theme.js" defer></script><script src="/settings/settings.js" defer></script>
+<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script><script src="/shared/ui.js" defer></script><script src="/settings/settings.js" defer></script>
 </head><body>
 <header class="compact-header"><a class="brand" href="/" aria-label="Back to apps">settings<span class="cursor">_</span></a><div class="header-actions"><button id="theme" type="button" data-fa="sun" data-fa-label="Switch to light theme">Light</button></div></header>
 <main><section class="settings-group"><h2>Language</h2><div id="language-options" class="theme-options" role="group" aria-label="Language"><button type="button" data-language="en">English</button><button type="button" data-language="it">Italiano</button></div></section><div class="topline"><h1>Appearance</h1><span id="appearance-status" role="status"></span></div>

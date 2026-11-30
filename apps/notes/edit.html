@@ -5,11 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111111">
 <link rel="icon" href="/shared/icons/icon-192.png">
+<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
+<script src="/shared/theme.js"></script>
 <link rel="stylesheet" href="/shared/base.css">
 <link rel="stylesheet" href="/notes/notes.css"><link rel="stylesheet" href="/points/points.css">
 <script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script>
 <script src="/shared/ui.js" defer></script>
-<script src="/shared/theme.js" defer></script>
+
 <script src="/notes/offline.js" defer></script>
 <script src="/notes/media.js" defer></script>
 <script src="/notes/reminder-editor.js" defer></script>
@@ -23,14 +27,14 @@
 <label class="app-field notes-field title-field"><input id="title" maxlength="256" placeholder="Title (optional)" aria-label="Optional title" autocomplete="off"></label>
 <div id="blocks" aria-label="Page blocks"></div>
 <div class="notes-actions block-footer"><button id="add-block" type="button" data-fa="plus" data-fa-label="Add block">＋ Block</button></div>
-<div id="selection-tools" hidden aria-label="Text formatting"><button type="button" data-command="bold" data-fa="bold" data-fa-label="Bold"><b>B</b></button><button type="button" data-command="italic" data-fa="italic" data-fa-label="Italic"><i>I</i></button><button type="button" data-command="strikeThrough" data-fa="strikethrough" data-fa-label="Strikethrough">S̶</button></div>
+<div id="selection-tools" hidden role="toolbar" aria-label="Text formatting"></div>
 <div id="draft-actions" class="notes-actions" hidden><button id="retry" type="button" data-fa="arrows-rotate" data-fa-label="Retry sync" data-fa-text>RETRY SYNC</button><button id="copy-draft" type="button" data-fa="copy" data-fa-label="Save as copy" data-fa-text>SAVE AS COPY</button></div>
 <dialog id="page-menu" class="page-dialog" aria-label="Page actions">
 <div class="page-dialog-head"><strong>Page actions</strong><button type="button" id="close-page-menu" aria-label="Close" data-fa="xmark" data-fa-label="Close">×</button></div>
 <div class="page-menu-body">
 <div class="menu-buttons"><button id="focus" type="button" aria-pressed="false" data-fa="expand" data-fa-label="Focus mode" data-fa-text>Focus mode</button><button id="pin" type="button" data-fa="thumbtack" data-fa-label="Pin" data-fa-text>PIN</button><button id="duplicate" type="button" data-fa="copy" data-fa-label="Duplicate" data-fa-text>Duplicate</button><button id="history" type="button" data-fa="clock-rotate-left" data-fa-label="History" data-fa-text>History</button><button id="save-template" type="button" data-fa="file-pen" data-fa-label="Save as template" data-fa-text>Save as template</button></div>
 <details class="page-menu-section"><summary>Insert and edit</summary><div id="toolbar" class="notes-actions notes-toolbar">
-<button id="undo" type="button" data-fa="rotate-left" data-fa-label="Undo">Undo</button><button id="redo" type="button" data-fa="rotate-right" data-fa-label="Redo">Redo</button><button id="image" type="button" data-fa="image" data-fa-label="Image">Image</button><button id="paste-image" type="button" data-fa="paste" data-fa-label="Paste image">Paste image</button><button id="link" type="button" data-fa="link" data-fa-label="Link">Link</button>
+<button id="undo" type="button" data-fa="rotate-left" data-fa-label="Undo">Undo</button><button id="redo" type="button" data-fa="rotate-right" data-fa-label="Redo">Redo</button><button id="image" type="button" data-fa="image" data-fa-label="Image">Image</button><button id="paste-image" type="button" data-fa="paste" data-fa-label="Paste image">Paste image</button><button id="find-replace" type="button" data-fa="magnifying-glass" data-fa-label="Find and replace"></button><button id="link" type="button" data-fa="link" data-fa-label="Link">Link</button>
 <input id="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden></div></details>
 <details class="page-menu-section"><summary>Organize</summary><label class="app-field notes-field">Folder<select id="folder"></select></label><label class="app-field notes-field">Tags<input id="tags" maxlength="1000" placeholder="Comma separated"></label></details>
 <details class="page-menu-section"><summary>Templates</summary><div id="templates"></div></details><details class="page-menu-section"><summary>Page information</summary><div class="notes-count" id="counts"></div>

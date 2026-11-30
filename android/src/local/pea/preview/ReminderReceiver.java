@@ -23,7 +23,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
                 if(control)module.callAttr("notification_action",intent.getStringExtra("note"),intent.getStringExtra("block"),intent.getStringExtra("operation"),intent.getLongExtra("sent",-1));
                 else if(alarm)module.callAttr("deliver_reminders");
                 else module.callAttr("reschedule");
-            }catch(Throwable e){android.util.Log.w("PEA","Reminder task failed",e);}
+            }catch(Throwable e){AppDiagnostics.warn("Reminder task failed",e);}
             finally{result.finish();}
         },"pea-reminder-event").start();
     }

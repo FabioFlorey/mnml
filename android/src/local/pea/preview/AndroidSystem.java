@@ -165,7 +165,7 @@ public final class AndroidSystem {
             .setRequiresCharging(charging).build();
         android.app.job.JobInfo old=s.getPendingJob(id);
         if(old!=null&&old.getIntervalMillis()==next.getIntervalMillis()&&old.isRequireCharging()==charging&&java.util.Objects.equals(old.getRequiredNetwork(),next.getRequiredNetwork()))return;
-        if(s.schedule(next)!=android.app.job.JobScheduler.RESULT_SUCCESS)android.util.Log.w("PEA","RSS job not scheduled");
+        if(s.schedule(next)!=android.app.job.JobScheduler.RESULT_SUCCESS)AppDiagnostics.warn("RSS job not scheduled");
     }
     public static boolean rssNotificationsAllowed(){
         NotificationManager n=app.getSystemService(NotificationManager.class);
@@ -186,7 +186,7 @@ public final class AndroidSystem {
                 .setAutoCancel(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_SECRET)
                 .setContentIntent(pi).build();
             n.notify("rss-"+key,0,notification);return true;
-        }catch(RuntimeException e){android.util.Log.w("PEA","RSS notification delivery failed",e);return false;}
+        }catch(RuntimeException e){AppDiagnostics.warn("RSS notification delivery failed",e);return false;}
     }
     public static boolean postReminder(String id,String title,String description,String note,String block,long sent){
         if(!notificationsAllowed())return false;
@@ -209,7 +209,7 @@ public final class AndroidSystem {
                 }
             }
             n.notify(id,0,b.build());return true;
-        }catch(RuntimeException e){android.util.Log.w("PEA","Reminder notification delivery failed",e);return false;}
+        }catch(RuntimeException e){AppDiagnostics.warn("Reminder notification delivery failed",e);return false;}
     }
     public static void removeReminder(String id){
         NotificationManager n=app.getSystemService(NotificationManager.class);if(n!=null)n.cancel(id,0);

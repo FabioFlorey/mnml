@@ -36,6 +36,7 @@ def prepare(data_dir, native_dir):
         data = pathlib.Path(data_dir) / "pea-data"
         data.mkdir(mode=0o700, parents=True, exist_ok=True)
         if native_dir:
+            logging.getLogger().setLevel(logging.WARNING)
             # This directory belongs only to transient Python media jobs, never user data.
             tempfile.tempdir=str(reset_transient(data_dir))
             os.environ["PEA_NATIVE_DIR"]=str(native_dir)
@@ -112,7 +113,7 @@ def start(data_dir,native_dir,token):
                             deliver_reminders()
                         elif path.startswith("/api/rss/") and action in ("preferences","restore","restore_file"):
                             schedule_rss()
-                    except Exception:logging.exception("Android scheduling failed")
+                    except Exception as error:diagnostic("Android scheduling failed",error)
             def send_header(self,name,value):
                 if name=="Content-Security-Policy":
                     value=value.replace("frame-src https://www.youtube-nocookie.com","frame-src 'none'")
@@ -127,9 +128,27 @@ def start(data_dir,native_dir,token):
         _server = http
         return True
 
+_diagnostic_lock=threading.Lock()
+_diagnostic_times={}
+def diagnostic(operation,error):
+    """Emit one sanitized warning per operation/error class per minute."""
+    key=(operation,type(error).__name__)
+    now=time.monotonic()
+    with _diagnostic_lock:
+        if now-_diagnostic_times.get(key,float("-inf"))<60:return
+        if len(_diagnostic_times)>=64:_diagnostic_times.pop(next(iter(_diagnostic_times)))
+        _diagnostic_times[key]=now
+    logging.warning("%s (%s)",*key)
+
 class LocalServer(ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
+
+    def handle_error(self,request,client_address):
+        import sys
+        error=sys.exc_info()[1]
+        if isinstance(error,(BrokenPipeError,ConnectionResetError,ConnectionAbortedError,TimeoutError)):return
+        diagnostic("Local HTTP request failed",error)
 
     def start(self):
         self.stopping = threading.Event()

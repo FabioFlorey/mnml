@@ -11,7 +11,7 @@
  const until=async(fn,m)=>{for(let i=0;i<200;i++){if(await fn())return;await sleep(20);}throw Error(m);};
  let recorder,offset=0,saved,awake=[],requests=0;
  const actual=performance.now.bind(performance);Object.defineProperty(performance,"now",{value:()=>actual()+offset});
- window.PeaNative={setNotesAwake:(kind,on)=>awake.push([kind,on])};window.confirm=()=>true;
+ window.PeaNative={setNotesAwake:(kind,on)=>awake.push([kind,on])};window.confirm=()=>{throw Error("Native confirmation regression");};
  Object.defineProperty(navigator,"mediaDevices",{value:{getUserMedia:async()=>{requests++;return {getTracks:()=>[{stop(){}}]};}}});
  window.MediaRecorder=class{
   static isTypeSupported(){return true;}
@@ -49,7 +49,7 @@
   open();await until(()=>!button("Record").disabled,"second recovery check");
   button("Record").click();await until(()=>recorder.state==="recording","second recording");
   recorder.send(piece);await until(async()=>(await NotesLocal.recordingEntries()).some(x=>x.note===noteId&&x.parts===1),"second chunk");
-  button("Cancel").click();await until(()=>!dialog(),"cancel dialog");
+  button("Cancel").click();await until(()=>document.querySelector(".app-question[open]"),"Discard confirmation");document.querySelector(".app-question button[type=submit]").click();await until(()=>!dialog(),"cancel dialog");
   await until(async()=>!(await NotesLocal.recordingEntries()).some(x=>x.note===noteId),"cancelled spool not removed");
   result.textContent="PASS: simulated two-hour capture, 10 MiB disk-backed spool, recovery, save, cancellation and screen lifecycle";
  }catch(e){result.textContent="FAIL: "+e.stack;}

@@ -11,7 +11,7 @@
 (async()=>{
  const out=document.getElementById("result"),root=document.getElementById("blocks");
  const eq=(label,a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(label+": "+JSON.stringify(a)+" != "+JSON.stringify(b));};
- const tick=()=>new Promise(r=>setTimeout(r,10)),assetId="c260d71b-fbc4-4862-9d95-69b827d0fd41";
+ const tick=()=>new Promise(r=>setTimeout(r,60)),assetId="c260d71b-fbc4-4862-9d95-69b827d0fd41";
  const data="GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwH/////////EU2bdKtNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggFI7AEAAAAAAABoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjMuMS4xMDJXQYxMYXZmNjMuMS4xMDJEiYhAaQAAAAAAABZUrmvtrgEAAAAAAABk14EBc8WIP+eVEQy5dtOcgQAitZyDdW5kiIEAhoZBX09QVVNWqoNjLqBWu4QExLQAg4ECI+ODhAExLQDhkZ+BAbWIQOdwAAAAAABiZIEQY6KTT3B1c0hlYWQBATgBgLsAAAAAABJUw2fXc3OfY8CAZ8iZRaOHRU5DT0RFUkSHjExhdmY2My4xLjEwMnNzsmPAi2PFiD/nlREMuXbTZ8ihRaOHRU5DT0RFUkSHlExhdmM2My4xLjEwMiBsaWJvcHVzH0O2dfLngQCjh4EAAID4//6jh4EAFYD4//6jh4EAKYD4//6jh4EAPYD4//6jh4EAUYD4//6jh4EAZYD4//6jh4EAeYD4//6jh4EAjYD4//6jh4EAoYD4//6jh4EAtYD4//6gk6GHgQDJAPj//puBB3WihADN/mA=",bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
  const assets=new Map();
  let requests=0,stops=0,saves=0,transcriptions=0,reply="Local transcript",syntheticRecorder;
@@ -26,9 +26,11 @@
  const dialog=()=>document.querySelector(".audio-dialog");
  const click=label=>{const b=[...dialog().querySelectorAll("button")].find(b=>(b.getAttribute("aria-label")||b.textContent)===label);if(!b||b.disabled)throw Error("Button unavailable: "+label);b.click();};
  const text=value=>({type:"text",runs:value?[{text:value,marks:[]}]:[]});
- NoteBlocks.init(root,{update(){},asset:id=>assets.get(id),transcribe:async(id)=>{eq("transcription asset",id,assetId);transcriptions++;await tick();return reply;},audio:async(blob,duration,row,insert)=>{
+ NoteBlocks.init(root,{update(){},asset:id=>assets.get(id),transcribe:async(id)=>{eq("transcription asset",id,assetId);transcriptions++;await tick();return reply;},audio:async(blob,duration,row,insert,transcript,plan)=>{
   eq("recording bytes",blob.size,bytes.length);saves++;
   assets.set(assetId,{id:assetId,mime:"audio/webm",data});
+  const planned=plan({type:"audio",asset:assetId,label:"Voice note",duration},"Synthetic live transcript");
+  eq("live transcript type",planned.find(b=>b.type==="transcript")?.runs[0].text,"Synthetic live transcript");
   insert({type:"audio",asset:assetId,label:"Voice note",duration});
  }});
  function chooseAudio(i){
@@ -37,10 +39,14 @@
   const b=[...root.querySelectorAll(".block-menu button")].find(b=>b.textContent==="Audio note");
   if(!b)throw Error("Audio slash action absent");b.click();
  }
+  async function answer(ok=true){
+   const q=document.querySelector(".app-question[open]");if(!q)throw Error("Missing mnml confirmation");
+   q.querySelector(ok?"button[type=submit]":"[aria-label=Cancel]").click();await new Promise(r=>setTimeout(r,60));
+  }
  try{
   NoteBlocks.load([text("Before\n/audio"),text("After")]);
   chooseAudio(0);eq("no automatic microphone access",requests,0);
-  click("Cancel");await tick();eq("cancel unchanged",NoteBlocks.blocks(),[text("Before\n/audio"),text("After")]);
+  click("Cancel");if(document.querySelector(".app-question[open]"))await answer();await tick();eq("cancel unchanged",NoteBlocks.blocks(),[text("Before\n/audio"),text("After")]);
   chooseAudio(0);click("Record");await tick();eq("explicit record",requests,1);
   click("Stop recording");eq("microphone released",stops,1);eq("preview visible",dialog().querySelector(".audio-playback").hidden,false);
   click("Save recording");await tick();eq("save callback",saves,1);
@@ -63,28 +69,62 @@
   eq("no automatic transcription",transcriptions,0);
   const transcribe=()=>root.querySelector(".audio-transcribe");
   transcribe().click();eq("busy transcription",transcribe().getAttribute("aria-label"),"Cancel transcription");await tick();await tick();
-  eq("transcript placed below audio",NoteBlocks.blocks(),[text("Before"),recorded,text("Local transcript"),text("After")]);
+  eq("transcript placed below audio",NoteBlocks.blocks(),[text("Before"),recorded,{...text("Local transcript"),type:"transcript"},text("After")]);
   eq("transcription finished",transcribe().getAttribute("aria-label"),"Transcribe audio");
+  // The new type persists on reload and stays editable, distinct from
+  // ordinary text. Palette selection is saved as a semantic color ID.
+  const savedBlocks=NoteBlocks.blocks();NoteBlocks.load(savedBlocks);
+  let generated=root.querySelector("[data-type=transcript]"),ordinary=root.querySelector("[data-type=text]");
+  eq("distinct transcript",generated.querySelector(".block-text").textContent,"Local transcript");
+  for(const theme of ["light","dark","monochrome"]){
+   document.documentElement.dataset.theme=theme;
+   const trStyle=getComputedStyle(generated.querySelector(".block-text")),textStyle=getComputedStyle(ordinary.querySelector(".block-text"));
+   eq(theme+" smaller transcript",parseFloat(trStyle.fontSize)<parseFloat(textStyle.fontSize),true);
+   eq(theme+" muted transcript",trStyle.color!==textStyle.color,true);
+   const colors=[];
+   for(const color of ["grey","pink","peach","yellow","green","blue","lavender"]){
+    generated.querySelector(".block-handle").click();
+    eq("compact color action",generated.querySelectorAll(".block-color").length,0);
+    [...generated.querySelectorAll(".block-menu button")].find(b=>b.textContent==="Color").click();
+    const swatch=generated.querySelector(".block-color[data-block-color="+color+"]");
+    eq("accessible color",!!swatch.getAttribute("aria-label"),true);
+    swatch.click();
+    eq("color saved",NoteBlocks.blocks()[2].color,color);
+    colors.push(getComputedStyle(generated.querySelector(".block-content")).backgroundColor);
+   }
+   eq(theme+" distinct backgrounds",new Set(colors).size,7);
+   if(theme==="monochrome"){
+    const ctx=document.createElement("canvas").getContext("2d");
+    for(const color of colors){ctx.fillStyle=color;ctx.fillRect(0,0,1,1);const [r,g,b]=ctx.getImageData(0,0,1,1).data;eq("grayscale",[r,g],[g,b]);}
+   }
+   const colored=NoteBlocks.blocks();NoteBlocks.load(colored);
+   const restored=root.querySelector("[data-type=transcript]");
+   eq("reload color",restored.dataset.blockColor,"lavender");
+   restored.querySelector(".block-handle").click();[...restored.querySelectorAll(".block-menu button")].find(b=>b.textContent==="Color").click();restored.querySelector(".block-color[data-block-color=none]").click();
+   eq("clear color",NoteBlocks.blocks()[2].color,undefined);
+   // Continue using the same DOM rows for all themes.
+   NoteBlocks.load(savedBlocks);generated=root.querySelector("[data-type=transcript]");ordinary=root.querySelector("[data-type=text]");
+  }
+
   reply="";NoteBlocks.load([text("Before"),recorded,text("After")]);transcribe().click();await tick();await tick();
   eq("silence makes no text",NoteBlocks.blocks(),[text("Before"),recorded,text("After")]);
   eq("transcription requests",transcriptions,2);
 
   const remove=()=>root.querySelector(".audio-delete").click();
-  const originalConfirm=window.confirm;
-  window.confirm=()=>false;remove();eq("cancel removal",NoteBlocks.blocks().map(b=>b.type),["text","audio","text"]);
-  window.confirm=()=>true;const removedPlayer=root.querySelector("audio");remove();eq("remove audio only",NoteBlocks.blocks(),[text("Before"),text("After")]);eq("player source released",removedPlayer.hasAttribute("src"),false);
-  NoteBlocks.load([recorded]);remove();eq("empty editor after removing sole block",NoteBlocks.blocks(),[text("")]);
+  const originalConfirm=window.confirm;window.confirm=()=>{throw Error("Native confirmation regression");};
+  remove();await answer(false);eq("cancel removal",NoteBlocks.blocks().map(b=>b.type),["text","audio","text"]);
+  const removedPlayer=root.querySelector("audio");remove();await answer();eq("remove audio only",NoteBlocks.blocks(),[text("Before"),text("After")]);eq("player source released",removedPlayer.hasAttribute("src"),false);
+  NoteBlocks.load([recorded]);remove();await answer();eq("empty editor after removing sole block",NoteBlocks.blocks(),[text("")]);
   NoteBlocks.load([recorded,text("After")]);root.children[0].querySelector(".block-handle").click();
   const deleteAction=[...root.querySelectorAll(".block-menu button")].find(b=>b.textContent==="Delete block");
-  window.confirm=()=>false;deleteAction.click();eq("cancel menu removal",NoteBlocks.blocks().length,2);
-  window.confirm=()=>true;deleteAction.click();eq("menu removal",NoteBlocks.blocks(),[text("After")]);
-  window.confirm=()=>true;
-  NoteBlocks.load([text("/audio")]);chooseAudio(0);borderless(dialog());click("Record");await tick();click("Cancel");await tick();
+  deleteAction.click();await answer(false);eq("cancel menu removal",NoteBlocks.blocks().length,2);
+  deleteAction.click();await answer();eq("menu removal",NoteBlocks.blocks(),[text("After")]);
+  NoteBlocks.load([text("/audio")]);chooseAudio(0);borderless(dialog());click("Record");await tick();click("Cancel");if(document.querySelector(".app-question[open]"))await answer();await tick();
   eq("cancel recording releases input",stops,2);eq("no saved cancelled clip",saves,1);
   eq("dialog gone",!!dialog(),false);
   NoteBlocks.load([text("/audio")]);chooseAudio(0);click("Record");await tick();
   Object.defineProperty(document,"hidden",{configurable:true,value:true});document.dispatchEvent(new Event("visibilitychange"));
-  eq("background stops input",stops,3);Object.defineProperty(document,"hidden",{configurable:true,value:false});click("Cancel");await tick();
+  eq("background stops input",stops,3);Object.defineProperty(document,"hidden",{configurable:true,value:false});click("Cancel");if(document.querySelector(".app-question[open]"))await answer();await tick();
   const previousLimit=localStorage.getItem("notes-record-mib");
   try{
    localStorage.setItem("notes-record-mib","1");
@@ -97,7 +137,7 @@
    syntheticRecorder.ondataavailable({data:new Blob([new Uint8Array(2*1024*1024)])});
    eq("oversized original available",!!dialog().querySelector("a[download]"),true);
    eq("oversized attachment rejected",dialog().querySelector('[aria-label="Save recording"]').disabled,true);
-   click("Cancel");await tick();
+   click("Cancel");if(document.querySelector(".app-question[open]"))await answer();await tick();
   }finally{if(previousLimit===null)localStorage.removeItem("notes-record-mib");else localStorage.setItem("notes-record-mib",previousLimit);window.confirm=originalConfirm;}
   out.textContent="PASS: explicit recording, cancel, preview, local audio block, adjacent text, playback source, background stop, direct deletion, adjacent text preserved, transcription, custom playback, dark/light borderless controls";
  }catch(e){out.textContent="FAIL: "+e.message;}
