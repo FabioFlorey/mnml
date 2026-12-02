@@ -15,6 +15,10 @@ from urllib.parse import urlsplit
 
 _server = None
 _prepared = False
+_data = None
+_lazy_backends = False
+notes = reminders = rss = None
+_modules_lock = threading.RLock()
 _notes_lock = threading.RLock()
 _rss_lock = threading.Lock()
 _lock = threading.Lock()
@@ -29,8 +33,60 @@ def reset_transient(data_dir):
     scratch.mkdir(mode=0o700)
     return scratch
 
-def prepare(data_dir, native_dir):
-    global _prepared, notes, reminders, rss, system, notify, remove
+def guard_lock_path(data_dir):
+    return pathlib.Path(data_dir)/"pea-native-workers.lock"
+
+def acquire_guard_lock(data_dir,timeout=5):
+    """Bound startup wait for any child left by the former runtime."""
+    import fcntl
+    fd=os.open(guard_lock_path(data_dir),os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
+    deadline=time.monotonic()+timeout
+    try:
+        while True:
+            try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB);return fd
+            except BlockingIOError:
+                if time.monotonic()>=deadline:raise RuntimeError("Previous native worker still active")
+                time.sleep(.05)
+    except BaseException:
+        os.close(fd)
+        raise
+
+def load_notes():
+    global notes,reminders
+    with _modules_lock:
+        if notes is None:
+            from apps.notes import backend as module,reminders as helper
+            module.DB=_data/"notes.sqlite3"
+            helper.remove=remove
+            helper.test_notification=test_notification
+            reminders=helper
+            notes=module
+        return notes
+
+def load_rss():
+    global rss
+    with _modules_lock:
+        if rss is None:
+            from apps.rss import backend as module
+            module.DB=_data/"rss.sqlite3"
+            module.alert_sender=lambda key,item,title,source:system.postRssAlert(key,item,title,source)
+            rss=module
+        return rss
+
+def notify(row):
+    if not system.postReminder(reminders.notification_id(row["note_id"],row["id"]),row["title"] or row["note_title"] or "Reminder",row["description"] or row["note_title"],row["note_id"],row["id"],row["delivery"]):
+        raise RuntimeError("Notifications unavailable")
+
+def remove(nid,bid):
+    system.removeReminder(reminders.notification_id(nid,bid))
+
+def test_notification():
+    if not system.postReminder("notes-test","Notes","Reminder notification test","","",0):
+        raise ValueError("Enable notifications in Android app settings")
+    return {"ok":True}
+
+def prepare(data_dir, native_dir, guard_workers=False,lazy_backends=False):
+    global _prepared,_data,_lazy_backends,system
     with _lock:
         if _prepared:return
         data = pathlib.Path(data_dir) / "pea-data"
@@ -38,34 +94,35 @@ def prepare(data_dir, native_dir):
         if native_dir:
             logging.getLogger().setLevel(logging.WARNING)
             # This directory belongs only to transient Python media jobs, never user data.
-            tempfile.tempdir=str(reset_transient(data_dir))
+            if guard_workers:
+                fd=acquire_guard_lock(data_dir)
+                try:tempfile.tempdir=str(reset_transient(data_dir))
+                finally:os.close(fd)
+                os.environ["PEA_NATIVE_GUARD_LOCK"]=str(guard_lock_path(data_dir))
+            else:
+                tempfile.tempdir=str(reset_transient(data_dir))
             os.environ["PEA_NATIVE_DIR"]=str(native_dir)
-        from apps.notes import backend as notes, reminders, transcription
-        from apps.rss import backend as rss
-        notes.DB = data / "notes.sqlite3"
-        rss.DB = data / "rss.sqlite3"
         from java import jclass
-        system = jclass("local.pea.preview.AndroidSystem")
-        def notify(row):
-            if not system.postReminder(reminders.notification_id(row["note_id"],row["id"]),row["title"] or row["note_title"] or "Reminder",row["description"] or row["note_title"],row["note_id"],row["id"],row["delivery"]):
-                raise RuntimeError("Notifications unavailable")
-        def remove(nid,bid):
-            system.removeReminder(reminders.notification_id(nid,bid))
-        def test():
-            if not system.postReminder("notes-test","Notes","Reminder notification test","","",0):
-                raise ValueError("Enable notifications in Android app settings")
-            return {"ok":True}
-        rss.alert_sender = lambda key,item,title,source: system.postRssAlert(key,item,title,source)
-        reminders.remove = remove
-        reminders.test_notification = test
+        system=jclass("local.pea.preview.AndroidSystem")
+        _data=data
+        _lazy_backends=bool(lazy_backends)
+        if _lazy_backends:
+            os.environ["PEA_LAZY_BACKENDS"]="1"
+        else:
+            load_notes()
+            load_rss()
         _prepared=True
 
-def start(data_dir,native_dir,token):
-    global _server
+def start(data_dir,native_dir,token,port=None):
+    global _server,PORT,HOST
     prepare(data_dir,native_dir)
     with _lock:
         if _server is not None:raise RuntimeError('Runtime already started')
+        if port is not None:
+            if port not in (18764,18765):raise ValueError("Invalid Android loopback port")
+            PORT=int(port);HOST=f"127.0.0.1:{PORT}"
         import server
+        if _lazy_backends:server.configure_backends(load_notes,load_rss)
         from apps.monitor import backend as monitor
         server.HOSTS = {HOST}
         for path, file in {"/nfc/":"apps/nfc/index.html", "/nfc/nfc.js":"apps/nfc/nfc.js", "/nfc/nfc.css":"apps/nfc/nfc.css"}.items():
@@ -80,6 +137,24 @@ def start(data_dir,native_dir,token):
         monitor.network = monitor.route_info
         monitor.uptime = lambda: system.uptimeSeconds()
         monitor.ping_sample = lambda: json.loads(str(system.pingJson()))
+        # Preserve the existing 15s sampling/cache semantics, including
+        # fallback for a native provider failure.
+        if hasattr(system,"deviceSnapshotJson"):
+            original_snapshot=monitor.snapshot
+            native_cache=[None]
+            native_lock=threading.Lock()
+            def native_snapshot():
+                with native_lock:
+                    now=time.monotonic()
+                    entry=native_cache[0]
+                    if entry and now-entry[0]<15:return entry[1]
+                    try:result=json.loads(str(system.deviceSnapshotJson()))
+                    except Exception:return original_snapshot()
+                    if not isinstance(result,dict):return original_snapshot()
+                    native_cache[0]=(now,result)
+                    return result
+            monitor.snapshot=native_snapshot
+
         # The server is reused verbatim except for stronger authentication and
         # a native-app CSP which cannot load external frames.
         class Handler(server.Handler):
@@ -143,6 +218,53 @@ def diagnostic(operation,error):
 class LocalServer(ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
+    request_queue_size = 32
+    max_workers = 24
+
+    def __init__(self,*args,**kwargs):
+        self._slots=threading.BoundedSemaphore(self.max_workers)
+        self._admission_lock=threading.Lock()
+        self._admitted=0
+        self._paused=False
+        super().__init__(*args,**kwargs)
+
+    def pause_if_idle(self):
+        """Atomically stop new admission only after all accepted work finishes."""
+        with self._admission_lock:
+            if self._admitted:return False
+            self._paused=True
+            return True
+
+    def resume_admission(self):
+        with self._admission_lock:self._paused=False
+
+    def release_request(self):
+        with self._admission_lock:
+            self._admitted-=1
+            self._slots.release()
+
+    def process_request(self,request,client_address):
+        with self._admission_lock:
+            admitted=not self._paused and self._slots.acquire(blocking=False)
+            if admitted:self._admitted+=1
+        if not admitted:
+            # Do not create an unbounded thread or block the accept loop.
+            # No request data is read or disclosed in this overload reply.
+            try:
+                request.settimeout(.25)
+                request.sendall(b"HTTP/1.0 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 1\r\nContent-Length: 0\r\n\r\n")
+            except OSError:pass
+            finally:self.shutdown_request(request)
+            return
+        try:super().process_request(request,client_address)
+        except BaseException:
+            self.release_request()
+            raise
+
+    def process_request_thread(self,request,client_address):
+        try:super().process_request_thread(request,client_address)
+        finally:self.release_request()
+
 
     def handle_error(self,request,client_address):
         import sys
@@ -165,27 +287,83 @@ class LocalServer(ThreadingHTTPServer):
             pass
         self.worker.join()
 
+def pause_http_if_idle():
+    # HTTP workers own foreground jobs. The only detached worker is live
+    # Whisper, whose lock is held until its child is reaped. Android retains
+    # actual JobService/receiver work independently of the foreground lease.
+    import sys
+    def busy():
+        transcription=sys.modules.get("apps.notes.transcription")
+        # A concurrent first import can publish the module before LOCK is
+        # initialized. Treat that incomplete state conservatively as busy.
+        lock=getattr(transcription,"LOCK",None)
+        return (transcription is not None and (lock is None or lock.locked())) or _rss_lock.locked()
+    if busy():return False
+    if _server is not None and not _server.pause_if_idle():return False
+    # A detached live session may have started between the first lock
+    # check and the atomic HTTP admission pause. Check again after closing
+    # admission, before approving retirement.
+    if busy():return False
+    lock=os.environ.get("PEA_NATIVE_GUARD_LOCK")
+    if lock:
+        import fcntl
+        fd=os.open(lock,os.O_RDWR|os.O_NOFOLLOW)
+        try:
+            try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:return False
+        finally:os.close(fd)
+    return True
+
+def resume_http():
+    if _server is not None:_server.resume_admission()
+
+def native_worker_diagnostic():
+    """Private pilot instrumentation only; report PID and lock occupancy."""
+    import sys,fcntl
+    live=sys.modules.get("apps.notes.live")
+    pid=0
+    if live is not None:
+        with live.GUARD:
+            if live.SESSION is not None:pid=live.SESSION.process.pid
+    busy=False
+    lock=os.environ.get("PEA_NATIVE_GUARD_LOCK")
+    if lock:
+        fd=os.open(lock,os.O_RDWR|os.O_NOFOLLOW)
+        try:
+            try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:busy=True
+        finally:os.close(fd)
+    return str(pid)+":"+("busy" if busy else "idle")
+
 def schedule_notes(deliver=False):
     with _notes_lock:
         if not system.notificationsAllowed():
             system.scheduleReminder(0)
             return
-        with notes.db() as c:
+        with load_notes().db() as c:
             if deliver:
                 reminders.tick(c,sender=notify,remover=remove)
             due=c.execute("SELECT MIN(MAX(COALESCE(snooze,next_due),retry_at)) FROM note_reminder_state WHERE COALESCE(snooze,next_due) IS NOT NULL").fetchone()[0]
         system.scheduleReminder(int(due or 0))
 
 def reschedule():
+    # A cold, quiescent runtime can restore already committed scheduling
+    # metadata through the native read-only planner. Serialize against
+    # module initialization; once either database is active, use Python.
+    if _lazy_backends:
+        with _modules_lock:
+            if notes is None and rss is None and system.restoreNativeSchedules():
+                return
     deliver_reminders()
     schedule_rss()
-    rss.deliver_alerts()
+    deliver_rss_alerts()
 
 def deliver_rss_alerts():
-    rss.deliver_alerts()
+    load_rss().deliver_alerts()
 
 def schedule_rss():
-    with rss.db() as c:cfg=rss.features.preferences(c)
+    module=load_rss()
+    with module.db() as c:cfg=module.features.preferences(c)
     system.scheduleRss(cfg["background"],bool(cfg["wifi_only"]),bool(cfg["charging_only"]))
 
 def deliver_reminders():
@@ -194,18 +372,31 @@ def deliver_reminders():
 def notification_action(nid,bid,operation,sent):
     if operation not in ("snooze","dismiss") or sent<=0:return False
     with _notes_lock:
-        with notes.db() as c:
+        with load_notes().db() as c:
             c.execute("BEGIN IMMEDIATE")
-            row=c.execute("SELECT s.last_sent FROM note_reminder_state s JOIN note_reminder_posted p USING(note_id,block_id) WHERE s.note_id=? AND s.block_id=?",(nid,bid)).fetchone()
-            if row is None or row["last_sent"]!=sent:return False
-            reminders.control(c,nid,bid,operation)
-        remove(nid,bid)
+            row=c.execute("""SELECT s.last_sent,p.note_id IS NOT NULL AS posted FROM note_reminder_state s
+                LEFT JOIN note_reminder_posted p USING(note_id,block_id) WHERE s.note_id=? AND s.block_id=?""",(nid,bid)).fetchone()
+            accepted=bool(row is not None and row["last_sent"]==sent and row["posted"])
+            if accepted:reminders.control(c,nid,bid,operation)
+            # If the previous attempt committed before the backend died,
+            # finish its notification removal without consuming a newer delivery.
+            reconcile=bool(row is not None and row["last_sent"]==sent and not row["posted"])
+        if accepted or reconcile:remove(nid,bid)
         schedule_notes()
-        return True
+        return accepted
 
 def refresh_background(task):
-    if not _rss_lock.acquire(blocking=False):return
+    """Return whether Android should retry a run that could not acquire ownership."""
+    if task.isCancelled():return True
+    if not _rss_lock.acquire(blocking=False):return True
+    try:module=load_rss()
+    except BaseException:
+        _rss_lock.release()
+        raise
+    def check():
+        if task.isCancelled():raise rss.RefreshCancelled()
     try:
+        check()
         with rss.db() as c:
             cfg=rss.features.preferences(c)
             now=time.time()
@@ -214,6 +405,17 @@ def refresh_background(task):
             if task.isCancelled():break
             with rss.db() as c:cfg=rss.features.preferences(c)
             if not cfg["background"] or not rss.background_allowed(cfg):break
-            try:rss.refresh({"id":fid})
+            try:
+                result=rss.refresh({"id":fid},check_active=check)
+                if result.get("busy"):return True
             except (OSError,ValueError):pass
+        return task.isCancelled()
+    except rss.RefreshCancelled:return True
     finally:_rss_lock.release()
+
+
+def stream_info(id,key):
+    return load_rss().stream_info(id,key)
+
+def loaded_backends():
+    return ("N" if notes is not None else "-")+("R" if rss is not None else "-")

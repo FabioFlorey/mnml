@@ -6,9 +6,9 @@
  const view=$("dipole-view"),canvas=$("dipole-camera"),map=$("dipole-map"),result=$("dipole-result");
  function clearPreview(){canvas.hidden=true;canvas.width=canvas.height=1;}
  function stop(){$("dipole-size").disabled=false;token++;if(active)window.PeaNative?.setOpticalSession?.("",token);active=false;lastPose=null;clearPreview();$("dipole-start").hidden=false;$("dipole-stop").hidden=true;}
- function close(){if(!opened)return false;serial++;stop();opened=false;observations=[];result.hidden=true;view.hidden=true;syncMagneticTabs(null);$("instrument-menu").hidden=false;$("instrument-nav").hidden=false;window.peaAppBack=previousBack;return true;}
+ function close(){if(!opened)return false;serial++;stop();opened=false;observations=[];result.hidden=true;view.hidden=true;syncMagneticTabs(null);$("instrument-menu").hidden=false;$("instrument-nav").hidden=false;window.peaAppBack=previousBack;restoreToolCatalog();return true;}
  function open(){
-  if(opened)return;if(tool)closeTool();opened=true;previousBack=window.peaAppBack;window.peaAppBack=close;
+  if(opened)return;if(tool)closeTool();rememberToolCatalog();opened=true;previousBack=window.peaAppBack;window.peaAppBack=close;
   $("instrument-menu").hidden=true;$("instrument-nav").hidden=true;view.hidden=false;syncMagneticTabs("locate");
   observations=[];reference=null;lastPose=null;number("0 / 24");result.hidden=true;$("dipole-fit").disabled=true;$("dipole-size").disabled=false;draw();status("Place the printed marker over the scan region");
   window.scrollTo(0,0);
@@ -106,7 +106,7 @@
  $("dipole-back").onclick=close;$("dipole-start").onclick=start;$("dipole-stop").onclick=()=>{stop();status("Stopped");};$("dipole-fit").onclick=fit;
  $("dipole-size").addEventListener("change",()=>{if(!active){serial++;document.querySelector(".dipole-calibration summary").textContent=t("Reference size")+" · "+$("dipole-size").value+" mm";observations=[];reference=null;number("0 / 24");result.hidden=true;$("dipole-fit").disabled=true;draw();}});
  $("dipole-marker").onclick=async()=>{try{await AppUI.download(new Blob([Dipole.markerSVG(100)],{type:"image/svg+xml"}),"mnml-magnetic-marker.svg");}catch(e){status(e.message);}};
- for(const b of $("magnetic-modes").querySelectorAll("button"))b.onclick=()=>{
+ for(const b of $("magnetic-modes").querySelectorAll("[data-magnetic-mode]"))b.onclick=()=>{
   const mode=b.dataset.magneticMode;
   if(mode==="locate"){open();return;}
   if(opened)close();

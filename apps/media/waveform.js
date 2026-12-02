@@ -18,7 +18,7 @@ const MediaWaveform=(()=>{
  function create(player,callbacks){
   const $=id=>document.getElementById("audio-"+id);
   const track=$("wave-track"),canvas=$("wave-canvas"),handles=[$("wave-start"),$("wave-end")],notice=$("wave-status");
-  let generation=0,source=null,values=null,drag=null,context=null,cache=new WeakMap(),regions=[],selected=-1;
+  let generation=0,source=null,values=null,drag=null,context=null,request=null,cache=new WeakMap(),regions=[],selected=-1;
   const duration=()=>callbacks.duration(),valid=()=>callbacks.ready()&&!callbacks.busy()&&duration()>0;
   function paint(){
    const g=canvas.getContext("2d"),w=canvas.width,h=canvas.height,style=getComputedStyle(track);
@@ -107,6 +107,7 @@ const MediaWaveform=(()=>{
    }
   }
   function release(){
+   if(request){request.abort();request=null;}
    if(context){const ctx=context;context=null;ctx.close().catch(()=>{});}
   }
   function clear(forget=true){
@@ -121,13 +122,28 @@ const MediaWaveform=(()=>{
    if(blob.size>MediaPrefs.waveBytes||duration()>MediaPrefs.waveSeconds){notice.textContent="Waveform exceeds analysis limits in Settings. Timeline remains available.";return;}
    notice.textContent="Analyzing waveform locally…";
    try{
-    const Ctx=window.AudioContext||window.webkitAudioContext;
-    if(!Ctx)throw Error("Audio decoding unavailable");
-    const ctx=new Ctx({sampleRate:8000});context=ctx;
-    const bytes=await blob.arrayBuffer();if(token!==generation)return;
-    const buffer=await ctx.decodeAudioData(bytes);
+    const controller=new AbortController();request=controller;
+    MediaSpool.retain(blob);
+    try{
+     const response=await fetch("/api/media/waveform",{method:"POST",body:blob,signal:controller.signal,headers:{"Content-Type":"application/octet-stream","X-Local-Media":"1"}});
+     if(!response.ok)throw Error("Native waveform unavailable");
+     const result=await response.json();
+     if(!Array.isArray(result.bins)||result.bins.length!==960||!result.bins.every(x=>Number.isFinite(x)&&x>=-1&&x<=1))throw Error("Invalid waveform");
+     if(token!==generation||controller.signal.aborted)return;
+     values=new Float32Array(result.bins);
+    }catch(error){
+     if(token!==generation||controller.signal.aborted)return;
+     // Keep the existing browser decoder for formats the local engine
+     // cannot decode, and the offline PWA when the server is absent.
+     const Ctx=window.AudioContext||window.webkitAudioContext;
+     if(!Ctx)throw error;
+     const ctx=new Ctx({sampleRate:8000});context=ctx;
+     const bytes=await blob.arrayBuffer();if(token!==generation)return;
+     const buffer=await ctx.decodeAudioData(bytes);if(token!==generation)return;
+     values=peaks(buffer);
+    }finally{MediaSpool.release(blob);}
     if(token!==generation)return;
-    values=peaks(buffer);cache.set(blob,values);notice.textContent="";paint();
+    cache.set(blob,values);notice.textContent="";paint();
    }catch{if(token===generation)notice.textContent="Waveform unavailable for this format. Timeline remains available.";}
    finally{if(token===generation)release();}
   }

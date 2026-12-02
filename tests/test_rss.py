@@ -366,6 +366,84 @@ class RSS(unittest.TestCase):
         bad["tables"]["reader_rules"][0]["folder_id"]=999999
         with self.assertRaises(ValueError):rss.action("restore",bad)
         self.assertEqual(rss.state()["rules"],backup["tables"]["reader_rules"])
+    def test_refresh_cancel_rolls_back_without_backoff_or_leaked_slots(self):
+        import threading
+        f=self.feed();self.fetch_feed(f)
+        fid=f["id"]
+        def snapshot():
+            with rss.db() as c:
+                return {table:[tuple(row) for row in c.execute("SELECT * FROM "+table+" ORDER BY rowid")]
+                        for table in ("feeds","items","reader_content","reader_validators","reader_health","reader_alerts")}
+        original=snapshot()
+        raw=FEED.replace(b"Quantum article",b"New article").replace(b"<guid>one",b"<guid>three")
+        cancelled=threading.Event()
+        def check():
+            if cancelled.is_set():raise rss.RefreshCancelled()
+        def response(url,**kw):
+            return raw,url,{"url":url,"etag":"new","modified":"today"}
+        original_entry=rss.parse_entry
+        original_health=advanced.note_health
+        def cancel_fetch(url,**kw):
+            cancelled.set()
+            kw["check_active"]()
+        def cancel_parse(*args):
+            result=original_entry(*args)
+            cancelled.set()
+            return result
+        def cancel_write(*args):
+            original_health(*args)
+            cancelled.set()
+        for phase in ("download","parse","transaction","not-modified","error"):
+            with self.subTest(phase=phase):
+                cancelled.clear()
+                fetch=cancel_fetch if phase=="download" else response
+                if phase=="not-modified":fetch=lambda url,**kw:(None,url,{})
+                if phase=="error":
+                    def fetch(url,**kw):
+                        cancelled.set()
+                        raise OSError("interrupted")
+                with patch.object(rss,"fetch",side_effect=fetch),patch.object(rss,"parse_entry",side_effect=cancel_parse if phase=="parse" else original_entry),patch.object(advanced,"note_health",side_effect=cancel_write if phase in ("transaction","not-modified") else original_health),patch.object(rss,"alert_sender",return_value=True) as alerts:
+                    with self.assertRaises(rss.RefreshCancelled):rss.refresh(f,check_active=check)
+                    alerts.assert_not_called()
+                self.assertEqual(snapshot(),original)
+                self.assertNotIn(fid,rss.ACTIVE)
+                # All three download slots must remain available.
+                acquired=[rss.FETCH_SLOTS.acquire(blocking=False) for _ in range(3)]
+                for ok in acquired:
+                    if ok:rss.FETCH_SLOTS.release()
+                self.assertEqual(acquired,[True]*3)
+        cancelled.clear()
+        with patch.object(rss,"fetch",side_effect=response):
+            self.assertEqual(rss.refresh(f,check_active=check)["new"],1)
+
+    def test_same_feed_foreground_background_ownership(self):
+        import threading
+        f=self.feed()
+        entered=threading.Event();resume=threading.Event();cancelled=threading.Event()
+        errors=[]
+        def check():
+            if cancelled.is_set():raise rss.RefreshCancelled()
+        def fetch(url,**kw):
+            entered.set()
+            if not resume.wait(5):raise AssertionError("Fixture timeout")
+            kw["check_active"]()
+        def background():
+            try:rss.refresh(f,check_active=check)
+            except rss.RefreshCancelled:errors.append("cancelled")
+            except BaseException as e:errors.append(e)
+        with patch.object(rss,"fetch",side_effect=fetch):
+            worker=threading.Thread(target=background);worker.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertTrue(rss.refresh(f)["busy"])
+                self.assertIn(f["id"],rss.ACTIVE)
+            finally:
+                cancelled.set();resume.set();worker.join(5)
+            self.assertFalse(worker.is_alive())
+        self.assertEqual(errors,["cancelled"])
+        self.assertNotIn(f["id"],rss.ACTIVE)
+        self.assertEqual(self.fetch_feed(f)["new"],2)
+
     def test_conditional_refresh_and_backoff(self):
         f=self.feed();self.fetch_feed(f)
         def unchanged(url,**kw):
@@ -434,6 +512,57 @@ class RSS(unittest.TestCase):
         backup=rss.action("backup",{})
         rss.action("restore",backup)
         self.assertEqual(rss.action("article",{"id":item["id"]})["blocks"],article["blocks"])
+
+    def test_refresh_download_disk_source(self):
+        f=self.feed()
+        writes=[]
+        def download(url,**kw):
+            out=kw["output"]
+            self.assertTrue(hasattr(out,"fileno"))
+            out.write(FEED);out.seek(0);writes.append(out)
+            return out,url,{"url":url,"etag":"disk","modified":None}
+        with patch.object(rss,"fetch",side_effect=download):
+            self.assertEqual(rss.refresh(f)["new"],2)
+        self.assertTrue(writes[0].closed)
+        self.assertEqual(rss.state()["total"],2)
+        # Repeated passes rewind and do not read an unbounded buffer.
+        class Chunked(io.BytesIO):
+            def read(self,n=-1):
+                self.assert_limit(n)
+                return super().read(n)
+            @staticmethod
+            def assert_limit(n):
+                if not 0<n<=65536:raise AssertionError("Unbounded read")
+        self.assertEqual(rss.parse(Chunked(FEED),"https://example.org/feed"),rss.parse(FEED,"https://example.org/feed"))
+        with self.assertRaises(ValueError):
+            rss.parse(Chunked(b" "*65532+b"<!DOCTYPE rss><rss><channel/></rss>"),"https://example.org/feed")
+
+    def test_streamed_entries_and_atomic_invalid_tail(self):
+        import json
+        raw=b'<rss><channel><title>Feed</title>'+b''.join(b'<item><title>Entry</title><guid>'+str(i).encode()+b'</guid></item>' for i in range(300))+b'</channel></rss>'
+        with tempfile.TemporaryFile() as f:
+            self.assertEqual(rss.spool_entries(raw,"https://example.org/feed",f),"Feed")
+            entries=[tuple(json.loads(line)) for line in f]
+        self.assertEqual(len(entries),250)
+        self.assertEqual(entries,rss.parse(raw,"https://example.org/feed")[1])
+        fid=self.feed();self.fetch_feed(fid)
+        before=rss.action("query",{})["items"]
+        with patch.object(rss,"fetch",return_value=(raw+b"<unclosed","https://example.org/feed",{"url":"https://example.org/feed","etag":"invalid","modified":None})):
+            self.assertIn("error",rss.refresh(fid))
+        self.assertEqual(rss.action("query",{})["items"],before)
+        with rss.db() as c:self.assertEqual(c.execute("SELECT etag FROM reader_validators WHERE feed_id=?",(fid["id"],)).fetchone()[0],"abc")
+
+    def test_streamed_xml_encoding_and_rdf_channel_order(self):
+        import json
+        for encoding in ("utf-8","utf-16","utf-16-be","utf-16-le"):
+            with self.assertRaises(ValueError):
+                rss.parse('<!DOCTYPE rss [<!ENTITY x "test">]><rss><channel><title>&x;</title></channel></rss>'.encode(encoding),"https://example.org/feed")
+            self.assertEqual(rss.parse('<rss><channel><title>Café</title></channel></rss>'.encode(encoding),"https://example.org/feed")[0],"Café")
+        raw=b"""<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xml:base="https://example.org/"><item><title>Before channel</title><guid>before</guid><description><![CDATA[<img src="pic.png"/>]]></description></item><channel xml:base="articles/"><title>RDF feed</title></channel><channel><title>Ignored</title></channel></rdf:RDF>"""
+        title,items=rss.parse(raw,"https://example.org/feed")
+        self.assertEqual(title,"RDF feed")
+        self.assertEqual(len(items),1)
+        self.assertEqual(json.loads(items[0][-1])[0]["url"],"https://example.org/articles/pic.png")
 
     def test_nested_media_description(self):
         raw=b"""<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/"><title>Video feed</title><entry><id>one</id><title>Video</title><link href="https://www.youtube.com/watch?v=abcdefghijk"/><media:group><media:description>Video description</media:description><media:thumbnail url="https://example.org/thumb.jpg"/></media:group></entry></feed>"""

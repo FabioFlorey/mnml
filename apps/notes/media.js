@@ -46,5 +46,10 @@ const NotesMedia=(()=>{
   }
   parent.append(box);
  }
- return {classify,render};
+ return {classify,render,renderLink:(parent,url,label)=>{
+  const item=classify(url);if(!item){parent.append(document.createTextNode(label||url));return;}
+  const a=link(item.url,"");a.className="note-bookmark";a.replaceChildren(AppIcons.svg("link"));
+  const body=document.createElement("span"),title=document.createElement("span"),source=document.createElement("small");
+  title.textContent=label||item.url;source.textContent=new URL(item.url).hostname;body.append(title,source);a.append(body);parent.append(a);
+ }};
 })();

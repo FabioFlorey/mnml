@@ -20,6 +20,12 @@ export CFLAGS="-O2 -fPIC" CXXFLAGS="-O2 -fPIC"
 export CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib -Wl,-z,max-page-size=16384"
 export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig:$PREFIX/share/pkgconfig"
 export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
+build_guard(){
+ "$CC" -std=c11 -D_GNU_SOURCE -O2 -Wall -Wextra -Werror -fPIE -pie -Wl,-z,max-page-size=16384 "$ROOT/android/native-src/worker_guard.c" -o "$LIB/libpea_guard.so"
+ "$STRIP" --strip-unneeded "$LIB/libpea_guard.so"
+}
+if [ "${1:-all}" = guard ]; then build_guard; exit 0; fi
+if [ "${1:-all}" = all ]; then build_guard; fi
 check(){
  printf '%s  %s\n' "$2" "$D/$1" | sha256sum -c -
 }

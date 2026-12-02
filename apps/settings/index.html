@@ -11,32 +11,48 @@
 <script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script><script src="/shared/ui.js" defer></script><script src="/settings/settings.js" defer></script>
 </head><body>
 <header class="compact-header"><a class="brand" href="/" aria-label="Back to apps">settings<span class="cursor">_</span></a><div class="header-actions"><button id="theme" type="button" data-fa="sun" data-fa-label="Switch to light theme">Light</button></div></header>
-<main><section class="settings-group"><h2>Language</h2><div id="language-options" class="theme-options" role="group" aria-label="Language"><button type="button" data-language="en">English</button><button type="button" data-language="it">Italiano</button></div></section><div class="topline"><h1>Appearance</h1><span id="appearance-status" role="status"></span></div>
-<section class="settings-group"><h2>Base themes</h2>
-<div id="appearance-themes" class="theme-options" role="group" aria-label="Theme">
-<button type="button" data-theme-choice="light" data-fa="sun" data-fa-label="Light" data-fa-text>Light</button>
-<button type="button" data-theme-choice="dark" data-fa="moon" data-fa-label="Dark" data-fa-text>Dark</button>
-<button type="button" data-theme-choice="monochrome" data-fa="monochrome" data-fa-label="Monochrome" data-fa-text>Monochrome</button>
-</div></section>
-<section class="settings-group"><h2>More base themes</h2><div id="preset-list" role="group" aria-label="More base themes"></div></section>
-<section class="settings-group"><h2>Custom themes</h2><div id="custom-summary" class="app-status"></div><div class="action-group"><button type="button" data-theme-choice="custom" data-fa="gear" data-fa-label="Custom" data-fa-text hidden>Custom</button><button id="custom-edit" type="button" data-fa="pen" data-fa-label="Create custom theme" data-fa-text>Create custom theme</button><button id="appearance-reset" type="button" data-fa="trash-can" data-fa-label="Remove custom theme" hidden>Remove</button></div></section>
-<section class="settings-group"><h2>Wallpaper</h2>
-<div id="wallpaper-saved" hidden><img id="wallpaper-saved-image" alt="Saved wallpaper"></div>
-<div class="action-group"><button id="wallpaper-edit" type="button" data-fa="file-import" data-fa-label="Add wallpaper" data-fa-text>Add wallpaper</button><span id="wallpaper-summary" class="app-status"></span></div>
-<p class="app-status">Wallpaper is part of Custom. Images stay on this device.</p></section></main>
-<dialog id="wallpaper-dialog" aria-label="Wallpaper"><div class="app-dialog-head"><h2>Wallpaper</h2><button id="wallpaper-cancel" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
+<main id="general-settings">
+<h1 class="settings-view-title">Settings</h1>
+<nav class="settings-nav" aria-label="Settings sections">
+<button type="button" data-section="language" aria-controls="settings-language" aria-pressed="false">Language</button>
+<button type="button" data-section="themes" aria-controls="settings-themes" aria-pressed="true">Themes</button>
+<button type="button" data-section="wallpaper" aria-controls="settings-wallpaper" aria-pressed="false">Wallpaper</button>
+</nav>
+<div class="settings-section-head"><h2 id="settings-section-title">Themes</h2><span id="appearance-status" class="app-status" role="status" aria-live="polite"></span></div>
+<section id="settings-language" data-settings-panel="language" hidden>
+<div id="language-options" class="theme-options" role="group" aria-label="Language"><button type="button" data-language="en" data-no-translate>English</button><button type="button" data-language="it" data-no-translate>Italiano</button></div>
+</section>
+<section id="settings-themes" data-settings-panel="themes">
+<h3 class="settings-label">Base themes</h3>
+<div id="appearance-themes" class="theme-options theme-gallery" role="group" aria-label="Theme">
+<button type="button" data-theme-choice="light">Light</button><button type="button" data-theme-choice="dark">Dark</button><button type="button" data-theme-choice="monochrome">Monochrome</button>
+</div>
+<button id="preset-open" class="settings-choice-row" type="button" aria-haspopup="dialog"><span>More base themes</span><span class="settings-choice-value"><span id="preset-selected"></span><span id="preset-chevron"></span></span></button>
+<h3 class="settings-label">Custom theme</h3>
+<div class="settings-custom-row"><button type="button" class="theme-custom-choice" data-theme-choice="custom" hidden>Custom</button>
+<div id="custom-summary" class="app-status"></div>
+<div class="settings-actions"><button id="custom-edit" type="button" data-fa="pen" data-fa-label="Create custom theme" data-fa-text>Create custom theme</button><button id="appearance-reset" type="button" data-fa="trash-can" data-fa-label="Reset appearance" hidden>Reset</button></div></div>
+</section>
+<section id="settings-wallpaper" data-settings-panel="wallpaper" hidden>
+<div id="wallpaper-saved" hidden><img id="wallpaper-saved-image" alt="Saved wallpaper"><div class="wallpaper-saved-sample"><span>mnml</span><span id="wallpaper-saved-accent">Accent</span></div></div>
+<div class="settings-wallpaper-row"><div id="wallpaper-summary" class="app-status"></div><button id="wallpaper-edit" type="button" data-fa="file-import" data-fa-label="Add wallpaper" data-fa-text>Add wallpaper</button></div>
+<p class="app-status" id="wallpaper-state"></p>
+<p class="app-status">Wallpaper is part of Custom. Images stay on this device.</p>
+</section></main>
+<dialog id="preset-gallery-dialog" aria-label="More base themes"><div class="app-dialog-head"><h2>More base themes</h2><button id="preset-gallery-close" type="button" data-fa="xmark" data-fa-label="Close">Close</button></div><div id="preset-list" role="group" aria-label="More base themes"></div></dialog>
+<dialog id="wallpaper-dialog" aria-label="Wallpaper"><div class="app-dialog-head"><h2>Wallpaper</h2><button id="wallpaper-apply" type="button" data-fa="check" data-fa-label="Apply wallpaper">Apply</button><button id="wallpaper-cancel" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
 <div id="wallpaper-preview" hidden><img id="wallpaper-image" alt="Wallpaper preview"><span class="wallpaper-preview-label">mnml</span></div>
 <div class="action-group"><button id="wallpaper-pick" type="button" data-fa="file-import" data-fa-label="Choose image" data-fa-text>Choose image</button><button id="wallpaper-remove" type="button" data-fa="trash-can" data-fa-label="Remove wallpaper" data-fa-text hidden>Remove</button></div>
 <input id="wallpaper-file" type="file" accept="image/*" hidden>
 <div id="wallpaper-options" hidden>
 <label class="appearance-range"><span>Visibility <output id="wallpaper-percent">15%</output></span><input id="wallpaper-opacity" type="range" min="5" max="30" step="1" value="15"></label>
-<div class="topline"><h2>Show on</h2><button id="wallpaper-all" type="button" aria-pressed="false">Select all</button></div>
+<div class="topline"><h2>Show on <output id="wallpaper-count"></output></h2><button id="wallpaper-all" type="button" aria-pressed="false">Select all</button></div>
 <div id="wallpaper-apps" role="group" aria-label="Show wallpaper on"></div>
 </div>
-<p id="wallpaper-status" class="app-status" role="status"></p><div class="action-group"><button id="wallpaper-apply" type="button" data-fa="check" data-fa-label="Apply wallpaper" data-fa-text>Apply</button><button id="wallpaper-cancel-bottom" type="button">Cancel</button></div></dialog>
+<p id="wallpaper-status" class="app-status" role="status"></p></dialog>
 <dialog id="palette-dialog" aria-label="Custom theme">
 <form id="palette-form">
-<div class="app-dialog-head"><h2>Custom theme</h2><button id="palette-close" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
+<div class="app-dialog-head"><h2>Custom theme</h2><button id="palette-save" type="submit" data-fa="check" data-fa-label="Apply custom theme">Apply</button><button id="palette-close" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
 <div id="palette-preview"><span>mnml</span><span id="palette-preview-accent">Accent</span></div>
 <p id="preset-current" class="app-status"></p>
 <div class="theme-options" role="group" aria-label="Edit color">
@@ -50,8 +66,8 @@
 <label class="appearance-range"><span>Blue <output id="value-blue"></output></span><input type="range" id="color-blue" min="0" max="255" step="1"></label>
 </div>
 <p id="palette-status" class="app-status" role="status"></p>
-<div class="action-group"><button id="palette-save" type="submit" data-fa="check" data-fa-label="Apply custom theme" data-fa-text>Apply</button><button id="palette-cancel-bottom" type="button">Cancel</button></div>
+
 </form>
 </dialog>
-<dialog id="preset-dialog" aria-label="Theme preview"><div class="app-dialog-head"><h2 id="preset-title">Theme preview</h2><button id="preset-close" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div><div id="preset-preview"><span>mnml</span><span id="preset-preview-accent">Accent</span></div><p class="app-status">Apply as your Custom theme. You can edit its colors afterward.</p><div class="action-group"><button id="preset-apply" type="button" data-fa="check" data-fa-label="Apply theme" data-fa-text>Apply</button><button id="preset-cancel-bottom" type="button">Cancel</button></div></dialog>
+<dialog id="preset-dialog" aria-label="Theme preview"><div class="app-dialog-head"><h2 id="preset-title">Theme preview</h2><button id="preset-apply" type="button" data-fa="check" data-fa-label="Apply theme">Apply</button><button id="preset-close" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div><div id="preset-preview"><span>mnml</span><span id="preset-preview-accent">Accent</span></div><p class="app-status">Apply this base theme without changing your custom colors or wallpaper.</p></dialog>
 </body></html>

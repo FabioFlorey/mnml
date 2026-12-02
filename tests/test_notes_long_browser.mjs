@@ -36,8 +36,8 @@ try{
  await send("Page.navigate",{url:origin+"/notes/edit/"});
  await until("!!document.querySelector('#blocks [contenteditable]')","editor");
  await ev("(()=>{const e=document.querySelector('#blocks [contenteditable]');e.textContent='/audio';e.dispatchEvent(new Event('input',{bubbles:true}));})()");
- await until("[...document.querySelectorAll('.block-menu button')].some(b=>b.textContent==='Audio note')","audio block menu");
- await ev("[...document.querySelectorAll('.block-menu button')].find(b=>b.textContent==='Audio note').click()");
+ await until("[...document.querySelectorAll('.block-menu button')].some(b=>b.getAttribute('aria-label')==='Audio note')","audio block menu");
+ await ev("[...document.querySelectorAll('.block-menu button')].find(b=>b.getAttribute('aria-label')==='Audio note').click()");
  await until("!document.querySelector('.audio-dialog [aria-label=Record]')?.disabled&&!!document.querySelector('.audio-dialog')","dialog");
  await ev("document.querySelector('.audio-dialog [aria-label=Record]').click()");
  await until("window.rec?.state==='recording'","capture");

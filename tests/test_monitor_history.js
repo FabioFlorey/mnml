@@ -7,7 +7,7 @@ const element=()=>{
   append(...nodes){for(const n of nodes){n.remove?.();this.children.push(n);n.parentElement=this;}},
   insertBefore(n,b){n.remove?.();const i=this.children.indexOf(b);if(i<0)this.children.push(n);else this.children.splice(i,0,n);n.parentElement=this;},
   remove(){if(this.parentElement?.children){const i=this.parentElement.children.indexOf(this);if(i>=0)this.parentElement.children.splice(i,1);}this.parentElement=null;},
-  setAttribute(){},removeAttribute(){},toggleAttribute(){},addEventListener(){},showModal(){this.open=true;},close(){this.open=false;},
+  before(n){this.parentElement?.insertBefore(n,this);},setAttribute(){},removeAttribute(){},toggleAttribute(){},addEventListener(){},showModal(){this.open=true;},close(){this.open=false;},
   get firstElementChild(){return this.children[0];},
   get lastElementChild(){return this.children.at(-1);}
  };return el;
@@ -54,7 +54,7 @@ console.log("PASS: volatile history, retention limits, legacy storage removal, c
 vm.runInContext(`
 const fixture={timestamp:new Date().toISOString(),battery:{percentage:75,temperature:31,voltage:3900,current:-100000,current_average:-120000,charge_counter:3000000,health:"GOOD",plugged:"UNPLUGGED",cycle:200,status:"DISCHARGING"},memory:{total:8000000000,available:2000000000,swapTotal:1000000000,swapFree:500000000},storage:{total:100000000000,used:80000000000,free:19000000000},cpu:{clusters:[{cores:[0,1],currentKHz:1000000,maxKHz:2000000}]},system:{model:"Test",manufacturer:"Vendor",device:"test",sdk:36,build:"build",securityPatch:"2026-01-01",kernel:"kernel",cpuCount:8,architecture:"arm64",bootloaderLocked:"1",verifiedBoot:"green"},network:{transport:"Wi-Fi",interface:"wlan0",ipv4:"192.0.2.1",ipv6:"2001:db8::1",wifi:{ssid:"Test",bssid:"00:11:22:33:44:55",frequency_mhz:2412,rssi:-60,link_speed_mbps:100}},uptime:1234};
 render(fixture);
-for(const id of ["battery-details","memory-details","storage-details","cpu-details","network-details","system-details"])for(const row of $(id).children)assert.ok(helpText[row.monitorHelp.key],row.monitorHelp.key);
+for(const id of ["battery-details","memory-details","storage-details","cpu-details","network-details","system-details","system-platform-details","system-security-details"])for(const row of $(id).children)assert.ok(helpText[row.monitorHelp.key],row.monitorHelp.key);
 const avgRow=$("battery-details").children.find(r=>r.monitorHelp.key==="battery-details:Average current");
 openHelp(avgRow);assert.equal($("monitor-help").open,true);assert.equal($("help-title").textContent,"Average current");assert.equal($("help-value").textContent,"-120.0 mA");assert.equal($("help-body").children.length,3);$("monitor-help").close();
 assert.match(helpText["battery-details:Average current"][0],/Positive means charging, negative means discharging/);
@@ -62,8 +62,10 @@ assert.match(helpText["battery-details:Average current"][0],/Positive means char
 assert.equal(vm.runInContext("typeof window.peaMonitorSensors",context),"undefined");
 console.log("PASS: Monitor reading explanations and no sensor controller");
 elements.clear();document.hidden=true;
-const instrumentContext=vm.createContext({tr:x=>x,document,window:{scrollTo(){},addEventListener(event,fn){handlers[event]=fn;}},performance:{now:()=>10000},localStorage:{getItem:k=>persisted.get(k),setItem:(k,v)=>persisted.set(k,v),removeItem:k=>persisted.delete(k)},AppIcons:{set(){},svg:()=>element()},setInterval(){return 1;},clearInterval(){},setTimeout(){},clearTimeout(){},assert});
+const instrumentContext=vm.createContext({AppUI:{explain(){},lightDismiss(){}},MutationObserver:class{observe(){}},tr:x=>x,document,window:{scrollTo(){},addEventListener(event,fn){handlers[event]=fn;}},performance:{now:()=>10000},localStorage:{getItem:k=>persisted.get(k),setItem:(k,v)=>persisted.set(k,v),removeItem:k=>persisted.delete(k)},AppIcons:{set(){},svg:()=>element()},setInterval(){return 1;},clearInterval(){},setTimeout(){},clearTimeout(){},assert});
 vm.runInContext(fs.readFileSync("shared/reading.js","utf8"),instrumentContext);
+vm.runInContext(fs.readFileSync("shared/instrument-geometry.js","utf8"),instrumentContext);
+instrumentContext.scrollY=0;
 vm.runInContext(fs.readFileSync("apps/instruments/instruments.js","utf8"),instrumentContext);
 vm.runInContext(`
 const accel={id:1,name:"Accelerometer",type:"android.sensor.accelerometer",mode:0,values:[0,0,9.81],ageMs:100,state:"Reading",accuracy:3};

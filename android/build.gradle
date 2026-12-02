@@ -15,26 +15,44 @@ dependencies {
     implementation 'org.bouncycastle:bcutil-jdk18on:1.87'
 }
 
+def profileShell = providers.gradleProperty('mnmlProfileShell').orNull == 'true'
+def runtimePilot = providers.gradleProperty('mnmlRuntimePilot').orNull == 'true'
+def runtimeRetire = providers.gradleProperty('mnmlRuntimeRetire').orNull == 'true'
+if (runtimeRetire && !runtimePilot) throw new GradleException('Runtime retirement requires isolated runtime pilot')
+def optimizeExperiment = providers.gradleProperty('mnmlOptimize').orNull == 'true'
+if (runtimePilot && !file('native-libs/arm64-v8a/libpea_guard.so').isFile()) throw new GradleException('Build native worker guard first: android/build-native.sh guard')
+if ((profileShell && optimizeExperiment) || (runtimePilot && (profileShell || optimizeExperiment))) throw new GradleException('Run one experiment at a time')
+
 android {
     namespace 'local.pea.preview'
     compileSdk 36
+    buildFeatures { buildConfig true }
     buildToolsVersion "36.0.0"
     defaultConfig {
         applicationId 'local.pea.preview'
         minSdk 29
         targetSdk 36
-        versionCode 100
-        versionName '0.100'
+        buildConfigField 'boolean', 'RUNTIME_PILOT', runtimePilot.toString()
+        buildConfigField 'boolean', 'RUNTIME_RETIRE', runtimeRetire.toString()
+        buildConfigField 'int', 'RUNTIME_PORT', runtimePilot ? '18765' : '18764'
+        versionCode 109
+        versionName '1.00'
         testInstrumentationRunner 'local.pea.preview.StreamSmokeInstrumentation'
         ndk { abiFilters 'arm64-v8a' }
     }
     sourceSets {
-        androidTest { java.srcDirs = ['tests/instrumentation'] }
+        androidTest { java.srcDirs = ['tests/instrumentation']; assets.srcDirs += ['build/generated/media-stress-fixtures'] }
         main {
             manifest.srcFile 'AndroidManifest.xml'
             java.srcDirs = ['src']
             res.srcDirs = ['res', 'build/generated/pea/res']
             jniLibs.srcDirs = ['native-libs']
+            if (runtimePilot) manifest.srcFile 'runtime-pilot/AndroidManifest.xml'
+            if (profileShell) {
+                java.srcDirs += ['profile/java']
+                manifest.srcFile 'profile/AndroidManifest.xml'
+                assets.srcDirs += ['build/generated/pea/profile-assets']
+            }
         }
     }
     packaging {
@@ -60,6 +78,13 @@ android {
         debug {
             signingConfig signingConfigs.preview
             debuggable false
+            if (profileShell) applicationIdSuffix '.profile'
+            if (runtimePilot) applicationIdSuffix '.runtimepilot'
+            if (optimizeExperiment) {
+                minifyEnabled true
+                shrinkResources true
+                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-mnml.pro'
+            }
         }
     }
 }

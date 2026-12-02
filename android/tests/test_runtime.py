@@ -17,6 +17,7 @@ from unittest.mock import patch
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"build/generated/pea/python"))
 class NativeStub:
     systemJson=staticmethod(lambda: '{"model":"fixture","android":"fixture"}')
+    deviceSnapshotJson=staticmethod(lambda: json.dumps({"timestamp":"2026-01-01T00:00:00Z","system":{"model":"fixture","android":"fixture"},"battery":None,"memory":{"total":4096,"available":1024},"network":{},"storage":{"total":8192,"used":4096,"free":4096},"uptime":0,"cpu":{"clusters":[]}}))
     memoryJson=staticmethod(lambda: '{}')
     batteryJson=staticmethod(lambda: '{}')
     networkJson=staticmethod(lambda: '{}')
@@ -28,6 +29,7 @@ class NativeStub:
     postRssAlert=staticmethod(lambda *args: False)
     removeReminder=staticmethod(lambda *args: None)
     scheduleReminder=staticmethod(lambda *args: None)
+    restoreNativeSchedules=staticmethod(lambda: True)
     scheduleRss=staticmethod(lambda *args: None)
 
 sys.modules["java"]=types.SimpleNamespace(jclass=lambda _: NativeStub)
@@ -44,6 +46,48 @@ def main():
         assert warn.call_count==2
         assert all("private fixture" not in str(c) for c in warn.call_args_list)
     print("PASS: bounded sanitized diagnostic warnings")
+    # Exercise bounded admission without waiting threads or private data.
+    import threading
+    from http.server import BaseHTTPRequestHandler
+    class TinyServer(runtime.LocalServer):max_workers=2
+    gate=threading.Event()
+    entered=threading.Barrier(3)
+    class Slow(BaseHTTPRequestHandler):
+        def do_GET(self):
+            entered.wait(timeout=5);gate.wait(timeout=5)
+            self.send_response(200);self.send_header("Content-Length","0");self.end_headers()
+        def log_message(self,*args):pass
+    tiny=TinyServer(("127.0.0.1",0),Slow);tiny.start()
+    clients=[]
+    try:
+        for _ in range(2):
+            c=socket.create_connection(tiny.server_address,timeout=5);clients.append(c);c.sendall(b"GET / HTTP/1.0\r\n\r\n")
+        entered.wait(timeout=5)
+        assert not tiny.pause_if_idle()
+        with socket.create_connection(tiny.server_address,timeout=5) as overflow:
+            overflow.sendall(b"GET / HTTP/1.0\r\n\r\n")
+            assert b"503 Service Unavailable" in overflow.recv(1024)
+        gate.set()
+        for c in clients:assert b"200 OK" in c.recv(1024)
+        deadline=time.monotonic()+3
+        while True:
+            if tiny._slots.acquire(blocking=False):
+                if tiny._slots.acquire(blocking=False):tiny._slots.release();tiny._slots.release();break
+                tiny._slots.release()
+            if time.monotonic()>deadline:raise AssertionError("HTTP slots not released")
+            time.sleep(.02)
+        assert tiny.pause_if_idle()
+        with socket.create_connection(tiny.server_address,timeout=5) as rejected:
+            rejected.sendall(b"GET / HTTP/1.0\r\n\r\n")
+            assert b"503 Service Unavailable" in rejected.recv(1024)
+        tiny.resume_admission()
+        assert not tiny._paused
+    finally:
+        gate.set()
+        for c in clients:c.close()
+        tiny.shutdown();tiny.server_close()
+    print("PASS: bounded HTTP worker admission, overload response and slot release")
+
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
         runtime.PORT=sock.getsockname()[1]
@@ -68,12 +112,29 @@ def main():
         (scratch/"interrupted-job").mkdir();(scratch/"interrupted-job"/"source").write_bytes(b"synthetic temporary media")
         assert runtime.reset_transient(d)==scratch and not list(scratch.iterdir()) and marker.read_text()=="keep"
         print("PASS: interrupted temporary job cleanup preserves persistent storage")
-        runtime.prepare(d,"")
+        lazy="--lazy" in sys.argv
+        runtime.prepare(d,"",lazy_backends=lazy)
         assert not {"models","PIL.Image","server","apps.monitor.backend"}.intersection(sys.modules)
         runtime.start(d,"",token)
+        if lazy:
+            assert runtime.loaded_backends()=="--"
+            assert not {"apps.notes.backend","apps.rss.backend"}.intersection(sys.modules)
+            for path in ("/","/monitor/","/api/monitor/status","/instruments/","/media/","/codes/","/nfc/","/games/"):
+                assert request("GET",path)[0]==200,path
+            assert runtime.loaded_backends()=="--"
+            assert not {"apps.notes.backend","apps.rss.backend"}.intersection(sys.modules)
+            assert not list(permanent.glob("*.sqlite3"))
+            print("PASS: cold read-only navigation defers Notes/RSS modules and SQLite files")
         assert "PIL.Image" not in sys.modules
         assert "models" not in sys.modules
         from apps.notes import transcription
+        with transcription.LOCK:
+            assert not runtime.pause_http_if_idle()
+        assert runtime.pause_http_if_idle()
+        assert request("GET","/")[0]==503
+        runtime.resume_http()
+        assert request("GET","/")[0]==200
+        print("PASS: live-worker lock blocks drain; paused HTTP admission resumes")
         with patch.dict("os.environ", {"PEA_NATIVE_DIR": d}):
             model, vad = transcription.model_paths()
             assert model.is_file() and vad.is_file()
@@ -115,6 +176,29 @@ def main():
             assert status==200 and json.loads(raw)["active"]==1
             status,raw=request("POST","/api/notes/backup_file",app="Notes")
             assert status==200 and b"Fixture" in raw
+            import base64
+            from PIL import Image
+            image=io.BytesIO();Image.new("RGB",(8,8),(20,40,60)).save(image,format="PNG")
+            original=image.getvalue();image_id=str(uuid.uuid4());owner=str(uuid.uuid4())
+            payload={"id":owner,"revision":0,"title":"Binary fixture","blocks":[{"type":"image","asset":image_id,"alt":"Fixture","size":"full"}],"assets":[{"id":image_id,"mime":"image/png","data":base64.b64encode(original).decode()}]}
+            status,raw=request("POST","/api/notes/save",payload,app="Notes");assert status==200,(status,raw)
+            status,raw=request("POST","/api/notes/get",{"id":owner,"compact_assets":True},app="Notes")
+            assert status==200 and json.loads(raw)["assets"]==[{"id":image_id,"mime":"image/png","size":len(original)}]
+            status,raw=request("POST","/api/notes/get",{"id":owner},app="Notes")
+            assert status==200 and base64.b64decode(json.loads(raw)["assets"][0]["data"])==original
+            path="/api/notes/image/"+owner+"/"+image_id
+            assert request("GET",path,app="Notes")== (200,original)
+            assert request("GET",path,app="Notes",extra={"Range":"bytes=2-9"})==(206,original[2:10])
+            assert request("GET",path,app="Notes",extra={"Range":"bytes=-5"})==(206,original[-5:])
+            assert request("GET",path,app="Notes",extra={"Range":"bytes=9999-10000"})[0]==416
+            assert request("GET",path,cookie=False,app="Notes")[0]==403
+            assert request("GET",path)[0]==403
+            assert request("GET",path,app="Notes",extra={"Sec-Fetch-Site":"cross-site"})[0]==403
+            assert request("GET","/api/notes/image/"+note["id"]+"/"+image_id,app="Notes")[0]==404
+            assert request("POST","/api/notes/delete",{"id":owner},app="Notes")[0]==200
+            assert request("GET",path,app="Notes")[0]==404
+            print("PASS: metadata-only note, streamed binary image, exact ranges, origin/authentication/ownership and deletion")
+
             aid,nid=str(uuid.uuid4()),str(uuid.uuid4())
             recorded=(pathlib.Path(__file__).resolve().parents[2]/"tests/fixtures/silence.webm").read_bytes()+bytes(9*1024*1024)
             lesson={"id":nid,"revision":0,"title":"Long lesson fixture","blocks":[{"type":"audio","asset":aid,"duration":7200000}],"assets":[]}
@@ -158,9 +242,21 @@ def main():
                 assert len(posted)==1 and scheduled[-1]==0,(posted,scheduled)
                 sent=posted[0][-1]
                 assert not runtime.notification_action(nid,bid,"snooze",sent-1)
-                assert runtime.notification_action(nid,bid,"snooze",sent)
-                assert scheduled[-1]>=now+599 and removed
+                # Simulate failure after the action commits but before the
+                # scheduler acknowledges it. Replaying the old delivery must
+                # repair the registration without reapplying snooze.
+                with patch.object(NativeStub,"scheduleReminder",side_effect=OSError("interrupted registration")):
+                    try:runtime.notification_action(nid,bid,"snooze",sent)
+                    except OSError:pass
+                    else:raise AssertionError("Expected scheduling failure")
+                with runtime.notes.db() as c:
+                    first=c.execute("SELECT snooze FROM note_reminder_state WHERE note_id=? AND block_id=?",(nid,bid)).fetchone()[0]
+                assert not runtime.notification_action(nid,bid,"snooze",sent)
+                assert scheduled[-1]==first and first>=now+599 and removed
                 assert not runtime.notification_action(nid,bid,"dismiss",sent)
+                with runtime.notes.db() as c:
+                    assert c.execute("SELECT snooze FROM note_reminder_state WHERE note_id=? AND block_id=?",(nid,bid)).fetchone()[0]==first
+            print("PASS: committed notification action retry repairs schedule without repeating snooze")
             # Foreground and job refresh use the same persistent alert path.
             with runtime.rss.db() as c:
                 c.execute("INSERT INTO feeds(url,title,category,subcategory) VALUES(?,?,?,?)",("https://example.org/alerts","Alert fixture","Alerts",""))
@@ -184,6 +280,40 @@ def main():
 
             with runtime.rss.db() as c:c.execute("DELETE FROM feeds WHERE id=?",(alert_feed,))
             print("PASS: committed RSS notification, deduplication and validated article target")
+            # A replacement Android job must retry if the previous job is
+            # still unwinding. Cancellation during a real refresh must not
+            # create a failure/backoff or retain the global job/feed slot.
+            with runtime.rss.db() as c:
+                fixture=c.execute("INSERT INTO feeds(url,title,category,subcategory) VALUES(?,?,?,?)",("https://example.org/cancel-fixture","Cancel fixture","Fixture","")).lastrowid
+            assert request("POST","/api/rss/preferences",{"background":15},app="RSS")[0]==200
+            cancelled=threading.Event();entered=threading.Event();resume=threading.Event()
+            active_task=types.SimpleNamespace(isCancelled=cancelled.is_set)
+            results=[]
+            def blocking_fetch(url,**kw):
+                entered.set()
+                if not resume.wait(5):raise AssertionError("Fixture timed out")
+                kw["check_active"]()
+            with patch.object(runtime.rss,"fetch",side_effect=blocking_fetch),patch.object(runtime.rss,"background_deadlines",return_value=[(fixture,0)]),patch.object(runtime.rss,"background_allowed",return_value=True):
+                worker=threading.Thread(target=lambda:results.append(runtime.refresh_background(active_task)))
+                worker.start()
+                try:
+                    assert entered.wait(5)
+                    assert runtime.refresh_background(task) is True
+                    assert runtime.rss.refresh({"id":fixture})["busy"]
+                    assert request("GET","/api/monitor/status")[0]==200
+                finally:
+                    cancelled.set();resume.set();worker.join(5)
+                assert not worker.is_alive() and results==[True]
+            with runtime.rss.db() as c:
+                assert c.execute("SELECT COUNT(*) FROM reader_validators WHERE feed_id=?",(fixture,)).fetchone()[0]==0
+                assert c.execute("SELECT COUNT(*) FROM items WHERE feed_id=?",(fixture,)).fetchone()[0]==0
+            assert fixture not in runtime.rss.ACTIVE
+            with patch.object(runtime.rss,"fetch",return_value=(raw,"https://example.org/cancel-fixture",{"url":"https://example.org/cancel-fixture","etag":"","modified":""})),patch.object(runtime.rss,"background_deadlines",return_value=[(fixture,0)]),patch.object(runtime.rss,"background_allowed",return_value=True):
+                assert runtime.refresh_background(task) is False
+            with runtime.rss.db() as c:c.execute("DELETE FROM feeds WHERE id=?",(fixture,))
+            assert request("POST","/api/rss/preferences",{"background":0},app="RSS")[0]==200
+            print("PASS: overlapping Android job retry, cooperative cancellation, concurrent authenticated Device request, and feed recovery")
+
             # Exercise background preferences, due-feed selection, and cancellation
             # without a real subscription or network request.
             with runtime.rss.db() as c:

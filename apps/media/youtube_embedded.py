@@ -5,6 +5,7 @@ import shlex
 import ssl
 import subprocess
 import time
+from shared import native
 from unittest.mock import patch
 
 def run(args, directory, seconds, output, check, ffmpeg):
@@ -69,11 +70,11 @@ def run(args, directory, seconds, output, check, ffmpeg):
             if remaining<=0:raise subprocess.TimeoutExpired(proc.args,timeout)
             try:return orig_communicate(proc,input=input,timeout=min(.1,remaining))
             except subprocess.TimeoutExpired:input=None
-    def quiet_init(proc,*a,**kw):
+    def quiet_init(proc,args,*a,**kw):
         active()
         kw.setdefault("stdout",subprocess.DEVNULL)
         kw.setdefault("stderr",subprocess.DEVNULL)
-        return orig_init(proc,*a,**kw)
+        return native.guarded_spawn(lambda argv,*rest,**options:orig_init(proc,argv,*rest,**options),args,*a,**kw)
     class BoundedDL(yt_dlp.YoutubeDL):
         def urlopen(self,request):
             active()

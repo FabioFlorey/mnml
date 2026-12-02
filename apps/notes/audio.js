@@ -22,7 +22,7 @@ const NotesAudio=(()=>{
    catch{time.textContent=tr("Playback unavailable");}
   });
   const stop=button("",()=>{player.pause();try{player.currentTime=0;}catch{}refresh();});
-  AppIcons.set(stop,"stop","Stop playback");
+  AppIcons.set(stop,"stop","Stop playback");AppUI.explain(play,"Play / Pause","Start or pause playback of this recording.");AppUI.explain(stop,"Stop playback","Stop playback and return to the beginning.");
   seek.type="range";seek.min="0";seek.max="0";seek.step="0.1";seek.value="0";seek.setAttribute("aria-label",tr("Playback position"));
   seek.addEventListener("input",()=>{try{player.currentTime=Number(seek.value);}catch{}refresh();});
   function refresh(){
@@ -42,7 +42,7 @@ const NotesAudio=(()=>{
   const title=el("span",b.label||tr("Voice note"),"audio-title");
   const action=button("",async()=>{if((await AppUI.ask("Permanently delete this recording from this note and its history? This cannot be undone.")))remove();});
   action.className="audio-delete";action.setAttribute("aria-label",tr("Delete voice note"));
-  AppIcons.set(action,"trash-can","Delete voice note");
+  AppIcons.set(action,"trash-can","Delete voice note");AppUI.explain(action,"Delete voice note","Permanently remove this recording from the note and its history after confirmation.");
   meta.append(title);
   box.append(meta);
   if(transcribe&&asset?.mime==="audio/webm"){
@@ -67,7 +67,7 @@ const NotesAudio=(()=>{
      job=null;AppIcons.set(convert,"file-lines","Transcribe audio");
     }
    });
-   convert.className="audio-transcribe";AppIcons.set(convert,"file-lines","Transcribe audio");
+   AppUI.explain(convert,"Transcribe audio / Cancel transcription","Create a local transcript of this recording, or cancel the current transcription.");convert.className="audio-transcribe";AppIcons.set(convert,"file-lines","Transcribe audio");
    meta.append(convert);box.append(info);
   }
   meta.append(action);
@@ -230,7 +230,7 @@ const NotesAudio=(()=>{
   const status=el("p","Ready to record","audio-status"),timer=el("div","0:00","audio-timer"),preview=playback("Recording preview"),player=preview.player;
   status.setAttribute("role","status");preview.box.hidden=true;
   const liveToggle=el("input"),liveLabel=el("label",undefined,"audio-live-toggle"),transcript=el("textarea",undefined,"audio-live-transcript"),liveStatus=el("small","","audio-transcript-status");
-  liveToggle.type="checkbox";liveLabel.append(liveToggle,document.createTextNode("Live transcription"));liveLabel.hidden=!window.PeaNative||!window.AudioContext||!window.AudioWorkletNode;
+  liveToggle.type="checkbox";AppUI.explain(liveToggle,"Live transcription","Transcribe speech locally while recording.");liveLabel.append(el("span",tr("Live transcription")),liveToggle,el("span",undefined,"notes-switch"));liveLabel.hidden=!window.PeaNative||!window.AudioContext||!window.AudioWorkletNode;
   transcript.hidden=true;transcript.readOnly=true;transcript.placeholder=tr("Listening…");transcript.setAttribute("aria-label","Live transcript");liveStatus.hidden=true;liveStatus.setAttribute("role","status");
   const cancelLive=button("",()=>endLive(true));AppIcons.set(cancelLive,"stop","Stop transcription");cancelLive.hidden=true;
   let stream=null,recorder=null,spool=null,chunks=[],bytes=0,blob=null,url=null,started=0,duration=0,interval=null,requesting=false,saving=false,closed=false,failed=false,interrupted=false;
@@ -324,6 +324,9 @@ const NotesAudio=(()=>{
   });store.disabled=true;
   const controls=el("div",undefined,"audio-controls");
   head.append(el("strong",tr("Voice note")),button("×",close));head.lastChild.setAttribute("aria-label",tr("Cancel"));
+  AppUI.explain(record,"Record","Start recording after microphone permission is granted.");
+  AppUI.explain(stopButton,"Stop recording","Finish recording and prepare a playback preview.");
+  AppUI.explain(store,"Save recording","Save this recording and any transcript into the note.");
   controls.append(record,stopButton,store);const liveRow=el("div",undefined,"audio-live-status");liveRow.append(liveStatus,cancelLive);body.append(timer,status,liveLabel,transcript,liveRow,preview.box,controls);dialog.append(head,body);document.body.append(dialog);
   function hidden(){if(document.hidden){interrupted=true;preparation?.close();preparation=null;endLive(true);stop();}}
   function dispose(preserve=false){if(closed)return;closed=true;transcriptionAwake(liveAwake,false);preparation?.close();preparation=null;live?.stop();live=null;transcript.value="";stop();originalCleanup?.();document.removeEventListener("visibilitychange",hidden);player.pause();if(url)URL.revokeObjectURL(url);preview.setSource(null,0);if(!preserve)spool?.dispose().catch(()=>{});spool=null;dialog.remove();if(active===dispose)active=null;}

@@ -124,7 +124,7 @@
   controls();
  };
  function clearResult(){history=[];selected=-1;renderRead();say(hint);}
- window.peaAppBack=()=>{if(active){PeaNative.stopNfc();return true;}if(mode!=="read"){location.replace("#read");return true;}if(history.length){clearResult();return true;}return false;};
+ window.peaAppBack=()=>{if(active){PeaNative.stopNfc();return true;}if((mode==="write"||mode==="emulate")&&(editing>=0||value.value.trim()||title.value.trim())){if(!document.querySelector("dialog[open]"))AppUI.ask("Discard the unfinished record?").then(ok=>{if(ok)fieldsReset();});return true;}if(mode!=="read"){location.replace("#read");return true;}if(history.length){clearResult();return true;}return false;};
  $("read-start").onclick=()=>{if(active)return;active=true;controls();PeaNative.readNfc($("continuous").checked,$("identify-only").checked);};
  $("read-stop").onclick=$("compose-stop").onclick=()=>PeaNative.stopNfc();
  $("read-clear").onclick=clearResult;
@@ -141,16 +141,34 @@
   const name=await AppUI.ask("Save as",defaultName);if(!name?.trim())return;
   if(store([...library,{id:crypto.randomUUID(),name:name.trim(),date:Date.now(),info:item.info||"",data:item.data||"",kind:item.kind||"NDEF message",uid:item.uid||""}]))say("Saved to library.");
  }
+ const savedActions=element("dialog",null,"nfc-saved-actions");
+ savedActions.setAttribute("aria-label",tr("Saved item actions"));
+ const savedHead=element("div",null,"app-dialog-head"),savedTitle=element("h2"),savedButtons=element("div",null,"nfc-saved-buttons");
+ savedHead.append(savedTitle,button("xmark","Close",()=>savedActions.close()));savedActions.append(savedHead,savedButtons);document.body.append(savedActions);
+ savedActions.addEventListener("close",()=>{if(!savedActions.open){savedTitle.textContent="";savedButtons.replaceChildren();}});
+ function inspectSaved(item){
+  report(()=>{remember({uid:item.uid||"",kind:item.name,info:item.info||"Saved NDEF message",message:item.data?describe(item.data):null});location.hash="read";});
+ }
+ function savedMenu(item){
+  if(savedActions.open||mode!=="library")return;
+  savedTitle.textContent=item.name;
+  const action=(icon,label,fn,disabled=false)=>{
+   const b=button(icon,label,()=>{savedActions.close();report(fn);},disabled);
+   AppIcons.set(b,icon,label,true);return b;
+  };
+  savedButtons.replaceChildren(
+   action("inspect","Inspect saved tag",()=>inspectSaved(item)),
+   action("pen","Use saved NDEF in editor",async()=>{if(await loadDraft(describe(item.data)))location.hash="write";},!item.data),
+   action("file-export","Export saved item",()=>exportTag(item)),
+   action("trash-can","Delete saved item",async()=>{if((await AppUI.ask("Delete this saved item?"))&&store(library.filter(x=>x.id!==item.id)))renderLibrary();})
+  );savedActions.showModal();
+ }
  function renderLibrary(){
   const list=$("saved-tags");list.replaceChildren();$("library-status").textContent=tr(libraryError||(!library.length?"No saved tags or messages.":""));
   for(const item of library.slice().reverse()){
-   const row=element("article",null,"nfc-record"),heading=element("div",null,"nfc-record-heading"),actions=element("div",null,"nfc-record-actions");
-   heading.append(element("strong",item.name));row.append(heading,element("p",item.kind+" · "+new Date(item.date).toLocaleString(),"nfc-record-text"));
-   actions.append(button("inspect","Inspect saved tag",()=>report(()=>{remember({uid:item.uid||"",kind:item.name,info:item.info||"Saved NDEF message",message:item.data?describe(item.data):null});location.hash="read";})),
-    button("pen","Use saved NDEF in editor",()=>report(async()=>{if(await loadDraft(describe(item.data)))location.hash="write";}),!item.data),
-    button("file-export","Export saved item",()=>exportTag(item)),
-    button("trash-can","Delete saved item",async()=>{if((await AppUI.ask("Delete this saved item?"))&&store(library.filter(x=>x.id!==item.id)))renderLibrary();}));
-   row.append(actions);list.append(row);
+   const row=element("article",null,"nfc-library-entry"),link=element("button",null,"nfc-library-row"),label=element("span"),name=element("span",item.name,"app-list-title"),meta=element("span",item.kind+" · "+new Date(item.date).toLocaleString(),"app-list-meta");
+   link.type="button";label.append(name,meta);link.append(AppIcons.svg("nfc"),label,AppIcons.svg("chevron-right"));link.onclick=()=>inspectSaved(item);
+   AppUI.holdAction(link,()=>savedMenu(item));row.append(link);list.append(row);
   }
  }
  $("read-save").onclick=()=>{const item=history[selected];if(item)saveItem({...item,data:item.message?.data||""},item.kind);};

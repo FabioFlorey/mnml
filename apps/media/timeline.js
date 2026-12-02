@@ -1,14 +1,11 @@
 "use strict";
 (()=>{
  const LIMIT=128*1024*1024;
- // Copy picker-backed files into an owned, in-memory Blob before releasing the picker.
- async function snapshot(file){
+ // Copy picker-backed files into immutable private files before the
+ // document picker is released; old WebViews retain the Blob fallback.
+ async function snapshot(file,signal){
   if(!file.size||file.size>MediaPrefs.importBytes)throw Error("Choose a media file between 1 byte and "+MediaPrefs.importMiB+" MiB.");
-  try{
-   const bytes=await file.arrayBuffer();
-   if(bytes.byteLength!==file.size)throw Error("Incomplete file");
-   return new Blob([bytes],{type:file.type});
-  }catch{throw Error("Unable to read the selected file. Choose a locally available copy.");}
+  return MediaSpool.copy(file,MediaPrefs.importBytes,signal);
  }
  async function postMedia(query,body,signal){
   let response;
@@ -20,15 +17,17 @@
    throw Error("Local media server could not be reached. Retry the edit.");
   }
   if(!response.ok){const error=await response.json().catch(()=>({}));throw Error(error.error||"Media processing failed (HTTP "+response.status+").");}
-  try{return await response.blob();}
+  try{return /(?:^|&)op=transcribe(?:&|$)/.test(String(query))?await response.blob():await MediaSpool.response(response,"edited",LIMIT,signal);}
   catch(error){if(error.name==="AbortError")throw error;throw Error("Media download interrupted. Retry the edit.");}
  }
  const audioEditor=setup("audio");setup("video");
  MediaImports.chooseVideo=async(file,preferred="video")=>{
+  let owned;
   try{
-   const blob=await snapshot(file),owned=new File([blob],file.name,{type:file.type||"video/mp4"});
+   owned=await snapshot(file);
    return await routeVideo(owned,preferred);
   }catch(error){const status=document.getElementById(preferred+"-status");status.textContent=error.message;status.hidden=false;return false;}
+  finally{MediaSpool.release(owned);}
  };
  async function routeVideo(file,preferred="video"){
   const duration=await MediaSources.duration(file);
@@ -56,6 +55,7 @@
  linkForm.addEventListener("submit",async e=>{
   e.preventDefault();if(linkRequest)return;
   const controller=new AbortController();linkRequest=controller;linkBusy(true);linkStatus.textContent=tr("Importing media…");
+  let file;
   try{
    const url=new URL(linkInput.value.trim());if(!["http:","https:"].includes(url.protocol)||url.username||url.password)throw Error("Use a public HTTP(S) media URL.");
    url.hash="";
@@ -67,11 +67,12 @@
     linkStatus.textContent=tr("Downloading selected clip…");youtubeClip=true;response=await linkFetch({youtube:info.id,...choice},controller.signal);
    }
    if(!response.ok){const error=await response.json().catch(()=>({}));throw Error(error.error||"Import failed.");}
-   const blob=await response.blob();if(controller.signal.aborted)return;
-   const kind=blob.type.split("/")[0];if(!MediaImports[kind]||!blob.size)throw Error("Unsupported media file.");
-   if(blob.size>MediaPrefs.importBytes)throw Error("File exceeds "+MediaPrefs.importMiB+" MiB import limit.");
+   const type=(response.headers.get("Content-Type")||"").split(";")[0].trim(),kind=type.split("/")[0];
+   if(!MediaImports[kind])throw Error("Unsupported media file.");
    const name=response.headers.get("X-Media-Filename")||"imported-"+kind;
-   const file=new File([blob],name,{type:blob.type});
+   file=kind==="image"?new File([await response.blob()],name,{type}):await MediaSpool.response(response,name,MediaPrefs.importBytes,controller.signal);
+   if(controller.signal.aborted)return;
+   if(!file.size||file.size>MediaPrefs.importBytes)throw Error("File exceeds "+MediaPrefs.importMiB+" MiB import limit.");
    if(kind==="video"&&!youtubeClip){if(await routeVideo(file)) {linkInput.value="";linkStatus.textContent="";}else linkStatus.textContent="";return;}
    const footer=document.getElementById(kind==="image"?"image-actions":kind+"-tools");
    if(!footer.hidden&&!await AppUI.ask("Replace the current "+kind+" editing session?",null,{title:"Replace "+kind,confirmLabel:"Replace"})){linkStatus.textContent=tr("Import cancelled.");return;}
@@ -79,8 +80,9 @@
    location.hash=kind==="image"?"#images":"#"+kind;
    linkInput.value="";linkStatus.textContent="";
   }catch(error){if(!controller.signal.aborted)linkStatus.textContent=error.message||"Unable to import media.";}
-  finally{if(linkRequest===controller){linkRequest=null;linkBusy(false);}}
+  finally{MediaSpool.release(file);if(linkRequest===controller){linkRequest=null;linkBusy(false);}}
  });
+ MediaBack.links=()=>{if(!linkRequest)return false;linkRequest.abort();linkStatus.textContent=tr("Cancelled.");return true;};
  function createFilmstrip(player,fields,callbacks){
   const $=id=>document.getElementById("video-"+id);
   const track=$("filmstrip"),frames=$("film-frames"),handles=[$("film-start"),$("film-end")];
@@ -303,6 +305,7 @@
    epoch++;cancelLoad?.();if(request)request.abort();request=null;ready=false;stop();
    liveAudio?.reset();player.removeAttribute("src");player.load();
    if(url)URL.revokeObjectURL(url);
+   for(const item of [current,...previous,...next])MediaSpool.release(item?.blob);
    url=null;current=exported=null;exportedCues="[]";original="";previous=[];next=[];duration=0;
    if(colors){colors.reset();subtitles.reset();cancelGradeFrame();gradeCanvas.width=gradeCanvas.height=1;}
    film?.clear();wave?.clear();if(wave)$("wave").hidden=true;
@@ -323,8 +326,9 @@
    player.src=url;if(old)URL.revokeObjectURL(old);return completion;
   }
   function remember(item){
-   previous.push(current);next=[];
-   while(previous.length>5||previous.reduce((total,x)=>total+x.blob.size,0)>LIMIT)previous.shift();
+   previous.push(current);for(const old of next)MediaSpool.release(old.blob);next=[];
+   while(previous.length>5||previous.reduce((total,x)=>total+x.blob.size,0)>LIMIT)MediaSpool.release(previous.shift().blob);
+   MediaSpool.retain(item.blob);
    return load(item);
   }
   function travel(from,to){
@@ -351,19 +355,20 @@
    const cues=subtitles?.snapshot();if(subtitles&&!cues)return false;
    stop();const token=epoch,controller=new AbortController();request=controller;controls();
    message("Processing locally…");
+   const source=MediaSpool.retain(current.blob);let blob;
    try{
     const query=new URLSearchParams({kind,op,...extra});
-    const blob=await postMedia(query,body||current.blob,controller.signal),mime=kind==="video"?"video/mp4":"audio/wav";
-    if(epoch!==token)return false;
+    blob=await postMedia(query,body||source,controller.signal);const mime=kind==="video"?"video/mp4":"audio/wav";
+    if(epoch!==token||controller.signal.aborted)throw new DOMException("Cancelled","AbortError");
     if(!blob.size||blob.type!==mime)throw Error("Invalid edited media.");
-    await validateMedia(blob,controller.signal);if(epoch!==token)return false;
+    await validateMedia(blob,controller.signal);controller.signal.throwIfAborted();if(epoch!==token)return false;
     if(subtitles)current.cues=cues;
     const retained=op==="trim"&&cues?cues.map(c=>({...c,start:Math.max(c.start,extra.start)-extra.start,end:Math.min(c.end,extra.end)-extra.start})).filter(c=>c.end-c.start>=.05):cues;
     request=null;return await remember({blob,cues:retained,name:original.replace(/\.[^.]+$/,"")+(kind==="video"?"-edited.mp4":"-edited.wav")});
    }catch(error){
-    if(epoch===token){request=null;controls();drawGrade();message(error.message||"Media edit failed.");}
+    if(epoch===token){request=null;controls();drawGrade();message(controller.signal.aborted?"Cancelled.":error.message||"Media edit failed.");}
     return false;
-   }
+   }finally{MediaSpool.release(source);MediaSpool.release(blob);}
   }
   async function applyTrim(){
    const interval=range();return interval?(!pending()||edit("trim",interval)):false;
@@ -380,8 +385,9 @@
    if(!ready||request||!current||!video)return null;
    stop();const token=epoch,controller=new AbortController();request=controller;controls();
    message("");
+   const source=MediaSpool.retain(current.blob);
    try{
-    const result=await postMedia("kind=video&op=transcribe",current.blob,controller.signal);
+    const result=await postMedia("kind=video&op=transcribe",source,controller.signal);controller.signal.throwIfAborted();
     if(epoch!==token)return null;
     const text=await result.text();
     if(epoch!==token)return null;
@@ -389,16 +395,17 @@
    }catch(error){
     if(epoch!==token)return null;
     request=null;controls();throw error;
-   }
+   }finally{MediaSpool.release(source);}
   }
   async function exportSubtitles(item,cues,token){
-   if(!cues.length)return item.blob;
+   if(!cues.length)return MediaSpool.retain(item.blob);
    const data=new TextEncoder().encode(JSON.stringify(MediaSubtitles.normalize(cues,duration))),header=new Uint8Array(4);
    new DataView(header.buffer).setUint32(0,data.length,false);
    const controller=new AbortController();stop();request=controller;controls();message("Rendering subtitles…");
-   try{const blob=await postMedia("kind=video&op=subtitles",new Blob([header,data,item.blob],{type:"application/octet-stream"}),controller.signal);if(token!==epoch)return null;if(!blob.size||blob.type!=="video/mp4")throw Error("Invalid video output.");message("");return blob;}
+   let blob,success=false;
+   try{blob=await postMedia("kind=video&op=subtitles",new Blob([header,data,item.blob],{type:"application/octet-stream"}),controller.signal);if(token!==epoch)return null;if(!blob.size||blob.type!=="video/mp4")throw Error("Invalid video output.");message("");success=true;return blob;}
    catch(error){if(token===epoch)message(error.message||"Unable to export subtitles.");return null;}
-   finally{if(token===epoch&&request===controller){request=null;controls();}}
+   finally{if(!success)MediaSpool.release(blob);if(token===epoch&&request===controller){request=null;controls();}}
   }
   async function switchTool(tool){
    if(tool===mode||!ready||request)return;
@@ -428,7 +435,21 @@
   }
   open.addEventListener("click",()=>picker.click());
   replace.addEventListener("click",async()=>{if(!unsaved()||await AppUI.ask("Replace the current "+kind+"? Unsaved edits will be discarded.",null,{title:"Replace "+kind,confirmLabel:"Replace"}))MediaSources.open(kind);});
-  close.addEventListener("click",async()=>{if(!unsaved()||await AppUI.ask("Discard unsaved "+kind+" edits?",null,{title:"Close "+kind,confirmLabel:"Discard"}))clear();});
+  function cancelOperation(){
+   if(!request)return false;
+   request.abort();message("Cancelling…");return true;
+  }
+  async function closeEditor(){
+   if(cancelOperation()||savingExport)return;
+   if(!unsaved()||await AppUI.ask("Discard unsaved "+kind+" edits?",null,{title:"Close "+kind,confirmLabel:"Discard"}))clear();
+  }
+  close.addEventListener("click",closeEditor);
+  MediaBack[kind]=()=>{
+   if(cancelOperation()||savingExport)return true;
+   if(!current)return false;
+   if(!player.paused){stop();return true;}
+   closeEditor();return true;
+  };
   function validateMedia(blob,signal){
    return new Promise((resolve,reject)=>{
     const candidate=document.createElement(kind),object=URL.createObjectURL(blob);
@@ -454,18 +475,19 @@
    stop();
    const token=epoch,controller=new AbortController();request=controller;controls();
    message(video?"Preparing recording locally…":"Extracting audio locally…");
+   MediaSpool.retain(blob);let result;
    try{
-    const result=await postMedia(new URLSearchParams({kind,op,...interval}),blob,controller.signal);
+    result=await postMedia(new URLSearchParams({kind,op,...interval}),blob,controller.signal);
     if(epoch!==token)return false;
     if(!result.size||result.type!==(video?"video/mp4":"audio/wav"))throw Error("Invalid media output.");
-    await validateMedia(result,controller.signal);if(epoch!==token)return false;
+    await validateMedia(result,controller.signal);controller.signal.throwIfAborted();if(epoch!==token)return false;
     request=null;clear();
     original=name.replace(/\.[^.]+$/,"")+(video?".mp4":"-audio.wav");
-    return await load({blob:result,name:original});
+    MediaSpool.retain(result);return await load({blob:result,name:original});
    }catch(error){
-    if(epoch===token){request=null;controls();if(!current){footer.hidden=true;open.hidden=false;}message(error.message||"Unable to prepare media.");}
+    if(epoch===token){request=null;controls();if(!current){footer.hidden=true;open.hidden=false;}message(controller.signal.aborted?"Cancelled.":error.message||"Unable to prepare media.");}
     return false;
-   }
+   }finally{MediaSpool.release(blob);MediaSpool.release(result);}
   }
   const extractAudio=(blob,name,transfer=false)=>!video&&convertImport(blob,name,"extract",transfer);
   if(video)$("extract-audio").addEventListener("click",async()=>{
@@ -483,18 +505,19 @@
    }
    const token=epoch,controller=new AbortController();
    stop();request=controller;controls();message("Reading media locally…");
+   let blob;
    try{
-    const blob=owned?file:await snapshot(file);
+    blob=await snapshot(file,controller.signal);
     if(epoch!==token||request!==controller)return;
     picker.value="";
     if(extract){request=null;return await extractAudio(blob,file.name);}
     await validateMedia(blob,controller.signal);if(epoch!==token)return false;
-    request=null;clear();original=file.name;return await load({blob,name:file.name});
+    request=null;clear();original=file.name;MediaSpool.retain(blob);return await load({blob,name:file.name});
    }catch(error){
     if(epoch===token&&request===controller){
-     picker.value="";request=null;controls();if(!current){footer.hidden=true;open.hidden=false;}message(error.message||"Unable to open media.");
+     picker.value="";request=null;controls();if(!current){footer.hidden=true;open.hidden=false;}message(controller.signal.aborted?"Cancelled.":error.message||"Unable to open media.");
     }
-   }
+   }finally{MediaSpool.release(blob);}
    return false;
   }
   picker.addEventListener("change",async()=>{const file=picker.files[0];if(!file)return;
@@ -509,7 +532,7 @@
   player.addEventListener("error",()=>{
    if(!current||suspended)return;
    if(restoring){restoring=false;ready=false;controls();message("Unable to resume preview. Reopen the media.");return;}
-   if(previous.length){const item=previous.pop();next=[];load(item);message("Unable to open edited file.");}
+   if(previous.length){const item=previous.pop(),failed=current;for(const old of next)MediaSpool.release(old.blob);next=[];load(item);MediaSpool.release(failed.blob);message("Unable to open edited file.");}
    else{clear();message("Unable to open this "+kind+".");}
   });
   function checkSelection(){
@@ -683,7 +706,7 @@
   save.addEventListener("click",async()=>{
    if(!ready||request||!current||savingExport)return;
    savingExport=true;controls();
-   const token=epoch;
+   const token=epoch;let source,blob;
    try{
     if(mode==="trim"&&pending()&&(!await applyTrim()||epoch!==token))return;
     if(colors?.pending()&&(!await applyGrade()||epoch!==token))return;
@@ -694,13 +717,16 @@
     const item=current,cues=subtitles?subtitles.snapshot():[];
     if(!item||!cues||epoch!==token)return;
     const captionRevision=JSON.stringify(cues),filename=cues.length?original.replace(/\.[^.]+$/,"")+"-edited.mp4":item.name;
-    const blob=video?await exportSubtitles(item,cues,token):item.blob;
+    source=MediaSpool.retain(item.blob);
+    blob=video?await exportSubtitles(item,cues,token):MediaSpool.retain(item.blob);
     if(!blob||epoch!==token)return;
-    if(await AppUI.download(blob,filename)&&epoch===token){
+    const output=MediaSpool.isDisk(blob)&&!window.PeaNative?.beginExport?new Blob([await blob.arrayBuffer()],{type:blob.type}):blob;
+    if(epoch!==token)return;
+    if(await AppUI.download(output,filename)&&epoch===token){
      exported=new WeakRef(item);exportedCues=captionRevision;
     }
    }catch(error){if(epoch===token)message(error.message);}
-   finally{savingExport=false;controls();}
+   finally{MediaSpool.release(source);MediaSpool.release(blob);savingExport=false;controls();}
   });
   MediaPreviewLifecycle[kind]=active=>{
    if(!active){

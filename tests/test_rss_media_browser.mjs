@@ -73,9 +73,27 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  assert.equal(await ev("!!window.injected"),false);
  assert.equal(await ev("document.querySelectorAll('audio[src],video[src],iframe').length"),0);
  assert.ok(!requests.includes(route(video))&&!requests.includes(route(audio)),"No audio/video requests before Play");
+ // Media controls retain their purpose help across play/pause state changes.
+ await send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:2});
+ const hold=async(selector,title)=>{
+  const point=await ev(`(()=>{const n=document.querySelector(${JSON.stringify(selector)});n.scrollIntoView({block:"center"});const r=n.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+  await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[point]});await sleep(650);
+  await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  await until("document.querySelector('#rss-icon-help').open","Media help "+title);
+  assert.equal(await ev("document.querySelector('#rss-help-title').textContent"),title);
+  await ev("peaBack()");await until("!document.querySelector('#rss-icon-help').open","Close media help");
+ };
+ await hold(".rss-player-video [aria-label=Play]","Play / Pause");
+ await hold(".rss-player-video [aria-label=Stop]","Stop");
+ await hold(".rss-stream [aria-label=Widevine]","Widevine");
+ assert.equal(await ev("document.querySelectorAll('audio[src],video[src]').length"),0);
+ assert.equal(await ev("streamCalls.length"),0);
  await ev("document.querySelector('.rss-player-video [aria-label=Play]').click()");
  await until("document.querySelector('video').currentTime>.15&&!document.querySelector('video').paused","Video plays through local endpoint");
  assert.ok(await ev("document.querySelector('video').videoWidth")>0);
+ await hold(".rss-player-video [aria-label=Pause]","Play / Pause");
+ assert.equal(await ev("document.querySelector('video').paused"),false);
+
  await ev("window.playerBefore=document.querySelector('video');renderArticle()");
  assert.equal(await ev("window.playerBefore===document.querySelector('video')"),true,"Reader rerender preserves media element");
  await ev("document.querySelector('.rss-player-video input').value=2;document.querySelector('.rss-player-video input').dispatchEvent(new Event('input'))");

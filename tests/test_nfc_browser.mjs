@@ -120,21 +120,42 @@ try{
   assert.equal(await ev("document.querySelectorAll('#saved-tags article').length"),1);
   await send("Page.reload");
   await until("typeof peaNfcEvent==='function' && document.querySelectorAll('#saved-tags article').length===1","saved library persists on reload");
-  await ev("window.exported=null;AppUI.download=async(blob,name)=>{exported={name,data:btoa(String.fromCharCode(...new Uint8Array(await blob.arrayBuffer())))};return true;};document.querySelector('#saved-tags button[aria-label=\"Export saved item\"]').click()");
+  assert.equal(await ev("document.querySelectorAll('#saved-tags button').length"),1,"Single tap target per saved item");
+  const openSaved=async()=>{
+   await ev("document.querySelector('.nfc-library-row').scrollIntoView({block:'center'})");await sleep(150);
+   const pt=await ev("(()=>{const n=document.querySelector('.nfc-library-row'),r=n.getBoundingClientRect();for(let y=Math.max(2,r.top+2);y<Math.min(innerHeight-2,r.bottom-2);y+=4){const x=r.x+r.width/2;if(n.contains(document.elementFromPoint(x,y)))return {x,y};}throw Error('Saved row outside tappable viewport')})()");
+   await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[pt]});
+   await sleep(650);await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+   await until("!!document.querySelector('.nfc-saved-actions[open]')","Saved item hold");
+   assert.equal(await ev("location.hash"),"#library");
+  };
+  await openSaved();await ev("peaBack()");await until("!document.querySelector('.nfc-saved-actions[open]')","Back dismisses menu");
+  await ev("document.querySelector('.nfc-library-row').click()");
+  await until("location.hash==='#read'","Tap inspects saved item");
+  await ev("location.hash='library'");await until("!document.querySelector('#library').hidden","Return to library");
+  await openSaved();
+  await ev("window.exported=null;AppUI.download=async(blob,name)=>{exported={name,data:btoa(String.fromCharCode(...new Uint8Array(await blob.arrayBuffer())))};return true;};document.querySelector('.nfc-saved-actions button[aria-label=\"Export saved item\"]').click()");
   await until("exported!==null","binary export");
   assert.deepEqual(await ev("exported"),{name:"tag.ndef",data:await ev("fixture.data")});
 
-  await ev("document.querySelector('#saved-tags button[aria-label=\"Use saved NDEF in editor\"]').click()");
+  await openSaved();
+  await ev("document.querySelector('.nfc-saved-actions button[aria-label=\"Use saved NDEF in editor\"]').click()");
   await until("location.hash==='#write'","reopen saved tag");
   assert.equal(await ev("document.querySelectorAll('#compose-records article').length"),2);
+  await ev("document.querySelector('#ndef-text').value='unfinished';document.querySelector('#ndef-text').dispatchEvent(new Event('input'));peaBack()");
+  await answer(false);assert.equal(await ev("document.querySelector('#ndef-text').value"),"unfinished");
+  await ev("peaBack()");await answer(true);assert.equal(await ev("document.querySelector('#ndef-text').value"),"");
+  assert.equal(await ev("location.hash"),"#write");
   await ev("peaNfcEvent('suspended','')");
+
   assert.equal(await ev("document.querySelectorAll('#compose-records article').length"),2);
   await ev("const f=new File([Uint8Array.from(atob(fixture.data),c=>c.charCodeAt(0))],'test.ndef',{type:'application/octet-stream'});const dt=new DataTransfer();dt.items.add(f);document.querySelector('#ndef-file').files=dt.files;document.querySelector('#ndef-file').dispatchEvent(new Event('change'))");
   await answer(true);await until("document.querySelector('#compose-status').textContent.startsWith('Imported 2')","NDEF import");
   assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true);
   await ev("location.hash='library'");
   await until("!document.querySelector('#library').hidden","library");
-  await ev("document.querySelector('#saved-tags button[aria-label=\"Delete saved item\"]').click()");
+  await openSaved();
+  await ev("document.querySelector('.nfc-saved-actions button[aria-label=\"Delete saved item\"]').click()");
   await answer(true);assert.equal(await ev("JSON.parse(localStorage.getItem('pea-nfc-library-v1')).length"),0);
   console.log("PASS",width+"x"+height,"continuous scan, hex, multi-record editing, import, saved library and write/emulation");
  }

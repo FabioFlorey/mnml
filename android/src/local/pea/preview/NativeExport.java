@@ -78,6 +78,7 @@ final class NativeExport {
     // Native navigation is a second cleanup path if WebView never dispatches
     // pagehide. Do not abandon an already launched SAF picker or active copy.
     synchronized void cancelPreparation(){if(!copying&&!pickerLaunched)clean();}
+    synchronized boolean busy(){return token!=null;}
     synchronized void destroy(){destroyed=true;if(!copying)clean();}
     private boolean matches(String id){return token!=null&&token.equals(id);}
     private void report(boolean ok,String message){String id=token;clean();if(id!=null&&!destroyed)owner.exportResult(id,ok,message);}

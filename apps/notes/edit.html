@@ -14,7 +14,7 @@
 <script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script>
 <script src="/shared/ui.js" defer></script>
 
-<script src="/notes/offline.js" defer></script>
+<script src="/notes/offline.js" defer></script><script src="/notes/history.js" defer></script>
 <script src="/notes/media.js" defer></script>
 <script src="/notes/reminder-editor.js" defer></script>
 <script src="/notes/audio.js" defer></script>
@@ -22,13 +22,12 @@
 <script src="/notes/notes.js" defer></script>
 <title>Notes</title>
 </head><body data-view="edit">
-<header class="compact-header"><a id="back" class="header-back" href="/notes/" aria-label="Back to notes" data-fa="arrow-left" data-fa-label="Back to notes">← <span>Notes</span></a><span id="status" role="status" aria-live="polite"></span><div class="header-actions"><button id="page-actions" type="button" aria-label="Page actions" data-fa="ellipsis" data-fa-label="Page actions">⋯</button><details class="nav-menu"><summary aria-label="Navigation" data-fa="bars">☰</summary><nav class="notes-nav app-menu" aria-label="Notes views"><a href="/notes/" data-fa="file-lines" data-fa-text>Notes</a><a href="/notes/folders/" data-fa="folder" data-fa-text>Folders</a><a href="/notes/search/" data-fa="magnifying-glass" data-fa-text>Search</a><a href="/notes/reminders/" data-fa="bell" data-fa-text>Reminders</a><a href="/notes/settings/" data-fa="gear" data-fa-text>Settings</a><a href="/" data-fa="house" data-fa-text>All apps</a></nav></details><button id="theme" type="button" aria-label="Switch theme" data-fa="sun" data-fa-label="Switch to light theme">LIGHT</button></div></header><main><h1 class="sr-only">Page</h1><form id="editor">
+<header class="compact-header"><a id="back" class="header-back" href="/notes/" aria-label="Back to notes" data-fa="arrow-left" data-fa-label="Back to notes">← <span>Notes</span></a><button id="save-note" type="button" disabled aria-label="Save note" data-save-state="clean"></button><span id="status" role="status" aria-live="polite"></span><div class="header-actions"><button id="page-actions" type="button" aria-label="Page actions" data-fa="ellipsis" data-fa-label="Page actions">⋯</button><details class="nav-menu"><summary aria-label="Navigation" data-fa="bars">☰</summary><nav class="notes-nav app-menu" aria-label="Notes views"><a href="/notes/" data-fa="file-lines" data-fa-text>Notes</a><a href="/notes/folders/" data-fa="folder" data-fa-text>Folders</a><a href="/notes/search/" data-fa="magnifying-glass" data-fa-text>Search</a><a href="/notes/reminders/" data-fa="bell" data-fa-text>Reminders</a><a href="/notes/settings/" data-fa="gear" data-fa-text>Settings</a><a href="/" data-fa="house" data-fa-text>All apps</a></nav></details><button id="theme" type="button" aria-label="Switch theme" data-fa="sun" data-fa-label="Switch to light theme">LIGHT</button></div></header><main><h1 class="sr-only">Page</h1><form id="editor">
 
-<label class="app-field notes-field title-field"><input id="title" maxlength="256" placeholder="Title (optional)" aria-label="Optional title" autocomplete="off"></label>
+<label class="app-field notes-field title-field"><input id="title" enterkeyhint="next" maxlength="256" placeholder="Title (optional)" aria-label="Optional title" autocomplete="off"></label>
 <div id="blocks" aria-label="Page blocks"></div>
 <div class="notes-actions block-footer"><button id="add-block" type="button" data-fa="plus" data-fa-label="Add block">＋ Block</button></div>
 <div id="selection-tools" hidden role="toolbar" aria-label="Text formatting"></div>
-<div id="draft-actions" class="notes-actions" hidden><button id="retry" type="button" data-fa="arrows-rotate" data-fa-label="Retry sync" data-fa-text>RETRY SYNC</button><button id="copy-draft" type="button" data-fa="copy" data-fa-label="Save as copy" data-fa-text>SAVE AS COPY</button></div>
 <dialog id="page-menu" class="page-dialog" aria-label="Page actions">
 <div class="page-dialog-head"><strong>Page actions</strong><button type="button" id="close-page-menu" aria-label="Close" data-fa="xmark" data-fa-label="Close">×</button></div>
 <div class="page-menu-body">
@@ -39,6 +38,6 @@
 <details class="page-menu-section"><summary>Organize</summary><label class="app-field notes-field">Folder<select id="folder"></select></label><label class="app-field notes-field">Tags<input id="tags" maxlength="1000" placeholder="Comma separated"></label></details>
 <details class="page-menu-section"><summary>Templates</summary><div id="templates"></div></details><details class="page-menu-section"><summary>Page information</summary><div class="notes-count" id="counts"></div>
 <section id="page-relations" hidden></section><nav id="note-neighbors" class="notes-actions" aria-label="Adjacent notes"></nav></details>
-<div id="revisions" hidden></div><button id="delete" class="danger-action" type="button" data-fa="trash-can" data-fa-label="Delete permanently" data-fa-text>Delete permanently</button>
+<div id="revisions" hidden></div><button id="copy-draft" hidden type="button" data-fa="copy" data-fa-label="Save as copy" data-fa-text>Save as copy</button><button id="delete" class="danger-action" type="button" data-fa="trash-can" data-fa-label="Delete permanently" data-fa-text>Delete permanently</button>
 </div></dialog>
 </form></main></body></html>

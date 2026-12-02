@@ -14,6 +14,7 @@ from datetime import datetime,timezone
 def snapshot():
  return {"timestamp":datetime.now(timezone.utc).isoformat(),"battery":{"percentage":65,"current_average":-125000,"current":-100000,"temperature":31.2,"status":"DISCHARGING"},"memory":{"total":8000000000,"available":4000000000},"storage":{"total":100000000000,"used":40000000000,"free":60000000000},"system":{"model":"Synthetic phone","cpuCount":8},"network":{"transport":"Wi-Fi"}}
 monitor.snapshot=snapshot
+monitor.ping_sample=lambda:{"state":"reply","target":"1.1.1.1","rttMs":24.2,"connection":{"transport":"Wi-Fi","interface":"wlan0","ipv4":"192.0.2.1"},"timestamp":datetime.now(timezone.utc).isoformat()}
 http=server.ThreadingHTTPServer(('127.0.0.1',0),server.Handler)
 server.HOSTS={f'127.0.0.1:{http.server_port}'}
 print(http.server_port,flush=True)
@@ -55,6 +56,11 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  assert.equal(await ev("document.querySelectorAll('main>section:not([hidden])').length"),1);
  await ev("document.querySelector('#overview-tiles>div:first-child').click()");
  assert.equal(await ev("document.querySelector('#battery-section').hidden"),false);
+ assert.equal(await ev("document.querySelector('#battery-result').textContent"),"65.0%");
+ assert.equal(await ev("document.querySelector('#battery-info').open"),false);
+ await ev("document.querySelector('[data-device-details=battery-info]').click()");
+ assert.equal(await ev("document.querySelector('#battery-info').open"),true);
+
  const avg='#battery-details [aria-label="Average current; hold for explanation"]';
  await hold(avg,650,true);assert.equal(await ev("document.querySelector('#monitor-help').open"),false);
  await ev("document.querySelector("+JSON.stringify(avg)+").click()");
@@ -66,15 +72,76 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  assert.equal(await ev("document.querySelector('#help-title').textContent"),"Average current");
  assert.equal(await ev("document.querySelector('#help-value').textContent"),"-125.0 mA");
  assert.match(await ev("document.querySelector('#help-body').textContent"),/Positive means charging/);
- await ev("peaBack()");assert.equal(await ev("document.querySelector('#monitor-help').open"),false);
+ const outsidePoint=await ev(`(()=>{const r=document.querySelector("#monitor-help").getBoundingClientRect();return {x:r.x>8?2:innerWidth/2,y:r.y>8?2:Math.min(innerHeight-2,r.bottom+2)};})()`);
+ await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[outsidePoint]});await sleep(60);await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+ await until("!document.querySelector('#monitor-help').open","Reading explanation outside dismiss");
+ assert.equal(await ev("document.querySelector('#battery-info').open"),true);
+ await ev("peaBack()");assert.equal(await ev("document.querySelector('#battery-info').open"),false);
+ assert.equal(await ev("document.querySelector('#battery-section').hidden"),false);
  await ev("peaBack()");assert.equal(await ev("document.querySelector('#overview').hidden"),false);
  assert.equal(await ev("document.querySelectorAll('#instrument-list,#sensor-details').length"),0);
+ // Device visual and interaction acceptance, with isolated synthetic
+ // telemetry and a mocked backend probe (no external network traffic).
+ await hold(".quicknav [data-panel=memory-section]");
+ await until("document.querySelector('#app-icon-help')?.open","Device navigation hold");
+ assert.equal(await ev("panel"),"overview");
+ await ev("peaBack()");
+ await ev(`(()=>{window.deviceFixture={timestamp:new Date().toISOString(),battery:{percentage:65,status:"DISCHARGING",temperature:31.2,current_average:-125000,current:-100000,voltage:3900,health:"GOOD",plugged:"UNPLUGGED"},memory:{total:8000000000,available:4000000000,swapTotal:1000000000,swapFree:500000000},storage:{total:100000000000,used:40000000000,free:59000000000},system:{model:"Synthetic phone",manufacturer:"Fixture",device:"test",sdk:36,android:"16",soc:"Fixture SoC",cpuCount:8,architecture:"arm64",build:"fixture",securityPatch:"2026-01-01",kernel:"fixture",bootloaderLocked:"1",verifiedBoot:"green"},cpu:{clusters:[{cores:[0,1,2,3],currentKHz:1400000,maxKHz:1800000},{cores:[4,5,6],currentKHz:2200000,maxKHz:2600000},{cores:[7],currentKHz:2800000,maxKHz:3100000}]},network:{transport:"Wi-Fi",interface:"wlan0",ipv4:"192.0.2.1",ipv6:"2001:db8::1",wifi:{ssid:"Audit network",bssid:"00:11:22:33:44:55",frequency_mhz:5180,rssi:-60,link_speed_mbps:433}},uptime:123456};const original=window.fetch;window.deviceProbes=0;window.fetch=(url,options)=>url==="/api/monitor/status"?Promise.resolve(new Response(JSON.stringify({...deviceFixture,timestamp:new Date().toISOString()}),{headers:{"Content-Type":"application/json"}})):url==="/api/monitor/ping"?(deviceProbes++,original(url,options)):original(url,options);render(deviceFixture);const t=Date.now();for(let i=40;i>=0;i--)recordSystem({...deviceFixture,timestamp:new Date(t-i*20000).toISOString()});})()`);
+ await ev("selectPanel('network-section');pingRefresh()");
+ assert.equal(await ev("deviceProbes"),0);
+ await ev("selectNetwork('latency');document.querySelector('#ping-toggle').click()");
+ await until("document.querySelector('#ping-live').textContent==='24.2 ms'","Latency probe result");
+ assert.equal(await ev("deviceProbes"),1);
+ await ev("selectNetwork('info');pingRefresh()");
+ assert.equal(await ev("deviceProbes"),1,"Connection info does not probe");
+ await ev("selectNetwork('latency')");
+ await until("!pinging","Latency settled");
+ await hold("#ping-toggle");await until("document.querySelector('#app-icon-help')?.open","Ping toggle hold");
+ assert.equal(await ev("pingEnabled"),true);
+ await ev("peaBack();document.querySelector('#ping-toggle').click()");
+ assert.equal(await ev("pingEnabled"),false);
+ assert.equal(await ev("document.querySelector('#ping-state').textContent"),"Paused");
+ // Paused preferences stay unchanged on a failed write.
+ await ev(`(()=>{const set=Storage.prototype.setItem;try{Storage.prototype.setItem=function(k,v){if(k==="phone-monitor-ping")throw Error("Fixture");return set.call(this,k,v);};togglePing();}finally{Storage.prototype.setItem=set;}})()`);
+ assert.equal(await ev("pingEnabled"),false);
+ assert.equal(await ev("document.querySelector('#ping-state').textContent"),"Unable to save preference.");
+ await ev("render({});");
+ assert.deepEqual(await ev("['battery-result','memory-result','storage-result'].map(id=>document.getElementById(id).textContent)"),["—","—","—"]);
+ assert.equal(await ev("document.querySelector('#storage-legend').hidden"),true);
+ await ev("render(deviceFixture);history.events=[{t:Date.now(),from:'Mobile',to:'Wi-Fi'}];drawEvents();");
+ assert.equal(await ev("document.querySelector('#connection-count').textContent"),"1 change");
+ assert.equal(await ev("Number(document.querySelector('#disk-used').getAttribute('width'))"),116);
+ assert.ok(Math.abs(await ev("['disk-used','disk-available','disk-reserved'].reduce((sum,id)=>sum+Number(document.getElementById(id).getAttribute('width')),0)")-290)<1e-8);
+ const audit=path.join(process.cwd(),"android/build/device-redesign-audit");await fs.mkdir(audit,{recursive:true});
+ for(const [theme,width,height] of [["dark",360,740],["light",320,480],["monochrome",873,393],["dark",1280,900],["light",393,873]]){
+  await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<600});
+  await ev("PeaAppearance.select("+JSON.stringify(theme)+");document.fonts.ready.then(()=>true)");
+  for(const [key,mode] of [["overview","info"],["battery-section","info"],["memory-section","info"],["storage-section","info"],["cpu-section","info"],["network-section","info"],["network-section","latency"],["network-section","history"],["system-section","info"]]){
+   await ev("selectPanel("+JSON.stringify(key)+");selectNetwork("+JSON.stringify(mode)+");render(deviceFixture)");await sleep(60);
+   const fit=await ev(`(()=>{const q=s=>document.querySelector(s),r=n=>n.getBoundingClientRect(),nav=r(q(".quicknav")),title=r(q(".device-title-row")),stage=q(".device-workspace:not([hidden]):not(#ping-monitor) .device-stage")||(panel==="network-section"&&networkView==="latency"?q("#ping-monitor .device-stage"):null),footer=stage?.parentElement.querySelector(".device-footer");return {overflow:document.documentElement.scrollWidth>innerWidth+1,titleFirst:title.bottom<=nav.top+.5,navTargets:[...q(".quicknav").querySelectorAll("button")].every(b=>r(b).width>=43.99&&r(b).height>=44),selected:q(".quicknav [aria-current=page]")?.dataset.panel===panel,borderless:parseFloat(getComputedStyle(q(".quicknav")).borderTopWidth)===0&&parseFloat(getComputedStyle(q(".quicknav")).borderBottomWidth)===0,stage:stage?r(stage).height:null,footer:footer?r(footer).bottom:null,fit:!stage||r(stage).bottom<=r(footer).top+.5,chart:stage?.querySelector(".history-chart")?.getAttribute("viewBox")||null};})()`);
+   assert.ok(!fit.overflow&&fit.titleFirst&&fit.navTargets&&fit.selected&&fit.borderless&&fit.fit&&(fit.stage===null||fit.stage>=80&&fit.footer<=height+.5),JSON.stringify({key,mode,width,height,fit}));
+   const shot=await send("Page.captureScreenshot",{format:"png"});await fs.writeFile(path.join(audit,[key,mode,theme,width+"x"+height].join("-")+".png"),Buffer.from(shot.data,"base64"));
+  }
+ }
+ await ev("selectPanel('network-section');selectNetwork('history');document.querySelector('#clear-history').click()");
+ const retainedEvents=await ev("history.events.length");
+ await until("[...document.querySelectorAll('dialog[open]')].some(d=>d.textContent.includes('Clear all temporary device history?'))","Confirm history clear");
+ await ev("peaBack()");
+ assert.equal(await ev("history.events.length"),retainedEvents,"Cancel clear retains history");
+ await ev("document.querySelector('#clear-history').click()");
+ await until("[...document.querySelectorAll('dialog[open]')].some(d=>d.textContent.includes('Clear all temporary device history?'))","Confirm history clear again");
+ await ev("[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent.trim()==='Clear')?.click()");
+ await until("history.events.length===0","Explicit clear");
+ assert.equal(await ev("document.querySelector('#connection-count').textContent"),"0 changes");
+ console.log("PASS: 45 Device layouts, title hierarchy, stage/footer, real hold help, measured capacity, unavailable readings, scoped latency, failed preference write and confirmed history clear");
+ await ev("PeaAppearance.select('dark')");
+ await send("Emulation.setDeviceMetricsOverride",{width:393,height:873,deviceScaleFactor:2.75,mobile:true});
  await send("Page.navigate",{url:origin+"/instruments/"});
  await until("typeof peaMonitorSensors==='function'&&document.querySelectorAll('#instrument-list button[data-tool]').length===8","Instruments initialized");
  assert.equal(await ev("document.querySelector('#device-model')===null&&document.querySelector('#instruments-section').hidden===false"),true);
  assert.equal(await ev("typeof refresh==='undefined'&&typeof pingRefresh==='undefined'"),true);
  assert.equal(await ev("toolCalls.length===0&&sensorCalls.length===0"),true);
- await ev("document.querySelector('.quicknav a[href=\"#sensors-section\"]').click()");
+ await ev("document.querySelector('.quicknav button[data-panel=\"sensors-section\"]').click()");
  assert.equal(await ev("sensorCalls.at(-1).on"),true);
  const fixture=[{id:1,name:"Accelerometer",type:"android.sensor.accelerometer",mode:0,values:[0,0,9.81],ageMs:100,state:"Reading",accuracy:3,primary:true,samples:1,range:39.2,resolution:0.01,power:0.2},{id:2,name:"Step counter",type:"android.sensor.step_counter",mode:1,values:null,state:"Permission required"},{id:3,name:"Vendor sensor",type:"vendor.unknown",mode:2,values:[1,2],ageMs:9000,state:"Reading"}];
  await ev("peaMonitorSensors(sensorCalls.at(-1).token,"+JSON.stringify(fixture)+")");
@@ -93,7 +160,21 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  await hold('#sensor-details [aria-label="Accelerometer; hold for explanation"]',60);
  await until("document.querySelector('#sensor-inspector').open","Sensor inspector opens on tap");
  assert.deepEqual(await ev("rawSensorCalls.at(-1)"),{id:1,on:true});
+ await sleep(80);
+ assert.equal(await ev("document.querySelector('#sensor-scope').hidden"),false,"Vector scope reserved before first sample");
+ assert.equal(await ev("document.querySelector('#sensor-rate').textContent"),"Observed rate: —");
+ const waitingChart=await ev("document.querySelector('#sensor-chart').getBoundingClientRect().toJSON()");
+ fixture[0].observedHz=19.8;fixture[0].minDelayUs=2500;
  await ev("peaMonitorSensors(sensorCalls.at(-1).token,"+JSON.stringify(fixture)+")");
+ await sleep(80);
+ assert.equal(await ev("document.querySelector('#sensor-rate').textContent"),"Observed rate: 19.8 Hz");
+ assert.match(await ev("document.querySelector('#sensor-specs').textContent"),/Maximum nominal rate400 Hz/);
+ assert.equal(await ev("sensorRows.get(1).kind.textContent"),"Physical measurement");
+ assert.equal(await ev("sensorRows.get(2).kind.textContent"),"Derived / fused");
+ assert.equal(await ev("sensorRows.get(3).kind.textContent"),"Vendor-specific");
+ const readingChart=await ev("document.querySelector('#sensor-chart').getBoundingClientRect().toJSON()");
+ assert.ok(Math.abs(waitingChart.height-readingChart.height)<1&&Math.abs(waitingChart.width-readingChart.width)<1,"Stage unchanged by first sample");
+
  assert.match(await ev("document.querySelector('#sensor-headline').textContent"),/9.81 m\/s²/);
  assert.equal(await ev("document.querySelector('#sensor-scope').hidden"),false);
  for(let i=2;i<=5;i++){
@@ -109,12 +190,28 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  assert.equal(await ev("document.querySelector('#sensor-diagnostics').open"),false);
 
  assert.ok(await ev("document.querySelectorAll('#sensor-chart .history-line').length>0"));
+ const sensorAudit=path.join(process.cwd(),"android/build/sensors-redesign-audit");await fs.mkdir(sensorAudit,{recursive:true});
+ for(const [width,height] of [[320,480],[393,873],[873,393],[1280,900]]){
+  await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<600});await sleep(100);
+  const layout=await ev(`(()=>{const q=s=>document.querySelector(s),r=n=>n.getBoundingClientRect(),c=q("#sensor-chart"),b=r(c),v=c.getAttribute("viewBox").split(" ").map(Number),footer=r(q("#sensor-inspector>.tool-footer")),stage=r(q("#sensor-inspector>.tool-stage"));return {w:b.width,h:b.height,v,fit:stage.bottom<=footer.top+.5&&footer.bottom<=innerHeight+.5,buttons:[...q("#sensor-inspector").querySelectorAll("button:not([hidden])")].filter(b=>b.getBoundingClientRect().width>0).every(b=>r(b).width>=44&&r(b).height>=44),bottom:q("#sensor-freeze").closest(".tool-footer")!==null};})()`);
+  assert.ok(layout.fit&&layout.buttons&&layout.bottom&&layout.h>80&&Math.abs(layout.v[2]-layout.w)<1&&Math.abs(layout.v[3]-layout.h)<1,JSON.stringify({width,height,layout}));
+  assert.equal(await ev("scopeSamples.length"),scopeCount);
+  assert.deepEqual(await ev("scopeBounds"),scopeScale);
+  const shot=await send("Page.captureScreenshot",{format:"png"});await fs.writeFile(path.join(sensorAudit,"accelerometer-"+width+"x"+height+".png"),Buffer.from(shot.data,"base64"));
+ }
+ await send("Emulation.setDeviceMetricsOverride",{width:393,height:873,deviceScaleFactor:2.75,mobile:true});await sleep(80);
+ await ev("peaMonitorSensors(sensorCalls.at(-1).token,"+JSON.stringify([{...fixture[0],ageMs:6000},fixture[1],fixture[2]])+")");
+ assert.equal(await ev("document.querySelector('#sensor-rate').textContent"),"Observed rate: —");
+ assert.match(await ev("document.querySelector('#sensor-device').textContent"),/Stale/);
+ await ev("peaMonitorSensors(sensorCalls.at(-1).token,"+JSON.stringify(fixture)+")");
+
  assert.match(await ev("document.querySelector('#sensor-components').textContent"),/Magnitude/);
  assert.equal(await ev("document.querySelector('.sensor-group:last-child').open"),false);
  await ev("document.querySelector('#sensor-freeze').click()");
  assert.deepEqual(await ev("rawSensorCalls.at(-1)"),{id:1,on:false});
  assert.equal(await ev("document.querySelector('#sensor-inspector').open"),true);
  assert.match(await ev("document.querySelector('#sensor-device').textContent"),/Paused/);
+ assert.equal(await ev("document.querySelector('#sensor-rate').textContent"),"Observed rate: —");
  const rawBeforeBackground=await ev("rawSensorCalls.length");
  await ev("peaMonitorBackground();peaMonitorForeground()");
  await ev("peaMonitorSensors(sensorCalls.at(-1).token,"+JSON.stringify(fixture)+")");
@@ -145,11 +242,25 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  const sample=(type,values,extra={})=>({samples:++sampleSequence,id:1,type:"android.sensor."+type,name:type,state:"Reading",mode:0,ageMs:20,primary:true,accuracy:3,values,...extra});
  const sensors=async(list,rotation=0)=>ev("peaMonitorToolSensors(toolCalls.at(-1).token,"+JSON.stringify(list)+","+rotation+")");
  const back=async()=>{await ev("peaBack()");assert.equal(await ev("document.querySelector('#instrument-menu').hidden"),false);assert.equal(await ev("instrumentTraces.size===0&&toolSnapshot===null&&document.querySelector('#instrument-graphs').childElementCount===0&&document.querySelector('#instrument-graphs-primary').childElementCount===0&&compassFrame===0&&document.querySelector('#instrument-nav').hidden===false"),true);};
- await ev("document.querySelector('.quicknav a[href=\"#instruments-section\"]').click()");
+ await ev("document.querySelector('.quicknav button[data-panel=\"instruments-section\"]').click()");
  assert.equal(await ev("document.querySelectorAll('#instrument-list button[data-tool]').length"),8);
  assert.equal(await ev("toolCalls.some(c=>c.tool)"),false);
  await openTool("compass");
  assert.equal(await ev("toolCalls.at(-1).tool"),"compass");
+ assert.equal(await ev("document.querySelector('#toolkit-modes .tool-mode-open small').textContent"),"1 / 3");
+ await ev("document.querySelector('#toolkit-modes .tool-mode-open').click()");
+ assert.equal(await ev("document.querySelector('#toolkit-modes .tool-mode-dialog').open"),true);
+ await ev("peaBack()");
+ assert.equal(await ev("tool==='compass'&&!document.querySelector('#toolkit-modes .tool-mode-dialog').open"),true);
+ await ev("document.querySelector('#toolkit-modes .tool-carousel>button:last-of-type').click()");
+ assert.deepEqual(await ev("[tool,document.querySelector('#toolkit-modes .tool-mode-open small').textContent]"),['gps','2 / 3']);
+ await ev("document.querySelector('#toolkit-modes .tool-carousel>button:first-of-type').click()");
+ assert.equal(await ev("tool==='compass'"),true);
+ await hold("#instrument-toggle");
+ await until("document.querySelector('#app-icon-help')?.open","Ordinary command hold");
+ assert.equal(await ev("toolActive"),true,"Hold does not pause measurement");
+ await ev("peaBack()");
+
  assert.equal(await ev("!!document.querySelector('#instrument-nav .fa-compass')&&!!document.querySelector('[data-tool=compass] .fa-compass')"),true);
  assert.equal(await ev("document.querySelector('#instrument-nav').hidden"),true);
  const idleCompass="!document.querySelector('#instrument-graphic').hasAttribute('hidden')&&!!document.querySelector('.compass-index')&&document.querySelector('.compass-dial').getAttribute('visibility')==='hidden'&&document.querySelector('#instrument-headline').textContent===''&&compassFrame===0";
@@ -204,12 +315,26 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  await ev("document.querySelector('#instrument-toggle').click()");
  assert.equal(await ev("toolCalls.at(-1).tool"),"compass");
  await sensors([sample("rotation_vector",[0,0,0,1])]);
+ await ev("document.querySelector('#instrument-details').open=false");
  for(const [width,height] of [[320,480],[393,873],[873,393],[1280,900]]){
   await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<600});await sleep(75);
-  assert.equal(await ev(`(()=>{const svg=document.querySelector("#instrument-graphic"),h=document.querySelector("#instrument-headline"),r=svg.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth&&h.getBoundingClientRect().bottom<=r.top+1&&document.documentElement.scrollWidth<=innerWidth+1})()`),true,"Compass layout "+width);
+  assert.equal(await ev(`(()=>{const svg=document.querySelector("#instrument-graphic"),h=document.querySelector("#instrument-headline"),r=svg.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth&&h.getBoundingClientRect().top>=r.bottom-1&&document.documentElement.scrollWidth<=innerWidth+1})()`),true,"Compass layout "+width);
  }
 
+ await ev("document.querySelector('#instrument-toggle').click()");
+ assert.equal(await ev("toolActive"),false);
+ await ev("document.querySelector('#instrument-reset').click()");
+ assert.equal(await ev("!toolActive&&instrumentTraces.size===0"),true,"Reset paused measurement without starting sensors");
+ await ev("document.querySelector('#instrument-toggle').click()");
+ await sensors([sample("rotation_vector",[0,0,0,1])]);
+ await ev("document.querySelector('#instrument-reset').click()");
+ assert.equal(await ev("toolActive&&instrumentTraces.size===0"),true,"Reset live measurement restarts clean session");
  await back();
+ await send("Emulation.setDeviceMetricsOverride",{width:320,height:420,deviceScaleFactor:1,mobile:true});await sleep(60);
+ const catalogScroll=await ev("(()=>{const n=document.querySelector('#instrument-list [data-tool=environment]');n.scrollIntoView({block:'center'});return scrollY})()");
+ await openTool("environment");await back();
+ assert.ok(Math.abs((await ev("scrollY"))-catalogScroll)<4,"Tool catalog position restored");
+ await send("Emulation.setDeviceMetricsOverride",{width:393,height:873,deviceScaleFactor:1,mobile:true});await sleep(60);
  await openTool("magnetic");await sensors([sample("magnetic_field",[30,40,0])]);
  assert.equal(await ev("document.querySelector('#instrument-title').textContent"),"Magnetics");
  assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"50 µT");
@@ -366,9 +491,20 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  }
  await back();
  await openTool("level");assert.equal(await ev("!document.querySelector('#instrument-graphic').hasAttribute('hidden')&&!document.querySelector('.level-bubble')"),true);await sensors([sample("gravity",[0,0,9.81])]);
- assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"0°");
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"0.0°");
  const vialOffset=a=>ev("Number(document.querySelector("+JSON.stringify('[data-vial-angle="'+a+'"] .level-bubble')+").dataset.offset)");
  assert.equal(await ev("document.querySelectorAll('.level-vial').length"),4);
+ assert.equal(await ev("document.querySelector('#instrument-primary-label').textContent"),"");
+ const levelLayout=()=>ev(`(()=>{const h=document.querySelector('#instrument-headline'),g=document.querySelector('#instrument-graphic'),r=h.getBoundingClientRect();return {height:r.height,nowrap:getComputedStyle(h).whiteSpace,overflows:h.scrollWidth>h.clientWidth+1,viewBox:g.getAttribute('viewBox'),transform:g.firstElementChild.getAttribute('transform')}})()`);
+ for(const [w,h] of [[320,640],[393,873],[740,360]]){
+  await send("Emulation.setDeviceMetricsOverride",{width:w,height:h,deviceScaleFactor:1,mobile:true});await sleep(50);
+  await sensors([sample("gravity",[-.2,0,9.81])]);const left=await levelLayout();
+  await sensors([sample("gravity",[0,2.1,9.58])]);const forward=await levelLayout();
+  assert.deepEqual(left,forward,"Level layout cannot jump or foreshorten as direction changes");
+  assert.equal(left.nowrap,"nowrap");assert.equal(left.overflows,false);
+  assert.match(await ev("document.querySelector('#instrument-headline').textContent"),/^\d+\.\d°$/);
+ }
+ await sensors([sample("gravity",[0,0,9.81])]);
  assert.equal(await ev("[...document.querySelectorAll('.level-bubble')].every(b=>Number(b.dataset.offset)===0)"),true,"All four bubbles center on a flat phone");
  await sensors([sample("gravity",[1,0,9.81])]);
  assert.ok(await vialOffset(0)>0);assert.ok(Math.abs(await vialOffset(90))<1e-8);
@@ -391,22 +527,45 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  await openTool("level");
  const tiltVector=d=>[0,9.80665*Math.sin(d*Math.PI/180),9.80665*Math.cos(d*Math.PI/180)];
  await sensors([sample("gravity",tiltVector(2))]);
- await ev("document.querySelector('[data-toolkit-mode=compare]').click();document.querySelector('#level-reference').click()");
+ await ev("document.querySelector('[data-toolkit-mode=compare]').click()");
+ assert.equal(await ev("document.querySelector('#level-clear').disabled"),true);
+ await hold(".tool-help-target:has(>#level-clear)");
+ await until("document.querySelector('#app-icon-help')?.open","Disabled command help");
+ assert.equal(await ev("document.querySelector('#level-clear').disabled&&compareReference===null"),true);
+ await ev("peaBack()");
+
+ assert.equal(await ev("document.querySelector('#level-reference').textContent"),"");
+ assert.equal(await ev("document.querySelector('#level-reference').getAttribute('aria-label')"),"Set reference");
+ assert.equal(await ev("document.querySelector('#level-clear').getAttribute('aria-label')"),"Clear reference");
+ assert.equal(await ev("document.querySelector('#level-reference').getBoundingClientRect().width>=44"),true);
+ await ev("document.querySelector('#level-reference').click()");
+ assert.equal(await ev("document.querySelector('#level-reference').disabled"),true);
  for(let i=0;i<8;i++){await sleep(100);await sensors([sample("gravity",tiltVector(2)),sample("gyroscope",[0,0,.4])]);}
  assert.equal(await ev("compareReference"),null,"Reject rotating phone");
  for(let i=0;i<9;i++){await sleep(100);await sensors([sample("gravity",tiltVector(2)),sample("gyroscope",[0,0,0])]);}
  assert.ok(Math.abs(await ev("compareReference")-2)<1e-6);
- assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"Aligned");
+ assert.equal(await ev("document.querySelector('.compare-bubble').dataset.aligned"),"true");
+ assert.equal(await ev("document.querySelector('#instrument-graphic').dataset.levelGraphic"),"compare");
+ assert.equal(await ev("document.querySelectorAll('#instrument-graphic .instrument-rear').length"),0);
+ await sensors([sample("gravity",tiltVector(26))]);
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"+24.0°");
+ assert.equal(await ev("document.querySelector('#instrument-graphic').dataset.compareRange"),"30");
+ assert.ok(await ev("Number(document.querySelector('.compare-bubble').dataset.offset)>0"));
+ await sensors([sample("gravity",tiltVector(2))]);
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"0.0°");
  await sensors([sample("gravity",tiltVector(-2))],1);
- assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"4° Lower");
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"−4.0°");
  await ev("document.querySelector('#instrument-toggle').click();document.querySelector('#instrument-toggle').click()");
  await sensors([sample("gravity",tiltVector(-2))],3);
- assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"4° Lower");
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"−4.0°");
  await back();
  await openTool("level");await sensors([sample("gravity",tiltVector(2))]);
- assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"Aligned");
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"0.0°");
  await ev("document.querySelector('#level-clear').click()");
- assert.equal(await ev("compareReference===null&&!compareMode"),true);
+ assert.equal(await ev("compareReference===null&&compareMode"),true);
+ assert.equal(await ev("document.querySelector('#level-clear').disabled&&!document.querySelector('.compare-bubble')"),true);
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"");
+ await ev("document.querySelector('[data-toolkit-mode=absolute]').click()");
  await back();
  await openTool("orientation");await sensors([sample("rotation_vector",[0,0,0,1])]);
  assert.ok(await ev("document.querySelector('#instrument-graphic').childElementCount>=12"));
@@ -580,7 +739,7 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  assert.equal(await ev("tr('Heading')"),"Titolo","Notes terminology stays intact");
  await back();
  await openTool("level");await sensors([sample("gravity",[-.36,0,9.81])]);
- assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"2,1° a sinistra");
+ assert.equal(await ev("document.querySelector('#instrument-headline').textContent"),"2,1°");
  assert.equal(await ev("document.querySelector('#instrument-details summary').textContent"),"Dettagli");
  await back();
  await ev("toolAllowed=true");
@@ -614,7 +773,10 @@ http.serve_forever()`],{stdio:["ignore","pipe","inherit"],env:{...process.env,PY
  assert.match(await ev("document.querySelector('#sensor-components').textContent"),/Beccheggio/);
  await ev("document.querySelector('#sensor-inspector').close()");
  await until("selectedSensor===null","Rotation closed");
- await ev("sensorRows.get(4).div.click()");await raw();
+ await ev("sensorRows.get(4).div.click()");await sleep(60);
+ assert.equal(await ev("document.querySelector('#sensor-scope').hidden"),false,"Scalar scope reserved before first sample");
+ assert.equal(await ev("document.querySelector('#sensor-rate').hidden"),true,"On-change sensor has no nominal continuous rate");
+ await raw();
  rawFixtures[1].values=[1014.25];rawFixtures[1].samples++;
  await sleep(100);await raw();
  assert.equal(await ev("document.querySelector('#sensor-headline').textContent"),"1014,25 hPa");

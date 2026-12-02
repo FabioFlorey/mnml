@@ -5,11 +5,23 @@ from shared import backup as archive_file
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 from apps.monitor import backend as monitor
-from apps.rss import backend as rss
-from apps.media import backend as media
-from apps.media import youtube
-from apps.notes import backend as notes
-from apps.notes import reminders
+# Android's isolated runtime can configure these loaders before admitting
+# HTTP. The desktop/Termux path retains its ordinary eager imports.
+class _BackendRef:
+    def __init__(self,loader):self.loader=loader
+    def __getattr__(self,name):return getattr(self.loader(),name)
+
+if os.environ.get("PEA_LAZY_BACKENDS")=="1":
+    rss=notes=reminders=None
+else:
+    from apps.rss import backend as rss
+    from apps.notes import backend as notes
+    from apps.notes import reminders
+
+def configure_backends(notes_loader,rss_loader):
+    global notes,rss
+    notes=_BackendRef(notes_loader)
+    rss=_BackendRef(rss_loader)
 import sqlite3
 ROOT = pathlib.Path(__file__).resolve().parent
 BACKUP_LOCK = threading.Lock()
@@ -69,12 +81,14 @@ PUBLIC.update({url:ROOT/file for url,file in {
     "/media/subtitles.js":"apps/media/subtitles.js",
     "/media/capture.js":"apps/media/capture.js",
     "/media/source.js":"apps/media/source.js",
+    "/media/spool.js":"apps/media/spool.js",
     "/notes/":"apps/notes/index.html",
     "/notes/edit/":"apps/notes/edit.html",
     "/notes/settings/":"apps/notes/settings.html",
     "/notes/notes.js":"apps/notes/notes.js",
     "/notes/notes.css":"apps/notes/notes.css",
     "/notes/offline.js":"apps/notes/offline.js",
+    "/notes/history.js":"apps/notes/history.js",
     "/notes/media.js":"apps/notes/media.js",
     "/notes/audio.js":"apps/notes/audio.js",
     "/notes/blocks.js":"apps/notes/blocks.js",
@@ -226,12 +240,53 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError,ConnectionResetError,TimeoutError):pass
         except (ValueError,TypeError,OverflowError):return self.reply(404,b"Recording unavailable")
 
+    def note_image(self,path):
+        self.close_connection=True
+        if not self.app_allowed(False,"Notes"):
+            return self.reply(403,b"Forbidden")
+        try:
+            nid,aid=(notes.features.uid(v) for v in path.rsplit("/",2)[-2:])
+            with notes.db() as c:
+                c.execute("BEGIN")
+                row=c.execute("SELECT rowid,mime,length(data) size FROM note_assets WHERE note_id=? AND id=?",(nid,aid)).fetchone()
+                if not row or row["mime"] not in ("image/png","image/jpeg","image/webp","image/gif") or not row["size"]:
+                    return self.reply(404,b"Attachment unavailable")
+                total=row["size"]
+                start,end=0,total-1
+                request=self.headers.get("Range")
+                if request:
+                    match=re.fullmatch(r"bytes=(\d{0,12})-(\d{0,12})",request)
+                    if match and (match[1] or match[2]):
+                        if match[1]:
+                            start=int(match[1]);end=min(end,int(match[2])) if match[2] else end
+                        else:start=max(0,total-int(match[2]))
+                    if not match or not (match[1] or match[2]) or not 0<=start<=end<total:
+                        self.send_response(416);self.send_header("Content-Range",f"bytes */{total}");self.send_header("Content-Length","0");self.end_headers();return
+                # blobopen keeps the data in SQLite's bounded page cache.
+                with c.blobopen("note_assets","data",row["rowid"],readonly=True) as blob:
+                    self.send_response(206 if request else 200)
+                    self.send_header("Content-Type",row["mime"])
+                    self.send_header("Content-Length",str(end-start+1))
+                    self.send_header("Accept-Ranges","bytes")
+                    if request:self.send_header("Content-Range",f"bytes {start}-{end}/{total}")
+                    self.send_header("Cache-Control","no-store")
+                    self.send_header("X-Content-Type-Options","nosniff")
+                    self.send_header("Cross-Origin-Resource-Policy","same-origin")
+                    self.end_headers();blob.seek(start);remaining=end-start+1
+                    while remaining:
+                        data=blob.read(min(remaining,65536))
+                        if not data:break
+                        self.wfile.write(data);remaining-=len(data)
+        except (BrokenPipeError,ConnectionResetError,TimeoutError):pass
+        except (ValueError,TypeError,OverflowError):return self.reply(404,b"Attachment unavailable")
+
     def do_POST(self):
         path=urlsplit(self.path).path
         if path=="/api/notes/audio_save":return self.save_recording()
         if path in ("/api/notes/backup_file","/api/notes/restore_file","/api/rss/backup_file","/api/rss/restore_file"):
             return self.backup_file("Notes" if path.startswith("/api/notes/") else "RSS",path.endswith("/restore_file"))
         if path=="/api/media/import":
+            from apps.media import backend as media, youtube
             self.close_connection=True
             if not self.app_allowed(True,"Media"):
                 return self.rss_json(403,{"error":"Forbidden"})
@@ -261,7 +316,25 @@ class Handler(BaseHTTPRequestHandler):
                 return self.rss_json(400,{"error":str(e)[:180]})
             except Exception:
                 return self.rss_json(503,{"error":"Media import unavailable"})
+        if path=="/api/media/waveform":
+            self.close_connection=True
+            if not self.app_allowed(True,"Media"):
+                return self.rss_json(403,{"error":"Forbidden"})
+            try:
+                from apps.media import backend as media
+                if self.headers.get("Content-Type")!="application/octet-stream" or urlsplit(self.path).query:
+                    raise ValueError("Invalid waveform request")
+                self.connection.settimeout(30)
+                result=media.waveform(self.rfile,int(self.headers.get("Content-Length","0")),self.check_import_connection)
+                return self.rss_json(200,result)
+            except (ValueError,TypeError,OverflowError) as e:
+                return self.rss_json(400,{"error":str(e)[:180]})
+            except TimeoutError:
+                return self.rss_json(408,{"error":"Waveform analysis timed out"})
+            except Exception:
+                return self.rss_json(503,{"error":"Waveform unavailable"})
         if path=="/api/media/edit":
+            from apps.media import backend as media
             self.close_connection=True
             if not self.app_allowed(True,"Media"):
                 return self.rss_json(403,{"error":"Forbidden"})
@@ -340,6 +413,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") not in HOSTS:
             return self.reply(403,b"Forbidden")
         path = urlsplit(self.path).path
+        if re.fullmatch(r"/api/notes/image/[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}",path):return self.note_image(path)
         if path.startswith("/api/rss/media/"):
             if self.headers.get("Sec-Fetch-Site") not in (None,"same-origin","none") or self.headers.get("Origin") not in (None,"http://"+self.headers.get("Host","")):return self.reply(403,b"Forbidden")
             try:
@@ -402,7 +476,8 @@ class Handler(BaseHTTPRequestHandler):
         if file is None or not file.is_file() or file.suffix not in TYPES:
             return self.reply(404,b"Not found")
         cache="private, max-age=86400" if os.environ.get("PEA_NATIVE_DIR") and file.suffix in (".css",".js",".ttf",".woff",".woff2") and path!="/sw.js" else "no-cache"
-        return self.reply(200,file.read_bytes(),TYPES[file.suffix],cache)
+        with file.open("rb") as source:
+            return self.reply(200,source,TYPES[file.suffix],cache)
     def log_message(self,*args): pass
 if __name__ == "__main__":
     print(f"Local Apps: http://127.0.0.1:{PORT}",flush=True)

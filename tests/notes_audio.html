@@ -36,7 +36,7 @@
  function chooseAudio(i){
   const n=root.children[i].querySelector("[contenteditable]");
   n.dispatchEvent(new Event("input",{bubbles:true}));
-  const b=[...root.querySelectorAll(".block-menu button")].find(b=>b.textContent==="Audio note");
+  const b=[...root.querySelectorAll(".block-menu button")].find(b=>b.getAttribute("aria-label")==="Audio note");
   if(!b)throw Error("Audio slash action absent");b.click();
  }
   async function answer(ok=true){
@@ -83,12 +83,14 @@
    eq(theme+" muted transcript",trStyle.color!==textStyle.color,true);
    const colors=[];
    for(const color of ["grey","pink","peach","yellow","green","blue","lavender"]){
-    generated.querySelector(".block-handle").click();
+    generated.querySelector(".block-text").focus();document.querySelector(".notes-toolbar-grip").click();
     eq("compact color action",generated.querySelectorAll(".block-color").length,0);
     [...generated.querySelectorAll(".block-menu button")].find(b=>b.textContent==="Color").click();
     const swatch=generated.querySelector(".block-color[data-block-color="+color+"]");
     eq("accessible color",!!swatch.getAttribute("aria-label"),true);
+    const fill=getComputedStyle(swatch.querySelector(".block-swatch")).backgroundColor;
     swatch.click();
+    eq("preview matches actual block",getComputedStyle(generated.querySelector(".block-content")).backgroundColor,fill);
     eq("color saved",NoteBlocks.blocks()[2].color,color);
     colors.push(getComputedStyle(generated.querySelector(".block-content")).backgroundColor);
    }
@@ -100,7 +102,7 @@
    const colored=NoteBlocks.blocks();NoteBlocks.load(colored);
    const restored=root.querySelector("[data-type=transcript]");
    eq("reload color",restored.dataset.blockColor,"lavender");
-   restored.querySelector(".block-handle").click();[...restored.querySelectorAll(".block-menu button")].find(b=>b.textContent==="Color").click();restored.querySelector(".block-color[data-block-color=none]").click();
+   restored.querySelector(".block-text").focus();document.querySelector(".notes-toolbar-grip").click();[...restored.querySelectorAll(".block-menu button")].find(b=>b.textContent==="Color").click();restored.querySelector(".block-color[data-block-color=none]").click();
    eq("clear color",NoteBlocks.blocks()[2].color,undefined);
    // Continue using the same DOM rows for all themes.
    NoteBlocks.load(savedBlocks);generated=root.querySelector("[data-type=transcript]");ordinary=root.querySelector("[data-type=text]");
@@ -115,7 +117,7 @@
   remove();await answer(false);eq("cancel removal",NoteBlocks.blocks().map(b=>b.type),["text","audio","text"]);
   const removedPlayer=root.querySelector("audio");remove();await answer();eq("remove audio only",NoteBlocks.blocks(),[text("Before"),text("After")]);eq("player source released",removedPlayer.hasAttribute("src"),false);
   NoteBlocks.load([recorded]);remove();await answer();eq("empty editor after removing sole block",NoteBlocks.blocks(),[text("")]);
-  NoteBlocks.load([recorded,text("After")]);root.children[0].querySelector(".block-handle").click();
+  NoteBlocks.load([recorded,text("After")]);root.children[0].focus();document.querySelector(".notes-toolbar-grip").click();
   const deleteAction=[...root.querySelectorAll(".block-menu button")].find(b=>b.textContent==="Delete block");
   deleteAction.click();await answer(false);eq("cancel menu removal",NoteBlocks.blocks().length,2);
   deleteAction.click();await answer();eq("menu removal",NoteBlocks.blocks(),[text("After")]);

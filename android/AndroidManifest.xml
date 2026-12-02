@@ -1,8 +1,7 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
- <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36"/>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
  <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
  <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
- <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
+ <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:ignore="UnusedAttribute"/>
  <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE"/>
  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
  <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
@@ -25,9 +24,10 @@
  <uses-feature android:name="android.hardware.camera" android:required="false"/>
  <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
- <application android:label="@string/app_name" android:networkSecurityConfig="@xml/network_security" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="true" android:icon="@mipmap/mnml_icon" android:roundIcon="@mipmap/mnml_icon" android:enableOnBackInvokedCallback="true">
+ <application android:label="@string/app_name" android:networkSecurityConfig="@xml/network_security" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/no_automatic_backup" android:usesCleartextTraffic="true" android:icon="@mipmap/mnml_icon" android:roundIcon="@mipmap/mnml_icon" android:enableOnBackInvokedCallback="true" tools:ignore="UnusedAttribute">
   <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+   <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
   </activity>
   <provider android:name=".CaptureProvider" android:authorities="local.pea.preview.capture" android:exported="false" android:grantUriPermissions="true"/>
   <service android:name=".RssJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>

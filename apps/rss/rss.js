@@ -16,7 +16,7 @@ function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefine
 const actionIcons={"↑":["arrow-up","Move up"],"↓":["arrow-down","Move down"],RENAME:["pen","Rename"],EDIT:["pen","Edit feed"],REFRESH:["arrows-rotate","Refresh"],DELETE:["trash-can","Delete"],"FETCH ARTICLE":["file-arrow-down","Fetch article"]};
 function btn(t,fn,icon=null,label=t){const x=el("button",tr(t));x.type="button";const def=icon?[icon,label]:actionIcons[t];if(def)AppIcons.set(x,...def);x.onclick=()=>Promise.resolve().then(fn).catch(e=>status(e.message));return x;}
 function bookmarkButton(i){const b=btn("",()=>save(i,!i.bookmarked),"bookmark",i.bookmarked?"Remove bookmark":"Bookmark article");b.setAttribute("aria-pressed",String(!!i.bookmarked));return b;}
-function readButton(i){const b=btn("",()=>mark(i,!i.read),i.read?"envelope":"envelope-open",i.read?"Mark unread":"Mark read");return b;}
+function readButton(i){const b=btn("",()=>mark(i,!i.read),i.read?"envelope":"envelope-open",i.read?"Mark unread":"Mark read");b.setAttribute("aria-pressed",String(!i.read));return b;}
 async function api(name,body){
  const opt={headers:{"X-Local-RSS":"1"},cache:"no-store",signal:AbortSignal.timeout(30000)};
  if(body!==undefined){opt.method="POST";opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body);}
@@ -26,13 +26,127 @@ function updateChrome(){
  const unreadCount=data.unread??data.feeds.reduce((n,f)=>n+f.unread,0);
  $("nav-unread").textContent=unreadCount?String(unreadCount):"";
  $("nav-saved").textContent=data.bookmarks?String(data.bookmarks):"";
- $("nav-reader").setAttribute("aria-label",tr("Reader")+", "+unreadCount+" "+tr("unread"));
- $("nav-saved").parentElement.setAttribute("aria-label",tr("Saved")+", "+(data.bookmarks||0)+" "+tr("articles"));
+ $("nav-reader").setAttribute("aria-label",tr("Categories")+", "+unreadCount+" "+tr("unread"));
+ $("nav-saved").parentElement.setAttribute("aria-label",tr("Bookmarks")+", "+(data.bookmarks||0)+" "+tr("articles"));
  document.body.dataset.rssLayout=data.preferences.layout?"expanded":"compact";
- if($("sort"))$("sort").value=sort;
- const path=reading||view==="article"?"/rss/":"/rss/"+view+"/";
- for(const a of document.querySelectorAll(".rss-views a"))if(a.getAttribute("href")===path)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
+ syncSortButtons();
+ const originPath=view==="article"&&readingContext?new URL(readingContext.origin,location.origin).pathname:"";
+ const path=reading?"/rss/":view==="article"?(["/rss/search/","/rss/bookmarks/","/rss/history/"].includes(originPath)?originPath:"/rss/"):"/rss/"+view+"/";
+ for(const a of document.querySelectorAll(".rss-views button[data-route]"))if(a.dataset.route===path)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
 }
+// Gesture-only explanations use the same shared hold behavior and modal
+// visual language as Sensors. A normal tap still performs the icon action.
+const rssNavHelp={
+ "/rss/":["Categories","Browse your feeds by folder and open a category to read its articles."],
+ "/rss/search/":["Search","Find articles by title, source or content."],
+ "/rss/bookmarks/":["Bookmarks","Open articles you have saved for later."],
+ "/rss/history/":["History","Revisit articles you have opened."],
+ "/rss/settings/":["Settings","Manage refresh intervals, reading preferences, filter rules and backups."]
+};
+const rssActionHelp={
+ "unread":()=>["All posts / Unread only","All posts shows every article, including ones already read. Unread only hides articles you have read. Tap to switch."],
+ "refresh-feeds":()=>["Refresh feeds",view==="category"?"Check the feeds in this category for new articles.":"Check all subscribed feeds for new articles."],
+ "mark-all":()=>["Mark all read",view==="category"?"Mark articles in this category as read after confirmation.":"Mark all articles as read after confirmation."],
+ "new-folder":()=>["New folder","Create a folder here to organize your feeds."],
+ "add":()=>["Add feed","Subscribe to a website, channel or RSS feed."],
+ "sort-newest":()=>["Newest","Show the most recently published articles first."],
+ "sort-oldest":()=>["Oldest","Show the earliest published articles first."],
+ "sort-source":()=>["Source","Group articles by source name, with the newest articles first within each source."],
+ "sort-recent":()=>["Recently opened","Show articles in the order you last opened them, most recent first."],
+ "folder-search-toggle":()=>["Search in folder","Find articles by title, source or content within this folder. Tap again to clear the search."],
+ "folder-up":()=>["Parent folder","Return to the parent folder without changing its articles or subscriptions."],
+ "new-rule":()=>["Add rule","Create a rule to hide, highlight or notify about matching articles."],
+ "backup":()=>["Export backup","Export subscriptions, articles, bookmarks, settings and rules to a backup file."],
+ "restore":()=>["Restore backup","Choose a backup file to restore RSS data after confirmation."],
+ "export":()=>["Export OPML","Export the subscription list and folder structure as an OPML file."],
+ "import":()=>["Import OPML","Import subscriptions and folders from an OPML file."],
+ "rss-notification-enable":()=>["Enable RSS notifications","Allow Android to show notifications for matching RSS rules."],
+ "previous-articles":()=>["Previous batch of articles","Show the previous group of articles in the current list."],
+ "more":()=>["More articles","Load more articles or open the next group in the current list."],
+ "save-feed":()=>["Save feed","Save the subscription URL, name and selected folder."]
+};
+const detailHelp={
+ bookmark:["Bookmark article / Remove bookmark","Save this article for later in Bookmarks, or remove it from Bookmarks."],
+ read:["Mark read / Mark unread","Change whether this article is counted as unread and shown by the unread filter."],
+ extract:["Fetch article","Try to load the full article from its source without opening an external browser."],
+ share:["Share article","Share the original article link using the system share menu."],
+ copy:["Copy article link","Copy the original article URL to the clipboard."],
+ note:["Save to Notes","Create a note containing the article title and original link."],
+ previous:["Previous article","Open the preceding article in the originating reading list."],
+ next:["Next article","Open the following article in the originating reading list."],
+ play:["Play / Pause","Start or pause playback of this media."],
+ stop:["Stop","Stop playback and release the media source."],
+ fullscreen:["Fullscreen","Show the playing video in fullscreen."],
+ stream:["Play","Open this stream in the native media player."],
+ drm:["Widevine","Enter an HTTPS license URL to play a protected stream."],
+ saveRule:["Save rule","Save this filter rule with its selected scope, match and action."]
+};
+function setupRssHelp(){
+ const dialog=el("dialog");dialog.id="rss-icon-help";dialog.setAttribute("aria-labelledby","rss-help-title");
+ const head=el("div",undefined,"app-dialog-head"),title=el("h2");title.id="rss-help-title";
+ const close=btn("",()=>dialog.close(),"xmark","Close explanation");close.id="rss-help-close";
+ const body=el("p");body.id="rss-help-body";head.append(title,close);dialog.append(head,body);document.body.append(dialog);
+ // Only a new tap beginning and ending outside the panel dismisses it.
+ // Releasing the original long press must not immediately close the help.
+ const outside=e=>{
+  const box=dialog.getBoundingClientRect();
+  return e.target===dialog&&(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom);
+ };
+ let backdropPress=false;
+ dialog.addEventListener("pointerdown",e=>{backdropPress=e.isPrimary&&e.button===0&&outside(e);});
+ dialog.addEventListener("pointercancel",()=>{backdropPress=false;});
+ dialog.addEventListener("click",e=>{const dismiss=backdropPress&&outside(e);backdropPress=false;if(dismiss){e.preventDefault();dialog.close();}});
+ dialog.addEventListener("close",()=>{backdropPress=false;});
+ const active=new Set(),bound=new WeakSet();
+ const open=(definition,node)=>{
+  const modal=[...document.querySelectorAll("dialog[open]")].at(-1);
+  if(document.hidden||!node.isConnected||(modal&&!modal.contains(node)))return;
+  const [name,description]=definition();title.textContent=tr(name);body.textContent=tr(description);document.body.append(dialog);dialog.showModal();
+ };
+ function bind(node,definition){
+  if(bound.has(node))return node;bound.add(node);
+  node.setAttribute("aria-description",tr("hold for explanation"));
+  node.classList.add("rss-explain");
+  const stop=AppUI.holdAction(node,()=>open(definition,node));
+  node.addEventListener("pointerdown",e=>{if(e.isPrimary&&e.button===0)active.add(stop);});
+  return node;
+ }
+ function withDisabled(node,definition){
+  bind(node,definition);
+  const target=el("span",undefined,"rss-disabled-help");node.before(target);target.append(node);
+  bind(target,definition);
+  const sync=()=>{
+   target.classList.toggle("help-disabled",node.disabled);
+   if(node.disabled){
+    target.tabIndex=0;target.setAttribute("role","button");target.setAttribute("aria-label",tr(definition()[0]));
+   }else{target.removeAttribute("tabindex");target.removeAttribute("role");target.removeAttribute("aria-label");}
+  };
+  new MutationObserver(sync).observe(node,{attributes:true,attributeFilter:["disabled"]});sync();
+  target.addEventListener("keydown",e=>{if(node.disabled&&e.target===target&&["Enter"," "].includes(e.key)){e.preventDefault();open(definition,target);}});
+  return target;
+ }
+ for(const node of document.querySelectorAll(".rss-views button[data-route]")){
+  const route=node.dataset.route,definition=rssNavHelp[route];
+  if(definition){bind(node,()=>definition);node.onclick=()=>location.assign(route);}
+ }
+ for(const [id,definition] of Object.entries(rssActionHelp)){
+  const node=$(id);if(!node)continue;
+  if(["refresh-feeds","mark-all"].includes(id))withDisabled(node,definition);else bind(node,definition);
+ }
+ const cancel=()=>{for(const stop of active)stop();active.clear();};
+ for(const event of ["pointerup","pointercancel"])document.addEventListener(event,cancel);
+ document.addEventListener("pointerdown",e=>{if(!e.isPrimary)cancel();},true);
+ document.addEventListener("touchstart",e=>{if(e.touches.length!==1)cancel();},{passive:true,capture:true});
+ document.addEventListener("scroll",cancel,true);
+ document.addEventListener("visibilitychange",()=>{cancel();if(document.hidden&&dialog.open)dialog.close();});
+ addEventListener("pagehide",cancel);
+ return {bind,withDisabled};
+}
+const rssHelp=setupRssHelp();
+const ruleSave=document.querySelector("#rule-form button[type=submit]");
+if(ruleSave)rssHelp.bind(ruleSave,()=>detailHelp.saveRule);
+function explain(node,key){return rssHelp.bind(node,()=>detailHelp[key]);}
+function explainDisabled(node,key){return rssHelp.withDisabled(node,()=>detailHelp[key]);}
 async function load(render=true){data=await api("state");ready=true;updateChrome();if(render)await draw();}
 const names=()=>new Map(data.feeds.map(f=>[f.id,f.title]));
 const stamp=t=>t?new Date(t*1000).toLocaleDateString(PeaLanguage.locale(),{day:"numeric",month:"short",year:"numeric"}):"";
@@ -48,7 +162,7 @@ function articleURL(value){
 }
 function iconAction(kind,label,fn){
  const b=el("button",undefined,"rss-icon-action");b.type="button";b.setAttribute("aria-label",label);
- AppIcons.set(b,shareIcons[kind],label);
+ AppIcons.set(b,shareIcons[kind],label);b.dataset.shareKind=kind;
  b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn(b);}catch(e){if(e.name!=="AbortError")status(e.message||"Action failed");}finally{b.disabled=false;}};
  return b;
 }
@@ -124,7 +238,7 @@ function card(i){
   const filter=articleFilter();if(view==="category")filter.unread=true;
   const origin=view==="search"?"/rss/search/?"+new URLSearchParams({q:filter.q}):location.pathname+location.search;
   const order=view==="history"?[...document.querySelectorAll("#articles article")].map(x=>Number(x.dataset.id)):null;
-  rememberReading(i.id,{filter,origin,order});
+  rememberPosition();rememberReading(i.id,{filter,origin,order});
  });
  if(i.video){const video=el("span",undefined,"rss-video-label");video.append(AppIcons.svg("play"));video.setAttribute("aria-label","Video");txt.append(video);}
  txt.append(title);if(i.summary)txt.append(el("p",i.summary.length>180?i.summary.slice(0,180)+"…":i.summary));
@@ -226,7 +340,9 @@ function categoryLink(cat,sub,counts){
  const link=el("a",undefined,"rss-folder-name");link.href=categoryURL(cat,sub);
  link.setAttribute("aria-label","Open "+folderPath(c));
  link.append(AppIcons.svg("folder"),el("span",sub||cat));
- const end=el("span",undefined,"rss-folder-open");end.append(el("span",String(unread?counts.unread:counts.total)),AppIcons.svg("chevron-right"));link.append(end);
+ const n=unread?counts.unread:counts.total,end=el("span",undefined,"rss-folder-open"),count=el("span",undefined,"rss-row-count");
+ count.append(el("span",String(n)),el("small",tr(unread?"unread":n===1?"article":"articles")));
+ end.append(count,AppIcons.svg("chevron-right"));link.append(end);
  const menu=folderMenu(c);row.append(holdFolder(link,()=>menu),menu);return row;
 }
 function countsFor(cat,sub){
@@ -248,13 +364,15 @@ async function renderReader(){
   const current=data.categories.find(c=>sameFolder(c,currentFolder));
   $("category-menu").replaceChildren(folderMenu(current));
   const nav=$("category-links");nav.replaceChildren();
-  const up=$("folder-up");up.href="subcategory" in scope?categoryURL(scope.category):"/rss/";
-  up.setAttribute("aria-label","subcategory" in scope?"Back to "+scope.category:"Back to folders");
+  const up=$("folder-up");up.dataset.route="subcategory" in scope?categoryURL(scope.category):"/rss/";
+  up.onclick=()=>location.assign(up.dataset.route);
+  up.setAttribute("aria-label","subcategory" in scope?tr("Parent folder")+": "+scope.category:tr("Back to folders"));
   if(!("subcategory" in scope))for(const c of data.categories.filter(c=>c.category===scope.category&&c.subcategory))nav.append(categoryLink(c.category,c.subcategory,countsFor(c.category,c.subcategory)));
   return results(true,true);
  }
  const list=$("articles");list.replaceChildren();
  const cats=data.categories.filter(c=>!c.subcategory);
+ listInitialized=true;
  if(!cats.length){list.append(el("p",tr("No subscriptions."),"rss-empty"));return;}
  for(const c of cats){
   list.append(categoryLink(c.category,"",countsFor(c.category,"")));
@@ -273,22 +391,42 @@ function reconcile(list,items){
   if(n!==cursor)list.insertBefore(n,cursor);cursor=n.nextElementSibling;
  }
 }
+function syncSortButtons(){
+ for(const button of document.querySelectorAll(".rss-list-toolbar [data-sort]"))button.setAttribute("aria-pressed",String(button.dataset.sort===sort));
+}
 function articleFilter(){
- return {...scope,q:view==="search"?$("search-query").value.trim():"",bookmarked:view==="bookmarks",history:view==="history",unread:view==="category"&&unread,sort:sort==="recent"?undefined:sort};
+ const input=view==="search"?$("search-query"):view==="category"?$("folder-search-query"):null;
+ return {...scope,q:input?.value.trim()||"",bookmarked:view==="bookmarks",history:view==="history",unread:view==="category"&&unread,sort:sort==="recent"?undefined:sort};
+}
+function articleCount(total=null){
+ const node=$("rss-count");if(!node)return;
+ $("rss-count-value").textContent=total===null?"—":String(total);
+ $("rss-count-label").textContent=tr(total===1?"article":"articles");
+ node.setAttribute("aria-label",tr("Article count")+(total===null?"":": "+total));
 }
 const LIST_LIMIT=120;
-let listStart=0;
+let listStart=0,restoringPosition=false,listInitialized=false;
+function positionRoute(){return view==="search"?"/rss/search/":location.pathname+location.search;}
+function articleRows(){return $("articles")?.querySelectorAll("article[data-id]")||[];}
+const savedPosition=(listView||view==="reader")?AppUI.position.get(positionRoute()):null;
+function rememberPosition(){
+ if(!listInitialized||restoringPosition||loadingResults)return;
+ const filter=listView?articleFilter():null;
+ AppUI.position.put(positionRoute(),AppUI.position.capture(articleRows(),{filter,start:listStart,count:offset-listStart}));
+}
+if(listView||view==="reader")window.addEventListener("pagehide",rememberPosition);
+
 function observeMore(){
  const more=$("more");if(!paginationObserver||!more)return;
  paginationObserver.disconnect();
- if(!more.hidden&&!document.hidden&&offset-listStart<LIST_LIMIT)paginationObserver.observe(more);
+ if(!more.hidden&&!document.hidden&&!restoringPosition&&offset-listStart<LIST_LIMIT)paginationObserver.observe(more);
 }
 async function results(reset=true,preserve=false,target=null){
  if((!reset||target!==null)&&(loadingResults||(!reset&&$("more").hidden)))return;
  const version=++queryVersion,list=$("articles"),filter=articleFilter();
  paginationObserver?.disconnect();loadingResults=true;$("more").disabled=true;
  try{
-  if(view==="search"&&!filter.q){list.replaceChildren();$("more").hidden=true;$("previous-articles").hidden=true;offset=listStart=0;status("");return;}
+  if(view==="search"&&!filter.q){list.replaceChildren();$("more").hidden=true;$("previous-articles").hidden=true;offset=listStart=0;articleCount();status("");return;}
   const moving=target!==null||(!reset&&offset-listStart>=LIST_LIMIT);
   const start=target!==null?Math.max(0,target):reset?(preserve?listStart:0):offset;
   const wanted=moving?40:reset?(preserve?Math.min(LIST_LIMIT,Math.max(40,offset-listStart)):40):Math.min(40,LIST_LIMIT-(offset-listStart)),items=[];
@@ -308,9 +446,9 @@ async function results(reset=true,preserve=false,target=null){
   $("previous-articles").hidden=listStart===0;
   AppIcons.set($("more"),offset-listStart>=LIST_LIMIT?"chevron-right":"chevron-down",offset-listStart>=LIST_LIMIT?"Next batch of articles":"More articles");
   if(moving){$("articles").scrollIntoView({block:"start"});}
-  $("rss-status").textContent=String(total);AppUI.report($("rss-status"),"");
-  if(!total)list.replaceChildren(el("p",tr(view==="bookmarks"?"No bookmarks.":view==="history"?"No reading history.":view==="category"&&unread?"No unread articles.":"No matching articles."),"rss-empty"));
-  observeMore();
+  articleCount(total);status("");
+  if(!total)list.replaceChildren(el("p",tr(view==="bookmarks"?"No bookmarks.":view==="history"?"No reading history.":view==="category"&&unread&&!filter.q?"No unread articles.":"No matching articles."),"rss-empty"));
+  listInitialized=true;observeMore();
  }finally{if(version===queryVersion){loadingResults=false;$("more").disabled=false;}}
 }
 function rememberReading(id,context){
@@ -386,9 +524,9 @@ function playbackBlock(i,b,url){
  seek.oninput=()=>{if(Number.isFinite(m.duration))m.currentTime=Number(seek.value);};
  for(const event of ["loadedmetadata","durationchange","timeupdate","play","pause","ended","emptied"])m.addEventListener(event,sync);
  m.addEventListener("error",()=>{if(!m.hasAttribute("src"))return;notice.hidden=false;notice.textContent=tr("Media unavailable");sync();});
- tools.append(play,stop,seek,time);
+ tools.append(explain(play,"play"),explain(stop,"stop"),seek,time);
  if(b.kind==="video"){
-  const full=btn("",()=>{if(m.hasAttribute("src"))(m.requestFullscreen?.()||Promise.resolve()).catch(()=>{});},"expand","Fullscreen");tools.append(full);
+  const full=btn("",()=>{if(m.hasAttribute("src"))(m.requestFullscreen?.()||Promise.resolve()).catch(()=>{});},"expand","Fullscreen");tools.append(explain(full,"fullscreen"));
  }
  const cap=el("figcaption",b.label||tr(b.kind==="video"?"Video":"Audio"));box.append(cap,m,tools,notice);
  return box;
@@ -418,7 +556,7 @@ function streamBlock(i,b){
   if(!license?.trim())return;
   try{const u=new URL(license.trim());if(u.protocol!=="https:"||u.username||u.password||u.hash||u.port)throw Error();open(u.href);}catch{notice.hidden=false;notice.textContent=tr("Use an HTTPS license URL");}
  },"gear","Widevine");
- tools.append(play,drm,el("span",b.kind.toUpperCase(),"rss-player-time"));box.append(cap,tools,notice);return box;
+ tools.append(play,drm,el("span",b.kind.toUpperCase(),"rss-player-time"));explainDisabled(play,"stream");explainDisabled(drm,"drm");box.append(cap,tools,notice);return box;
 }
 function renderArticleBody(i){
  const blocks=Array.isArray(i.blocks)?i.blocks:[];
@@ -449,17 +587,20 @@ window.addEventListener("pagehide",disposeMedia);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)for(const m of articleBody?.querySelectorAll("audio,video")||[])m.pause();});
 function renderArticle(){
  const p=$("article-detail");if(!detail){disposeMedia();p.replaceChildren();return;}
- const i=detail,title=el("h1",i.title,"rss-detail-title"),meta=el("p",[i.source,stamp(i.published)].filter(Boolean).join(" · "),"rss-empty"),actions=el("div",undefined,"rss-actions"),img=Array.isArray(i.blocks)&&i.blocks.some(b=>b.kind==="image"&&b.url===i.image)?null:thumb(i,"rss-detail-image");
+ const i=detail,title=el("h2",i.title,"rss-detail-title"),meta=el("p",[i.source,stamp(i.published)].filter(Boolean).join(" · "),"rss-empty"),actions=el("div",undefined,"rss-article-actions"),img=Array.isArray(i.blocks)&&i.blocks.some(b=>b.kind==="image"&&b.url===i.image)?null:thumb(i,"rss-detail-image");
  const head=document.createDocumentFragment();if(i.video){const video=el("span",undefined,"rss-video-label");video.append(AppIcons.svg("play"));video.setAttribute("aria-label","Video");head.append(video);}
- head.append(title,meta);const links=translationActions(i);if(links)head.append(links);if(img)head.append(img);
- actions.append(bookmarkButton(i),readButton(i));
- if(canExtract(i)&&i.url&&!i.extracted){const fetch=btn("FETCH ARTICLE",fetchFullArticle);fetch.disabled=extracting;actions.append(fetch);}
- const shares=shareActions(i);if(shares.childElementCount)actions.append(shares);head.append(actions);const body=renderArticleBody(i);
+ head.append(title,meta);
+ actions.setAttribute("role","group");actions.setAttribute("aria-label",tr("Article actions"));
+ actions.append(explain(bookmarkButton(i),"bookmark"),explain(readButton(i),"read"));
+ if(canExtract(i)&&i.url&&!i.extracted){const fetch=btn("FETCH ARTICLE",fetchFullArticle);fetch.disabled=extracting;actions.append(fetch);explainDisabled(fetch,"extract");}
+ const shares=shareActions(i);for(const button of [...shares.children])actions.append(explain(button,button.dataset.shareKind));
+ head.append(actions);const links=translationActions(i);if(links)head.append(links);if(img)head.append(img);const body=renderArticleBody(i);
  for(const child of [...p.children])if(child!==body)child.remove();
  p.prepend(head);if(body.parentElement!==p)p.append(body);
  const nav=el("div",undefined,"rss-detail-nav");
  for(const [label,id,icon] of [["Previous article",articleNeighbors.previous,"arrow-left"],["Next article",articleNeighbors.next,"arrow-right"]])if(id){
-  const a=el("a");a.href="/rss/article/?id="+id;AppIcons.set(a,icon,label);a.addEventListener("click",e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();navigateArticle(id);}});nav.append(a);
+  const direction=label==="Previous article"?"previous":"next";
+  const button=explain(btn("",()=>navigateArticle(id),icon,label),direction);button.dataset.direction=direction;nav.append(button);
  }
  if(nav.childElementCount)p.append(nav);
 }
@@ -471,7 +612,7 @@ async function loadArticle(){
  await updateArticleNeighbors();renderArticle();
  if(data.preferences.auto_extract)await fetchFullArticle();
 }
-async function draw(){renderSubscriptions();if(reading)await renderReader();else if(listView)await results();else if(view==="settings")renderSettings();}
+async function draw(){renderSubscriptions();if(reading)await renderReader();else if(listView)await results(true,restoringPosition);else if(view==="settings")renderSettings();}
 async function catAction(operation,c,extra={}){
  await api("category",{operation,category:c.category,subcategory:c.subcategory,...extra});
  const current=view==="category"&&scope.category===c.category&&(!c.subcategory||scope.subcategory===c.subcategory);
@@ -513,7 +654,7 @@ function folderMenu(c){
 function showSubscriptions(c){
  const dialog=el("dialog");dialog.className="rss-subscriptions-dialog";dialog.setAttribute("aria-label","Subscriptions");
  const head=el("div",undefined,"app-dialog-head");head.append(el("h2",folderPath(c)),btn("",()=>dialog.close(),"xmark","Close"));
- const rows=el("div",undefined,"rss-subscription-rows"),add=btn("",()=>form(null,c),"plus","Add feed");
+ const rows=el("div",undefined,"rss-subscription-rows"),add=rssHelp.bind(btn("",()=>form(null,c),"plus","Add feed"),rssActionHelp.add);
  const actions=el("div",undefined,"action-group");actions.append(add);
  dialog.append(head,actions,rows);document.body.append(dialog);
  subscriptionsTarget={category:c.category,subcategory:c.subcategory||""};
@@ -533,7 +674,7 @@ function feedRow(f){
  label.setAttribute("aria-label","Edit "+f.title);
  label.append(AppIcons.svg("rss"),el("span",f.title));
  if(f.error||f.failures)label.append(el("small","!", "rss-feed-health failed"));
- else label.append(el("small",String(f.total)));
+ else label.append(el("small",String(f.total)+" "+tr(f.total===1?"article":"articles")));
  row.append(holdContext(label,()=>feedOptions(f)));return row;
 }
 function feedOptions(f){
@@ -574,8 +715,7 @@ function alertControls(){
  const native=window.PeaNative?.rssNotificationsReady;
  const allowed=native?PeaNative.rssNotificationsReady():false;
  $("rss-notification-enable").hidden=!native||allowed;
- $("rss-alert-status").textContent=(!native?"Native Android notifications are available in mnml.":!allowed?"Enable notifications in Android.":"Matching new articles will notify.")+
-   (data.preferences.background?" Background refresh: "+data.preferences.background+" min (Android scheduling may delay it).":" Background refresh is off; alerts depend on refreshing while open.");
+ $("rss-alert-status").textContent=tr(!native?"Native Android notifications are available in mnml.":!allowed?"Enable notifications in Android.":"Matching new articles will notify.")+" · "+tr(data.preferences.background?"Background refresh on":"Background refresh off");
 }
 window.peaRssNotificationPermission=alertControls;
 const RULE_SCOPES={general:"General",folder:"Folder",feed:"Feed"};
@@ -592,13 +732,19 @@ function renderRules(){
  const fieldNames={all:"All text",title:"Title",body:"Article text",link:"Link",source:"Source"};
  let lastTarget=null;
  const rules=(data.rules||[]).filter(r=>(r.scope||"general")===ruleScopeView).sort((a,b)=>ruleTargetName(a).localeCompare(ruleTargetName(b))||a.id-b.id);
+ $("rss-rule-count").textContent=rules.length+" "+tr(rules.length===1?"rule":"rules");
  for(const r of rules){
   const target=ruleTargetName(r);
   if(ruleScopeView!=="general"&&target!==lastTarget){list.append(el("h3",target,"rss-rule-target"));lastTarget=target;}
   const row=el("div",undefined,"rss-feed-row rss-rule-row"),open=btn("",()=>openRuleEditor(r));
   open.className="rss-rule-open";open.append(el("strong",r.keyword),el("small",tr(r.kind==="regex"?"Regex":"Keyword")+" · "+tr(fieldNames[r.field||"all"])+" · "+tr(r.mode)));
   open.setAttribute("aria-label","Edit rule "+r.keyword);
-  row.append(open,btn("DELETE",async()=>{if(await AppUI.ask("Delete this rule?",null,{title:"Delete rule",confirmLabel:"Delete"})){await api("rule",{id:r.id,remove:true});await load();}}));
+  const remove=btn("DELETE",async()=>{if(await AppUI.ask("Delete this rule?",null,{title:"Delete rule",confirmLabel:"Delete"})){await api("rule",{id:r.id,remove:true});await load();}});
+  const menu=AppUI.menu(tr("Rule actions"),[btn("",()=>openRuleEditor(r),"pen","Edit rule"),remove]);
+  menu.classList.add("rss-folder-menu","rss-rule-menu");menu.querySelector("summary").hidden=true;
+  open.setAttribute("aria-description",tr("Hold for rule actions"));
+  AppUI.holdAction(open,()=>openFolderMenu(menu));
+  row.append(open,menu);
   list.append(row);
  }
 }
@@ -648,11 +794,188 @@ function openRuleChoice(id){
  if(!field.options.length)list.append(el("p",tr($("rule-scope").value==="folder"?"No folders available.":"No feeds available."),"rss-empty"));
  document.body.append(dialog);dialog.showModal();
 }
+// A sectioned control panel. Keep existing preference IDs/API and save
+// semantics; selectors are presentation, not a new settings schema.
+const SETTINGS_SECTIONS={
+ refresh:["Refresh","Choose when feeds refresh and which conditions apply."],
+ reading:["Reading","Choose article appearance and reading behavior."],
+ storage:["Storage","Manage article retention and the local image cache."],
+ filters:["Filters","Manage rules that hide, highlight or notify about articles."],
+ data:["Data","Export, restore or transfer RSS data and subscriptions."]
+};
+const PREF_NUMBERS={
+ foreground:{title:"While open",presets:[0,1,5,15,30,60,120,360,1440,10080],unit:"min",zero:"Off",help:"Refresh interval while browsing RSS. Off disables automatic refresh while open."},
+ background:{title:"While closed",presets:[0,15,30,60,120,360,720,1440,10080],unit:"min",zero:"Off",help:"Refresh when RSS is closed. Android background checks run no more often than every 15 minutes and may be delayed."},
+ retention:{title:"Articles per feed",presets:[1,50,100,250,500,1000,2500,5000,10000],unit:"articles",help:"Limit the number of unbookmarked articles retained per feed. Bookmarked articles are protected."},
+ days:{title:"Delete unbookmarked after",presets:[0,7,14,30,90,180,365,730,36500],unit:"days",zero:"Never",help:"Remove older unbookmarked articles during refresh. Never disables the age limit."},
+ image_mb:{title:"Image cache",presets:[0,10,20,40,80,120,160,200],unit:"MiB",help:"Maximum disk space for downloaded images. Zero disables the image cache."}
+};
+const PREF_TOGGLES={
+ adaptive:["Adaptive intervals","Check quiet feeds less often, without going below the chosen interval."],
+ wifi_only:["Background: Wi-Fi only","Allow background refresh only on Wi-Fi."],
+ charging_only:["Background: charging only","Allow background refresh only while charging."],
+ auto_extract:["Fetch full articles on open","Try to load the full article when opening it. Off uses the feed content until requested."],
+ dedup:["Hide duplicate links","Show one entry when several feeds contain the same article URL."],
+ images:["Remote images and icons","Load remote article images and feed icons. Off reduces network use."]
+};
+let settingsSection="refresh",preferenceQueue=Promise.resolve(),prefFeedbackTimer=0,confirmingPreference=false,prefFailure=false;
+const pendingPreferences=new Map();
+function selectSettingsSection(key){
+ if(!Object.hasOwn(SETTINGS_SECTIONS,key))return;
+ for(const menu of document.querySelectorAll(".rss-rule-menu[open]"))menu.open=false;
+ settingsSection=key;
+ $("rss-settings-title").textContent=tr(SETTINGS_SECTIONS[key][0]);
+ for(const button of document.querySelectorAll(".rss-settings-nav [data-section]"))button.setAttribute("aria-pressed",String(button.dataset.section===key));
+ for(const panel of document.querySelectorAll("[data-settings-panel]"))panel.hidden=panel.dataset.settingsPanel!==key;
+}
+function effectivePreference(key){return pendingPreferences.get(key)?.value??data.preferences[key];}
+function numberParts(key,value){
+ const p=PREF_NUMBERS[key];
+ if(!Number.isInteger(value))return ["—",""];
+ if(value===0&&p.zero)return [tr(p.zero),""];
+ if(p.unit==="min"&&value>=60&&value%60===0){
+  if(value%1440===0)return [String(value/1440),tr(value===1440?"day":"days")];
+  return [String(value/60),tr(value===60?"hour":"hours")];
+ }
+ return [String(value),tr(p.unit==="articles"&&value===1?"article":p.unit==="days"&&value===1?"day":p.unit)];
+}
+function renderPreferenceControls(){
+ for(const [key,value] of Object.entries(data.preferences)){
+  const field=$("pref-"+key);if(!field)continue;
+  const shown=effectivePreference(key);
+  if(field.type==="checkbox")field.checked=Boolean(shown);else field.value=String(shown);
+  const number=PREF_NUMBERS[key];
+  if(number){
+   const row=field.closest(".rss-pref-number"),[amount,unit]=numberParts(key,shown);
+   row.querySelector(".rss-pref-amount").textContent=amount;row.querySelector(".rss-pref-unit").textContent=unit;
+   const pick=row.querySelector("[data-pick]");pick.setAttribute("aria-label",tr(number.title)+": "+[amount,unit].filter(Boolean).join(" "));
+   for(const arrow of row.querySelectorAll("[data-step]"))arrow.disabled=Number(arrow.dataset.step)<0?!number.presets.some(n=>n<shown):!number.presets.some(n=>n>shown);
+  }
+  if(key==="layout")for(const button of $("rss-layout-options").children)button.setAttribute("aria-pressed",String(Number(button.dataset.layout)===shown));
+ }
+ const hasBackground=effectivePreference("background")>0;
+ $("android-rss-schedule").hidden=!window.PeaNative||!hasBackground;
+ for(const key of ["wifi_only","charging_only"]){
+  const field=$("pref-"+key);
+  // Preserve the saved state even while background refresh is off.
+  field.closest("label").classList.toggle("rss-inactive-pref",!hasBackground);
+ }
+}
+function preferenceFeedback(text){
+ clearTimeout(prefFeedbackTimer);
+ const node=$("rss-pref-feedback");node.textContent=tr(text);
+ if(text==="Saved.")prefFeedbackTimer=setTimeout(()=>{if(!pendingPreferences.size)node.textContent="";},1400);
+}
+function enqueuePreference(key,value){
+ if(!pendingPreferences.size){prefFailure=false;status("");}
+ const request={value};pendingPreferences.set(key,request);renderPreferenceControls();preferenceFeedback("Saving");
+ preferenceQueue=preferenceQueue.then(async()=>{
+  try{data.preferences=await api("preferences",{[key]:value});updateChrome();alertControls();}
+  catch(err){prefFailure=true;status(err.message);}
+  finally{
+   if(pendingPreferences.get(key)===request)pendingPreferences.delete(key);
+   renderPreferenceControls();
+   if(!pendingPreferences.size)preferenceFeedback(prefFailure?"Not saved":"Saved.");
+  }
+ });
+}
+async function setPreference(key,value){
+ const field=$("pref-"+key);if(!field||!ready||confirmingPreference)return;
+ const old=effectivePreference(key);
+ const number=PREF_NUMBERS[key];
+ if(!Number.isInteger(value)||(number?(value<Number(field.min)||value>Number(field.max)):(value!==0&&value!==1))){
+  status("Enter a valid whole number.");renderPreferenceControls();return;
+ }
+ if(value===old){renderPreferenceControls();return;}
+ // Retention is applied on subsequent refreshes and can discard old data.
+ const restrictive=key==="retention"&&value<old||key==="days"&&value>0&&(old===0||value<old);
+ if(restrictive){
+  renderPreferenceControls();confirmingPreference=true;
+  let answer=false;
+  try{answer=await AppUI.ask("This limit can delete older unbookmarked articles during refresh. Bookmarked articles are kept. Continue?",null,{title:tr(number.title),confirmLabel:"Confirm"});}
+  finally{confirmingPreference=false;}
+  if(!answer)return;
+ }
+ enqueuePreference(key,value);
+}
+async function choosePreference(key){
+ if(!ready||confirmingPreference)return;
+ const p=PREF_NUMBERS[key],field=$("pref-"+key),current=effectivePreference(key);
+ const values=[...new Set([...p.presets,current])].sort((a,b)=>a-b);
+ const choosing=AppUI.choose(tr(p.title),[...values.map(n=>({value:String(n),label:numberParts(key,n).filter(Boolean).join(" ")})),{value:"custom",label:tr("Custom")}],String(current));
+ const chooser=[...document.querySelectorAll(".app-choice-dialog[open]")].at(-1);
+ if(chooser){
+  const outside=e=>{const box=chooser.getBoundingClientRect();return e.target===chooser&&(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom);};
+  let pressed=false;
+  chooser.addEventListener("pointerdown",e=>{pressed=e.isPrimary&&e.button===0&&outside(e);});
+  chooser.addEventListener("pointercancel",()=>{pressed=false;});
+  chooser.addEventListener("click",e=>{const dismiss=pressed&&outside(e);pressed=false;if(dismiss){e.preventDefault();chooser.close();}});
+ }
+ const answer=await choosing;
+ if(answer===null)return;
+ if(answer==="custom"){
+  const input=await AppUI.ask(tr(p.title)+" ("+field.min+"–"+field.max+" "+tr(p.unit)+")",String(current),{title:tr("Custom"),maxLength:5,inputMode:"numeric",confirmLabel:"Confirm"});
+  if(input===null)return;
+  if(!/^\d+$/.test(input.trim())){status("Enter a valid whole number.");return;}
+  return setPreference(key,Number(input.trim()));
+ }
+ return setPreference(key,Number(answer));
+}
+function makeLayoutPreview(expanded){
+ // Representative local article using the actual list geometry classes.
+ // No publisher data, remote image or canvas simulation is needed.
+ const preview=el("span",undefined,"rss-layout-preview");preview.dataset.rssLayout=expanded?"expanded":"compact";
+ preview.setAttribute("aria-hidden","true");
+ const body=el("span",undefined,"rss-article-body has-image"),image=el("span",undefined,"rss-layout-image"),copy=el("span",undefined,"rss-article-text");
+ image.append(AppIcons.svg("image"));
+ copy.append(el("span",tr("Article title"),"rss-layout-sample-title"),el("span",tr("Article summary"),"rss-layout-sample-summary"));
+ body.append(image,copy);preview.append(body,el("span",tr("Source")+" · 12:00","rss-layout-sample-meta"));return preview;
+}
+function initSettingsPanel(){
+ const initial=params.get("section");
+ const deep=params.has("rule_scope")||location.hash==="#manage-rules";
+ selectSettingsSection(deep?"filters":location.hash==="#manage-data"?"data":Object.hasOwn(SETTINGS_SECTIONS,initial)?initial:"refresh");
+ for(const button of document.querySelectorAll(".rss-settings-nav [data-section]")){
+  const key=button.dataset.section;button.onclick=()=>selectSettingsSection(key);
+  rssHelp.bind(button,()=>SETTINGS_SECTIONS[key]);
+ }
+ for(const [key,p] of Object.entries(PREF_NUMBERS)){
+  const row=$("pref-"+key).closest(".rss-pref-number"),pick=row.querySelector("[data-pick]");
+  pick.onclick=()=>choosePreference(key).catch(err=>status(err.message));rssHelp.bind(pick,()=>[p.title,p.help]);
+  for(const arrow of row.querySelectorAll("[data-step]")){
+   const direction=Number(arrow.dataset.step);
+   arrow.onclick=()=>{
+    if(!ready||confirmingPreference)return;
+    const value=effectivePreference(key),next=direction<0?p.presets.filter(n=>n<value).at(-1):p.presets.find(n=>n>value);
+    if(next!==undefined)setPreference(key,next).catch(err=>status(err.message));
+   };
+   rssHelp.bind(arrow,()=>[direction<0?"Previous preset":"Next preset",p.help]);
+  }
+ }
+ for(const [key,help] of Object.entries(PREF_TOGGLES)){
+  const field=$("pref-"+key),label=field.closest("label");
+  rssHelp.bind(label,()=>help);rssHelp.bind(field,()=>help);
+ }
+ for(const n of [0,1]){
+  const label=n?"Expanded":"Compact",b=btn("",()=>setPreference("layout",n));
+  b.dataset.layout=n;b.className="rss-layout-option";b.setAttribute("aria-pressed","false");
+  b.append(makeLayoutPreview(!!n),el("span",tr(label),"rss-layout-name"));
+  rssHelp.bind(b,()=>[label,n?"Show a wide image above the article title and summary.":"Show a smaller image beside the article title and summary."]);
+  $("rss-layout-options").append(b);
+ }
+ for(const key of [...Object.keys(PREF_NUMBERS),...Object.keys(PREF_TOGGLES),"layout"]){
+  const field=$("pref-"+key);
+  field.onchange=()=>setPreference(key,field.type==="checkbox"?Number(field.checked):field.type==="number"?field.valueAsNumber:Number(field.value)).catch(err=>status(err.message));
+ }
+ // Finish already-admitted preference saves before leaving the view.
+ let leaving=false;
+ const leave=route=>{if(leaving)return;leaving=true;preferenceQueue.then(()=>location.assign(route));};
+ for(const button of document.querySelectorAll(".rss-views button[data-route]"))button.onclick=()=>{if(button.dataset.route!=="/rss/settings/")leave(button.dataset.route);};
+ const home=document.querySelector("header a[href='/']");home?.addEventListener("click",e=>{e.preventDefault();leave("/");});
+ window.peaAppBack=()=>{leave("/rss/");return true;};
+}
 function renderSettings(){
- if($("android-rss-schedule"))$("android-rss-schedule").hidden=!window.PeaNative;
- for(const [key,value] of Object.entries(data.preferences)){const field=$("pref-"+key);if(field){if(field.type==="checkbox")field.checked=Boolean(value);else field.value=String(value);}}
- alertControls();
- renderRules();
+ renderPreferenceControls();alertControls();renderRules();
 }
 function form(f,target=currentFolder){
  if(!ready||savingFeed||$("feed-dialog").open)return;
@@ -705,7 +1028,7 @@ if(reading){
 }
 if(reading){
  $("new-folder").onclick=()=>newFolder().catch(e=>status(e.message));
- if(view==="category"){const heading=$("category-title");heading.tabIndex=0;holdFolder(heading,()=>$("category-menu").firstElementChild);window.peaAppBack=()=>{location.replace(scope.subcategory?categoryURL(scope.category):"/rss/");return true;};}
+ if(view==="category"){const heading=$("category-title");heading.tabIndex=0;heading.setAttribute("aria-description",tr("Hold for folder actions"));holdFolder(heading,()=>$("category-menu").firstElementChild);window.peaAppBack=()=>{location.replace(scope.subcategory?categoryURL(scope.category):"/rss/");return true;};}
  $("unread").onclick=()=>setUnread(!unread);
  $("refresh-feeds").onclick=()=>refresh(data.feeds.filter(f=>view!=="category"||f.category===scope.category&&(!("subcategory" in scope)||f.subcategory===scope.subcategory))).catch(e=>status(e.message));
  $("mark-all").onclick=async()=>{try{if((await AppUI.ask(view==="category"?"Mark this category as read?":"Mark all articles as read?"))){await api("mark_all",scope);await load();}}catch(e){status(e.message);}};
@@ -722,12 +1045,36 @@ if(view==="article"){
 }
 if(listView){
  if("IntersectionObserver" in window){
-  paginationObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)&&!document.hidden&&!loadingResults&&!$("more").hidden&&offset-listStart<LIST_LIMIT){paginationObserver.disconnect();results(false).catch(e=>status(e.message));}},{rootMargin:"320px"});
+  paginationObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)&&!document.hidden&&!restoringPosition&&!loadingResults&&!$("more").hidden&&offset-listStart<LIST_LIMIT){paginationObserver.disconnect();results(false).catch(e=>status(e.message));}},{rootMargin:"320px"});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)observeMore();});
  }
- $("sort").onchange=()=>{sort=$("sort").value;try{if(view!=="history")localStorage.setItem("rss-sort",sort);}catch{}results().catch(e=>status(e.message));};
+ for(const button of document.querySelectorAll(".rss-list-toolbar [data-sort]")){
+  button.onclick=()=>{
+   const next=button.dataset.sort;if(next===sort)return;
+   sort=next;syncSortButtons();try{if(view!=="history")localStorage.setItem("rss-sort",sort);}catch{}
+   results().catch(e=>status(e.message));
+  };
+ }
+ syncSortButtons();
+ if(view==="category"){
+  const input=$("folder-search-query"),row=$("folder-search-row"),toggle=$("folder-search-toggle");
+  input.value=typeof savedPosition?.filter?.q==="string"?savedPosition.filter.q:"";
+  let timer=0;
+  const setOpen=(open,focus=false)=>{
+   row.hidden=!open;toggle.setAttribute("aria-expanded",String(open));
+   if(open&&focus)input.focus();
+  };
+  setOpen(!!input.value);
+  const close=()=>{
+   clearTimeout(timer);const changed=!!input.value.trim();input.value="";setOpen(false);input.blur();
+   if(changed)results().catch(e=>status(e.message));
+  };
+  toggle.onclick=()=>{if(row.hidden)setOpen(true,true);else close();};
+  input.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>results().catch(e=>status(e.message)),250);};
+  input.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();close();toggle.focus();}});
+ }
  $("previous-articles").onclick=()=>results(true,false,Math.max(0,listStart-LIST_LIMIT)).catch(e=>status(e.message));
- $("more").onclick=()=>results(false).catch(e=>status(e.message));if(view==="search"){$("search-query").value=params.get("q")||"";let timer;$("search-query").oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>results().catch(e=>status(e.message)),250);};}
+ $("more").onclick=()=>results(false).catch(e=>status(e.message));if(view==="search"){$("search-query").value=params.has("q")?params.get("q"):(savedPosition?.filter?.q||"");let timer;$("search-query").oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>results().catch(e=>status(e.message)),250);};}
 }
 if($("feed-dialog")){
  $("add").onclick=()=>form();$("cancel").onclick=()=>{if(!savingFeed)$("feed-dialog").close();};
@@ -786,23 +1133,13 @@ if(view==="settings"){
  let workingBackup=false;
  const backupBusy=value=>{workingBackup=value;$("backup").disabled=$("restore").disabled=$("export").disabled=$("import").disabled=value;};
  const backupReport=text=>{const out=$("data-status");out.textContent=tr(text);out.hidden=!text;};
- $("backup").onclick=async()=>{if(workingBackup)return;try{backupBusy(true);backupReport("Preparing backup…");const saved=await LocalBackup.save("RSS");backupReport(saved?(window.PeaNative?.beginExport?"Backup exported.":"Backup download started."):"Export cancelled.");}catch(e){backupReport(e.message);}finally{backupBusy(false);}};
+ $("backup").onclick=async()=>{if(workingBackup)return;try{backupBusy(true);await preferenceQueue;backupReport("Preparing backup…");const saved=await LocalBackup.save("RSS");backupReport(saved?(window.PeaNative?.beginExport?"Backup exported.":"Backup download started."):"Export cancelled.");}catch(e){backupReport(e.message);}finally{backupBusy(false);}};
  $("restore").onclick=()=>{if(!workingBackup)$("backup-file").click();};
- $("backup-file").onchange=async e=>{const f=e.target.files[0];if(!f||workingBackup)return;backupBusy(true);try{if(!await AppUI.ask("Replace the RSS database with this backup? A local recovery copy will be kept.",null,{title:"Restore backup",confirmLabel:"Restore"}))return;backupReport("Restoring…");const d=await LocalBackup.restore("RSS",f);await load();backupReport(d.feeds+" "+tr("feeds")+" · "+d.articles+" "+tr("articles restored"));}catch(err){backupReport(err.message);}finally{backupBusy(false);e.target.value="";}};
+ $("backup-file").onchange=async e=>{const f=e.target.files[0];if(!f||workingBackup)return;backupBusy(true);try{await preferenceQueue;if(!await AppUI.ask("Replace the RSS database with this backup? A local recovery copy will be kept.",null,{title:"Restore backup",confirmLabel:"Restore"}))return;backupReport("Restoring…");const d=await LocalBackup.restore("RSS",f);await load();backupReport(d.feeds+" "+tr("feeds")+" · "+d.articles+" "+tr("articles restored"));}catch(err){backupReport(err.message);}finally{backupBusy(false);e.target.value="";}};
  $("import").onclick=()=>$("opml-file").click();
  $("opml-file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>1024*1024)throw Error("OPML must be under 1 MiB");const d=await api("import",{xml:await f.text()});await load();status(d.added+" added · "+d.existing+" existing · "+d.skipped+" skipped");}catch(err){status(err.message);}finally{e.target.value="";}};
 }
-if(view==="settings"){
- let preferenceQueue=Promise.resolve();
- for(const key of ["foreground","background","retention","days","image_mb","images","layout","dedup","adaptive","wifi_only","charging_only","auto_extract"]){
-  const field=$("pref-"+key);
-  field.onchange=()=>{
-   const value=field.type==="checkbox"?Number(field.checked):field.type==="number"?field.valueAsNumber:Number(field.value);
-   if(!field.checkValidity()||!Number.isInteger(value)){status("Enter a valid whole number.");renderSettings();return;}
-   preferenceQueue=preferenceQueue.then(async()=>{try{data.preferences=await api("preferences",{[key]:value});updateChrome();alertControls();status("");}catch(err){status(err.message);renderSettings();}});
-  };
- }
-}
+if(view==="settings")initSettingsPanel();
 async function autoRefresh(){
  if(!ready||busy||savingFeed||document.querySelector("dialog[open]")||document.hidden||!reading)return;
  const min=data.preferences.foreground;if(!min)return;
@@ -821,5 +1158,14 @@ if(reading)setInterval(async()=>{if(document.hidden||busy||document.querySelecto
   if(old!==null&&[0,5,15,30,60].includes(Number(old)))data.preferences=await api("preferences",{foreground:Number(old)});
   localStorage.setItem("rss-preferences-migrated","1");
  }
- if(view==="article")await loadArticle();else{await draw();await autoRefresh();}
+ if(view==="article")await loadArticle();else{
+  restoringPosition=!!savedPosition&&(view==="reader"||listView&&JSON.stringify(savedPosition.filter)===JSON.stringify(articleFilter()));
+  if(restoringPosition&&listView){
+   listStart=Math.max(0,Math.min(100000,Number(savedPosition.start)||0));
+   offset=listStart+Math.min(LIST_LIMIT,Math.max(40,Number(savedPosition.count)||40));
+  }
+  await draw();
+  if(restoringPosition)await AppUI.position.restore(savedPosition,articleRows);
+  restoringPosition=false;observeMore();await autoRefresh();
+ }
 }catch(e){status(e.message);}})();

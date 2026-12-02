@@ -101,17 +101,17 @@ try{
  const rootViews=[["Launcher web","/"],["Launcher Android","/android-launcher/"],["Games","/games/"],["Settings","/settings/"],["Notes list","/notes/"],["Notes folders","/notes/folders/"],["Notes reminders","/notes/reminders/"],["Notes search","/notes/search/"],["Notes settings","/notes/settings/"],["Notes editor","/notes/edit/"],["RSS reader","/rss/"],["RSS folder","/rss/category/?category=Folder"],["RSS bookmarks","/rss/bookmarks/"],["RSS history","/rss/history/"],["RSS search","/rss/search/"],["RSS manage","/rss/manage/"],["RSS settings","/rss/settings/"],["RSS article","/rss/article/?id=1"],["Points","/points/"],["Codes","/codes/#scan"],["Media","/media/#images"],["NFC","/nfc/#read"],["Device","/monitor/"],["Instruments","/instruments/"],["Chance","/games/dice/"],["Tetris","/games/tetris/"]];
  for(const [label,p] of rootViews){
   await navigate(p);await take(label,true);
-  if(label==="Settings"){await dialog("Settings preset","#preset-list button","#preset-close");await dialog("Settings custom palette","#custom-edit","#palette-cancel-bottom");await dialog("Settings wallpaper","#wallpaper-edit","#wallpaper-cancel");}
+  if(label==="Settings"){await click("#preset-open");await dialog("Settings preset","#preset-list button","#preset-close");await click("#preset-gallery-close");await dialog("Settings custom palette","#custom-edit","#palette-close");await click("[data-section=wallpaper]");await dialog("Settings wallpaper","#wallpaper-edit","#wallpaper-cancel");}
   if(label==="Notes list"){await ev("document.querySelector('#note-list .note-row')?.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:160,clientY:280}))");await take("Notes row actions",true);await ev("peaBack()");}
   if(label==="Notes folders"){await dialog("Notes folder actions",".collection-row .row-menu summary");}
   if(label==="Notes editor"){
    await ev("document.querySelector('#page-menu').showModal();document.querySelectorAll('#page-menu details').forEach(n=>n.open=true)");
    await take("Notes editor page actions",true);await click("#close-page-menu");
-   if(await click(".block-handle"))await take("Notes block actions",true);
+   if(await click(".notes-toolbar-grip"))await take("Notes block actions",true);
   }
   if(label==="RSS reader"||label==="RSS manage"){await ev("document.querySelector('.rss-folder-name')?.dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true,cancelable:true}))");await take(label+" folder menu",true);await ev("peaBack()");}
   if(label==="RSS settings")await dialog("RSS filter rule","#new-rule");
-  if(label==="Device")for(const hash of ["battery-section","memory-section","storage-section","cpu-section","network-section","system-section"]){if(await click('a[href="#'+hash+'"]'))await take("Device "+hash);}
+  if(label==="Device")for(const hash of ["battery-section","memory-section","storage-section","cpu-section","network-section","system-section"]){if(await click('button[data-panel="'+hash+'"]'))await take("Device "+hash);}
   if(label==="Media"){
    const makeImage=async()=>{const c=document.createElement("canvas");c.width=640;c.height=480;const g=c.getContext("2d");g.fillStyle="#aaa";g.fillRect(0,0,640,480);const blob=await new Promise(r=>c.toBlob(r,"image/png"));return MediaImports.image(new File([blob],"fixture.png",{type:"image/png"}));};
    if(await ev("("+makeImage.toString()+")()")){await take("Media image editor",true);await dialog("Media crop ratios","#ratio-open","#ratio-close");await click("#tool-adjust");await take("Media image adjustments",true);await click("#tool-filters");await take("Media image filters",true);}
@@ -147,12 +147,12 @@ try{
    for(const tool of tools){await navigate("/instruments/");if(await click('[data-tool="'+tool+'"]')){
     await take("Instrument "+tool,true);
     const modes=await ev("[...document.querySelectorAll('#toolkit-modes button')].map(n=>n.dataset.toolkitMode).filter(Boolean)");
-    for(const mode of modes.slice(1).filter(m=>m!=="points")){await navigate("/instruments/");await click('[data-tool="'+tool+'"]');if(await click('[data-toolkit-mode="'+mode+'"]'))await take("Instrument "+tool+" "+mode,true);}
+    for(const mode of modes.slice(1).filter(m=>m!=="points")){await navigate("/instruments/");await click('[data-tool="'+tool+'"]');await click('#toolkit-modes .tool-mode-open');if(await click('[data-toolkit-mode="'+mode+'"]'))await take("Instrument "+tool+" "+mode,true);}
    }}
    await navigate("/instruments/");if(await click("[data-heart]"))await take("Instrument heart",true);
-   await navigate("/instruments/");if(await click("[data-measurement=voice]")){await take("Instrument voice",true);if(await click("[data-toolkit-mode=pitch]"))await take("Instrument pitch",true);}
+   await navigate("/instruments/");if(await click("[data-measurement=voice]")){await take("Instrument voice",true);await click(".measurement-view .tool-mode-open");if(await click("[data-toolkit-mode=pitch]"))await take("Instrument pitch",true);}
    await navigate("/instruments/");await click("[data-measurement=voice]");await dialog("Voice saved measurements","#measurement-history");
-   await navigate("/instruments/");if(await click('[href="#sensors-section"]'))await take("Instruments sensors");
+   await navigate("/instruments/");if(await click('[data-panel="sensors-section"]'))await take("Instruments sensors");
    await navigate("/instruments/");await click("[data-communicator]");await take("Communicator category",true);await click("#communicator-bluetooth");await take("Bluetooth setup",true);await click("#mesh-generate");
    await ev(`(()=>{const t=calls.find(c=>c.kind==="prepare")?.token;if(t){window.auditMesh=t;peaMeshUpdate(t,{sessionReady:true,fingerprint:"a".repeat(40),username:"mnml-1234567890ab",contacts:[],groups:[],invitations:[]});peaMeshUpdate(t,{state:"Room active",ready:true,contacts:[],groups:[],invitations:[]});}})()`);await take("Bluetooth room directory",true);await dialog("Bluetooth filters","#mesh-filter-open","#mesh-filter-close");
    await dialog("Bluetooth contact pairing","#mesh-pair","#mesh-pair-close");

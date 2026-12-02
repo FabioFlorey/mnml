@@ -27,6 +27,14 @@ def extract_fixture(d):
 rss.extract_article=extract_fixture
 original_action=rss.action
 def fixture_action(name,d):
+ if name=="test_toolbar":
+  for url,title,category in [("https://example.org/toolbar-z","Zebra source","Toolbar fixture"),("https://example.org/toolbar-a","Alpha source","Toolbar fixture"),("https://example.org/toolbar-out","Outside source","Outside fixture")]:
+   rss.save_feed({"url":url,"title":title,"category":category,"subcategory":""})
+  original_action("category",{"operation":"add","category":"Toolbar empty"})
+  with rss.db() as c:
+   for feed,guid,title,stamp,read in [("toolbar-z","z1","Search token oldest",10,0),("toolbar-z","z2","Other newest",40,0),("toolbar-a","a1","Search token middle",20,0),("toolbar-a","a2","Search token read",30,1),("toolbar-out","o1","Search token outside",50,0)]:
+    c.execute("INSERT INTO items(feed_id,guid,title,url,summary,published,added,read) SELECT id,?,?,?,?,?,?,? FROM feeds WHERE url=?",(guid,title,"https://example.org/toolbar-item/"+guid,"Toolbar sample",stamp,stamp,read,"https://example.org/"+feed))
+  return {"ok":True}
  if name=="test_large":
   with rss.db() as c:
    fid=c.execute("SELECT id FROM feeds WHERE url='https://example.org/new.xml'").fetchone()[0]
@@ -70,6 +78,53 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
   if(hold)await sleep(hold);
   await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
  };
+ const menuURL=await ev("location.href");
+ const helpSelectors=[["#nav-reader","Categories"],[".rss-views button[data-route='/rss/search/']","Search"],[".rss-views button[data-route='/rss/bookmarks/']","Bookmarks"],[".rss-views button[data-route='/rss/history/']","History"],[".rss-views button[data-route='/rss/settings/']","Settings"],["#unread","All posts / Unread only"],["#refresh-feeds","Refresh feeds"],["#mark-all","Mark all read"],["#new-folder","New folder"],["#add","Add feed"]];
+ for(const [selector,title] of helpSelectors){
+  await tap(selector,650);
+  await until("document.querySelector('#rss-icon-help').open","Icon hold "+title);
+  assert.equal(await ev("document.querySelector('#rss-help-title').textContent"),title);
+  assert.ok((await ev("document.querySelector('#rss-help-body').textContent")).length>10);
+  assert.equal(await ev("location.href"),menuURL);
+  assert.equal(await ev("document.querySelectorAll('dialog[open]').length"),1);
+  assert.equal(await ev("document.querySelector('#unread').getAttribute('aria-pressed')"),"true");
+  // A new physical backdrop tap closes without activating the underlying icon.
+  const backdrop=await ev("(()=>{const r=document.querySelector('#rss-icon-help').getBoundingClientRect();return {x:Math.max(1,r.left-3),y:r.top+r.height/2}})()");
+  await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[backdrop]});
+  await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  await until("!document.querySelector('#rss-icon-help').open","Backdrop closes help "+title);
+  assert.equal(await ev("location.href"),menuURL);
+ }
+ await tap("#unread");await until("document.querySelector('#unread').getAttribute('aria-pressed')==='false'","Filter switched");
+ await tap("#unread",650);await until("document.querySelector('#rss-icon-help').open","Help in All posts");
+ assert.equal(await ev("document.querySelector('#rss-help-title').textContent"),"All posts / Unread only");
+ assert.match(await ev("document.querySelector('#rss-help-body').textContent"),/All posts shows every article.*Unread only hides articles/);
+ assert.equal(await ev("document.querySelector('#unread').getAttribute('aria-pressed')"),"false");
+ await tap("#rss-help-close");await until("!document.querySelector('#rss-icon-help').open","Close by X");
+ await tap("#unread");await until("document.querySelector('#unread').getAttribute('aria-pressed')==='true'","Restore filter");
+ // Dragging off the icon cancels the hold; the shared dialog can also
+ // be opened with a context-menu key without activating the command.
+ const pt=await ev("(()=>{const r=document.querySelector('#nav-reader').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+ await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[pt]});
+ await send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:pt.x,y:pt.y+40}]});await sleep(650);
+ await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+ assert.equal(await ev("document.querySelector('#rss-icon-help').open"),false);
+ await ev("document.querySelector('#nav-reader').dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true,cancelable:true}))");
+ await until("document.querySelector('#rss-icon-help').open","Keyboard explanation");
+ await ev("peaBack()");
+ // A disabled action remains non-activating but can explain itself.
+ await ev("document.querySelector('#mark-all').disabled=true");
+ await until("document.querySelector('#mark-all').parentElement.classList.contains('help-disabled')","Disabled help target");
+ await tap(".rss-disabled-help.help-disabled:has(#mark-all)",650);
+ await until("document.querySelector('#rss-icon-help').open","Disabled action explanation");
+ assert.equal(await ev("document.querySelector('#rss-help-title').textContent"),"Mark all read");
+ await ev("peaBack()");await ev("document.querySelector('#mark-all').disabled=false");
+ // Short navigation tap still opens the requested view.
+ await tap(".rss-views button[data-route='/rss/search/']");
+ await until("location.pathname==='/rss/search/'&&!!document.querySelector('#rss-icon-help')","Short tap navigates");
+ assert.equal(await ev("document.querySelector('#rss-icon-help').open"),false);
+ await tap("#nav-reader");await until("location.pathname==='/rss/'&&document.querySelectorAll('.rss-folder-name').length===2","Return to Categories");
+ console.log("PASS: ten top icon explanations, non-activation, scroll cancellation, keyboard and disabled action help");
  assert.equal(await ev("!!document.querySelector('[aria-label=\"Open Tech / Science\"]')"),false);
  await tap('[aria-label="Open Tech"]');
  await until("!!document.querySelector('[aria-label=\"Open Tech / Science\"]')","Only immediate subfolders");
@@ -174,12 +229,87 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  await until("document.querySelector('#pref-foreground')?.value==='0'&&!!document.querySelector('#new-rule')","Rules and data in Settings");
  assert.equal(await ev("document.querySelector('#pref-auto_extract').checked"),false);
  assert.equal(await ev("!!document.querySelector('#backup')&&!!document.querySelector('#import')"),true);
+ await ev("document.querySelector('[data-section=data]').click()");
  for(const [width,height] of [[320,480],[393,873],[873,393],[1280,900]]){
   await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<600});await sleep(70);
   assert.equal(await ev("(()=>{const buttons=[...document.querySelectorAll('#data-toolbar button')];return buttons.length===2&&buttons.every(b=>b.getBoundingClientRect().top===buttons[0].getBoundingClientRect().top&&b.getBoundingClientRect().height>=44&&b.textContent.trim().length>0)})()"),true,"Labeled backup controls "+width);
  }
  assert.equal(await ev("document.querySelector('#manage-data h2').textContent"),"Backup and restore");
  assert.equal(await ev("document.querySelector('#data-actions')"),null);
+ // Settings sections and actual controls: no visible numeric inputs or
+ // native dropdowns; exact custom values remain round-trippable.
+ await send("Emulation.setDeviceMetricsOverride",{width:393,height:873,deviceScaleFactor:1,mobile:true});
+ for(const section of ["refresh","reading","storage","filters","data"]){
+  await ev("document.querySelector('[data-section="+section+"]')?.click()");
+  assert.equal(await ev("[...document.querySelectorAll('[data-settings-panel]:not([hidden])')].map(n=>n.dataset.settingsPanel).join()"),section);
+  assert.equal(await ev("document.querySelector('.rss-settings-nav [aria-pressed=true]').dataset.section"),section);
+  assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true);
+ }
+ await ev("document.querySelector('[data-section=refresh]').click()");
+ assert.equal(await ev("document.querySelector('[data-pick=foreground] .rss-pref-amount').textContent"),"Off");
+ await tap("[data-pref=foreground] [data-step='1']");
+ await until("data.preferences.foreground===1&&!pendingPreferences.size","Step immediately saved");
+ await tap("[data-pick=foreground]");
+ await until("!!document.querySelector('.app-choice-dialog[open]')","Interval presets");
+ await ev("[...document.querySelectorAll('.app-choice-dialog button')].find(b=>b.textContent==='Custom').click()");
+ await until("!!document.querySelector('.app-question[open] input')","Custom interval");
+ await ev("document.querySelector('.app-question input').value='17';document.querySelector('.app-question button[type=submit]').click()");
+ await until("data.preferences.foreground===17&&!pendingPreferences.size","Custom saved");
+ assert.equal(await ev("document.querySelector('[data-pick=foreground] .rss-pref-amount').textContent"),"17");
+ // Existing custom value appears in the choice list; reset to fixture value.
+ await tap("[data-pick=foreground]");
+ await until("!!document.querySelector('.app-choice-dialog[open]')","Custom retained");
+ assert.ok(await ev("[...document.querySelectorAll('.app-choice-dialog button')].some(b=>b.textContent==='17 min'&&b.getAttribute('aria-pressed')==='true')"));
+ await ev("[...document.querySelectorAll('.app-choice-dialog button')].find(b=>b.textContent==='Off').click()");
+ await until("data.preferences.foreground===0&&!pendingPreferences.size","Restore interval");
+ // Coalescence/ordering across different keys: two independent toggle updates.
+ await ev("document.querySelector('[data-section=reading]').click();document.querySelector('#rss-layout-options button:nth-child(2)').click()");
+ await until("data.preferences.layout===1&&!pendingPreferences.size","Preview chosen");
+ assert.equal(await ev("document.querySelector('#rss-layout-options button:nth-child(2)').getAttribute('aria-pressed')"),"true");
+ await tap("label:has(#pref-dedup)");
+ await until("data.preferences.dedup===0&&!pendingPreferences.size","Full row toggle");
+ await tap("label:has(#pref-dedup)",650);
+ await until("document.querySelector('#rss-icon-help').open","Toggle explanation");
+ assert.equal(await ev("data.preferences.dedup"),0);
+ await ev("peaBack()");await until("!document.querySelector('#rss-icon-help').open","Close toggle help");
+ await ev("document.querySelector('#pref-dedup').click();document.querySelector('#rss-layout-options button:nth-child(1)').click()");
+ await until("data.preferences.dedup===1&&data.preferences.layout===0&&!pendingPreferences.size","Concurrent preference saves");
+ await ev("document.querySelector('[data-section=storage]').click()");
+ const retained=await ev("data.preferences.retention");
+ await tap("[data-pref=retention] [data-step='-1']");
+ await until("!!document.querySelector('.app-question[open]')","Retention confirmation");
+ await ev("peaBack()");await until("!document.querySelector('.app-question[open]')","Cancel retention");
+ assert.equal(await ev("data.preferences.retention"),retained);
+ await tap("[data-pref=retention] [data-step='-1']");
+ await until("!!document.querySelector('.app-question[open]')","Confirm retention");
+ await ev("document.querySelector('.app-question button[type=submit]').click()");
+ await until("data.preferences.retention<"+retained+"&&!pendingPreferences.size","Retention saved");
+ await ev("setPreference('retention',"+retained+")");
+ await until("data.preferences.retention==="+retained+"&&!pendingPreferences.size","Restore retention");
+ await ev("document.querySelector('[data-section=filters]').click()");
+ console.log("PASS: sectioned Settings, interval presets/custom, layout preview, row switches, retention confirmation, immediate persistence");
+ // Keyword workflow runs on every host, even without the optional regex package.
+ await ev("document.querySelector('#new-rule').click()");
+ await until("document.querySelector('#rule-dialog').open","Keyword editor");
+ await ev("document.querySelector('#rule-word').value='Settings keyword fixture';document.querySelector('#rule-form').requestSubmit()");
+ await until("!document.querySelector('#rule-dialog').open&&document.querySelector('#rules .rss-rule-open strong')?.textContent==='Settings keyword fixture'","Keyword rule saved");
+ await tap("#rules .rss-rule-open",650);
+ await until("!!document.querySelector('#rules .rss-rule-menu[open]')","Contextual rule actions");
+ assert.equal(await ev("document.querySelector('#rule-dialog').open"),false);
+ await ev("document.querySelector('#rules .rss-rule-menu [aria-label=\"Edit rule\"]').click()");
+ await until("document.querySelector('#rule-dialog').open","Context edit");
+ await ev("document.querySelector('#rule-word').value='Edited settings fixture';document.querySelector('#rule-form').requestSubmit()");
+ await until("!document.querySelector('#rule-dialog').open&&document.querySelector('#rules .rss-rule-open strong')?.textContent==='Edited settings fixture'","Rule edited");
+ await tap("#rules .rss-rule-open",650);
+ await until("!!document.querySelector('#rules .rss-rule-menu[open]')","Context delete");
+ await ev("document.querySelector('#rules .rss-rule-menu [aria-label=Delete]').click()");
+ await until("!!document.querySelector('.app-question[open]')","Delete requires confirmation");
+ await ev("document.querySelector('.app-question button[type=submit]').click()");
+ await until("document.querySelector('#rules').textContent.trim()===''","Rule deleted");
+ assert.equal(await ev("document.querySelector('#rss-rule-count').textContent"),"0 rules");
+ console.log("PASS: keyword rule create, hold, edit, confirm delete, count");
+
+
  console.log("PASS: unified hierarchy, root only immediate folders, legacy redirect, direct additions, discovered title, subscription edit/move in place and preserved data");
  if(process.env.PEA_TEST_PYTHON){
  // Use the real rules API and simulate Android permission without touching a device database.
@@ -203,6 +333,9 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  rules=(await(await fetch(origin+"/api/rss/state",{headers:{"X-Local-RSS":"1"}})).json()).rules;
  assert.equal(rules.length,1);
  await ev("document.querySelector('#close-rule').click()");
+ await tap("#rules .rss-rule-open",650);
+ await until("!!document.querySelector('#rules .rss-rule-menu[open]')","Rule contextual hold");
+ assert.equal(await ev("document.querySelector('#rule-dialog').open"),false);
  await ev("document.querySelector('#rules button[aria-label=Delete]').click()");
  await until("!!document.querySelector('.app-question[open]')","Delete confirmation");
  await ev("document.querySelector('.app-question button[type=submit]').click()");
@@ -317,7 +450,7 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  const post=async(name,body)=>{const r=await fetch(origin+"/api/rss/"+name,{method:"POST",headers:{"X-Local-RSS":"1","Content-Type":"application/json","Origin":origin},body:JSON.stringify(body)});assert.equal(r.status,200,name);return r.json();};
  await post("test_populate",{});
  await send("Page.navigate",{url:readerUrl});
- await until("document.querySelectorAll('#articles article').length>=40","First page");
+ await until("document.querySelectorAll('#articles article').length>=40&&!restoringPosition&&!loadingResults","First page");
  await ev("document.querySelector('#more').scrollIntoView()");
  await until("document.querySelectorAll('#articles article').length>=80","Automatic second page");
  await ev("document.querySelector('#more').scrollIntoView()");
@@ -381,7 +514,7 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  await ev("peaBack()");await until("location.href==="+JSON.stringify(readerUrl)+"&&!!document.querySelector('#category-title')","Swipe back to original folder");
  await send("Page.navigate",{url:origin+"/rss/settings/"});
  await until("document.querySelector('#pref-foreground')?.value==='0'","Settings ready");
- await ev("document.querySelector('#pref-auto_extract').click()");
+ await ev("document.querySelector('[data-section=reading]').click();document.querySelector('#pref-auto_extract').click()");
  await until("data.preferences.auto_extract===1","Opt-in saved");
  await send("Page.navigate",{url:origin+"/rss/article/?id="+result.items[0].id});
  await until("document.querySelector('.rss-detail-content')?.textContent==='Extracted synthetic article text.'","Full article fetched automatically");
@@ -402,20 +535,143 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  await ev("document.querySelector('#previous-articles').click()");
  await until("listStart===0&&document.querySelector('#articles article').dataset.id==="+JSON.stringify(first),"Previous batch");
  console.log("PASS: 120-card RSS memory ceiling, compact summaries and both directions");
+ await post("test_toolbar",{});
+ await ev("localStorage.setItem('rss-unread','true')");
+ const toolbarURL=origin+"/rss/category/?category=Toolbar+fixture";
+ const readyCount=async n=>until("document.querySelector('#rss-count-value')?.textContent==="+JSON.stringify(String(n))+"&&!loadingResults","Article count "+n);
+ const titles=()=>ev("[...document.querySelectorAll('#articles .rss-article-title')].map(a=>a.textContent)");
+ const order=async expected=>until("JSON.stringify([...document.querySelectorAll('#articles .rss-article-title')].map(a=>a.textContent))==="+JSON.stringify(JSON.stringify(expected))+"&&!loadingResults","Sort order "+expected.join(", "));
+ await send("Page.navigate",{url:origin+"/rss/category/?category=Toolbar+empty"});await readyCount(0);
+ assert.equal(await ev("document.querySelector('#rss-count-label').textContent"),"articles");
+ assert.equal(await ev("document.querySelector('#rss-status').textContent"),"");
+ assert.equal(await ev("getComputedStyle(document.querySelector('.rss-status-line')).display"),"none");
+ assert.equal(await ev("document.querySelector('.rss-list-toolbar').lastElementChild.id"),"rss-count");
+ await send("Page.navigate",{url:toolbarURL});await readyCount(3);
+ await ev("document.querySelector('#sort-newest').click()");
+ await order(["Other newest","Search token middle","Search token oldest"]);
+ await ev("document.querySelector('#sort-oldest').click()");
+ await order(["Search token oldest","Search token middle","Other newest"]);
+ assert.equal(await ev("document.querySelector('#sort-oldest').getAttribute('aria-pressed')"),"true");
+ await tap("#sort-source",650);
+ await until("document.querySelector('#rss-icon-help').open","Source explanation");
+ assert.equal(await ev("sort"),"oldest");await ev("peaBack()");
+ await tap("#sort-source");await order(["Search token middle","Other newest","Search token oldest"]);
+ await tap("#folder-search-toggle",650);
+ await until("document.querySelector('#rss-icon-help').open","Folder search explanation");
+ assert.equal(await ev("document.querySelector('#folder-search-row').hidden"),true);await ev("peaBack()");
+ await tap("#folder-search-toggle");
+ assert.equal(await ev("document.querySelector('#folder-search-row').hidden"),false);
+ await ev("document.querySelector('#folder-search-query').value='Search token';document.querySelector('#folder-search-query').dispatchEvent(new Event('input',{bubbles:true}))");
+ await readyCount(2);await order(["Search token middle","Search token oldest"]);
+ assert.ok(!(await titles()).includes("Search token outside"));
+ await tap("#unread");await readyCount(3);await order(["Search token read","Search token middle","Search token oldest"]);
+ await tap("#unread");await readyCount(2);
+ await ev("document.querySelector('#folder-search-query').blur()");
+ await tap("#articles .rss-article-title");
+ await until("location.pathname==='/rss/article/'&&document.querySelector('.rss-detail-content')","Open filtered article");
+ assert.equal(await ev("readingContext.filter.q"),"Search token");
+ await ev("peaBack()");await until("location.href==="+JSON.stringify(toolbarURL)+"&&document.querySelector('#folder-search-query')?.value==='Search token'","Restore scoped search on Back");
+ // Opening the article marks it read, so only one matching unread remains.
+ await readyCount(1);assert.equal(await ev("document.querySelector('#rss-count-label').textContent"),"article");await order(["Search token oldest"]);
+ await tap("#folder-search-toggle");await readyCount(2);
+ assert.equal(await ev("document.querySelector('#folder-search-row').hidden"),true);
+ assert.equal(await ev("document.querySelector('#folder-search-query').value"),"");
+ await ev("document.querySelector('#sort-newest').click()");await order(["Other newest","Search token oldest"]);
+ console.log("PASS: empty folder count in toolbar, all three sort orders, help, scoped search, unread filtering and restored query");
+ // Every secondary command must explain its purpose without activating it.
+ async function checkHelp(selector,title){
+  const before=await ev("location.href");
+  await tap(selector,650);await until("document.querySelector('#rss-icon-help').open","Secondary help "+title);
+  assert.equal(await ev("document.querySelector('#rss-help-title').textContent"),title);
+  const backdrop=await ev("(()=>{const r=document.querySelector('#rss-icon-help').getBoundingClientRect();return {x:Math.max(1,r.left-3),y:r.top+r.height/2}})()");
+  await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[backdrop]});
+  await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  await until("!document.querySelector('#rss-icon-help').open","Dismiss secondary help "+title);
+  assert.equal(await ev("location.href"),before);
+ }
+ await checkHelp("#folder-up","Parent folder");
+ assert.equal(await ev("document.querySelector('#folder-up').tagName"),"BUTTON");
+ await ev("document.querySelector('#folder-up').click()");
+ await until("location.pathname==='/rss/'&&typeof ready!=='undefined'&&ready","Parent navigation");
+ assert.ok(await ev("[...document.querySelectorAll('.rss-row-count small')].every(n=>n.textContent==='unread')"));
+ await ev("status('Refreshing…')");
+ assert.ok(await ev("document.querySelector('.rss-status-line').getBoundingClientRect().top>=document.querySelector('.rss-category-actions').getBoundingClientRect().bottom"));
+ await ev("status('')");
+ await send("Page.navigate",{url:origin+"/rss/settings/"});
+ await until("typeof ready!=='undefined'&&ready&&!!document.querySelector('#backup')","Settings secondary controls");
+ await ev("document.querySelector('[data-section=filters]').click()");
+ await checkHelp("#new-rule","Add rule");
+ await ev("document.querySelector('[data-section=data]').click()");
+ for(const [selector,title] of [["#backup","Export backup"],["#restore","Restore backup"],["#export","Export OPML"],["#import","Import OPML"]])await checkHelp(selector,title);
+ await ev("document.querySelector('[data-section=filters]').click();document.querySelector('#new-rule').click()");
+ await until("document.querySelector('#rule-dialog').open","Rule editor");
+ await tap("#rule-form button[type=submit]",650);
+ await until("document.querySelector('#rss-icon-help').open","Save rule help within editor");
+ assert.equal(await ev("document.querySelector('#rss-help-title').textContent"),"Save rule");
+ await ev("peaBack()");
+ await until("!document.querySelector('#rss-icon-help').open&&document.querySelector('#rule-dialog').open","Help Back retains rule editor");
+ await ev("peaBack()");
+ await until("!document.querySelector('#rule-dialog').open","Close editor");
+ for(const route of ["/rss/search/?q=article","/rss/bookmarks/","/rss/history/"]){
+  const expected=route.split("?")[0];
+  await send("Page.navigate",{url:origin+route});
+  await until("typeof ready!=='undefined'&&ready&&!loadingResults&&!!document.querySelector('.rss-article-title')","Originating list "+route);
+  await ev("document.querySelector('.rss-article-title').click()");
+  await until("location.pathname==='/rss/article/'&&typeof ready!=='undefined'&&ready&&!!document.querySelector('.rss-article-actions')","Article from "+route);
+  assert.equal(await ev("document.querySelector('.rss-views [aria-current=page]').dataset.route"),expected);
+  assert.equal(await ev("document.querySelectorAll('main h1').length"),1);
+  assert.equal(await ev("document.querySelector('.rss-detail-title').tagName"),"H2");
+  const saved=await ev("detail.bookmarked"),read=await ev("detail.read");
+  await checkHelp(".rss-article-actions [aria-label='"+(saved?"Remove bookmark":"Bookmark article")+"']","Bookmark article / Remove bookmark");
+  await checkHelp(".rss-article-actions [aria-label='Mark unread']","Mark read / Mark unread");
+  await checkHelp(".rss-article-actions [aria-label='Copy article link']","Copy article link");
+  assert.equal(await ev("detail.bookmarked"),saved);
+  assert.equal(await ev("detail.read"),read);
+  assert.equal(await ev("document.querySelectorAll('.rss-detail-nav a').length"),0);
+  await ev("peaBack()");
+  await until("location.pathname==="+JSON.stringify(expected)+"&&typeof ready!=='undefined'&&ready","Back retains originating list");
+ }
+ console.log("PASS: secondary help, nested dialog dismissal, labeled folder count, status placement and article origin selection");
+
  for(const route of ["/rss/","/rss/category/?category=Technology&subcategory=Software+Development","/rss/search/","/rss/bookmarks/","/rss/history/","/rss/settings/" ,"/rss/article/?id="+result.items[0].id]){
   await send("Page.navigate",{url:origin+route});
   await until("typeof PeaAppearance==='object'&&!!document.querySelector('.rss-views svg')","RSS route ready "+route);
+  const expectedTitle=route.startsWith("/rss/category/")?"Technology / Software Development":route.startsWith("/rss/article/")?"Article":({"/rss/":"Categories","/rss/search/":"Search","/rss/bookmarks/":"Bookmarks","/rss/history/":"History","/rss/settings/":"Settings"})[route];
+  await until("document.querySelector('.rss-view-heading h1')?.textContent==="+JSON.stringify(expectedTitle),"Visible section title "+route);
+  await until("!!document.querySelector('.rss-views button[aria-current=page]')","Selected menu item "+route);
   for(const [width,height] of [[320,480],[873,393],[1280,900]]){
    await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<600});
    await sleep(70);
    assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true,route+" "+width);
+   if(!route.startsWith("/rss/article/")&&!route.startsWith("/rss/settings/")){
+    const layout=await ev(`(()=>{const rows=[...document.querySelectorAll('.rss-views,.rss-category-actions,.rss-list-toolbar')],rects=rows.map(n=>n.getBoundingClientRect());return {heights:rects.map(r=>r.height),gaps:rects.slice(1).map((r,i)=>r.top-rects[i].bottom),borders:rows.map(n=>{const s=getComputedStyle(n);return parseFloat(s.borderTopWidth)+parseFloat(s.borderBottomWidth)}),minTarget:Math.min(...rows.flatMap(n=>[...n.querySelectorAll('button:not([hidden])')].filter(b=>b.getClientRects().length).map(b=>Math.min(b.getBoundingClientRect().width,b.getBoundingClientRect().height))))}})()`);
+    assert.ok(layout.heights.every(h=>h>=44&&h<=46),JSON.stringify(layout));
+    assert.ok(layout.gaps.every(g=>Math.abs(g)<1),JSON.stringify(layout));
+    assert.ok(layout.borders.every(b=>b===0),JSON.stringify(layout));
+    assert.ok(layout.minTarget>=43.5,JSON.stringify(layout));
+    assert.equal(await ev(`(()=>{const nav=document.querySelector('.rss-views'),r=nav.getBoundingClientRect(),width=r.width/5;return [...document.querySelectorAll('.rss-list-toolbar button,.rss-list-toolbar #rss-count')].every(n=>{const b=n.getBoundingClientRect(),center=(b.left+b.right)/2;return Math.abs((center-r.left)/width-.5-Math.round((center-r.left)/width-.5))<.025&&(n.id!=='rss-count'||Math.abs(center-(r.left+4.5*width))<1)})})()`),true,"Shared column alignment "+route+" "+width);
+   }
+   assert.equal(await ev(`(()=>{const h=document.querySelector('.rss-view-heading h1'),n=document.querySelector('.rss-views'),r=h.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom<=n.getBoundingClientRect().top+1&&getComputedStyle(h).visibility==='visible'&&document.querySelectorAll('.rss-view-heading h1').length===1&&n.querySelectorAll('button[data-route]').length===5&&n.querySelectorAll('a[href]').length===0})()`),true,"Heading above icons "+route+" "+width);
+  }
+  if(["category","search","bookmarks","history"].includes(await ev("document.body.dataset.rssView"))){
+   assert.equal(await ev("!document.querySelector('#sort')&&document.querySelectorAll('.rss-list-toolbar [data-sort][aria-pressed=true]').length===1"),true);
   }
   if(route.startsWith("/rss/category/")){
-   assert.equal(await ev("document.querySelector('#folder-up').getAttribute('href')"),"/rss/category/?category=Technology");
+   assert.equal(await ev("document.querySelector('#folder-up').dataset.route"),"/rss/category/?category=Technology");
    assert.equal(await ev("document.querySelector('#category-links').children.length"),0);
   }
  }
- console.log("PASS: all eight RSS screens at phone portrait, landscape and desktop widths");
+ await ev("localStorage.setItem('mnml-language','it')");
+ for(const [route,title] of [["/rss/","Categorie"],["/rss/search/","Cerca"],["/rss/bookmarks/","Preferiti"],["/rss/history/","Cronologia"],["/rss/settings/","Impostazioni"]]){
+  await send("Page.navigate",{url:origin+route});
+  await until("document.documentElement?.lang==='it'&&document.querySelector('.rss-view-heading h1')?.textContent==="+JSON.stringify(title),"Translated section title "+route);
+ }
+ await ev("document.querySelector('.rss-views button[data-route=\"/rss/search/\"]').dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true,cancelable:true}))");
+ await until("document.querySelector('#rss-icon-help').open","Italian icon help");
+ assert.equal(await ev("document.querySelector('#rss-help-title').textContent"),"Cerca");
+ assert.equal(await ev("document.querySelector('#rss-help-body').textContent"),"Cerca articoli per titolo, fonte o contenuto.");
+ await ev("peaBack()");
+ console.log("PASS: visible RSS view titles above five icons, all routes at phone portrait, landscape and desktop widths, Italian titles");
 }finally{
  ws?.close();for(const p of [browser,server])if(p){p.kill();await new Promise(r=>{if(p.exitCode!==null||p.signalCode!==null)r();else p.once("exit",r);});}
  await fs.rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});

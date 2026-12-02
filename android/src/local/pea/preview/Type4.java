@@ -5,13 +5,17 @@ import java.util.Arrays;
 /** Read-only NFC Forum Type 4 NDEF file. No arbitrary APDU replay or writes. */
 final class Type4 {
     static final String AID = "D2760000850101";
+    static final String MESH_AID="F06D6E6D6C4D45534801";
+    private static final byte[] MESH_APP={(byte)0xF0,0x6d,0x6e,0x6d,0x6c,0x4d,0x45,0x53,0x48,1};
     private static final byte[] APP = {(byte)0xD2,0x76,0,0,(byte)0x85,1,1};
     private static final byte[] CC = {0,15,0x20,0,(byte)0xFF,0,(byte)0xFF,4,6,(byte)0xE1,4,8,2,0,(byte)0xFF};
-    private final byte[] file;
+    private final byte[] file,application;
     private boolean selected;
     private int selectedFile;
 
-    Type4(byte[] ndef) {
+    Type4(byte[] ndef) {this(ndef,false);}
+    Type4(byte[] ndef,boolean mesh) {
+        application=mesh?MESH_APP:APP;
         if (ndef.length==0 || ndef.length>2048) throw new IllegalArgumentException("Invalid NDEF size");
         file = new byte[ndef.length+2];
         file[0]=(byte)(ndef.length>>>8); file[1]=(byte)ndef.length;
@@ -32,7 +36,7 @@ final class Type4 {
             if (p1==4) {
                 reset();
                 if (p2!=0 && p2!=12) return status(0x6A86);
-                if (!Arrays.equals(data,APP)) return status(0x6A82);
+                if (!Arrays.equals(data,application)) return status(0x6A82);
                 selected=true; return status(0x9000);
             }
             if (!selected) return status(0x6985);

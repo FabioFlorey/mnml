@@ -1,6 +1,18 @@
 "use strict";
 const PeaAppearance=(()=>{
  const root=document.documentElement;let button=null,initialized=false;
+ // Restore small in-memory navigation metadata before deferred app scripts.
+ // No editor contents, media files or volatile communication state.
+ try{
+  const raw=window.PeaNative?.launcherSession?.();
+  if(raw&&raw.length<=524288){
+   const data=JSON.parse(raw);
+   for(const key of ["mnml-view-position-v1","rss-reading-context","notes-reading-order","notes-return"])
+    if(typeof data[key]==="string")sessionStorage.setItem(key,data[key]);
+   window.PeaNative?.launcherSessionRestored?.();
+  }
+ }catch{}
+
  const base=["light","dark","monochrome"],icons={light:"sun",dark:"moon",monochrome:"monochrome",custom:"gear",preset:"gear"};
  const KEY="pea-appearance-v1",THEME="phone-monitor-theme",MAX_IMAGE=700000;
  const apps=["launcher","settings","monitor","instruments","rss","notes","media","codes","nfc","games"];
@@ -38,6 +50,11 @@ const PeaAppearance=(()=>{
   }catch{return normalize(null,previous);}
  }
  let active=storedTheme(),data=load(active);
+ // A native launcher theme choice is applied before the first web paint.
+ try{
+  const pending=window.PeaNative?.launcherTheme?.();
+  if(pending&&([...base,...(data.custom?["custom"]:[]),...(data.preset?["preset"]:[])].includes(pending))){active=pending;localStorage.setItem(THEME,active);}
+ }catch{}
  const themes=()=>[...base,...(data.custom?["custom"]:[])];
  const selectable=t=>themes().includes(t)||t==="preset"&&!!data.preset;
  function palette(name=active){return {...(name==="custom"?data.custom||defaults.dark:name==="preset"?data.preset||defaults.dark:defaults[name]||defaults.dark)};}
@@ -68,21 +85,37 @@ const PeaAppearance=(()=>{
   if(!initialized)return;
   const cycle=themes(),next=cycle[(cycle.indexOf(active)+1)%cycle.length];
   if(button)AppIcons.set(button,icons[next],"Switch to "+next+" theme");
-  window.PeaNative?.setTheme?.(active,p.background,luminance(p.background)>.179,p.accent,document.documentElement.lang==="it"?"it":"en");
+  const language=document.documentElement.lang==="it"?"it":"en";
+  if(location.pathname==="/"||location.pathname==="/settings/")window.PeaNative?.setLauncherAppearance?.(JSON.stringify(data),active,language);
+  window.PeaNative?.setTheme?.(active,p.background,luminance(p.background)>.179,p.accent,language);
   window.dispatchEvent(new CustomEvent("pea-appearance"));
  }
- function select(t){active=selectable(t)?t:"dark";try{localStorage.setItem(THEME,active);}catch{}apply();}
+ function select(t,strict=false){
+  const next=selectable(t)?t:"dark";
+  try{localStorage.setItem(THEME,next);}catch(e){if(strict)throw Error("Unable to save appearance.");window.dispatchEvent(new CustomEvent("pea-appearance-error"));return false;}
+  active=next;apply();return true;
+ }
+ // Commit both keys before updating the active palette. On a synchronous
+ // storage failure restore the previous theme selection; retain the old
+ // config and its custom colors/wallpaper in memory.
+ function commit(next,nextTheme,remove=false){
+  const previous=localStorage.getItem(THEME);
+  try{localStorage.setItem(THEME,nextTheme);}catch(e){throw Error("Unable to save appearance.");}
+  try{if(remove)localStorage.removeItem(KEY);else localStorage.setItem(KEY,JSON.stringify(next));}
+  catch(e){try{if(previous===null)localStorage.removeItem(THEME);else localStorage.setItem(THEME,previous);}catch{}throw Error("Unable to save appearance.");}
+  data=next;active=nextTheme;apply();
+ }
  function update(patch,activate=false){
   const next=normalize({...data,...patch},active);
-  localStorage.setItem(KEY,JSON.stringify(next));data=next;if(activate)select("custom");else apply();
+  commit(next,activate?"custom":active);
  }
  function savePalette(background,accent){
   if(!hex(background)||!hex(accent))throw Error("Choose valid colors.");
   if(contrast(background,accent)<4.5)throw Error("Choose an accent with at least 4.5:1 contrast against the background.");
   update({custom:{background,accent}},true);
  }
- function savePreset(name,background,accent){if(typeof name!=="string"||!name||name.length>40||!valid({background,accent}))throw Error("Invalid theme.");const next=normalize({...data,preset:{name,background,accent}},active);localStorage.setItem(KEY,JSON.stringify(next));data=next;select("preset");}
- function reset(){localStorage.removeItem(KEY);data=normalize(null,"dark");select("dark");}
+ function savePreset(name,background,accent){if(typeof name!=="string"||!name||name.length>40||!valid({background,accent}))throw Error("Invalid theme.");const next=normalize({...data,preset:{name,background,accent}},active);commit(next,"preset");}
+ function reset(){commit(normalize(null,"dark"),"dark",true);}
  function saveWallpaper(image,opacity,selection){if(image!==""&&!validImage(image))throw Error("Invalid wallpaper.");if(!Number.isInteger(opacity)||opacity<5||opacity>30||!Array.isArray(selection))throw Error("Invalid wallpaper options.");update({wallpaper:image,opacity,apps:selection,custom:data.custom||(image?palette():null)},!!image);}
  apply();
  function init(){

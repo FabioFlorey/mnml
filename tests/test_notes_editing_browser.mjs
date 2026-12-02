@@ -51,5 +51,5 @@ try{
  }
 }finally{
  ws?.close();if(browser){browser.kill();await new Promise(r=>{if(browser.exitCode!==null)r();else browser.once("exit",r);});}
- await fs.rm(dir,{recursive:true,force:true});
+ await fs.rm(dir,{recursive:true,force:true,maxRetries:10,retryDelay:100});
 }

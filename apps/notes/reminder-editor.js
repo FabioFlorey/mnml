@@ -18,41 +18,64 @@ const ReminderEditor=(()=>{
  }
  function open(block,onSave,onCancel=()=>{}){
   const b=structuredClone(block),initial=new Date((b.due||Math.ceil(Date.now()/60000)*60+300)*1000);
-  let selected=new Date(initial.getFullYear(),initial.getMonth(),initial.getDate()),month=new Date(selected.getFullYear(),selected.getMonth(),1),finished=false;
+  let finished=false,closing=false;
   const dialog=el("dialog",undefined,"reminder-dialog");
   const form=el("form");form.method="dialog";dialog.append(form);
-  const header=el("div",undefined,"reminder-dialog-head");header.append(el("h2",tr("Reminder")),btn("×",()=>dialog.close()));header.lastChild.setAttribute("aria-label",tr("Close"));form.append(header);
+  const header=el("div",undefined,"reminder-dialog-head");header.append(el("h2",tr("Reminder")),btn("×",()=>cancel()));header.lastChild.setAttribute("aria-label",tr("Close"));form.append(header);
   function field(label,input,container=form){const w=el("label",tr(label),"reminder-field");w.append(input);container.append(w);return input;}
   const title=el("input");title.type="text";title.maxLength=100;title.value=b.title||"";title.placeholder=tr("Reminder title");field("Title",title);
   const description=el("textarea");description.value=b.description||"";description.maxLength=1000;description.rows=2;field("Description (optional)",description);
-  const cal=el("section",undefined,"reminder-calendar");
-  const nav=el("div",undefined,"calendar-head"),heading=el("strong");
-  nav.append(btn("‹",()=>{month.setMonth(month.getMonth()-1);draw();}),heading,btn("›",()=>{month.setMonth(month.getMonth()+1);draw();}));nav.firstChild.setAttribute("aria-label",tr("Previous month"));nav.lastChild.setAttribute("aria-label",tr("Next month"));cal.append(nav);
-  const grid=el("div",undefined,"calendar-grid"),chosen=el("p",undefined,"calendar-chosen");cal.append(grid,chosen);form.append(cal);
-  function draw(){
-   heading.textContent=new Intl.DateTimeFormat(PeaLanguage.locale(),{month:"long",year:"numeric"}).format(month);grid.replaceChildren();
-   for(const t of (PeaLanguage.current()==="it"?["L","M","M","G","V","S","D"]:["M","T","W","T","F","S","S"]))grid.append(el("span",t,"calendar-weekday"));
-   const start=new Date(month.getFullYear(),month.getMonth(),1),offset=(start.getDay()+6)%7,count=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();
-   for(let i=0;i<offset;i++)grid.append(el("span"));
-   for(let i=1;i<=count;i++){const d=new Date(month.getFullYear(),month.getMonth(),i);const button=btn(String(i),()=>{selected=d;draw();});button.setAttribute("aria-label",dateLabel(d));button.setAttribute("aria-pressed",String(key(d)===key(selected)));if(key(d)===key(new Date()))button.classList.add("today");grid.append(button);}
-   chosen.textContent=dateLabel(selected);
-  }draw();
-  const times=el("div",undefined,"reminder-time-row"),hour=el("select"),minute=el("select");
-  for(let i=0;i<24;i++){const o=el("option",String(i).padStart(2,"0"));o.value=i;hour.append(o);}
-  for(let i=0;i<60;i++){const o=el("option",String(i).padStart(2,"0"));o.value=i;minute.append(o);}
-  hour.value=initial.getHours();minute.value=initial.getMinutes();field("Hour (24h)",hour,times);field("Minute",minute,times);form.append(times);
+  const times=el("div",undefined,"reminder-time-row"),date=el("input"),time=el("input");
+  date.type="date";date.id="reminder-due-date";date.value=key(initial);
+  time.type="time";time.id="reminder-due-time";time.step="60";time.value=String(initial.getHours()).padStart(2,"0")+":"+String(initial.getMinutes()).padStart(2,"0");time.required=true;
+  field("Date",date,times);field("Time",time,times);form.append(times);
+  // One explicit 24-hour time selector; exact entry is always available.
+  time.hidden=true;const timeButton=btn(time.value,()=>openClock());
+  timeButton.className="app-selection-button reminder-clock-button";timeButton.setAttribute("aria-haspopup","dialog");time.after(timeButton);
+  function showTime(){timeButton.textContent=time.value||"—";timeButton.setAttribute("aria-label",tr("Time")+": "+timeButton.textContent);}
+  showTime();AppUI.explain(timeButton,"Time","Choose the local time of day in 24-hour format.");
+  function openClock(){
+   const picker=el("dialog",undefined,"app-choice-dialog reminder-clock-dialog"),head=el("div",undefined,"app-dialog-head");
+   const close=btn("×",()=>picker.close());head.append(el("h2",tr("Time")),close);
+   const fields=el("div",undefined,"reminder-clock-fields"),f=el("form");f.append(head,fields);picker.append(f);
+   const parts=time.value.split(":").map(Number),pad=n=>String(n).padStart(2,"0");
+   function part(name,value,max){
+    const wrapper=el("div",undefined,"reminder-clock-part"),label=el("label",tr(name)),input=el("input");
+    input.type="number";input.inputMode="numeric";input.min="0";input.max=String(max);input.step="1";input.required=true;input.value=pad(value);input.setAttribute("aria-label",tr(name));
+    label.append(input);
+    const step=(delta)=>{const n=Number(input.value)+delta;if(Number.isInteger(n)&&n>=0&&n<=max){input.value=pad(n);sync();}};
+    const prev=btn("",()=>step(-1)),next=btn("",()=>step(1));AppIcons.set(prev,"chevron-left","Previous preset");AppIcons.set(next,"chevron-right","Next preset");
+    const sync=()=>{prev.disabled=Number(input.value)<=0;next.disabled=Number(input.value)>=max;};input.oninput=sync;sync();
+    wrapper.append(prev,label,next);fields.append(wrapper);return input;
+   }
+   const hour=part("Hour (24h)",parts[0],23),minute=part("Minute",parts[1],59);
+   const apply=btn("Confirm",()=>{});AppIcons.set(apply,"check","Confirm");apply.type="submit";f.append(apply);
+   f.onsubmit=e=>{e.preventDefault();if(!f.checkValidity())return;time.value=pad(hour.valueAsNumber)+":"+pad(minute.valueAsNumber);showTime();picker.close();};
+   picker.addEventListener("close",()=>{picker.remove();timeButton.focus({preventScroll:true});},{once:true});AppUI.lightDismiss(picker);document.body.append(picker);picker.showModal();
+  }
+  function duration(n){if(n%1440===0)return n/1440+" "+tr(n===1440?"day":"days");if(n%60===0)return n/60+" "+tr(n===60?"hour":"hours");return n+" min";}
   function select(values,value){const n=el("select");for(const [v,l] of values){const o=el("option",tr(l));o.value=v;n.append(o);}n.value=value;return n;}
-  const repeat=field("Repeat",select([["once","Does not repeat"],["daily","Every day"],["weekly","Every week"],["weekdays","Selected weekdays"],["monthly","Every month"],["custom","Custom interval"]],b.repeat||"once"));
-  const days=el("div",undefined,"reminder-weekdays");for(const [i,label] of ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].entries()){const w=el("label",tr(label)),n=el("input");n.type="checkbox";n.value=i;n.checked=(b.weekdays||[0,1,2,3,4]).includes(i);w.prepend(n);days.append(w);}form.append(days);
-  const interval=el("input");interval.type="number";interval.min=1;interval.max=525600;interval.value=b.minutes||60;field("Repeat every (minutes)",interval);
-  const end=field("Ends",select([["never","Never"],["date","On a date"],["count","After occurrences"]],b.end||"never"));
-  const until=el("input");until.type="date";until.value=b.until?key(new Date(b.until*1000)):key(selected);field("End date",until);
-  const count=el("input");count.type="number";count.min=1;count.max=100000;count.value=b.count||10;field("Occurrences",count);
-  const lead=field("Notify",select([[0,"At scheduled time"],[5,"5 minutes before"],[10,"10 minutes before"],[15,"15 minutes before"],[30,"30 minutes before"],[60,"1 hour before"],[1440,"1 day before"]],b.lead||0));
+  const repeat=field("Repeat",select([["once","Does not repeat"],["daily","Every day"],["weekly","Every week"],["weekdays","Selected weekdays"],["monthly","Every month"],["custom","Custom interval"]],b.repeat||"once"));repeat.id="reminder-repeat";
+  const days=el("div",undefined,"reminder-weekdays");for(const [i,label] of ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].entries()){const w=el("label",undefined,"reminder-weekday"),n=el("input");n.type="checkbox";n.value=i;n.checked=(b.weekdays||[0,1,2,3,4]).includes(i);w.append(n,el("span",tr(label)));n.setAttribute("aria-label",tr(label));days.append(w);}form.append(days);
+  const interval=el("input");interval.type="number";interval.min=1;interval.max=525600;interval.value=b.minutes||60;field("Repeat interval",interval);interval.id="reminder-interval";
+  const end=field("Ends",select([["never","Never"],["date","On a date"],["count","After occurrences"]],b.end||"never"));end.id="reminder-end";
+  const until=el("input");until.type="date";until.value=b.until?key(new Date(b.until*1000)):key(initial);field("End date",until);until.id="reminder-until";
+  const count=el("input");count.type="number";count.min=1;count.max=100000;count.value=b.count||10;field("Occurrences",count);count.id="reminder-count";
+  const lead=field("Notify",select([[0,"At scheduled time"],[5,"5 minutes before"],[10,"10 minutes before"],[15,"15 minutes before"],[30,"30 minutes before"],[60,"1 hour before"],[1440,"1 day before"]],b.lead||0));lead.id="reminder-lead";
   if(!lead.value){const o=el("option",b.lead+" minutes before");o.value=b.lead;lead.append(o);lead.value=b.lead;}
-  const enabled=el("input");enabled.type="checkbox";enabled.checked=!!b.enabled;field("Enabled",enabled).parentElement.classList.add("reminder-enable");
+  const enabled=el("input");enabled.type="checkbox";enabled.checked=!!b.enabled;field("Enabled",enabled).parentElement.classList.add("reminder-enable");enabled.id="reminder-enabled";enabled.parentElement.append(el("span",undefined,"notes-switch"));AppUI.explain(enabled,"Enabled","Enable or disable this reminder without deleting it.");
   function conditional(){const recurring=repeat.value!=="once";days.hidden=repeat.value!=="weekdays";interval.parentElement.hidden=repeat.value!=="custom";end.parentElement.hidden=!recurring;until.parentElement.hidden=!recurring||end.value!=="date";count.parentElement.hidden=!recurring||end.value!=="count";}
   repeat.onchange=end.onchange=conditional;conditional();
+  AppUI.bounded(interval,{title:"Repeat interval",presets:[1,5,10,15,30,60,120,360,720,1440,10080,43200,525600],format:duration,unit:"min",help:"Repeat after this elapsed duration, rather than at a fixed calendar time."});
+  AppUI.bounded(count,{title:"Occurrences",presets:[1,2,3,5,10,20,50,100,500,1000,10000,100000],format:String,unit:"occurrences",help:"Stop after this many occurrences."});
+  // Optional description stays available but does not occupy space when empty.
+  const descriptionField=description.parentElement;
+  const details=el("details",undefined,"reminder-description"),summary=el("summary",tr("Description (optional)"));
+  descriptionField.before(details);details.append(summary,descriptionField);details.open=!!description.value;
+  const snapshot=()=>JSON.stringify([title.value,description.value,date.value,time.value,repeat.value,[...days.querySelectorAll("input")].map(n=>n.checked),interval.value,end.value,until.value,count.value,lead.value,enabled.checked]);
+  const original=snapshot();
+  async function cancel(){if(closing||finished)return;closing=true;try{if(snapshot()===original||await AppUI.ask("Discard changes?",null,{title:"Cancel",confirmLabel:"Discard"}))dialog.close();}finally{closing=false;}}
+  dialog.addEventListener("cancel",e=>{e.preventDefault();cancel();});
   const capability=el("p","","app-status");
   const permissions=el("div",undefined,"action-group");
   if(window.PeaNative?.notificationsReady){
@@ -65,10 +88,10 @@ const ReminderEditor=(()=>{
    dialog.addEventListener("close",()=>{if(window.peaReminderCapabilities===refresh)delete window.peaReminderCapabilities;if(window.peaNotificationPermission===refresh)delete window.peaNotificationPermission;},{once:true});
   }
   const error=el("p",undefined,"reminder-error");error.setAttribute("role","alert");form.append(error);
-  const footer=el("div",undefined,"reminder-dialog-foot");footer.append(btn("Cancel",()=>dialog.close()),btn("Save reminder",()=>{
-   const due=Math.floor(new Date(selected.getFullYear(),selected.getMonth(),selected.getDate(),+hour.value,+minute.value).getTime()/1000);
+  const footer=el("div",undefined,"reminder-dialog-foot");footer.append(btn("Cancel",()=>cancel()),btn("Save reminder",()=>{
+   const due=Math.floor(new Date(date.value+"T"+time.value+":00").getTime()/1000);
    const weekdays=[...days.querySelectorAll("input:checked")].map(n=>+n.value),mins=+interval.value,occ=+count.value,stop=until.value?Math.floor(new Date(until.value+"T23:59:59").getTime()/1000):0;
-   if(!Number.isFinite(due)||due<0||due>4102444800||repeat.value==="weekdays"&&!weekdays.length||repeat.value==="custom"&&(!Number.isInteger(mins)||mins<1||mins>525600)||repeat.value!=="once"&&end.value==="count"&&(!Number.isInteger(occ)||occ<1||occ>100000)||repeat.value!=="once"&&end.value==="date"&&(!stop||stop<due)){error.textContent="Check the date and recurrence settings.";return;}
+   if(!date.value||!time.value||!Number.isFinite(due)||due<0||due>4102444800||repeat.value==="weekdays"&&!weekdays.length||repeat.value==="custom"&&(!Number.isInteger(mins)||mins<1||mins>525600)||repeat.value!=="once"&&end.value==="count"&&(!Number.isInteger(occ)||occ<1||occ>100000)||repeat.value!=="once"&&end.value==="date"&&(!stop||stop<due)){error.textContent=tr("Check the date and recurrence settings.");return;}
    const result={type:"reminder",id:b.id,title:title.value.trim(),description:description.value,due,repeat:repeat.value,minutes:repeat.value==="custom"?mins:60,enabled:enabled.checked};
    if(result.repeat==="weekdays")result.weekdays=weekdays;
    if(result.repeat!=="once"&&end.value!=="never"){result.end=end.value;result[end.value==="date"?"until":"count"]=end.value==="date"?stop:occ;}
@@ -79,6 +102,15 @@ const ReminderEditor=(()=>{
   form.onsubmit=e=>e.preventDefault();
   dialog.addEventListener("close",()=>{dialog.remove();if(!finished)onCancel();},{once:true});
   document.body.append(dialog);dialog.showModal();
+  // Managed date/select launchers are generated after insertion.
+  queueMicrotask(()=>{for(const [id,title,help] of [
+   ["reminder-due-date","Date","Choose the local calendar date of the first occurrence."],
+   ["reminder-repeat","Repeat","Choose whether and how the reminder repeats."],
+   ["reminder-end","Ends","Choose when a repeating reminder stops."],
+   ["reminder-until","End date","Choose the final calendar date of recurrence."],
+   ["reminder-lead","Notify","Choose how long before the scheduled time to notify."]]){
+    AppUI.explain(dialog.querySelector("#"+id+" + .app-date-button")||dialog.querySelector("#"+id+" + .app-selection button"),title,help);
+   }});
  }
  return {open,summary};
 })();

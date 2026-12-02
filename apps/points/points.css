@@ -82,3 +82,30 @@
 
 .point-dialog>input,.point-save-form>input{appearance:none;padding:.45rem;color:var(--site-fg);font:inherit;background:transparent;border:0;border-bottom:1px solid var(--site-border);border-radius:0}
 .point-dialog>.app-selection,.point-save-form>.app-selection{width:100%;margin:.35rem 0}
+
+/* Navigation's collection and dedicated guidance workspace. */
+.point-navigation{margin:0;border:0}
+.point-command-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;min-height:44px}
+.point-command-strip button{width:100%;min-height:44px;border:0;background:transparent;padding:0;margin:0!important}
+.point-command-strip #point-new-folder[hidden]{display:block!important;visibility:hidden}
+.point-command-strip #point-count{font:.75rem var(--ui-font);color:var(--site-muted);text-align:center;overflow-wrap:anywhere}
+.point-view-open:has(.point-view-footer){height:100dvh;min-height:0;overflow:hidden}
+.point-view:has(.point-view-footer){height:100dvh;min-height:0;padding-bottom:max(.45rem,env(safe-area-inset-bottom))}
+.point-view-head{min-height:44px;border:0;flex-shrink:0}
+.point-view:has(.point-view-footer) .point-view-content{display:flex;flex:1 1 0;min-height:0;min-width:0;align-items:center;justify-content:center;padding:0;overflow:hidden}
+.point-view:has(.point-view-footer) .point-compass{width:min(100%,var(--point-stage-size,100%));height:var(--point-stage-size,100%);aspect-ratio:1;max-width:none;min-height:0;flex:none;margin:0}
+.point-view:has(.point-view-footer) .point-compass>svg{width:100%;height:100%}
+.point-view-footer{flex-shrink:0;max-height:60dvh;overflow:auto;display:flex;flex-direction:column;align-items:stretch}
+.point-view-commands{display:flex;justify-content:center;min-height:44px;gap:0;flex-shrink:0}
+.point-view-commands button{min-width:44px;min-height:44px;border:0;background:transparent}
+.point-view-footer .point-reading{min-height:72px}
+.point-view-footer .point-guide-details{width:100%;max-width:none;margin:0}
+.point-view-footer .point-result{color:var(--site-accent)}
+@media(max-height:520px) and (orientation:landscape){
+ .point-view-footer{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(80px,auto);align-items:center;gap:.45rem}
+ .point-view-footer .point-reading{min-height:52px}
+ .point-view-footer .point-guide-details[open]{grid-column:1/-1}
+}
+
+.point-navigation button{border:0;border-bottom:2px solid transparent;background:transparent;padding:.1rem;min-width:44px}
+.point-navigation button[aria-current=page]{border-bottom-color:var(--site-accent);color:var(--site-accent)}

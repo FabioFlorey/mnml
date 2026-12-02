@@ -17,7 +17,8 @@ import androidx.media3.ui.PlayerView;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 
-@UnstableApi
+// Media3 unstable interfaces are encapsulated by this private adapter.
+@androidx.annotation.OptIn(markerClass = UnstableApi.class)
 final class RssStreamPlayer {
     private final Activity activity;
     private final Handler ui=new Handler(Looper.getMainLooper());
@@ -107,13 +108,18 @@ final class RssStreamPlayer {
     }
     final class Control extends View{
         String glyph;final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        Control(String g,String label,Runnable action){super(activity);glyph=g;setContentDescription(label);setFocusable(true);setClickable(true);setOnClickListener(v->action.run());}
+        private final Path triangle=new Path(),arrow=new Path();
+        Control(String g,String label,Runnable action){
+            super(activity);glyph=g;setContentDescription(label);setFocusable(true);setClickable(true);setOnClickListener(v->action.run());
+            triangle.moveTo(-6,-9);triangle.lineTo(9,0);triangle.lineTo(-6,9);triangle.close();
+            arrow.moveTo(2,-8);arrow.lineTo(-6,0);arrow.lineTo(2,8);
+        }
         @Override public CharSequence getAccessibilityClassName(){return "android.widget.Button";}
         @Override protected void onDraw(Canvas c){super.onDraw(c);c.save();c.translate(getWidth()/2f,getHeight()/2f);float density=getResources().getDisplayMetrics().density;c.scale(density,density);p.setColor(isPressed()?accent:fg);p.setStyle(Paint.Style.FILL);
-            if(glyph.equals("play")){Path a=new Path();a.moveTo(-6,-9);a.lineTo(9,0);a.lineTo(-6,9);a.close();c.drawPath(a,p);}
+            if(glyph.equals("play")){c.drawPath(triangle,p);}
             else if(glyph.equals("pause")){c.drawRect(-7,-8,-2,8,p);c.drawRect(2,-8,7,8,p);}
             else if(glyph.equals("stop"))c.drawRect(-7,-7,7,7,p);
-            else {p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.7f);Path a=new Path();a.moveTo(2,-8);a.lineTo(-6,0);a.lineTo(2,8);c.drawPath(a,p);c.drawLine(-6,0,9,0,p);}
+            else {p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.7f);c.drawPath(arrow,p);c.drawLine(-6,0,9,0,p);}
             c.restore();}
     }
 }

@@ -25,11 +25,13 @@
     near("no internal vertical padding",height(field(i)),lh(field(i)));
     if(i>0)near("no artificial gap",row(i).getBoundingClientRect().top,row(i-1).getBoundingClientRect().bottom);
    }
+   for(const node of [row(7),row(7).querySelector(".block-content"),field(7)]){const css=getComputedStyle(node);ok(["Top","Right","Bottom","Left"].every(side=>css["border"+side+"Width"]==="0px"),"Heading has no decorative borders");}
    near("explicit internal newline",height(row(8)),2*lh(field(8)));
    near("explicit trailing newline",height(row(9)),2*lh(field(9)));
    ok(height(row(10))>lh(field(10)),"Wrapped text expands");
-   near("grip does not expand row",height(row(0).querySelector(".block-handle")),height(row(0)));
-   ok(row(0).querySelector(".block-handle").getBoundingClientRect().width>=44,"Grip horizontal target");
+   ok(!root.querySelector(".block-handle"),"No grips in document");
+   near("canvas begins at row edge",field(0).getBoundingClientRect().left,row(0).getBoundingClientRect().left);
+   near("full-width text",field(0).getBoundingClientRect().width,row(0).getBoundingClientRect().width);
    if(theme==="dark")metrics.push(size+": "+height(row(0))+"px");
    NoteBlocks.load([text("One")]);caret(0);
    field(0).dispatchEvent(new InputEvent("beforeinput",{inputType:"insertParagraph",bubbles:true,cancelable:true}));
@@ -41,6 +43,7 @@
    near("typing does not add a line",height(row(1)),lh(field(1)));
    near("consecutive text baseline spacing",row(1).getBoundingClientRect().top-row(0).getBoundingClientRect().top,lh(field(0)));
    ok(document.activeElement===field(1),"New block retains caret");
+   ok(document.querySelector(".notes-toolbar-grip").getBoundingClientRect().width>=44,"Toolbar grip horizontal target");
    ok([...document.querySelectorAll("#selection-tools button:not([hidden])")].every(b=>height(b)>=44),"Toolbar remains 44px");
   }
   out.textContent="PASS: 12 theme/font combinations; one line per paragraph, empty and colored blocks, wrapped text, explicit line breaks, caret, full-size toolbar; "+metrics.join(", ");

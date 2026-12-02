@@ -16,12 +16,21 @@ paths.save=[24,24,"M3 1h14l6 6v14a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z
 paths.inspect=[24,24,"M12 4C6.5 4 2.4 8.3 0 12c2.4 3.7 6.5 8 12 8s9.6-4.3 12-8c-2.4-3.7-6.5-8-12-8zm0 2c4.2 0 7.7 3.1 9.5 6-1.8 2.9-5.3 6-9.5 6s-7.7-3.1-9.5-6C4.3 9.1 7.8 6 12 6zm0 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"];
 paths.gamepad=[24,24,"M6 5h12c2.4 0 4 2.2 4.5 5.2l1 5.2c.7 3.8-2.5 5.4-5.2 2.8L15 15H9l-3.3 3.2C3 20.8-.2 19.2.5 15.4l1-5.2C2 7.2 3.6 5 6 5zm-.5 3v2.5H3v2h2.5V15h2v-2.5H10v-2H7.5V8zm11 1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm3 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"];
 paths.monochrome=[24,24,"M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 2v18a9 9 0 0 1 0-18z"];
+// Capture a reference: a center point inside a broken target ring.
+paths["level-target"]=[24,24,"M11 1h2v4h-2zm0 18h2v4h-2zM1 11h4v2H1zm18 0h4v2h-4zM12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm0 3.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"];
 const ns="http://www.w3.org/2000/svg";
 // Unfiled notes: a folder outline with an open, empty interior.
 paths["folder-unfiled"]=[24,24,"M2 4h7l3 3h10v13H2zm2 2v12h16V9h-9L8 6zm3 6h10v2H7z"];
 // Sort order: descending list bars beside a downward arrow.
 paths["sort-notes"]=[24,24,"M2 3h12v2H2zm0 6h9v2H2zm0 6h6v2H2zM18 3h2v15l3-3v3l-4 4-4-4v-3l3 3z"];
+// Ascending list order, paired with the existing descending list glyph.
+paths["sort-notes-ascending"]=[24,24,"M2 3h6v2H2zm0 6h9v2H2zm0 6h12v2H2zM18 21h2V6l3 3V6l-4-4-4 4v3l3-3z"];
 paths["circle-half-stroke"]=[24,24,"M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 2v18a9 9 0 0 1 0-18z"];
+paths["indent"]=[24,24,"M3 3h18v2H3zm0 16h18v2H3zm10-11h8v2h-8zm0 6h8v2h-8zM3 7l7 5-7 5z"];
+paths["outdent"]=[24,24,"M3 3h18v2H3zm0 16h18v2H3zm10-11h8v2h-8zm0 6h8v2h-8zM10 7l-7 5 7 5z"];
+paths["select-all"]=[24,24,"M2 2h7v2H4v5H2zm13 0h7v7h-2V4h-5zM2 15h2v5h5v2H2zm18 0h2v7h-7v-2h5zM7 7h10v10H7zm2 2v6h6V9z"];
+paths["cut"]=[24,24,"M6 2a4 4 0 1 0 3.2 6.4L19 22l2-2-9-12.5L21 4l-2-2L10 6a4 4 0 0 0-4-4zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 10a4 4 0 1 0 4 4c0-.7-.2-1.3-.5-1.9l3-3.1-1.5-2-3.2 3.5A4 4 0 0 0 6 14zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"];
+paths["columns"]=[24,24,"M2 3h8v3H2zm0 6h8v2H2zm0 5h8v2H2zm0 5h6v2H2zM14 3h8v3h-8zm0 6h8v2h-8zm0 5h8v2h-8zm0 5h6v2h-6z"];
 function svg(name){const icon=paths[name];if(!icon)throw Error("Unknown icon "+name);const s=document.createElementNS(ns,"svg");s.setAttribute("class","fa-icon fa-"+name);s.setAttribute("viewBox","0 0 "+icon[0]+" "+icon[1]);s.setAttribute("aria-hidden","true");s.setAttribute("focusable","false");for(const d of [].concat(icon[2])){const p=document.createElementNS(ns,"path");p.setAttribute("fill","currentColor");p.setAttribute("d",d);s.append(p);}return s;}
 function set(node,name,label,withText=false){if(!node)return node;label=typeof PeaLanguage==="undefined"?label:PeaLanguage.t(label);node.classList.add(withText?"icon-label":"icon-only");node.classList.remove(withText?"icon-only":"icon-label");node.removeAttribute("title");if(node.getAttribute("aria-hidden")!=="true"){node.setAttribute("aria-label",label);}node.replaceChildren(svg(name));if(withText)node.append(document.createTextNode(label));return node;}
 function apply(root=document){for(const n of root.querySelectorAll("[data-fa]")){

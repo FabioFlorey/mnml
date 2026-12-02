@@ -47,11 +47,11 @@
   stop(current);releaseAudio(current);current=null;dialog.remove();dialog=null;
   document.getElementById("instrument-menu").hidden=false;
   document.getElementById("instrument-nav").hidden=false;
-  window.peaAppBack=previousBack;return true;
+  window.peaAppBack=previousBack;restoreToolCatalog();return true;
  }
  function modal(title){
   if(dialog)closeView();
-  if(tool)closeTool();
+  if(tool)closeTool();rememberToolCatalog();
   const d=el("section",undefined,"measurement-view"),head=el("div",undefined,"section-title");d.setAttribute("aria-label",t(title));
   const close=button("Back",closeView,"arrow-left");AppIcons.set(close,"arrow-left","Back");head.append(close,el("h2",t(title)));d.append(head);
   document.getElementById("instrument-menu").hidden=true;document.getElementById("instrument-nav").hidden=true;
@@ -94,7 +94,7 @@
   // Keep the Blob, not a second base64 copy.
   delete data.pcm;
  }
- s.result=data;s.dialog.querySelector(".pulse-placement")?.setAttribute("hidden","");s.head.textContent=resultText(s.kind,data);s.legend.textContent="";draw(s,data);s.detailValues.replaceChildren();
+ s.result=data;if(s.instruction)s.instruction.hidden=true;s.dialog.querySelector(".pulse-placement")?.setAttribute("hidden","");s.head.textContent=resultText(s.kind,data);s.legend.textContent="";draw(s,data);s.detailValues.replaceChildren();
  const values=s.kind==="pcg"?[["Recording duration",format(data.duration,1)+" s"],["Listening band","20–500 Hz"],["Analysis band","20–250 Hz"],["Audio sample rate","8 kHz"]]:s.kind==="room"?[["500 Hz",format(data.low,2)+" s"],["1 kHz",format(data.high,2)+" s"],["Accepted claps","3"],["Decay curve","Last accepted clap"]]:s.kind==="voice"?[["Voiced duration",format(data.duration,1)+" s"],["Median pitch",format(data.pitch,1)+" Hz"]]:[["Accepted cycles",String(data.cycles)]];
  for(const [k,v] of values){const row=el("div");row.append(el("dt",t(k)),el("dd",t(v)));s.detailValues.append(row);}
  if(data.source)s.detailValues.append(el("div",t(data.source)));
@@ -106,7 +106,7 @@
  const isOpt=optical(s.kind),n=window.PeaNative;
  if(!(isOpt?n?.setOpticalSession:n?.setAcousticSession)){s.status.textContent=t("Android measurement unavailable");return;}
  if(!(isOpt?n.opticalAllowed?.():n.acousticAllowed?.())){s.status.textContent=t("Permission required");if(!s.requested){s.requested=true;if(isOpt)n.requestOpticalPermission?.();else n.requestAcousticPermission?.();}return;}
- releaseAudio(s);s.dialog.querySelector(".pulse-placement")?.removeAttribute("hidden");s.running=true;if(s.history)s.history.disabled=true;s.saved=false;s.result=null;s.pitchTimes=[];s.pitchValues=[];s.pitchStart=performance.now();s.head.textContent="—";s.graph.setAttribute("hidden","");s.legend.textContent="";s.detailValues.replaceChildren();s.save.hidden=true;s.traceOption.hidden=true;s.start.hidden=true;s.stop.hidden=false;s.finish.hidden=s.kind!=="voice";s.finish.disabled=false;s.progress.hidden=s.kind==="voice"||s.kind==="pitch";s.progress.value=0;
+ releaseAudio(s);if(s.instruction)s.instruction.hidden=false;s.dialog.querySelector(".pulse-placement")?.removeAttribute("hidden");s.running=true;if(s.history)s.history.disabled=true;s.saved=false;s.result=null;s.pitchTimes=[];s.pitchValues=[];s.pitchStart=performance.now();s.head.textContent="—";s.graph.setAttribute("hidden","");s.legend.textContent="";s.detailValues.replaceChildren();s.save.hidden=true;s.traceOption.hidden=true;s.start.hidden=true;s.stop.hidden=false;s.finish.hidden=s.kind!=="voice";s.finish.disabled=false;s.progress.hidden=s.kind==="voice"||s.kind==="pitch";s.progress.value=0;
  s.status.textContent=t("Preparing measurement");
  if(isOpt)n.setOpticalSession(s.kind,++token);else n.setAcousticSession(s.kind,++token);
  }
@@ -115,11 +115,10 @@
  const group=kind==="pulse"||kind==="pcg"?"heart":kind==="room"?"acoustics":kind==="voice"||kind==="pitch"?"voice":null;
  const d=modal(saved?def.title:group?instrumentGroups[group].title:def.title),s={kind,dialog:d,running:false,saved:!!saved,readOnly:!!saved};current=s;
  const instruction=el("p",t(def.instruction),"sensor-meta"),head=el("div","—","measurement-result"),status=el("p",t("Ready"),"sensor-meta");
- s.head=head;s.status=status;s.pitchTimes=[];s.pitchValues=[];
+ s.head=head;s.status=status;s.instruction=instruction;s.pitchTimes=[];s.pitchValues=[];
  s.progress=el("progress");s.progress.max=1;s.progress.hidden=true;s.progress.setAttribute("aria-label",t("Progress"));
  s.graph=svgNode("svg",{viewBox:"0 0 320 152",class:"history-chart measurement-chart",role:"img",hidden:""});
  s.legend=el("div",undefined,"sensor-meta");
- const controls=el("div",undefined,"action-group");
  s.start=button("Start",()=>start(s),"play");s.stop=button("Stop",()=>stop(s),"stop");s.stop.hidden=true;
  s.finish=button("Finish",()=>{if(s.running&&s.kind==="voice"){s.finish.disabled=true;window.PeaNative?.finishAcousticSession?.();}},"check");s.finish.hidden=true;
  s.save=button(kind==="pcg"?"Export audio":"Save",async()=>{
@@ -140,26 +139,28 @@
   AppIcons.set(s.history,"clock-rotate-left","Saved measurements");s.history.id="measurement-history";
   toolbar.append(s.history);
  }
- toolbar.append(s.start,s.stop);d.querySelector(".section-title").append(toolbar);controls.append(s.finish,s.save);
+ toolbar.append(s.start,s.stop,s.finish,s.save);
  s.traceOption=el("label",undefined,"sensor-meta");s.include=el("input");s.include.type="checkbox";s.include.checked=true;s.traceOption.append(s.include,document.createTextNode(" "+t("Include derived trace")));s.traceOption.hidden=true;
  const detail=el("details",undefined,"measurement-details"),summary=el("summary",t("Details"));s.detailValues=el("dl");detail.append(summary,s.detailValues);
  if(group&&!saved)d.append(makeToolkitTabs(group,kind,mode=>{closeView();selectToolkitMode(group,mode);}));
- d.append(head);
+ const stage=el("div",undefined,"tool-stage"),footer=el("div",undefined,"tool-footer"),reading=el("div",undefined,"tool-result");
+ d.append(stage,footer);footer.append(toolbar,reading,detail);reading.append(head,status,s.progress);detail.insertBefore(s.traceOption,s.detailValues);
+ for(const [b,title,body] of [[s.start,"Start","Begin the configured measurement."],[s.stop,"Stop","Stop the current capture."],[s.finish,"Finish","Finish the current capture and calculate the result."],[s.save,"Save","Save or export the current result."]])toolExplain(b,title,body);
+ if(s.history)toolExplain(s.history,"Saved measurements","Open previously saved measurements.");
  if(kind==="pulse"&&!saved){
   const guide=svgNode("svg",{viewBox:"0 0 180 128",class:"pulse-placement",role:"img","aria-label":t("Cover rear camera with fingertip")});
   guide.append(svgNode("rect",{x:55,y:11,width:78,height:114,rx:11,class:"instrument-rear"}),svgNode("rect",{x:51,y:7,width:78,height:114,rx:11,class:"instrument-case"}),
   svgNode("circle",{cx:69,cy:26,r:10,fill:"none",stroke:"currentColor","stroke-width":2}),
   svgNode("circle",{cx:88,cy:26,r:4,fill:"none",stroke:"currentColor"}),
   svgNode("path",{d:"M15 110 L49 47 Q56 33 67 34 Q81 34 85 48 L81 110",fill:"none",stroke:"var(--site-accent)","stroke-width":3,"stroke-linecap":"round"}));
-  d.append(guide);
+  stage.append(guide);
  }
- d.append(instruction,status,s.progress,s.graph,s.legend);
+ stage.append(instruction,s.graph,s.legend);
  if(kind==="pcg"){
-  s.audio=el("audio");s.audio.controls=true;s.audio.preload="none";s.audio.hidden=true;s.audio.className="heart-audio";d.append(s.audio);
+  s.audio=el("audio");s.audio.controls=true;s.audio.preload="none";s.audio.hidden=true;s.audio.className="heart-audio";stage.append(s.audio);
   detail.append(el("p",t("Filtered microphone recording. Cardiac phase timing is not calculated."),"sensor-meta"));
  }
- d.append(controls,s.traceOption);
- d.append(detail);
+
  if(saved){s.start.hidden=true;instruction.hidden=true;s.status.textContent=t("Saved measurement");showResult(s,saved.result);d.append(button("Delete",async()=>{if(await AppUI.ask("Delete saved measurement?")){await api("delete",{id:saved.id});closeView();}},"trash-can"));}
  }
  function onUpdate(id,data){
@@ -201,7 +202,7 @@
   let rows=[],generation=0;
   d.addEventListener("close",()=>{generation++;d.remove();if(owner===current)owner.history.focus({preventScroll:true});},{once:true});
   function list(){
-   generation++;back.hidden=true;title.textContent=t("Saved measurements");body.className="measurement-history-list";body.replaceChildren();
+   generation++;back.hidden=true;title.textContent=t("Saved measurements");body.className="measurement-history-list";body.replaceChildren();const count=el("div",rows.length+" "+t(rows.length===1?"measurement":"measurements"),"measurement-count");body.append(count);
    if(!rows.length){body.append(el("p",t("No saved measurements"),"sensor-meta"));return;}
    for(const r of rows){
     const def=definition(r.kind);if(!def)continue;
@@ -220,9 +221,11 @@
     try{await api("delete",{id:r.id});rows=rows.filter(x=>x.id!==r.id);if(d.open&&view===generation)list();}
     catch(e){if(d.open&&view===generation){s.status.textContent=e.message;remove.disabled=false;}}
    },"trash-can");
-   body.append(s.head,s.graph,s.legend,details,remove,s.status);showResult(s,{...r.result});
+   const stage=el("div",undefined,"tool-stage"),footer=el("div",undefined,"tool-footer"),reading=el("div",undefined,"tool-result"),actions=el("div",undefined,"tool-commands");
+   stage.append(s.graph,s.legend);reading.append(s.head,s.status);actions.append(remove);footer.append(actions,reading,details);body.append(stage,footer);
+   AppUI.explain(remove,"Delete","Delete this saved measurement after confirmation.");showResult(s,{...r.result});
   }
-  d.showModal();const request=++generation;
+  AppUI.lightDismiss(d);d.showModal();const request=++generation;
   try{
    const stored=await api("list");
    if(!d.open||request!==generation||owner!==current)return;

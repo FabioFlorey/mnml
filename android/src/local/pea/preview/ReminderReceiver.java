@@ -14,15 +14,17 @@ public final class ReminderReceiver extends BroadcastReceiver {
         if(!alarm&&!control&&!Intent.ACTION_BOOT_COMPLETED.equals(action)&&
            !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)&&!Intent.ACTION_TIME_CHANGED.equals(action)&&
            !android.app.AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED.equals(action))return;
+        AndroidSystem.initialize(context);
         if(alarm||Intent.ACTION_TIME_CHANGED.equals(action))AndroidSystem.alarmFired();
         PendingResult result=goAsync();
         Context app=context.getApplicationContext();
+        if(BuildConfig.RUNTIME_PILOT){ReminderDispatch.submit(app,new Intent(intent),result);return;}
         new Thread(()->{
             try{
+                if(!alarm&&!control){EmbeddedRuntime.restoreSchedules(app);return;}
                 PyObject module=EmbeddedRuntime.prepare(app);
                 if(control)module.callAttr("notification_action",intent.getStringExtra("note"),intent.getStringExtra("block"),intent.getStringExtra("operation"),intent.getLongExtra("sent",-1));
-                else if(alarm)module.callAttr("deliver_reminders");
-                else module.callAttr("reschedule");
+                else module.callAttr("deliver_reminders");
             }catch(Throwable e){AppDiagnostics.warn("Reminder task failed",e);}
             finally{result.finish();}
         },"pea-reminder-event").start();

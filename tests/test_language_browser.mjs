@@ -48,7 +48,7 @@ try{
  const go=async path=>{await send("Page.navigate",{url:origin+path});await until("typeof PeaLanguage!=='undefined'&&document.readyState==='complete'","Load "+path);await sleep(100);};
  await go("/settings/");
  assert.equal(await ev("PeaLanguage.current()"),"en");
- await ev("document.querySelector('[data-language=it]').click()");
+ await ev("document.querySelector('[data-section=language]').click();document.querySelector('[data-language=it]').click()");
  await until("typeof PeaLanguage!=='undefined'&&PeaLanguage.current()==='it'&&document.readyState==='complete'","Italian preference");
  assert.equal(await ev("document.documentElement.lang"),"it");
  assert.equal(await ev("document.querySelector('[data-language=it]').getAttribute('aria-pressed')"),"true");
@@ -64,13 +64,13 @@ try{
    await go(path);
    await ev("document.fonts.ready.then(()=>true)");
    assert.equal(await ev("document.documentElement.lang"),lang,path);
-   assert.equal(await ev(`(()=>{const links=[...document.querySelectorAll("main>.app-nav>a")];return links.length===${count}&&links.every(a=>{const r=a.getBoundingClientRect(),icon=a.querySelector(".fa-icon");return icon&&a.getAttribute("aria-label")&&a.classList.contains("icon-only")&&!a.querySelector(".nav-label")&&[...a.childNodes].every(n=>n===icon||n.nodeType===1&&n.hasAttribute("data-icon-count")||n.nodeType===3&&!n.textContent.trim())&&r.height>=44&&r.width>=44})&&document.documentElement.scrollWidth<=innerWidth+1})()`),true,"Icon-only accessible navigation "+lang+" "+path);
+   assert.equal(await ev(`(()=>{const links=[...document.querySelectorAll("main>.app-nav>:is(a,button)")];return links.length===${count}&&links.every(a=>{const r=a.getBoundingClientRect(),icon=a.querySelector(".fa-icon");return icon&&a.getAttribute("aria-label")&&a.classList.contains("icon-only")&&!a.querySelector(".nav-label")&&[...a.childNodes].every(n=>n===icon||n.nodeType===1&&n.hasAttribute("data-icon-count")||n.nodeType===3&&!n.textContent.trim())&&r.height>=44&&r.width>=44})&&document.documentElement.scrollWidth<=innerWidth+1})()`),true,"Icon-only accessible navigation "+lang+" "+path);
   }
   await go("/notes/?scope=pinned");
   await until("document.querySelectorAll('#note-list .note-row').length===1","Pinned fixture list");
   assert.equal(await ev("document.querySelector('#note-scope [aria-current=page]').dataset.noteView"),"all");
   assert.equal(await ev("document.querySelector('#note-filters [aria-current=page]').dataset.noteFilter"),"pinned");
-  assert.equal(await ev("(()=>{const links=[...document.querySelectorAll('#note-filters a')];return links.length===3&&links.every((a,i)=>a.classList.contains('icon-only')&&a.querySelector('.fa-'+['list','thumbtack','folder-unfiled'][i])&&a.getAttribute('aria-label')&&a.querySelector('[data-icon-count]')&&[...a.childNodes].every(n=>n.nodeType===1||!n.textContent.trim())&&a.getBoundingClientRect().height>=44&&a.getBoundingClientRect().width>=44)})()"),true,"Notes filter icons, counts and accessible targets");
+  assert.equal(await ev("(()=>{const links=[...document.querySelectorAll('#note-filters :is(a,button)')];return links.length===3&&links.every((a,i)=>a.classList.contains('icon-only')&&a.querySelector('.fa-'+['list','thumbtack','folder-unfiled'][i])&&a.getAttribute('aria-label')&&a.querySelector('[data-icon-count]')&&[...a.childNodes].every(n=>n.nodeType===1||!n.textContent.trim())&&a.getBoundingClientRect().height>=44&&a.getBoundingClientRect().width>=44)})()"),true,"Notes filter icons, counts and accessible targets");
 
   assert.equal(await ev("(()=>{const a=[...document.querySelectorAll('.notes-toolbar a,.notes-toolbar button')];const r=a.map(x=>x.getBoundingClientRect());return a.length===5&&r.every(x=>x.height>=44&&x.width>=44&&Math.abs(x.top-r[0].top)<1)&&!!a[3].querySelector('.fa-file-circle-plus')&&!!a[4].querySelector('.fa-sort-notes')&&a.every(x=>x.classList.contains('icon-only'))})()"),true,"Five icons in one row");
   await ev("document.querySelector('#note-sort').click()");
@@ -113,7 +113,7 @@ try{
   assert.equal(await ev("document.querySelector('#note-filters').hidden"),true);
   assert.equal(await ev("document.querySelector('#note-scope [aria-current=page]').dataset.noteView"),"folders");
   await go("/codes/");
-  assert.equal(await ev("!!document.querySelector('.code-nav a[href=\"#scan\"] .fa-scan')&&!!document.querySelector('#source-camera.icon-only .fa-icon')"),true);
+  assert.equal(await ev("!!document.querySelector('.code-nav button[data-mode=\"scan\"] .fa-scan')&&!!document.querySelector('#source-camera.icon-only .fa-icon')"),true);
   await go("/nfc/");
   assert.equal(await ev("!!document.querySelector('#read-start .fa-nfc')&&!!document.querySelector('#read-save .fa-save')&&!!document.querySelector('#save-message .fa-save')&&!document.querySelector('.fa-folder-plus')"),true);
   console.log("PASS: 320 px icon-only primary navigation, list filters, folder scopes and icon semantics "+lang);
@@ -126,19 +126,19 @@ try{
   ["/monitor/","document.title","Device"],
   ["/media/","document.title","Media Studio"],
   ["/","document.querySelector('a[href=\"/instruments/\"] .app-name').textContent.trim()","Strumenti"],
-  ["/monitor/","document.querySelector('a[href=\"#overview\"]').getAttribute('aria-label')","Panoramica"],
+  ["/monitor/","document.querySelector('button[data-panel=\"overview\"]').getAttribute('aria-label')","Panoramica"],
   ["/instruments/","document.querySelector('[data-tool=compass] strong').textContent","Navigazione"],
  ["/instruments/","document.querySelector('[data-toolkit=acoustics] strong').textContent","Acustica"],
  ["/points/","document.querySelector('.point-navigation [aria-current=page]').textContent","Punti"],
- ["/points/","document.querySelector('#point-folder').textContent","Navigazione"],
+ ["/points/","document.querySelector('#point-folder').textContent","Punti"],
   ["/codes/#generate","document.querySelector('#code-format-label').textContent","Codice QR"],
   ["/games/","document.title","Giochi"],
   ["/games/dice/","document.querySelector('#dice-mode-label').textContent","Moneta"],
   ["/games/tetris/","document.querySelector('#tetris-state').textContent","Pronto"],
   ["/media/#images","document.querySelector('#open-image').getAttribute('aria-label')","Apri file immagine"],
   ["/notes/","document.querySelector('header .brand').textContent","note_"],
-  ["/rss/","document.querySelector('a[href=\"/rss/settings/\"]').getAttribute('aria-label')","Impostazioni"],
-  ["/rss/settings/","document.querySelector('[data-scope=general]').textContent","Generale"],
+  ["/rss/","document.querySelector('button[data-route=\"/rss/settings/\"]').getAttribute('aria-label')","Impostazioni"],
+  ["/rss/settings/","document.querySelector('[data-section=filters]').click();document.querySelector('[data-scope=general]').textContent","Generale"],
   ["/nfc/","document.querySelector('a[href=\"#read\"]').getAttribute('aria-label')","Leggi"]
  ];
  for(const [path,expression,expected] of localizedPages){
@@ -148,7 +148,7 @@ try{
   assert.equal(await ev("document.querySelectorAll('button[title],a[title],summary[title],[data-fa][title],.icon-only[title],.icon-label[title]').length"),0,path+" has no action tooltips");
  }
  await go("/codes/#generate");
- assert.equal(await ev(`(async()=>{const $=id=>document.getElementById(id);$("code-text").value="Save";$("code-text").dispatchEvent(new Event("input"));await new Promise(r=>setTimeout(r,300));return CodeTools.decode($("code-preview")).text})()`),"Save","Code content never localized");
+ assert.equal(await ev(`(async()=>{const $=id=>document.getElementById(id);$("code-text").value="Save";$("code-text").dispatchEvent(new Event("input"));await CodeTools.ensure("decode");for(let i=0;i<100&&$("code-save").disabled;i++)await new Promise(r=>setTimeout(r,30));return CodeTools.decode($("code-preview")).text})()`),"Save","Code content never localized");
  await ev("document.querySelector('#code-format-open').click()");
  assert.equal(await ev("document.querySelector('[data-format=qrcode] span').textContent"),"Codice QR");
  await ev("peaBack()");
@@ -168,7 +168,7 @@ try{
  await go("/games/dice/");
  assert.equal(await ev(`(()=>{const E=PeaDice;return E.ballAnswers.every(a=>{const translated=tr(a);const lines=E.ballTextLayout(translated,(s,size)=>s.length*size*.62);return lines.map(x=>x.text).join(" ")===translated;})})()`),true,"Italian answers fit");
  await go("/settings/");
- await ev("document.querySelector('[data-language=en]').click()");
+ await ev("document.querySelector('[data-section=language]').click();document.querySelector('[data-language=en]').click()");
  await until("typeof PeaLanguage!=='undefined'&&PeaLanguage.current()==='en'&&document.readyState==='complete'","Restore English");
  assert.equal(await ev("document.querySelector('h2').textContent"),"Language");
  assert.equal(await ev("document.documentElement.lang"),"en");
@@ -178,22 +178,66 @@ try{
  await go("/notes/settings/");
  await until("!!document.querySelector('#backup').onclick","Notes settings initialized");
  assert.equal(await ev("document.querySelector('#manage-data h2').textContent"),"Backup and restore");
+ // Settings success is conveyed by the committed value, not a transient
+ // status row or notice. Repeat selections and cancelled choices are inert.
+ await until("!!document.querySelector('#font-size').onchange","Settings preferences ready");
+ await ev("window.prefWrites=0;window.originalSetItem=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='notes-font'||k.startsWith('notes-record-'))prefWrites++;return originalSetItem.call(this,k,v)}");
+ const fontBefore=await ev("document.querySelector('#font-size').value");
+ const fontNext=fontBefore==="large"?"normal":"large";
+ const editorTop=await ev("document.querySelector('#notes-font-preview').getBoundingClientRect().top");
+ await ev("document.querySelector('#font-size+.app-selection [data-choice="+fontNext+"]').click()");
+ assert.equal(await ev("localStorage.getItem('notes-font')"),fontNext);
+ assert.equal(await ev("document.querySelector('#font-size+.app-selection [aria-pressed=true]').dataset.choice"),fontNext);
+ assert.equal(await ev("document.querySelector('#status').textContent"),"");
+ assert.equal(await ev("document.querySelectorAll('.app-notice').length"),0);
+ assert.equal(await ev("document.querySelector('#notes-font-preview').getBoundingClientRect().top"),editorTop);
+ await ev("document.querySelector('#font-size+.app-selection [aria-pressed=true]').click();document.querySelector('#font-size').dispatchEvent(new Event('change'))");
+ assert.equal(await ev("prefWrites"),1,"Same text size does not rewrite");
+ const beforeSeconds=await ev("document.querySelector('#notes-record-seconds').valueAsNumber");
+ await ev("document.querySelector('#notes-record-seconds+.app-bounded .app-bounded-value').click()");
+ await until("!!document.querySelector('.app-choice-dialog[open]')","Recording duration chooser");
+ await ev("document.querySelector('.app-choice-row[aria-pressed=true]').click()");
+ await until("!document.querySelector('.app-choice-dialog')","Unchanged preset closes");
+ assert.equal(await ev("prefWrites"),1,"Same duration does not rewrite");
+ await ev("document.querySelector('#notes-record-seconds+.app-bounded .app-bounded-value').click()");
+ await until("!!document.querySelector('.app-choice-dialog[open]')","Recording duration chooser reopened");
+ await ev("peaBack()");
+ await until("!document.querySelector('.app-choice-dialog')","Recording chooser canceled");
+ assert.equal(await ev("prefWrites"),1);
+ const nextSeconds=beforeSeconds===17?19:17;
+ await ev("document.querySelector('#notes-record-seconds').value="+nextSeconds+";document.querySelector('#notes-record-seconds').dispatchEvent(new Event('change'))");
+ assert.equal(await ev("localStorage.getItem('notes-record-seconds')"),String(nextSeconds));
+ assert.equal(await ev("document.querySelector('#status').textContent"),"");
+ assert.equal(await ev("prefWrites"),2);
+ // A failed persistence attempt must still provide feedback and restore selection.
+ await ev("Storage.prototype.setItem=function(k,v){if(k==='notes-font')throw Error('Storage unavailable');return originalSetItem.call(this,k,v)}");
+ await ev("document.querySelector('#font-size+.app-selection [data-choice="+fontBefore+"]').click()");
+ assert.equal(await ev("document.querySelector('#font-size').value"),fontNext);
+ assert.equal(await ev("document.body.dataset.noteFont"),fontNext);
+ assert.equal(await ev("document.querySelector('#status').textContent"),"Unable to save setting.");
+ await ev("Storage.prototype.setItem=originalSetItem;status('')");
+ await go("/notes/settings/");
+ await until("!!document.querySelector('#font-size').onchange","Reopened preferences");
+ assert.equal(await ev("document.querySelector('#font-size').value"),fontNext);
+ assert.equal(await ev("document.querySelector('#notes-record-seconds').valueAsNumber"),nextSeconds);
+ assert.equal(await ev("document.querySelector('#status').textContent"),"");
+ console.log("PASS: Settings selections persist quietly; unchanged and cancelled values do not write; errors restore selection");
+
  await ev("window.backupBlob=null;AppUI.download=async(blob,name)=>{backupBlob=blob;window.backupName=name;return true};document.querySelector('#backup').click()");
  await until("!!window.backupBlob&&!document.querySelector('#backup').disabled","Notes backup generated");
  assert.equal(await ev("backupName"),"notes-backup.json");
  assert.equal(await ev("backupBlob.type"),"application/json");
  const restored=await ev(`(async()=>{const backup=JSON.parse(await backupBlob.text());return backup.tables.notes.length})()`);
  assert.equal(restored,2);
- // A synthetic unsaved draft must block destructive restoration.
+ // Legacy text drafts are not restored into Notes, and cannot block an
+ // explicit backup restore now that recovery entry points have been removed.
  await ev(`(async()=>{await NotesLocal.put("drafts","test-draft",{key:"test-draft",savedAt:Date.now(),payload:{id:"synthetic",title:"Draft",blocks:[],assets:[]}});const t=new DataTransfer();t.items.add(new File([backupBlob],"notes-backup.json",{type:"application/json"}));const f=document.querySelector("#restore-file");f.files=t.files;f.dispatchEvent(new Event("change"))})()`);
- await until("document.querySelector('#data-status').textContent.includes('Resolve recovery drafts')","Draft protection");
- assert.equal(await ev("!!document.querySelector('.app-question[open]')"),false);
- await ev(`(async()=>{await NotesLocal.clear("drafts");const t=new DataTransfer();t.items.add(new File([backupBlob],"notes-backup.json",{type:"application/json"}));const f=document.querySelector("#restore-file");f.files=t.files;f.dispatchEvent(new Event("change"))})()`);
  await until("!!document.querySelector('.app-question[open]')","Restore confirmation");
  await ev("document.querySelector('.app-question button[type=submit]').click()");
  await until("document.querySelector('#data-status').textContent.includes('2 notes restored')&&!document.querySelector('#restore-backup').disabled","Restore completed in Settings");
  assert.equal(await ev("document.body.dataset.view"),"settings");
- console.log("PASS: actual Notes backup round trip through Settings and recovery-draft protection");
+ assert.equal(await ev("(async()=>!!await NotesLocal.get('drafts','test-draft'))()"),true);
+ console.log("PASS: actual Notes backup round trip; legacy draft retained without blocking restore");
  // Other screens must carry the same preference without extra app settings.
  for(const path of ["/notes/edit/","/notes/folders/","/notes/reminders/","/notes/search/","/notes/settings/","/rss/bookmarks/","/rss/history/","/rss/category/?category=Folder"]){await go(path);assert.equal(await ev("document.documentElement.lang"),"en");}
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);

@@ -12,7 +12,7 @@ import java.io.FileNotFoundException;
 
 /** Non-exported, temporary capture files. External access requires a URI grant. */
 public final class CaptureProvider extends ContentProvider {
-    static final String AUTHORITY="local.pea.preview.capture";
+    static final String AUTHORITY=BuildConfig.APPLICATION_ID+".capture";
     static boolean validName(String name){return name!=null&&name.matches("capture-[a-f0-9-]{36}\\.(jpg|mp4)");}
     static File directory(android.content.Context c){return new File(c.getCacheDir(),"pea-captures");}
     static Uri uri(File f){return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(f.getName()).build();}

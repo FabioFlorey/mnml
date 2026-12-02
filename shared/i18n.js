@@ -43,6 +43,32 @@ Appearance|Aspetto
 Language|Lingua
 Base themes|Temi di base
 More base themes|Altri temi
+apps|app
+Apply the previewed base theme.|Applica il tema di base visualizzato.
+Save the image, visibility and selected apps together.|Salva insieme immagine, visibilità e app selezionate.
+Save the background and accent colors together.|Salva insieme sfondo e colore di risalto.
+Unable to save appearance.|Impossibile salvare l’aspetto.
+Unable to save language.|Impossibile salvare la lingua.
+Choose which color to edit in this draft.|Scegli il colore da modificare nella bozza.
+Apply this theme immediately. Your custom colors and wallpaper remain saved.|Applica subito il tema. I colori personalizzati e lo sfondo restano salvati.
+Select or clear every app in this draft.|Seleziona o deseleziona tutte le app nella bozza.
+Remove the image from this draft. Apply to save the change.|Rimuovi l’immagine dalla bozza. Applica per salvare.
+Select a local image for the wallpaper.|Scegli un’immagine locale per lo sfondo.
+Restore Dark and remove the saved custom colors, base theme and wallpaper.|Ripristina Scuro e rimuovi i colori personalizzati, il tema di base e lo sfondo salvati.
+Edit background and accent colors together, then apply.|Modifica insieme sfondo e colore di risalto, poi applica.
+Compare the additional base themes before applying one.|Confronta gli altri temi di base prima di applicarne uno.
+Preview this base theme before applying it.|Visualizza l’anteprima del tema prima di applicarlo.
+Choose an image, visibility and the apps that show it.|Scegli un’immagine, la visibilità e le app in cui mostrarla.
+Choose a base theme or edit your custom colors.|Scegli un tema di base o modifica i colori personalizzati.
+Choose the language used throughout mnml.|Scegli la lingua utilizzata in mnml.
+Reset to Dark and remove custom colors, saved base theme and wallpaper?|Ripristinare Scuro e rimuovere i colori personalizzati, il tema di base salvato e lo sfondo?
+Reset appearance|Ripristina aspetto
+Apply this base theme without changing your custom colors or wallpaper.|Applica questo tema di base senza modificare i colori personalizzati o lo sfondo.
+Wallpaper is saved but inactive. Select Custom to show it.|Lo sfondo è salvato ma inattivo. Seleziona Personalizzato per mostrarlo.
+Wallpaper is active in selected apps.|Lo sfondo è attivo nelle app selezionate.
+No apps selected.|Nessuna app selezionata.
+No wallpaper|Nessuno sfondo
+Themes|Temi
 Theme|Tema
 Theme preview|Anteprima tema
 Light|Chiaro
@@ -190,6 +216,43 @@ Loading…|Caricamento…
 No results|Nessun risultato
 No results.|Nessun risultato.
 Overview|Panoramica
+Android sensor|Sensore Android
+Vendor-specific|Specifico del produttore
+Derived / fused|Derivato / fusione
+Physical measurement|Misura fisica
+Sensor class|Classe del sensore
+Maximum nominal rate|Frequenza nominale massima
+Observed rate|Frequenza effettiva
+now|ora
+Security|Sicurezza
+Operating system|Sistema operativo
+Hardware|Hardware
+Unable to save preference.|Impossibile salvare la preferenza.
+Start or pause Internet latency probes. Probes contact the displayed Cloudflare target only while the latency view is active.|Avvia o sospendi le misure della latenza Internet. Le misure contattano il server Cloudflare indicato solo mentre la vista Latenza è attiva.
+Inspect the supporting measurements and technical information.|Consulta le misure complementari e le informazioni tecniche.
+Review recent changes in network connection.|Consulta i cambi recenti della connessione di rete.
+Measure Internet round-trip time when enabled.|Misura il tempo di andata e ritorno su Internet quando attivato.
+Show the current connection and network addresses.|Mostra la connessione attuale e gli indirizzi di rete.
+Inspect the device hardware, operating system and security information.|Consulta hardware, sistema operativo e informazioni di sicurezza del dispositivo.
+Inspect connection information, latency and connection changes.|Consulta le informazioni di connessione, la latenza e i cambi di connessione.
+Inspect current CPU cluster frequencies and recent history.|Consulta le frequenze attuali dei gruppi CPU e la cronologia recente.
+Inspect used, available and reserved filesystem capacity.|Consulta lo spazio utilizzato, disponibile e riservato del file system.
+Inspect RAM usage, recent history and swap.|Consulta l’utilizzo della RAM, la cronologia recente e lo swap.
+Inspect battery level and charging measurements.|Consulta il livello della batteria e le misure di ricarica.
+Show the device identity and key readings.|Mostra l’identità del dispositivo e le letture principali.
+Clear all temporary RAM, CPU, latency and connection history for this session.|Cancella tutta la cronologia temporanea di RAM, CPU, latenza e connessione della sessione.
+Clear all temporary device history?|Cancellare tutta la cronologia temporanea del dispositivo?
+No connection changes|Nessun cambio di connessione
+changes|cambi
+change|cambio
+Clear history|Cancella cronologia
+Storage capacity|Capacità di archiviazione
+Latency details|Dettagli latenza
+CPU details|Dettagli CPU
+Storage details|Dettagli archiviazione
+Memory details|Dettagli memoria
+Battery details|Dettagli batteria
+Latency|Latenza
 Battery|Batteria
 Battery level|Livello batteria
 BATTERY|BATTERIA
@@ -458,6 +521,212 @@ Listening…|Ascolto…
 Recovered unsaved recording|Registrazione non salvata recuperata
 Recording recovery unavailable|Recupero registrazione non disponibile
 RSS views|Viste RSS
+Move blocks|Sposta blocchi
+Turn into|Converti in
+Web URL (empty removes link)|URL web (vuoto rimuove il link)
+Invalid link URL|URL del link non valido
+Inline link|Link nel testo
+Bookmark card|Scheda link
+Paste text|Incolla testo
+Match destination|Adatta alla destinazione
+Keep source formatting|Mantieni formattazione originale
+Selection too large for safe undo. Delete in smaller groups.|Selezione troppo grande per annullare in sicurezza. Elimina gruppi più piccoli.
+Permanently delete this note and its history? This cannot be undone.|Eliminare definitivamente questa nota e la cronologia? Impossibile annullare.
+Save note|Salva nota
+Saving note|Salvataggio nota
+Save note — changes pending|Salva nota — modifiche in attesa
+Save note — no changes|Salva nota — nessuna modifica
+Save the note first using the circle.|Salva prima la nota usando il cerchio.
+Tap the circle to save changes without leaving. A filled circle means there are changes. Local recovery keeps unsaved writing safe.|Tocca il cerchio per salvare senza uscire. Un cerchio pieno indica modifiche. Il recupero locale protegge il testo non salvato.
+Start writing…|Inizia a scrivere…
+Find block type|Cerca tipo di blocco
+More block types|Altri tipi di blocco
+Select blocks|Seleziona blocchi
+Duplicate block|Duplica blocco
+Duplicate blocks|Duplica blocchi
+Selected blocks|Blocchi selezionati
+selected|selezionati
+Indent|Aumenta rientro
+Outdent|Riduci rientro
+Dismiss keyboard|Chiudi tastiera
+Insert web link|Inserisci link web
+More selection actions|Altre azioni selezione
+Select entire note|Seleziona tutta la nota
+Copy selection|Copia selezione
+Cut selection|Taglia selezione
+Delete selection|Elimina selezione
+Delete selected blocks|Elimina blocchi selezionati
+Move / Turn into|Sposta / Converti
+Clear selection|Annulla selezione
+Remove recordings individually.|Rimuovi le registrazioni singolarmente.
+Recordings, reminders and subpages need individual actions.|Registrazioni, promemoria e sottopagine richiedono azioni individuali.
+Clipboard unavailable|Appunti non disponibili
+Plain text|Testo semplice
+Paste URL|Incolla URL
+Media preview|Anteprima multimediale
+Transcribe speech locally while recording.|Trascrivi la voce localmente durante la registrazione.
+Enable or disable this reminder without deleting it.|Attiva o disattiva il promemoria senza eliminarlo.
+Choose the local time of day in 24-hour format.|Scegli l'ora locale nel formato 24 ore.
+note|nota
+reminder|promemoria
+reminders|promemoria
+Sample note text|Testo di esempio della nota
+Recording size|Dimensione registrazione
+Repeat interval|Intervallo di ripetizione
+Date|Data
+Time|Ora
+Discard changes?|Scartare le modifiche?
+Notification diagnostics|Diagnostica notifiche
+Hold for contextual actions|Tieni premuto per le azioni contestuali
+Browse all saved notes.|Sfoglia tutte le note salvate.
+Browse notes by folder or tag.|Sfoglia le note per cartella o tag.
+Find notes by title, text or tags.|Cerca note per titolo, testo o tag.
+Review upcoming, overdue and completed reminders.|Consulta i promemoria in arrivo, scaduti e completati.
+Change editor preferences and manage backups.|Modifica le preferenze dell'editor e gestisci i backup.
+Show only pinned notes.|Mostra solo le note fissate.
+Show notes that do not belong to a folder.|Mostra le note senza cartella.
+Create a note with a scheduled reminder.|Crea una nota con un promemoria programmato.
+Open a new note in the current folder.|Apri una nuova nota nella cartella corrente.
+Return to Folders.|Torna alle cartelle.
+Choose the ordering of notes.|Scegli l'ordinamento delle note.
+Create a folder for organizing notes.|Crea una cartella per organizzare le note.
+Load the next group of notes.|Carica il gruppo successivo di note.
+Show notification testing controls.|Mostra i controlli per provare le notifiche.
+Request a test notification without changing reminders.|Richiedi una notifica di prova senza modificare i promemoria.
+Export Notes, Points and saved measurements.|Esporta Note, Punti e misurazioni salvate.
+Restore Notes and, if included, Points and saved measurements after confirmation.|Ripristina Note e, se inclusi, Punti e misurazioni dopo conferma.
+Return to the originating notes view.|Torna alla vista di origine delle note.
+Open commands and information for this note.|Apri comandi e informazioni della nota.
+Insert a new block in this note.|Inserisci un nuovo blocco nella nota.
+Focus mode / Exit focus|Modalità concentrazione / Esci
+Hide or restore editor chrome.|Nascondi o ripristina i controlli dell'editor.
+Pin / Unpin|Fissa / Rimuovi fissaggio
+Keep this note in the pinned collection or remove its pin.|Fissa la nota o rimuovila dalle note fissate.
+Create a separate copy of the note.|Crea una copia separata della nota.
+Inspect earlier saved versions of this note.|Consulta le versioni salvate precedenti.
+Save the current note as a reusable template.|Salva la nota corrente come modello riutilizzabile.
+Undo the last document edit.|Annulla l'ultima modifica al documento.
+Redo an undone document edit.|Ripeti una modifica annullata.
+Insert an image from a local file.|Inserisci un'immagine da un file locale.
+Insert an image from the clipboard.|Inserisci un'immagine dagli appunti.
+Find text in this note and optionally replace it.|Cerca testo nella nota e, se necessario, sostituiscilo.
+Find another note to link.|Cerca un'altra nota da collegare.
+Delete this note permanently after confirmation.|Elimina definitivamente la nota dopo conferma.
+Limit the duration or size of browser voice recordings.|Limita la durata o dimensione delle registrazioni vocali nel browser.
+Change the text size in the note editor.|Modifica la dimensione del testo nell'editor delle note.
+Repeat after this elapsed duration, rather than at a fixed calendar time.|Ripeti dopo questo intervallo di tempo anziché a un'ora fissa.
+Stop after this many occurrences.|Termina dopo questo numero di occorrenze.
+Choose the local calendar date of the first occurrence.|Scegli la data locale della prima occorrenza.
+Choose whether and how the reminder repeats.|Scegli se e come ripetere il promemoria.
+Choose when a repeating reminder stops.|Scegli quando termina un promemoria ricorrente.
+Choose the final calendar date of recurrence.|Scegli la data finale della ricorrenza.
+Choose how long before the scheduled time to notify.|Scegli quanto prima dell'orario previsto inviare la notifica.
+Insert a new block below the active block.|Inserisci un blocco sotto quello attivo.
+Choose a different type for this block.|Scegli un altro tipo per questo blocco.
+Toggle bold on the selected text.|Attiva o disattiva il grassetto sul testo selezionato.
+Toggle italic on the selected text.|Attiva o disattiva il corsivo sul testo selezionato.
+Toggle strikethrough on the selected text.|Attiva o disattiva il barrato sul testo selezionato.
+Choose a background color for this block.|Scegli un colore di sfondo per il blocco.
+Open actions for the active block.|Apri le azioni del blocco attivo.
+Delete the active block after confirmation.|Elimina il blocco attivo dopo conferma.
+Start or pause playback of this recording.|Avvia o metti in pausa la riproduzione della registrazione.
+Stop playback and return to the beginning.|Interrompi la riproduzione e torna all'inizio.
+Permanently remove this recording from the note and its history after confirmation.|Rimuovi definitivamente la registrazione dalla nota e dalla cronologia dopo conferma.
+Transcribe audio / Cancel transcription|Trascrivi audio / Annulla trascrizione
+Create a local transcript of this recording, or cancel the current transcription.|Crea una trascrizione locale della registrazione o annulla quella corrente.
+Start recording after microphone permission is granted.|Avvia la registrazione dopo aver concesso il permesso per il microfono.
+Finish recording and prepare a playback preview.|Termina la registrazione e prepara l'anteprima di riproduzione.
+Save this recording and any transcript into the note.|Salva la registrazione e l'eventuale trascrizione nella nota.
+While open|Da aperto
+While closed|Da chiuso
+Off|Disattivato
+min|min
+hour|ora
+hours|ore
+day|giorno
+days|giorni
+Delete unbookmarked after|Elimina non salvati dopo
+Image cache|Cache immagini
+Settings sections|Sezioni impostazioni
+Previous preset|Valore precedente
+Next preset|Valore successivo
+Not saved|Non salvato
+Choose when feeds refresh and which conditions apply.|Scegli quando aggiornare i feed e quali condizioni applicare.
+Choose article appearance and reading behavior.|Scegli l'aspetto degli articoli e il comportamento di lettura.
+Manage article retention and the local image cache.|Gestisci la conservazione degli articoli e la cache locale delle immagini.
+Manage rules that hide, highlight or notify about articles.|Gestisci le regole per nascondere, evidenziare o notificare gli articoli.
+Export, restore or transfer RSS data and subscriptions.|Esporta, ripristina o trasferisci dati RSS e iscrizioni.
+Refresh interval while browsing RSS. Off disables automatic refresh while open.|Intervallo di aggiornamento durante la lettura RSS. Disattivato impedisce l'aggiornamento automatico da aperto.
+Refresh when RSS is closed. Android background checks run no more often than every 15 minutes and may be delayed.|Aggiorna quando RSS è chiuso. I controlli Android in background avvengono al massimo ogni 15 minuti e possono subire ritardi.
+Limit the number of unbookmarked articles retained per feed. Bookmarked articles are protected.|Limita gli articoli non salvati conservati per feed. Gli articoli nei preferiti sono protetti.
+Remove older unbookmarked articles during refresh. Never disables the age limit.|Rimuovi gli articoli non salvati più vecchi durante l'aggiornamento. Mai disattiva il limite di età.
+Maximum disk space for downloaded images. Zero disables the image cache.|Spazio massimo su disco per le immagini scaricate. Zero disattiva la cache.
+Check quiet feeds less often, without going below the chosen interval.|Controlla meno spesso i feed inattivi, senza scendere sotto l'intervallo scelto.
+Allow background refresh only on Wi-Fi.|Consenti l'aggiornamento in background solo tramite Wi-Fi.
+Allow background refresh only while charging.|Consenti l'aggiornamento in background solo durante la carica.
+Try to load the full article when opening it. Off uses the feed content until requested.|Prova a caricare l'articolo completo all'apertura. Disattivato usa il contenuto del feed finché non richiesto.
+Show one entry when several feeds contain the same article URL.|Mostra una sola voce quando più feed contengono lo stesso URL.
+Load remote article images and feed icons. Off reduces network use.|Carica immagini remote e icone dei feed. Disattivato riduce l'uso della rete.
+This limit can delete older unbookmarked articles during refresh. Bookmarked articles are kept. Continue?|Questo limite può eliminare gli articoli non salvati più vecchi durante l'aggiornamento. I preferiti vengono conservati. Continuare?
+Article title|Titolo articolo
+Article summary|Riepilogo articolo
+Show a wide image above the article title and summary.|Mostra un'immagine larga sopra il titolo e il riepilogo.
+Show a smaller image beside the article title and summary.|Mostra un'immagine più piccola accanto al titolo e al riepilogo.
+Rule actions|Azioni regola
+Hold for rule actions|Tieni premuto per le azioni della regola
+rule|regola
+rules|regole
+Background refresh on|Aggiornamento in background attivo
+Background refresh off|Aggiornamento in background disattivato
+Return to the parent folder without changing its articles or subscriptions.|Torna alla cartella superiore senza modificare articoli o iscrizioni.
+Create a rule to hide, highlight or notify about matching articles.|Crea una regola per nascondere, evidenziare o notificare gli articoli corrispondenti.
+Export subscriptions, articles, bookmarks, settings and rules to a backup file.|Esporta iscrizioni, articoli, preferiti, impostazioni e regole in un file di backup.
+Choose a backup file to restore RSS data after confirmation.|Scegli un file di backup per ripristinare i dati RSS dopo la conferma.
+Export the subscription list and folder structure as an OPML file.|Esporta l'elenco delle iscrizioni e la struttura delle cartelle in un file OPML.
+Import subscriptions and folders from an OPML file.|Importa iscrizioni e cartelle da un file OPML.
+Allow Android to show notifications for matching RSS rules.|Consenti ad Android di mostrare le notifiche per le regole RSS corrispondenti.
+Show the previous group of articles in the current list.|Mostra il gruppo precedente di articoli nell'elenco corrente.
+Load more articles or open the next group in the current list.|Carica altri articoli o apri il gruppo successivo nell'elenco corrente.
+Save the subscription URL, name and selected folder.|Salva l'URL, il nome e la cartella selezionata dell'iscrizione.
+Bookmark article / Remove bookmark|Salva nei preferiti / Rimuovi dai preferiti
+Save this article for later in Bookmarks, or remove it from Bookmarks.|Salva l'articolo nei preferiti per leggerlo in seguito oppure rimuovilo dai preferiti.
+Mark read / Mark unread|Segna letto / Segna non letto
+Change whether this article is counted as unread and shown by the unread filter.|Cambia se l'articolo è conteggiato come non letto e mostrato dal filtro dei non letti.
+Try to load the full article from its source without opening an external browser.|Prova a caricare l'articolo completo dalla fonte senza aprire un browser esterno.
+Share article|Condividi articolo
+Share the original article link using the system share menu.|Condividi il link originale dell'articolo tramite il menu di sistema.
+Copy the original article URL to the clipboard.|Copia l'URL originale dell'articolo negli appunti.
+Save to Notes|Salva in Note
+Create a note containing the article title and original link.|Crea una nota con il titolo e il link originale dell'articolo.
+Previous article|Articolo precedente
+Open the preceding article in the originating reading list.|Apri l'articolo precedente nell'elenco di lettura di origine.
+Next article|Articolo successivo
+Open the following article in the originating reading list.|Apri l'articolo successivo nell'elenco di lettura di origine.
+Play / Pause|Riproduci / Pausa
+Start or pause playback of this media.|Avvia o metti in pausa la riproduzione di questo contenuto.
+Stop playback and release the media source.|Interrompi la riproduzione e libera la risorsa multimediale.
+Fullscreen|Schermo intero
+Show the playing video in fullscreen.|Mostra il video in riproduzione a schermo intero.
+Open this stream in the native media player.|Apri questo flusso nel lettore multimediale nativo.
+Widevine|Widevine
+Enter an HTTPS license URL to play a protected stream.|Inserisci l'URL HTTPS della licenza per riprodurre un flusso protetto.
+Save this filter rule with its selected scope, match and action.|Salva la regola di filtro con l'ambito, la corrispondenza e l'azione selezionati.
+Remove this filter rule after confirmation.|Rimuovi questa regola di filtro dopo la conferma.
+Hold for folder actions|Tieni premuto per le azioni della cartella
+Browse your feeds by folder and open a category to read its articles.|Sfoglia i feed per cartella e apri una categoria per leggere gli articoli.
+Find articles by title, source or content.|Cerca articoli per titolo, fonte o contenuto.
+Open articles you have saved for later.|Apri gli articoli salvati per dopo.
+Revisit articles you have opened.|Rileggi gli articoli che hai aperto.
+Manage refresh intervals, reading preferences, filter rules and backups.|Gestisci gli intervalli di aggiornamento, le preferenze di lettura, i filtri e i backup.
+All posts / Unread only|Tutti gli articoli / Solo non letti
+All posts shows every article, including ones already read. Unread only hides articles you have read. Tap to switch.|Tutti gli articoli mostra anche quelli già letti. Solo non letti nasconde gli articoli già letti. Tocca per cambiare modalità.
+Check the feeds in this category for new articles.|Cerca nuovi articoli nei feed di questa categoria.
+Check all subscribed feeds for new articles.|Cerca nuovi articoli in tutti i feed a cui sei iscritto.
+Mark articles in this category as read after confirmation.|Segna gli articoli di questa categoria come letti dopo la conferma.
+Mark all articles as read after confirmation.|Segna tutti gli articoli come letti dopo la conferma.
+Create a folder here to organize your feeds.|Crea una cartella qui per organizzare i feed.
+Subscribe to a website, channel or RSS feed.|Iscriviti a un sito, canale o feed RSS.
+Article|Articolo
 Reader|Lettore
 Add feed|Aggiungi feed
 Save feed|Salva feed
@@ -467,6 +736,13 @@ Saved|Salvati
 Bookmarks|Preferiti
 Recently opened|Aperti di recente
 Sort articles|Ordina articoli
+Article count|Numero di articoli
+Search in folder|Cerca nella cartella
+Show the most recently published articles first.|Mostra prima gli articoli pubblicati più di recente.
+Show the earliest published articles first.|Mostra prima gli articoli pubblicati meno di recente.
+Group articles by source name, with the newest articles first within each source.|Raggruppa gli articoli per nome della fonte, mostrando prima i più recenti di ogni fonte.
+Show articles in the order you last opened them, most recent first.|Mostra gli articoli nell'ordine di apertura, partendo dagli ultimi aperti.
+Find articles by title, source or content within this folder. Tap again to clear the search.|Cerca articoli per titolo, fonte o contenuto in questa cartella. Tocca di nuovo per azzerare la ricerca.
 UNREAD|NON LETTI
 Unread only|Solo non letti
 MARK READ|SEGNA LETTI
@@ -583,6 +859,17 @@ Fit|Adatta
 Fill|Riempi
 Rotate|Ruota
 Rotate code|Ruota codice
+Select the next code format.|Seleziona il formato di codice successivo.
+Select the previous code format.|Seleziona il formato di codice precedente.
+Next format|Formato successivo
+Previous format|Formato precedente
+Rotate left 90°|Ruota a sinistra di 90°
+Rotate right 90°|Ruota a destra di 90°
+Code only|Solo codice
+Turn the presentation counterclockwise by one quarter turn.|Ruota la presentazione di un quarto di giro in senso antiorario.
+Turn the presentation clockwise by one quarter turn.|Ruota la presentazione di un quarto di giro in senso orario.
+Switch between the whole card and the largest possible scannable code.|Passa dalla tessera intera al codice leggibile alla massima dimensione.
+Present the whole card flat, with quarter-turn rotation.|Mostra la tessera intera in piano, con rotazione di 90°.
 Rotate and mirror|Ruota e rifletti
 Rotate left 90°|Ruota a sinistra di 90°
 Rotate right 90°|Ruota a destra di 90°
@@ -740,6 +1027,7 @@ Use content to generate a code|Usa contenuto per generare codice
 Enlarge|Ingrandisci
 Enlarge code|Ingrandisci codice
 Enlarge card|Ingrandisci tessera
+Enlarged card|Tessera ingrandita
 Enlarged code|Codice ingrandito
 Enlarged scannable code|Codice ingrandito scansionabile
 Close enlarged code|Chiudi codice ingrandito
@@ -795,6 +1083,59 @@ Back to games|Torna ai giochi
 Game mode|Modalità di gioco
 Choose game mode|Scegli modalità di gioco
 Previous mode|Modalità precedente
+Send the composed message to the selected room.|Invia il messaggio composto alla stanza selezionata.
+Choose an attachment for the message.|Scegli un allegato per il messaggio.
+Select the next room filter.|Seleziona il filtro stanze successivo.
+Select the previous room filter.|Seleziona il filtro stanze precedente.
+Start a local Bluetooth communication session.|Avvia una sessione di comunicazione Bluetooth locale.
+End the communication session.|Termina la sessione di comunicazione.
+Invite a trusted contact to the current room.|Invita un contatto fidato nella stanza corrente.
+Inspect the room audience and membership.|Visualizza i destinatari e i membri della stanza.
+Manage notifications for the active communication session.|Gestisci le notifiche della sessione di comunicazione attiva.
+Choose trusted contacts for a private room.|Scegli contatti fidati per una stanza privata.
+Open the contact verification options.|Apri le opzioni di verifica dei contatti.
+Choose the Morse medium, direction or carrier frequency before starting.|Scegli mezzo, direzione o frequenza portante Morse prima di avviare.
+Stop the current Morse session.|Termina la sessione Morse corrente.
+Start sending or receiving Morse using the selected medium.|Avvia l’invio o la ricezione Morse con il mezzo selezionato.
+Open this navigation tool.|Apri questo strumento di navigazione.
+Pause location and direction updates.|Sospendi gli aggiornamenti di posizione e direzione.
+Measure the current location and explicitly save a point.|Misura la posizione corrente e salva esplicitamente un punto.
+Create a folder for saved points.|Crea una cartella per i punti salvati.
+Return to the preceding view.|Torna alla vista precedente.
+Estimate a magnetic source from the collected observations.|Stima una sorgente magnetica dalle osservazioni raccolte.
+Save the printable reference marker.|Salva il marcatore di riferimento stampabile.
+Stop the current scan.|Interrompi la scansione corrente.
+Begin collecting camera-referenced magnetic samples.|Avvia la raccolta dei campioni magnetici riferiti alla fotocamera.
+Export the current result and raw samples only if retained.|Esporta il risultato corrente e i campioni grezzi solo se conservati.
+Delete this saved measurement after confirmation.|Elimina la misura salvata dopo la conferma.
+Open previously saved measurements.|Apri le misure salvate in precedenza.
+Save or export the current result.|Salva o esporta il risultato corrente.
+Finish the current capture and calculate the result.|Termina l’acquisizione e calcola il risultato.
+Stop the current capture.|Interrompi l’acquisizione corrente.
+Begin the configured measurement.|Avvia la misura configurata.
+Request access to physical activity readings.|Richiedi l’accesso alle letture dell’attività fisica.
+Use current pressure as the relative baseline.|Usa la pressione corrente come riferimento relativo.
+Pause or resume the selected sensor.|Sospendi o riprendi il sensore selezionato.
+Remove the stored comparison reference for this session.|Rimuovi il riferimento di confronto della sessione.
+Hold steady to capture the slope reference.|Mantieni fermo il dispositivo per acquisire il riferimento di pendenza.
+Enter the reference measured by a calibrated sound level meter.|Inserisci il riferimento misurato con un fonometro calibrato.
+Clear the current session readings and reference; resume if already measuring.|Azzera le letture e il riferimento della sessione; riprendi se la misura era attiva.
+Set the current reading as reference, or clear the current calibration as applicable.|Imposta la lettura corrente come riferimento o azzera la calibrazione, se applicabile.
+Start or pause live measurement. Pausing retains the last valid reading.|Avvia o sospendi la misura. La pausa conserva l’ultima lettura valida.
+Choose a measurement or communication tool.|Scegli uno strumento di misura o comunicazione.
+Browse the sensors exposed by this device.|Esplora i sensori esposti dal dispositivo.
+Choose a measurement mode directly.|Scegli direttamente una modalità di misura.
+Select the next measurement mode.|Seleziona la modalità di misura successiva.
+Select the previous measurement mode.|Seleziona la modalità di misura precedente.
+Sensor measurement|Misura sensore
+Measurement|Misura
+Setup|Configurazione
+rooms|stanze
+room|stanza
+points|punti
+point|punto
+measurements|misure
+measurement|misura
 Next mode|Modalità successiva
 Coin|Moneta
 Dice|Dadi
@@ -1245,6 +1586,7 @@ Restoring…|Ripristino…
 notes restored|note ripristinate
 feeds|feed
 articles restored|articoli ripristinati
+article|articolo
 articles|articoli
 unread|non letti
 Resolve recovery drafts and unsaved recordings before restoring|Risolvi le bozze recuperate e le registrazioni non salvate prima del ripristino
@@ -1589,6 +1931,14 @@ NFC exchange unavailable|Scambio NFC non disponibile
 Stop NFC|Ferma NFC
 Enable NFC|Attiva NFC
 Enable Bluetooth|Attiva Bluetooth
+On one phone select Share by NFC; on the other select Receive by NFC. Keep both unlocked and touch their NFC areas. Compare fingerprints, then trust. Repeat with the roles reversed for private messages.|Su un telefono seleziona Condividi via NFC, sull’altro Ricevi via NFC. Mantienili sbloccati e avvicina le aree NFC. Confronta le impronte digitali, poi conferma la fiducia. Inverti i ruoli per i messaggi privati.
+No compatible key received. Reposition both phones and retry.|Nessuna chiave compatibile ricevuta. Riposiziona entrambi i telefoni e riprova.
+Session expired. Join again.|Sessione scaduta. Entra di nuovo.
+nearby devices detected|dispositivi vicini rilevati
+nearby device detected|dispositivo vicino rilevato
+Recent Bluetooth exchange completed|Scambio Bluetooth completato di recente
+Searching for nearby devices|Ricerca dispositivi vicini
+Bluetooth session active|Sessione Bluetooth attiva
 Enable location for Bluetooth discovery|Attiva la posizione per la ricerca Bluetooth
 Bluetooth LE unavailable|Bluetooth LE non disponibile
 Unable to start communicator|Impossibile avviare Comunicatore
@@ -1819,6 +2169,39 @@ PeaLanguage.add(`
 Transcript|Trascrizione
 Block background|Sfondo blocco
 No color|Nessun colore
+Note block limit reached|Limite blocchi della nota raggiunto
+Column block limit reached|Limite blocchi della colonna raggiunto
+Image insertion target changed|Destinazione immagine modificata
+Insertion target changed|Destinazione di inserimento modificata
+Remove column item|Rimuovi elemento dalla colonna
+Add table column|Aggiungi colonna tabella
+Ungroup columns|Separa colonne
+Insert below column group|Inserisci sotto il gruppo di colonne
+Tap for block actions. Hold and drag to reorder the active block.|Tocca per le azioni del blocco. Tieni premuto e trascina per riordinare il blocco attivo.
+Convert to paragraphs|Converti in paragrafi
+Remove empty column|Rimuovi colonna vuota
+Column|Colonna
+columns|colonne
+Columns|Colonne
+Column layout is too large to change safely.|Layout delle colonne troppo grande per una modifica sicura.
+Choose one, two or three columns without losing content.|Scegli una, due o tre colonne senza perdere il contenuto.
+column|colonna
+Column layout|Layout colonne
+Finish or discard unsaved recordings before restoring|Completa o scarta le registrazioni non salvate prima del ripristino
+Note changed in another view. Save as copy or reopen the saved note.|Nota modificata in un'altra vista. Salva come copia o riapri la nota salvata.
+Note status|Stato nota
+Save failed|Salvataggio non riuscito
+Unsaved changes|Modifiche non salvate
+Discard unsaved changes?|Scartare le modifiche non salvate?
+Tap the circle to save changes without leaving. A filled circle means there are unsaved changes.|Tocca il cerchio per salvare senza uscire. Un cerchio pieno indica modifiche non salvate.
+No matching block types|Nessun tipo di blocco corrispondente
+Fewer block types|Meno tipi di blocco
+None|Nessuno
+Grey|Grigio
+Pink|Rosa
+Peach|Pesca
+Yellow|Giallo
+Lavender|Lavanda
 Light grey|Grigio chiaro
 Pastel pink|Rosa pastello
 Pastel peach|Pesca pastello
@@ -1843,5 +2226,82 @@ PeaLanguage.add(`
 Color|Colore
 Change block type|Cambia tipo di blocco
 Insert below|Inserisci sotto
+`);
+PeaLanguage.add(`
+Saved item actions|Azioni elemento salvato
+Cancelled.|Annullato.
+Cancelling…|Annullamento…
+`);
+PeaLanguage.add(`
+Reset measurement|Azzera misurazione
+`);
+PeaLanguage.add(`
+card|tessera
+cards|tessere
+item|elemento
+items|elementi
+folder|cartella
+folders|cartelle
+Card library data|Dati tessere
+Name ascending|Nome crescente
+Name descending|Nome decrescente
+No matching cards.|Nessuna tessera corrispondente.
+Export cards|Esporta tessere
+Restore cards|Ripristina tessere
+Invalid card library.|Archivio tessere non valido.
+Invalid card folder.|Cartella tessere non valida.
+Invalid saved card.|Tessera salvata non valida.
+Invalid card backup.|Backup tessere non valido.
+Card backup is too large.|Backup tessere troppo grande.
+Content changed. Save again.|Contenuto modificato. Salva di nuovo.
+Card changed in another view. Reopen it before saving.|Tessera modificata in un'altra vista. Riaprila prima di salvare.
+Card library changed. Retry restore.|Archivio tessere modificato. Riprova il ripristino.
+Replace all saved cards and folders with this backup?|Sostituire tutte le tessere e le cartelle con questo backup?
+Unsupported or unreadable image header. Use PNG, JPEG, WebP, GIF or BMP.|Intestazione immagine non supportata o illeggibile. Usa PNG, JPEG, WebP, GIF o BMP.
+Read a QR code or barcode using the camera.|Leggi un codice QR o a barre con la fotocamera.
+Read a QR code or barcode from a local image.|Leggi un codice QR o a barre da un'immagine locale.
+Stop scanning and release the camera.|Interrompi la scansione e libera la fotocamera.
+Clear the current result.|Cancella il risultato corrente.
+Copy the decoded content without saving a card.|Copia il contenuto decodificato senza salvare una tessera.
+Open the generator with this content.|Apri il generatore con questo contenuto.
+Open a card editor. Nothing is stored until you save.|Apri l'editor della tessera. Nulla viene memorizzato prima del salvataggio.
+Choose the QR error correction level.|Scegli il livello di correzione degli errori QR.
+Clear the generator input and preview.|Cancella il contenuto e l'anteprima del generatore.
+Show the scannable code in a full-screen view.|Mostra il codice leggibile a schermo intero.
+Export the current code as a PNG image.|Esporta il codice corrente come immagine PNG.
+Compare actual encoded samples and select a format.|Confronta esempi di codici reali e seleziona un formato.
+Rotate the enlarged display without changing the saved code.|Ruota la vista ingrandita senza modificare il codice salvato.
+Return to the previous preview.|Torna all'anteprima precedente.
+Close the QR options.|Chiudi le opzioni QR.
+Read a QR code or barcode using the camera or an image.|Leggi un codice QR o a barre con la fotocamera o un'immagine.
+Create a code from your content.|Crea un codice dal tuo contenuto.
+Browse saved cards and folders.|Sfoglia tessere e cartelle salvate.
+Return to the card collection.|Torna alla raccolta di tessere.
+Export or explicitly replace the saved card library using a JSON backup.|Esporta o sostituisci esplicitamente l'archivio tessere tramite backup JSON.
+Sort by name from A to Z.|Ordina per nome dalla A alla Z.
+Sort by name from Z to A.|Ordina per nome dalla Z alla A.
+Search the current folder, or all cards from the root. Tap again to clear and close.|Cerca nella cartella corrente o in tutte le tessere dalla raccolta. Tocca di nuovo per cancellare e chiudere.
+Create a card in the current folder.|Crea una tessera nella cartella corrente.
+Create a folder for saved cards.|Crea una cartella per le tessere salvate.
+Validate and store the edited card.|Convalida e salva la tessera modificata.
+Close the card editor without saving.|Chiudi l'editor della tessera senza salvare.
+Show the saved code in full screen.|Mostra il codice salvato a schermo intero.
+Return to the card list.|Torna all'elenco delle tessere.
+Close the contextual actions.|Chiudi le azioni contestuali.
+`);
+PeaLanguage.add(`
+Unable to decode image. Retry.|Impossibile decodificare l’immagine. Riprova.
+Image scan timed out.|Tempo limite scansione immagine superato.
+`);
+PeaLanguage.add(`
+Low: least redundancy, more room for content.|Bassa: meno ridondanza, più spazio per il contenuto.
+Medium: balanced error correction.|Media: correzione degli errori bilanciata.
+Quartile: stronger error correction, less room for content.|Quartile: correzione più forte, meno spazio per il contenuto.
+High: most redundancy, least room for content.|Alta: massima ridondanza, minimo spazio per il contenuto.
+The equivalent UPC-A and EAN-13 representations differ by a leading zero.|Le rappresentazioni equivalenti UPC-A ed EAN-13 differiscono per uno zero iniziale.
+Choose where the card will be stored when saved.|Scegli dove salvare la tessera.
+`);
+PeaLanguage.add(`
+Change the app theme.|Cambia il tema dell’app.
 `);
 PeaLanguage.applyStatic();

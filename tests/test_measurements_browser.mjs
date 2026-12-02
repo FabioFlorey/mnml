@@ -47,7 +47,7 @@ try{
  const until=async(expression,message)=>{for(let i=0;i<150;i++){if(await ev(expression))return;await sleep(40);}throw Error(message);};
  const go=async path=>{await send("Page.navigate",{url:origin+path});await until("typeof PeaLanguage!=='undefined'&&document.readyState==='complete'","Load "+path);await sleep(100);};
  const api=async(op,body={})=>await ev(`fetch("/api/notes/"+${JSON.stringify(op)},{method:"POST",headers:{"Content-Type":"application/json","X-Local-Notes":"1"},body:JSON.stringify(${JSON.stringify(body)})}).then(r=>r.json())`);
- await send("Page.addScriptToEvaluateOnNewDocument",{source:"window.calls=[];window.meshPermission=false;window.PeaNative={morseAllowed:()=>true,morseAvailable:()=>true,morseStart:(token,receive,text,sound,hz)=>calls.push({kind:'morse-start',token,receive,text,sound,hz}),morseStop:()=>calls.push({kind:'morse-stop'}),meshAllowed:()=>meshPermission,requestMeshPermission:()=>calls.push({kind:'mesh-permission'}),meshPrepare:token=>calls.push({kind:'mesh-prepare',token}),meshTrustTap:(fp,room)=>calls.push({kind:'mesh-trust-tap',fp,room}),meshCreateGroup:selected=>calls.push({kind:'mesh-group',selected}),meshAcceptInvitation:id=>calls.push({kind:'mesh-accept-invite',id}),meshDeclineInvitation:id=>calls.push({kind:'mesh-decline-invite',id}),meshLeaveGroup:id=>calls.push({kind:'mesh-leave-group',id}),meshRemoveContact:fp=>calls.push({kind:'mesh-remove-contact',fp}),meshStart:()=>calls.push({kind:'mesh-start'}),meshStop:()=>calls.push({kind:'mesh-stop'}),meshNfc:(mode,type,recipient,token,request)=>calls.push({kind:'mesh-nfc',mode,type,recipient,token,request}),meshSend:(text,recipient,reply,mime,media)=>calls.push({kind:'mesh-send',text,recipient,reply,mime,media}),meshPick:(kind,token)=>calls.push({kind:'mesh-pick',type:kind,token}),meshCapture:(kind,token)=>calls.push({kind:'mesh-capture',type:kind,token}),meshDeleteForMe:(id,room)=>calls.push({kind:'mesh-delete',id,room}),monitorToolAllowed:()=>true,pointsAllowed:()=>true,opticalAllowed:()=>true,acousticAllowed:()=>true,setHeartSession:(duration,token)=>calls.push({kind:'heart',duration,token}),setMonitorTool:(kind,token)=>calls.push({kind,token}),setPointSession:(kind,token,...coords)=>calls.push({kind,token,coords}),setOpticalSession:(kind,token)=>calls.push({kind,token}),setAcousticSession:(kind,token)=>calls.push({kind,token})};"});
+ await send("Page.addScriptToEvaluateOnNewDocument",{source:"window.calls=[];window.meshPermission=false;window.meshBluetooth='on';window.PeaNative={morseAllowed:()=>true,morseAvailable:()=>true,morseStart:(token,receive,text,sound,hz)=>calls.push({kind:'morse-start',token,receive,text,sound,hz}),morseStop:()=>calls.push({kind:'morse-stop'}),meshAllowed:()=>meshPermission,meshBluetoothState:()=>meshPermission?meshBluetooth:\"permission\",requestMeshBluetooth:()=>calls.push({kind:\"mesh-enable-bluetooth\"}),requestMeshPermission:()=>calls.push({kind:'mesh-permission'}),meshPrepare:token=>calls.push({kind:'mesh-prepare',token}),meshTrustTap:(fp,room)=>calls.push({kind:'mesh-trust-tap',fp,room}),meshCreateGroup:selected=>calls.push({kind:'mesh-group',selected}),meshAcceptInvitation:id=>calls.push({kind:'mesh-accept-invite',id}),meshDeclineInvitation:id=>calls.push({kind:'mesh-decline-invite',id}),meshLeaveGroup:id=>calls.push({kind:'mesh-leave-group',id}),meshRemoveContact:fp=>calls.push({kind:'mesh-remove-contact',fp}),meshStart:()=>calls.push({kind:'mesh-start'}),meshStop:()=>calls.push({kind:'mesh-stop'}),meshNfc:(mode,type,recipient,token,request)=>calls.push({kind:'mesh-nfc',mode,type,recipient,token,request}),meshSend:(text,recipient,reply,mime,media)=>calls.push({kind:'mesh-send',text,recipient,reply,mime,media}),meshPick:(kind,token)=>calls.push({kind:'mesh-pick',type:kind,token}),meshCapture:(kind,token)=>calls.push({kind:'mesh-capture',type:kind,token}),meshDeleteForMe:(id,room)=>calls.push({kind:'mesh-delete',id,room}),monitorToolAllowed:()=>true,pointsAllowed:()=>true,opticalAllowed:()=>true,acousticAllowed:()=>true,setHeartSession:(duration,token)=>calls.push({kind:'heart',duration,token}),setMonitorTool:(kind,token)=>calls.push({kind,token}),setPointSession:(kind,token,...coords)=>calls.push({kind,token,coords}),setOpticalSession:(kind,token)=>calls.push({kind,token}),setAcousticSession:(kind,token)=>calls.push({kind,token})};"});
  await go("/");
  assert.equal(await ev("!!document.querySelector('.app-index a[href=\"/points/\"]')"),false,"Points is not a launcher app");
  await go("/instruments/");
@@ -58,7 +58,7 @@ try{
  await until("document.querySelector('#point-list').textContent.includes('No points')","Empty library");
  assert.equal(await ev("calls.length"),0);
  assert.equal(await ev("document.querySelector('.point-navigation [aria-current=page]').textContent"),"Points");
- await ev("document.querySelector('.point-navigation a[href*=gps]').click()");
+ await ev("document.querySelector('.point-navigation button[data-route*=gps]').click()");
  await until("location.pathname==='/instruments/'&&document.querySelector('[data-toolkit-mode=gps][aria-pressed=true]')","Return directly to GPS");
  await ev("document.querySelector('[data-toolkit-mode=points]').click()");
  await until("location.pathname==='/points/'&&typeof PointLibrary!=='undefined'","Return to Points");
@@ -442,12 +442,28 @@ try{
  const peer="234567890abcdef1234567890abcdef123456789",peer2="34567890abcdef1234567890abcdef1234567890",group="d".repeat(64),otherGroup="e".repeat(64);
  await ev("document.querySelector('#mesh-generate').click()");
  assert.equal(await ev("calls.at(-1).kind"),"mesh-permission");
- await ev("meshPermission=true;peaMeshPermission();document.querySelector('#mesh-generate').click()");
+ await ev("meshPermission=true;meshBluetooth='off';peaMeshPermission();document.querySelector('#mesh-generate').click()");
+ assert.equal(await ev("calls.at(-1).kind"),"mesh-enable-bluetooth");
+ assert.equal(await ev("document.querySelector('#mesh-status').textContent"),"Enable Bluetooth");
+ const beforeEnable=await ev("calls.length");
+ await ev("peaMeshBluetoothResult()");
+ assert.equal(await ev("calls.length"),beforeEnable,"Declining Bluetooth leaves session stopped");
+ await ev("meshBluetooth='on';peaMeshBluetoothResult()");
+ assert.equal(await ev("document.querySelector('#mesh-status').textContent"),"Tap Join Everyone");
+ assert.equal(await ev("calls.length"),beforeEnable,"Enabling alone must not start a session");
+ await ev("document.querySelector('#mesh-generate').click()");
+
  const meshToken=await ev("calls.at(-1).token");
  assert.equal(await ev("calls.at(-1).kind"),"mesh-prepare");
  await ev("peaMeshUpdate("+meshToken+","+JSON.stringify({sessionReady:true,fingerprint:fp,username:"mnml-1234567890ab",contacts:[],groups:[],invitations:[],state:"Ready to join public room"})+")");
  assert.equal(await ev("calls.at(-1).kind"),"mesh-start");
  await ev("peaMeshUpdate("+meshToken+",{state:'Room active',ready:true,contacts:[],groups:[],invitations:[]})");
+ assert.equal(await ev("document.querySelector('#mesh-link-state').textContent"),"Searching for nearby devices");
+ await ev("peaMeshUpdate("+meshToken+",{nearby:1,recentExchange:false})");
+ assert.equal(await ev("document.querySelector('#mesh-link-state').textContent"),"1 nearby device detected");
+ await ev("peaMeshUpdate("+meshToken+",{nearby:1,recentExchange:true})");
+ assert.equal(await ev("document.querySelector('#mesh-link-state').textContent"),"Recent Bluetooth exchange completed");
+
  assert.equal(await ev("document.querySelector('#mesh-directory').hidden"),false);
  assert.equal(await ev("document.querySelector('#mesh-privacy')===null&&document.querySelector('#communicator-view select')===null"),true);
  assert.equal(await ev("document.querySelector('#mesh-room [data-room=public]').textContent.includes('Everyone')"),true);
@@ -495,6 +511,10 @@ try{
  await ev("document.querySelector('#mesh-text').value='';document.querySelector('#mesh-back').click();document.querySelector('#mesh-pair').click();document.querySelector('#mesh-receive-nfc').click()");
  const nfcRequest=await ev("calls.at(-1).request");
  assert.equal(await ev("calls.at(-1).type"),"contact");
+ await ev("peaMeshNfc("+meshToken+","+nfcRequest+",'Ready to receive. Tap the sharing phone.','')");
+ assert.equal(await ev("document.querySelector('#mesh-nfc-status').textContent"),"Ready to receive. Tap the sharing phone.");
+ await ev("peaMeshNfc("+meshToken+","+nfcRequest+",'No compatible key received. Reposition both phones and retry.','')");
+ assert.equal(await ev("!document.querySelector('#mesh-nfc-stop').hidden&&document.querySelector('#mesh-trust').hidden"),true,"Invalid NFC read remains retryable without trusting anything");
  await ev("peaMeshNfc("+meshToken+","+nfcRequest+",'Public key received. Verify and import.','');peaMeshUpdate("+meshToken+","+JSON.stringify({tapFingerprint:peer,state:"Compare the fingerprint before trusting."})+")");
  assert.equal(await ev("document.querySelector('#mesh-trust').hidden"),false);
  await ev("document.querySelector('#mesh-trust').click()");

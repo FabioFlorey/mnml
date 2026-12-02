@@ -11,7 +11,7 @@ MAX_IMAGE=8*1024*1024
 MAX_NOTE_IMAGES=24*1024*1024
 AUDIO_CHUNK=1024*1024
 MAX_NOTE_TEXT=8*1024*1024
-TYPES={"text","transcript","h1","h2","h3","bullet","number","task","quote","code","divider","toggle","table","image","video","page","link","web","reminder","audio","point"}
+TYPES={"text","transcript","h1","h2","h3","bullet","number","task","quote","code","divider","toggle","table","columns","image","video","page","link","web","reminder","audio","point"}
 MARKS={"bold","italic","strike","code"}
 BLOCK_COLORS={"grey","pink","peach","yellow","green","blue","lavender"}
 def text(v,n=512*1024):
@@ -19,12 +19,40 @@ def text(v,n=512*1024):
     return v
 def encode(v):return json.dumps(v,ensure_ascii=False,separators=(",",":"))
 def decode(v):return json.loads(v)
-def validate_blocks(v):
+def validate_runs(runs):
+    if not isinstance(runs,list) or len(runs)>10000:raise ValueError("Invalid runs")
+    out=[]
+    for r in runs:
+        if not isinstance(r,dict):raise ValueError("Invalid run")
+        marks=r.get("marks",[])
+        if not isinstance(marks,list) or not all(isinstance(m,str) and m in MARKS for m in marks):raise ValueError("Invalid marks")
+        run={"text":text(r.get("text","")),"marks":sorted(set(marks))}
+        if "href" in r:
+            url=text(r["href"],8192);parsed=urlsplit(url)
+            if parsed.scheme not in ("http","https") or not parsed.hostname or parsed.username or parsed.password:raise ValueError("Invalid link URL")
+            run["href"]=url
+        out.append(run)
+    return out
+COLUMN_TYPES={"text","image","table"}
+def column_items(column):
+    # Original releases stored arrays of rich-text runs. Keep those
+    # compatible with the new ordered, one-level block representation.
+    return column if column and "type" in column[0] else [{"type":"text","runs":column}]
+
+def walk_blocks(blocks):
+    for b in blocks:
+        yield b
+        if b["type"]=="columns":
+            for column in b["columns"]:
+                yield from column_items(column)
+
+def validate_blocks(v, nested=False):
     if not isinstance(v,list) or len(v)>5000:raise ValueError("Invalid blocks")
     out=[];reminder_ids=set()
     for b in v:
         if not isinstance(b,dict) or b.get("type") not in TYPES:raise ValueError("Invalid block")
         t=b["type"];x={"type":t}
+        if nested and t not in COLUMN_TYPES:raise ValueError("Invalid nested column block")
         if t=="reminder":
             x=reminders.validate(b)
             if x["id"] in reminder_ids:raise ValueError("Duplicate reminder ID")
@@ -49,21 +77,28 @@ def validate_blocks(v):
             x["point_id"]=uid(b["point_id"])
         elif t in ("page","link"):
             x["id"]=uid(b["id"]);x["text"]=text(b.get("text",""),1024)
+        elif t=="columns":
+            columns=b.get("columns")
+            if not isinstance(columns,list) or len(columns) not in (2,3):raise ValueError("Invalid columns")
+            x["columns"]=[]
+            for column in columns:
+                if not isinstance(column,list) or not all(isinstance(item,dict) for item in column):raise ValueError("Invalid column content")
+                if any("type" in item for item in column):
+                    if len(column)>200 or not all(item.get("type") in COLUMN_TYPES for item in column):raise ValueError("Invalid nested column block")
+                    x["columns"].append(validate_blocks(column,nested=True))
+                else:x["columns"].append(validate_runs(column))
         elif t=="table":
             rows=b.get("rows")
             if not isinstance(rows,list) or not 1<=len(rows)<=200 or not all(isinstance(r,list) and 1<=len(r)<=30 for r in rows):raise ValueError("Invalid table")
             width=max(map(len,rows));x["rows"]=[[text(cell,16384) for cell in r]+[""]*(width-len(r)) for r in rows]
         elif t=="code":x["text"]=text(b.get("text",""))
         elif t!="divider":
-            runs=b.get("runs",[])
-            if not isinstance(runs,list) or len(runs)>10000:raise ValueError("Invalid runs")
-            x["runs"]=[]
-            for r in runs:
-                if not isinstance(r,dict):raise ValueError("Invalid run")
-                marks=r.get("marks",[])
-                if not isinstance(marks,list) or not all(isinstance(m,str) and m in MARKS for m in marks):raise ValueError("Invalid marks")
-                x["runs"].append({"text":text(r.get("text","")),"marks":sorted(set(marks))})
+            x["runs"]=validate_runs(b.get("runs",[]))
             if t=="task":x["checked"]=bool(b.get("checked",False))
+            if t in ("bullet","number","task") and "indent" in b:
+                indent=b["indent"]
+                if type(indent) is not int or not 0<=indent<=4:raise ValueError("Invalid list indentation")
+                if indent:x["indent"]=indent
             if t=="toggle":x["content"]=text(b.get("content",""))
         if "color" in b:
             color=b["color"]
@@ -76,10 +111,11 @@ def plain(blocks):
     parts=[]
     for b in blocks:
         if b["type"]=="reminder":parts.append(b["title"]+" "+b["description"])
+        elif b["type"]=="columns":parts.extend(plain(column_items(column)) for column in b["columns"])
         elif b["type"]=="table":parts.extend(" ".join(r) for r in b["rows"])
         else:parts.append("".join(r["text"] for r in b.get("runs",[]))+b.get("text","")+b.get("alt","")+b.get("label","")+b.get("url","")+"\n"+b.get("content",""))
     return "\n".join(parts).strip()
-def refs(blocks):return {b["asset"] for b in blocks if b["type"] in ("image","audio") and b.get("asset")}
+def refs(blocks):return {b["asset"] for b in walk_blocks(blocks) if b["type"] in ("image","audio") and b.get("asset")}
 def uid(value):
     return str(uuid.UUID(str(value)))
 def schema(c):
@@ -205,7 +241,7 @@ def put_assets(c,nid,values,blocks):
         else:c.execute("INSERT INTO note_assets VALUES(?,?,?,?)",(aid,nid,a["mime"],raw))
     rows={r["id"]:r for r in c.execute("SELECT id,mime,length(data) size FROM note_assets WHERE note_id=?",(nid,))}
     if wanted-rows.keys():raise ValueError("Missing attachment")
-    for b in blocks:
+    for b in walk_blocks(blocks):
         if b.get("asset") in wanted:
             mime=rows[b["asset"]]["mime"]
             if (b["type"]=="audio")!=(mime=="audio/webm"):raise ValueError("Attachment type mismatch")
@@ -249,18 +285,19 @@ def selected_assets(c,nid,blocks,columns):
     for start in range(0,len(ids),500):
         batch=ids[start:start+500]
         yield from c.execute("SELECT "+columns+" FROM note_assets WHERE note_id=? AND id IN ("+",".join("?" for _ in batch)+")",(nid,*batch))
-def assets(c,nid,blocks):
+def assets(c,nid,blocks,include_data=True):
     result=[]
     for r in selected_assets(c,nid,blocks,"id,mime,length(data) size"):
         item={"id":r["id"],"mime":r["mime"]}
         if r["mime"]=="audio/webm" and r["size"]==0:
             item["stream"]=True;item["size"]=audio_size(c,r["id"])
-        else:item["data"]=base64.b64encode(c.execute("SELECT data FROM note_assets WHERE id=?",(r["id"],)).fetchone()[0]).decode()
+        elif include_data:item["data"]=base64.b64encode(c.execute("SELECT data FROM note_assets WHERE id=?",(r["id"],)).fetchone()[0]).decode()
+        else:item["size"]=r["size"]
         result.append(item)
     return result
-def decorate(c,r,include_assets=True):
+def decorate(c,r,include_assets=True,asset_data=True):
     d=dict(r);d["blocks"]=decode(d["blocks"]);d["tags"]=tags(c,r["id"]);d["display_title"]=display_title(r["title"],d["blocks"])
-    if include_assets:d["assets"]=assets(c,r["id"],d["blocks"])
+    if include_assets:d["assets"]=assets(c,r["id"],d["blocks"],include_data=asset_data)
     return d
 def duplicate(c,nid,newid):
     r=c.execute("SELECT * FROM notes WHERE id=?",(nid,)).fetchone()
@@ -275,7 +312,7 @@ def duplicate(c,nid,newid):
         aid=str(uuid.uuid4());mapping[a["id"]]=aid
         c.execute("INSERT INTO note_assets SELECT ?,?,mime,data FROM note_assets WHERE note_id=? AND id=?",(aid,newid,nid,a["id"]))
         copy_audio_chunks(c,a["id"],aid)
-    for b in blocks:
+    for b in walk_blocks(blocks):
         if b.get("asset") in mapping:b["asset"]=mapping[b["asset"]]
     c.execute("UPDATE notes SET blocks=? WHERE id=?",(encode(blocks),newid));set_tags(c,newid,tags(c,nid));index(c,newid)
     return decorate(c,c.execute("SELECT * FROM notes WHERE id=?",(newid,)).fetchone())

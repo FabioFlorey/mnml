@@ -11,8 +11,23 @@ import java.lang.reflect.Field;
 import java.net.InetAddress;
 
 public final class StreamSmokeInstrumentation extends Instrumentation {
-    @Override public void onCreate(Bundle args){super.onCreate(args);start();}
+    private boolean stability,waveform,nativeLauncher,runtimePilot,schedulerPilot,notesRecovery,concurrencySoak,upgradePilot,foregroundProfile,mediaStress,hardwareSmoke,hardwareDenied,rollbackSeed;
+    private int soakRounds=50,soakGroup=10;
+    private boolean soakOsJobs;
+    private int mediaPairs=1;
+    @Override public void onCreate(Bundle args){super.onCreate(args);stability="true".equals(args.getString("stability"));waveform="true".equals(args.getString("waveform"));nativeLauncher="true".equals(args.getString("nativeLauncher"));runtimePilot="true".equals(args.getString("runtimePilot"));schedulerPilot="true".equals(args.getString("schedulerPilot"));notesRecovery="true".equals(args.getString("notesRecovery"));concurrencySoak="true".equals(args.getString("concurrencySoak"));upgradePilot="true".equals(args.getString("upgradePilot"));rollbackSeed="true".equals(args.getString("rollbackSeed"));foregroundProfile="true".equals(args.getString("foregroundProfile"));mediaStress="true".equals(args.getString("mediaStress"));hardwareSmoke="true".equals(args.getString("hardwareSmoke"));hardwareDenied="true".equals(args.getString("hardwareDenied"));if(mediaStress)mediaPairs=Integer.parseInt(args.getString("mediaPairs","1"));if(concurrencySoak){soakRounds=Integer.parseInt(args.getString("soakRounds","50"));soakGroup=Integer.parseInt(args.getString("soakGroup","10"));soakOsJobs="true".equals(args.getString("soakOsJobs"));}start();}
     @Override public void onStart(){
+        if(stability){RendererRecoverySmoke.run(this);return;}
+        if(waveform){WaveformSmoke.run(this);return;}
+        if(nativeLauncher){NativeLauncherSmoke.run(this);return;}
+        if(runtimePilot){RuntimePilotSmoke.run(this);return;}
+        if(schedulerPilot){RuntimeSchedulerSmoke.run(this);return;}
+        if(notesRecovery){NotesRecoverySmoke.run(this);return;}
+        if(concurrencySoak){RuntimeConcurrencySoak.run(this,soakRounds,soakGroup,soakOsJobs);return;}
+        if(upgradePilot||rollbackSeed){RuntimeUpgradeSmoke.run(this,rollbackSeed);return;}
+        if(foregroundProfile){ForegroundProfile.run(this);return;}
+        if(mediaStress){MediaStress.run(this,mediaPairs);return;}
+        if(hardwareSmoke){HardwareSmoke.run(this,hardwareDenied);return;}
         Bundle result=new Bundle();
         Activity activity=null;
         try{

@@ -91,7 +91,7 @@
  }
  const stage=canvas.parentElement;
  function pointerStart(e){
-  if(e.button!==0||dialog.open||modeDialog.open||press||wheelMotion)return;
+  if(e.button!==0||dialog.open||modeDialog.open||press)return;
   const hit=e.target.closest(".dice-hit");
   e.preventDefault();
   press={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),i:hit&&!motion?Number(hit.dataset.index):-1,pulseX:e.clientX,pulseY:e.clientY,pulseT:performance.now(),samples:[{x:e.clientX,y:e.clientY,t:performance.now()}]};
@@ -100,10 +100,18 @@
  }
  function pointerMove(e){
   if(press?.id!==e.pointerId)return;
+  if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>=8)press.moved=true;
   if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>12){clearTimeout(pressTimer);pressTimer=0;}
-  if(wheel())return;
   const t=performance.now();press.samples.push({x:e.clientX,y:e.clientY,t});
   while(press.samples.length>2&&t-press.samples[0].t>110)press.samples.shift();
+  if(wheel()){
+   const dx=e.clientX-press.pulseX,dy=e.clientY-press.pulseY,dt=t-press.pulseT;
+   if(Math.hypot(dx,dy)>=18&&dt>=80){
+    pushBottle(press.pulseX,press.pulseY,dx,dy,dt);
+    press.pulseX=e.clientX;press.pulseY=e.clientY;press.pulseT=t;press.pulsed=true;
+   }
+   return;
+  }
   // Feed sustained drag motion into the active throw as well as flicks.
   const dx=e.clientX-press.pulseX,dy=e.clientY-press.pulseY,dist=Math.hypot(dx,dy),dt=t-press.pulseT;
   if(dist>=20&&dt>=120){
@@ -117,7 +125,12 @@
   if(press?.id!==e.pointerId)return;
   const p=press;cancelPress();
   const dx=e.clientX-(p.pulsed?p.pulseX:p.x),dy=e.clientY-(p.pulsed?p.pulseY:p.y),distance=Math.hypot(dx,dy);
-  if(distance<18){if(wheel()&&!p.pulsed)roll();return;}
+  if(wheel()){
+   if(distance>=8)pushBottle(p.pulsed?p.pulseX:p.x,p.pulsed?p.pulseY:p.y,dx,dy,performance.now()-(p.pulsed?p.pulseT:p.t));
+   else if(!p.pulsed&&!p.moved&&distance<8)roll();
+   return;
+  }
+  if(distance<18)return;
   const now=performance.now(),recent=p.samples.find(a=>now-a.t<=130)||p.samples.at(-1);
   const recentSpeed=Math.hypot(e.clientX-recent.x,e.clientY-recent.y)/Math.max(16,now-recent.t);
   const average=distance/Math.max(32,now-(p.pulsed?p.pulseT:p.t));
@@ -135,7 +148,13 @@
  // remains aligned with the visible motion, including a tilted camera.
  function launchScreen(force,sx,sy,lift){
   if(![sx,sy,lift].every(Number.isFinite)){roll(force);return;}
-  if(wheel()){roll(force,{x:sx,z:sy,lift});return;}
+  if(wheel()){
+   // A shake acts at the neck; direction is in screen coordinates.
+   const c=E.overheadCamera(bottleRoll,bottlePitch),tip=[.78*Math.sin(wheelAngle),.215,-.78*Math.cos(wheelAngle)];
+   const point=[dot(tip,c.right),-dot(tip,c.up)];
+   spinWheel(E.bottleImpulse(wheelAngle,c,point,[sx*force*3,sy*force*3]));
+   return;
+  }
   const det=right[0]*(-up[2])-right[2]*(-up[0]);
   const x=(sx*(-up[2])-right[2]*sy)/det,z=(right[0]*sy+up[0]*sx)/det;
   const n=Math.hypot(x,z),scale=Math.min(1,Math.hypot(sx,sy))/Math.max(n,1e-8);
@@ -225,7 +244,7 @@
   ctx.restore();ctx.globalAlpha=1;
  }
  // The same front/rear line language as Compass and the other 3D dice.
- // The bottle is a surface of revolution on a horizontal, unfilled plane.
+ // The bottle is a free-standing wireframe, without a platform or bezel.
  function drawWheel(g,w,h,c,angle,selected=false,roll=0,pitch=0){
   const r=Math.max(12,Math.min(w,h)*.43),cx=w/2,cy=h/2;
   const camera=E.overheadCamera(roll,pitch);
@@ -236,12 +255,6 @@
   const path=(points,closed=false)=>{g.beginPath();points.forEach((v,i)=>{const p=project(v);if(i)g.lineTo(...p);else g.moveTo(...p);});if(closed)g.closePath();g.stroke();};
   const line=(color,width,opacity=1,dash=[])=>{g.strokeStyle=color;g.lineWidth=width;g.globalAlpha=opacity;g.setLineDash(dash);};
   g.save();g.lineCap="round";g.lineJoin="round";
-  // Thin double bezel, exactly circular when viewed from above.
-  const circle=(radius,y)=>Array.from({length:96},(_,i)=>{const a=i*TAU/96;return [radius*Math.sin(a),y,radius*Math.cos(a)];});
-  line(c.fg,.6,.5);path(circle(1,0),true);
-  line(c.fg,.8,.8);path(circle(.96,0),true);
-  line(c.fg,.6,.5);
-  g.beginPath();for(let i=0;i<36;i++){const a=i*TAU/36,inside=i%3===0?.89:.925;g.moveTo(...project([inside*Math.sin(a),0,inside*Math.cos(a)]));g.lineTo(...project([.956*Math.sin(a),0,.956*Math.cos(a)]));}g.stroke();
   const profile=[[.70,.13],[.68,.19],[.62,.215],[.34,.215],[-.07,.215],[-.19,.215],[-.30,.185],[-.40,.11],[-.46,.079],[-.68,.079],[-.70,.095],[-.80,.095],[-.83,.078]];
   const n=24,y0=.215;
   const rings=profile.map(([z,radius])=>Array.from({length:n},(_,i)=>{const a=i*TAU/n;return world(radius*Math.cos(a),y0+radius*Math.sin(a),z);}));
@@ -278,19 +291,34 @@
  function stopWheel(){
   cancelAnimationFrame(wheelFrame);wheelFrame=0;wheelMotion=null;
  }
- function spinWheel(force,sign=1){
-  if(wheelMotion)return;
-  const plan=E.spinnerTarget(wheelAngle,randomUint,sign,force);
-  hasRolled=false;wheelMotion=plan;$("dice-roll").disabled=true;
+ function pushBottle(x,y,dx,dy,elapsed){
+  const rect=canvas.getBoundingClientRect(),r=Math.max(12,Math.min(rect.width,rect.height)*.43);
+  const dt=Math.max(.025,elapsed/1000);
+  const point=[(x-rect.left-rect.width/2)/r,(y-rect.top-rect.height/2)/r];
+  const camera=E.overheadCamera(bottleRoll,bottlePitch);
+  spinWheel(E.bottleImpulse(wheelAngle,camera,point,[dx/r/dt,dy/r/dt]));
+ }
+ function spinWheel(impulse){
+  if(!foreground||document.hidden||!wheel()||!Number.isFinite(impulse)||Math.abs(impulse)<.12)return;
+  // A new push adds to the current momentum, or brakes/reverses it.
+  // Never pick a new random target for a directional push.
+  const now=performance.now();
+  if(wheelMotion){
+   const state=E.bottleStep(wheelAngle,wheelMotion.velocity,(now-wheelMotion.last)/1000);
+   wheelAngle=state.angle;impulse+=state.velocity;
+  }
+  const plan={velocity:Math.max(-E.bottleMaxSpeed,Math.min(E.bottleMaxSpeed,impulse)),last:now};
+  stopWheel();wheelMotion=plan;hasRolled=false;$("dice-roll").disabled=true;
   $("dice-total").textContent="";canvas.setAttribute("aria-label",tr("Spinning bottle"));
-  const from=wheelAngle,began=performance.now();
-  function finishWheel(){wheelAngle=E.wheelNormalize(plan.angle);stopWheel();hasRolled=true;$("dice-roll").disabled=false;updateResult();render();}
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches){finishWheel();return;}
+  function finishWheel(){stopWheel();hasRolled=true;$("dice-roll").disabled=false;updateResult();render();}
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){
+   wheelAngle=E.bottleStep(wheelAngle,plan.velocity,Math.abs(plan.velocity)/E.bottleFriction).angle;finishWheel();return;
+  }
   function animate(now){
    if(wheelMotion!==plan||!foreground||document.hidden)return;
-   const t=Math.min(1,(now-began)/plan.duration);
-   wheelAngle=from+(plan.angle-from)*(1-Math.pow(1-t,3));
-   if(t>=1){finishWheel();return;}
+   const state=E.bottleStep(wheelAngle,plan.velocity,Math.max(0,now-plan.last)/1000);
+   wheelAngle=state.angle;plan.velocity=state.velocity;plan.last=now;
+   if(!plan.velocity){finishWheel();return;}
    render();wheelFrame=requestAnimationFrame(animate);
   }
   wheelFrame=requestAnimationFrame(animate);
@@ -512,7 +540,14 @@
  }
  function roll(force=2.6,direction=null){
   if(dialog.open||modeDialog.open||document.hidden||!foreground||!bounds.w)return;
-  force=Number.isFinite(force)?force:2.6;if(wheel()){spinWheel(force,direction&&direction.x<0?-1:1);return;}if(coin()){flipCoin(force,direction);return;}lastInput=performance.now();
+  force=Number.isFinite(force)?force:2.6;if(wheel()){
+   // Tap/keyboard is the random game fallback. Preserve the uniform
+   // endpoint by converting the chosen angular travel into momentum.
+   if(!wheelMotion){const sign=randomUint()%2?1:-1,end=randomUint()/4294967296*TAU;
+    const travel=TAU*3+E.wheelNormalize(sign*(end-wheelAngle));
+    spinWheel(sign*Math.sqrt(2*E.bottleFriction*travel));
+   }return;
+  }if(coin()){flipCoin(force,direction);return;}lastInput=performance.now();
   if(ball()&&!motion)startNoise();
   hasRolled=false;syncCount(true);$("dice-roll").disabled=true;
   if(!ball())$("dice-total").textContent="…";

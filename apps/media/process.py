@@ -10,7 +10,7 @@ def run(args, *, timeout, cwd=None, stdout=subprocess.DEVNULL, check_active=None
     if check_active:
         check_active()
     deadline = time.monotonic() + timeout
-    with subprocess.Popen(native.command(args), cwd=cwd, stdin=subprocess.DEVNULL, stdout=stdout,
+    with native.popen(args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=stdout,
                           stderr=subprocess.DEVNULL, start_new_session=True) as proc:
         try:
             while True:

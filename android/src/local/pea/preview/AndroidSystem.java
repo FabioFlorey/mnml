@@ -13,7 +13,8 @@ import java.net.*;
 import java.io.*;
 
 public final class AndroidSystem {
-    private static Context app;
+    // Process-lifetime Application only; no Activity or service retained.
+    private static Application app;
     private static boolean active;
     private static volatile long notesEpoch;
     private static long notesGeneration;
@@ -28,14 +29,33 @@ public final class AndroidSystem {
         updateForegroundReminder(alarmAt);
     }
 
+    private static long foregroundDeadlineForTest;
+    static synchronized long foregroundDeadlineForTest(){return foregroundDeadlineForTest;}
     private static void updateForegroundReminder(long seconds) {
+        foregroundDeadlineForTest=active&&seconds>0?seconds:0;
         foreground.removeCallbacks(foregroundReminder);
         if (active && seconds > 0) {
             long delay = Math.max(1000L, seconds * 1000L - System.currentTimeMillis());
             foreground.postDelayed(foregroundReminder, delay);
         }
     }
-    static void initialize(Context context) { app=context.getApplicationContext(); }
+    // A native-home fallback does not change the system AlarmManager
+    // registration or alarmAt cache, which belongs to the backend process.
+    private static boolean nativeHomeTimer;
+    static synchronized void nativeHomeTimer(boolean enabled){
+        nativeHomeTimer=enabled;
+        if(!enabled)updateForegroundReminder(0);
+    }
+    static synchronized void foregroundDeadline(long seconds){if(nativeHomeTimer)updateForegroundReminder(seconds);}
+    static void refreshNativeHomeDeadline(Context context){
+        synchronized(AndroidSystem.class){if(!nativeHomeTimer)return;}
+        NativeSchedule.Plan plan=NativeSchedule.plan(new File(context.getFilesDir(),"pea-data"),notificationsAllowed(),System.currentTimeMillis()/1000);
+        foreground.post(()->foregroundDeadline(plan.reminder));
+    }
+    static void initialize(Context context) { app=(Application)context.getApplicationContext(); }
+    public static boolean restoreNativeSchedules(){
+        return NativeSchedule.restore(app);
+    }
     private static JSONObject put(JSONObject o,String key,Object value) {
         try {o.put(key,value==null?JSONObject.NULL:value);} catch(JSONException ignored){}
         return o;
@@ -51,6 +71,10 @@ public final class AndroidSystem {
         put(o,"kernel",System.getProperty("os.version"));
         put(o,"cpuCount",Runtime.getRuntime().availableProcessors());
         return o.toString();
+    }
+    public static String deviceSnapshotJson(){
+        try{return NativeDeviceData.snapshot(app).toString();}
+        catch(JSONException|RuntimeException e){return "null";}
     }
     public static String memoryJson(){
         ActivityManager m=app.getSystemService(ActivityManager.class);
@@ -137,6 +161,7 @@ public final class AndroidSystem {
     }
     static synchronized void alarmFired(){
         alarmAt = -1;
+        foregroundDeadlineForTest=0;
         foreground.removeCallbacks(foregroundReminder);
     }
     public static synchronized void scheduleReminder(long seconds){

@@ -324,3 +324,34 @@ assert.ok(rebound.y>E.height(2,rebound.q));
 assert.ok(Math.abs(landed.y-E.height(2,landed.q))<1e-8);
 assert.equal(E.result(2,landed.q),1);
 console.log("PASS: fixed launch envelope for all camera tilts, contact, rebound and stable final pose");
+
+// Torque follows the lever arm and tangential velocity, not just swipe X.
+{
+ const flat=E.overheadCamera(),near=[0,-.7],far=[0,.7],right=[4,0],left=[-4,0];
+ const cw=E.bottleImpulse(0,flat,near,right);
+ assert.ok(cw>0);
+ assert.ok(Math.abs(E.bottleImpulse(0,flat,near,left)+cw)<1e-10);
+ assert.ok(Math.abs(E.bottleImpulse(0,flat,far,right)+cw)<1e-10);
+ assert.equal(E.bottleImpulse(0,flat,near,[0,4]),0);
+ assert.equal(E.bottleImpulse(0,flat,[0,0],right),0);
+ assert.ok(E.bottleImpulse(0,flat,near,[8,0])>cw);
+ assert.ok(E.bottleImpulse(0,flat,[0,-.25],right)<cw);
+ for(const angle of [0,.5,1.7,3.8,5.9])for(const [r,p] of [[0,0],[32,-20],[-45,42]]){
+  const c=E.overheadCamera(r,p),s=Math.sin(angle),k=Math.cos(angle);
+  const pos=[.7*s,.215,-.7*k],vel=[4*k,0,4*s];
+  const point=[E.dot(pos,c.right),-E.dot(pos,c.up)],v=[E.dot(vel,c.right),-E.dot(vel,c.up)];
+  assert.ok(Math.abs(E.bottleImpulse(angle,c,point,v)-cw)<1e-9,"Tilt and rotation invariant torque");
+ }
+ assert.equal(E.bottleImpulse(0,flat,near,[1e5,0]),E.bottleMaxSpeed);
+ for(const velocity of [-18,-5,0,5,18]){
+  const start=.37,elapsed=Math.abs(velocity)/E.bottleFriction,end=E.bottleStep(start,velocity,100);
+  assert.equal(end.velocity,0);
+  assert.ok(Math.abs(Math.atan2(Math.sin(end.angle-start-velocity*elapsed/2),Math.cos(end.angle-start-velocity*elapsed/2)))<1e-10);
+  let state={angle:start,velocity};
+  for(let i=0;i<500;i++)state=E.bottleStep(state.angle,state.velocity,.016);
+  assert.ok(Math.abs(Math.atan2(Math.sin(state.angle-end.angle),Math.cos(state.angle-end.angle)))<1e-8);
+  assert.equal(state.velocity,0);
+ }
+ assert.ok(E.bottleStep(0,10,.1).velocity<10);
+ console.log("PASS: signed lever-arm torque, push speed, radial force, tilted projection, bounded momentum, friction and frame-rate independence");
+}

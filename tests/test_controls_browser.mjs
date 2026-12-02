@@ -107,17 +107,17 @@ try{
  const rootViews=[["Launcher web","/"],["Launcher Android","/android-launcher/"],["Games","/games/"],["Settings","/settings/"],["Notes list","/notes/"],["Notes folders","/notes/folders/"],["Notes reminders","/notes/reminders/"],["Notes search","/notes/search/"],["Notes settings","/notes/settings/"],["Notes editor","/notes/edit/"],["RSS reader","/rss/"],["RSS folder","/rss/category/?category=Folder"],["RSS bookmarks","/rss/bookmarks/"],["RSS history","/rss/history/"],["RSS search","/rss/search/"],["RSS manage","/rss/manage/"],["RSS settings","/rss/settings/"],["RSS article","/rss/article/?id=1"],["Points","/points/"],["Codes","/codes/#scan"],["Media","/media/#images"],["NFC","/nfc/#read"],["Device","/monitor/"],["Instruments","/instruments/"],["Chance","/games/dice/"],["Tetris","/games/tetris/"]];
  for(const [label,p] of rootViews){
   await navigate(p);await take(label,true);
-  if(label==="Settings"){await dialog("Settings preset","#preset-list button","#preset-close");await dialog("Settings custom palette","#custom-edit","#palette-cancel-bottom");await dialog("Settings wallpaper","#wallpaper-edit","#wallpaper-cancel");}
+  if(label==="Settings"){await click("#preset-open");await dialog("Settings preset","#preset-list button","#preset-close");await click("#preset-gallery-close");await dialog("Settings custom palette","#custom-edit","#palette-close");await click("[data-section=wallpaper]");await dialog("Settings wallpaper","#wallpaper-edit","#wallpaper-cancel");}
   if(label==="Notes list"){await ev("document.querySelector('#note-list .note-row')?.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:160,clientY:280}))");await take("Notes row actions",true);await ev("peaBack()");}
   if(label==="Notes folders"){await dialog("Notes folder actions",".collection-row .row-menu summary");}
   if(label==="Notes editor"){
    await ev("document.querySelector('#page-menu').showModal();document.querySelectorAll('#page-menu details').forEach(n=>n.open=true)");
    await take("Notes editor page actions",true);await click("#close-page-menu");
-   if(await click(".block-handle"))await take("Notes block actions",true);
+   if(await click(".notes-toolbar-grip"))await take("Notes block actions",true);
   }
   if(label==="RSS reader"||label==="RSS manage"){await ev("document.querySelector('.rss-folder-name')?.dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true,cancelable:true}))");await take(label+" folder menu",true);await ev("peaBack()");}
   if(label==="RSS settings")await dialog("RSS filter rule","#new-rule");
-  if(label==="Device")for(const hash of ["battery-section","memory-section","storage-section","cpu-section","network-section","system-section"]){if(await click('a[href="#'+hash+'"]'))await take("Device "+hash);}
+  if(label==="Device")for(const hash of ["battery-section","memory-section","storage-section","cpu-section","network-section","system-section"]){if(await click('button[data-panel="'+hash+'"]'))await take("Device "+hash);}
   if(label==="Media"){
    const makeImage=async()=>{const c=document.createElement("canvas");c.width=640;c.height=480;const g=c.getContext("2d");g.fillStyle="#aaa";g.fillRect(0,0,640,480);const blob=await new Promise(r=>c.toBlob(r,"image/png"));return MediaImports.image(new File([blob],"fixture.png",{type:"image/png"}));};
    if(await ev("("+makeImage.toString()+")()")){await take("Media image editor",true);await dialog("Media crop ratios","#ratio-open","#ratio-close");await click("#tool-adjust");await take("Media image adjustments",true);await click("#tool-filters");await take("Media image filters",true);}
@@ -153,12 +153,12 @@ try{
    for(const tool of tools){await navigate("/instruments/");if(await click('[data-tool="'+tool+'"]')){
     await take("Instrument "+tool,true);
     const modes=await ev("[...document.querySelectorAll('#toolkit-modes button')].map(n=>n.dataset.toolkitMode).filter(Boolean)");
-    for(const mode of modes.slice(1).filter(m=>m!=="points")){await navigate("/instruments/");await click('[data-tool="'+tool+'"]');if(await click('[data-toolkit-mode="'+mode+'"]'))await take("Instrument "+tool+" "+mode,true);}
+    for(const mode of modes.slice(1).filter(m=>m!=="points")){await navigate("/instruments/");await click('[data-tool="'+tool+'"]');await click('#toolkit-modes .tool-mode-open');if(await click('[data-toolkit-mode="'+mode+'"]'))await take("Instrument "+tool+" "+mode,true);}
    }}
    await navigate("/instruments/");if(await click("[data-heart]"))await take("Instrument heart",true);
-   await navigate("/instruments/");if(await click("[data-measurement=voice]")){await take("Instrument voice",true);if(await click("[data-toolkit-mode=pitch]"))await take("Instrument pitch",true);}
+   await navigate("/instruments/");if(await click("[data-measurement=voice]")){await take("Instrument voice",true);await click(".measurement-view .tool-mode-open");if(await click("[data-toolkit-mode=pitch]"))await take("Instrument pitch",true);}
    await navigate("/instruments/");await click("[data-measurement=voice]");await dialog("Voice saved measurements","#measurement-history");
-   await navigate("/instruments/");if(await click('[href="#sensors-section"]'))await take("Instruments sensors");
+   await navigate("/instruments/");if(await click('[data-panel="sensors-section"]'))await take("Instruments sensors");
    await navigate("/instruments/");await click("[data-communicator]");await take("Comms category",true);await click("#communicator-morse");await take("Morse light send",true);await click("#morse-rx");await take("Morse light receive",true);await click("#morse-audio");await take("Morse audio receive",true);await click("#morse-tx");await take("Morse audio send",true);await click("#morse-back");await click("#communicator-bluetooth");await take("Bluetooth setup",true);await click("#mesh-generate");
    await ev(`(()=>{const t=calls.find(c=>c.kind==="prepare")?.token;if(t){window.auditMesh=t;peaMeshUpdate(t,{sessionReady:true,fingerprint:"a".repeat(40),username:"mnml-1234567890ab",contacts:[],groups:[],invitations:[]});peaMeshUpdate(t,{state:"Room active",ready:true,contacts:[],groups:[],invitations:[]});}})()`);await take("Bluetooth room directory",true);await dialog("Bluetooth filters","#mesh-filter-open","#mesh-filter-close");
    await dialog("Bluetooth contact pairing","#mesh-pair","#mesh-pair-close");
@@ -170,7 +170,7 @@ try{
  // Targeted follow-up: dynamic controls not reachable in the normal
  // empty-state matrix. Use synthetic data, not a user's live files.
  await navigate("/notes/edit/?new=reminder");await until("!!document.querySelector('.reminder-dialog[open]')","Reminder editor");await take("Notes reminder editor",true);
- await ev("(()=>{const s=document.querySelectorAll('.reminder-dialog select');s[2].value='weekdays';s[2].dispatchEvent(new Event('change'));s[3].value='date';s[3].dispatchEvent(new Event('change'))})()");await take("Notes reminder recurrence and end date",true);
+ await ev("(()=>{const s=document.querySelector('#reminder-repeat'),e=document.querySelector('#reminder-end');s.value='weekdays';s.dispatchEvent(new Event('change'));e.value='date';e.dispatchEvent(new Event('change'))})()");await take("Notes reminder recurrence and end date",true);
  await navigate("/points/");await click(".point-row:nth-child(2)>button:last-child");await take("Points edit destination",true);
  await navigate("/points/");await click("#point-save");await take("Points save destination",true);
  await navigate("/codes/#generate");await click("#code-options");await take("Codes QR correction",true);
@@ -194,21 +194,21 @@ try{
  assert.equal(await ev("document.querySelector('#game-speed+.app-selection [aria-pressed=true]').dataset.choice"),initialSpeed);
  await take("Tetris selected speed",true);await ev("peaBack()");
  await navigate("/notes/edit/?new=reminder");await until("!!document.querySelector('.reminder-dialog[open]')","Reminder");
- const initialHour=await ev("document.querySelector('.reminder-dialog select').value");
- await click(".reminder-dialog select+.app-selection button");
- await until("!!document.querySelector('.app-choice-dialog[open]')","Hour dialog");
- await take("Reminder hour choices",true);await ev("peaBack()");await sleep(80);
- assert.equal(await ev("document.querySelector('.reminder-dialog select').value"),initialHour);
+ const initialTime=await ev("document.querySelector('#reminder-due-time').value");
+ await click(".reminder-clock-button");await until("!!document.querySelector('.reminder-clock-dialog[open]')","Clock dialog");
+ await take("Reminder clock",true);await ev("peaBack()");await sleep(80);
+ assert.equal(await ev("document.querySelector('#reminder-due-time').value"),initialTime);
  assert.equal(await ev("document.querySelector('.reminder-dialog').open"),true);
- await click(".reminder-dialog select+.app-selection button");await click(".app-choice-dialog .app-choice-row:not([aria-pressed=true])");
- await sleep(80);assert.notEqual(await ev("document.querySelector('.reminder-dialog select').value"),initialHour);
- await ev("(()=>{const s=document.querySelectorAll('.reminder-dialog select');s[2].value='daily';s[2].dispatchEvent(new Event('change'));s[3].value='date';s[3].dispatchEvent(new Event('change'))})()");
- const dateBefore=await ev("document.querySelector('.reminder-dialog input[type=date]').value");
- await click(".reminder-dialog .app-date-button");await until("!!document.querySelector('.app-calendar-grid')","Shared end date calendar");
+ await click(".reminder-clock-button");
+ await ev("document.querySelectorAll('.reminder-clock-dialog input')[0].value='17';document.querySelectorAll('.reminder-clock-dialog input')[1].value='43';document.querySelector('.reminder-clock-dialog form').requestSubmit()");
+ await sleep(80);assert.equal(await ev("document.querySelector('#reminder-due-time').value"),"17:43");
+ await ev("(()=>{const s=document.querySelector('#reminder-repeat'),e=document.querySelector('#reminder-end');s.value='daily';s.dispatchEvent(new Event('change'));e.value='date';e.dispatchEvent(new Event('change'))})()");
+ const dateBefore=await ev("document.querySelector('#reminder-until').value");
+ await click("#reminder-until+.app-date-button");await until("!!document.querySelector('.app-calendar-grid')","Shared end date calendar");
  await take("Reminder end date calendar",true);await ev("peaBack()");await sleep(80);
- assert.equal(await ev("document.querySelector('.reminder-dialog input[type=date]').value"),dateBefore);
- await click(".reminder-dialog .app-date-button");await click(".app-calendar-grid button:not([aria-pressed=true]):not(:disabled)");await sleep(80);
- assert.notEqual(await ev("document.querySelector('.reminder-dialog input[type=date]').value"),dateBefore);
+ assert.equal(await ev("document.querySelector('#reminder-until').value"),dateBefore);
+ await click("#reminder-until+.app-date-button");await click(".app-calendar-grid button:not([aria-pressed=true]):not(:disabled)");await sleep(80);
+ assert.notEqual(await ev("document.querySelector('#reminder-until').value"),dateBefore);
  console.log("PASS: real segmented selection, value sync, event propagation, cancellation, nested dialog and calendar");
  await fs.writeFile(output+"/report.json",JSON.stringify({rows,errors,outside},null,2));
  console.log("AUDIT "+rows.length+" view/config combinations; "+errors.length+" runtime errors");

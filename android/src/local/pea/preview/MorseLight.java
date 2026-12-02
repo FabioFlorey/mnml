@@ -16,11 +16,12 @@ import org.json.JSONObject;
 final class MorseLight {
     interface Callback {void update(JSONObject data);}
     final CameraManager cameras;
+    private final Context context;
     final Handler ui=new Handler(Looper.getMainLooper());
-    final HandlerThread thread=new HandlerThread("mnml-morse");
-    final Handler worker;
+    HandlerThread thread;
+    Handler worker;
     volatile Session active;
-    MorseLight(Context c){cameras=c.getSystemService(CameraManager.class);thread.start();worker=new Handler(thread.getLooper());}
+    MorseLight(Context c){context=c.getApplicationContext();cameras=c.getSystemService(CameraManager.class);}
     boolean available(boolean torch){try{return choose(torch)!=null;}catch(Exception e){return false;}}
     String choose(boolean torch)throws CameraAccessException{
         if(cameras==null)return null;
@@ -31,11 +32,16 @@ final class MorseLight {
         }return null;
     }
     void start(String text,boolean receive,Callback cb){
-        stop();Session s=new Session(cb,receive);active=s;
+        stop();ensureWorker();Session s=new Session(cb,receive);active=s;
         worker.post(()->{try{if(receive)s.open();else s.send(text);}catch(Exception e){s.finish("Unavailable");}});
     }
     void stop(){Session s=active;active=null;if(s!=null){s.cancelled=true;worker.postAtFrontOfQueue(s::close);}}
-    void destroy(){stop();thread.quitSafely();}
+    private void ensureWorker(){
+        if(worker!=null)return;
+        thread=new HandlerThread("mnml-morse");
+        thread.start();worker=new Handler(thread.getLooper());
+    }
+    void destroy(){stop();if(thread!=null)thread.quitSafely();}
     final class Session{
         final Callback callback;final boolean receive;
         volatile boolean cancelled;
@@ -83,6 +89,7 @@ final class MorseLight {
             reader.setOnImageAvailableListener(this::frame,worker);
             worker.postDelayed(timeout,180000);
             emit("Preparing camera",false,0,0);
+            if(context.checkSelfPermission(android.Manifest.permission.CAMERA)!=android.content.pm.PackageManager.PERMISSION_GRANTED){finish("Camera permission required");return;}
             cameras.openCamera(id,new CameraDevice.StateCallback(){
                 @Override public void onOpened(CameraDevice d){if(!live()){d.close();return;}device=d;configure();}
                 @Override public void onDisconnected(CameraDevice d){d.close();finish("Camera interrupted");}

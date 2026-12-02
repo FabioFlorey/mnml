@@ -9,11 +9,12 @@ import org.json.JSONObject;
 /** Explicit foreground-only 20 kHz Morse. PCM is transient; no files. */
 final class MorseAudio {
     final AudioManager audio;
+    private final Context context;
     final Handler ui=new Handler(Looper.getMainLooper());
-    final HandlerThread thread=new HandlerThread("mnml-morse-audio");
-    final Handler worker;
+    HandlerThread thread;
+    Handler worker;
     volatile Session active;
-    MorseAudio(Context c){audio=c.getSystemService(AudioManager.class);thread.start();worker=new Handler(thread.getLooper());}
+    MorseAudio(Context c){context=c.getApplicationContext();audio=c.getSystemService(AudioManager.class);}
     boolean available(boolean rx){
         try{return rx?AudioRecord.getMinBufferSize(MorseTone.RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)>0:
             speaker()!=null&&AudioTrack.getMinBufferSize(MorseTone.RATE,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT)>0;}catch(Exception e){return false;}
@@ -24,14 +25,19 @@ final class MorseAudio {
         return null;
     }
     void start(String text,boolean rx,int hz,MorseLight.Callback cb){
-        stop();Session s=new Session(cb,rx,hz);active=s;
+        stop();ensureWorker();Session s=new Session(cb,rx,hz);active=s;
         worker.post(()->{try{if(rx)s.receive();else s.send(text);}catch(Exception e){s.emit(rx?"Microphone unavailable":"Audio unavailable",true,0,false,0);}finally{s.release();}});
     }
     void stop(){
         Session s=active;active=null;
         if(s!=null){s.cancelled=true;s.interrupt();}
     }
-    void destroy(){stop();thread.quitSafely();}
+    private void ensureWorker(){
+        if(worker!=null)return;
+        thread=new HandlerThread("mnml-morse-audio");
+        thread.start();worker=new Handler(thread.getLooper());
+    }
+    void destroy(){stop();if(thread!=null)thread.quitSafely();}
     final class Session{
         final MorseLight.Callback callback;
         final boolean rx;
@@ -92,6 +98,9 @@ final class MorseAudio {
             short[] pcm=new short[MorseTone.BLOCK];
             try{
                 if(!live())return;
+                if(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+                    emit("Microphone permission required",true,0,false,0);return;
+                }
                 boolean raw=audio!=null&&"true".equalsIgnoreCase(audio.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED));
                 AudioRecord r=new AudioRecord(raw?MediaRecorder.AudioSource.UNPROCESSED:MediaRecorder.AudioSource.MIC,rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min,MorseTone.BLOCK*4));
                 record=r;

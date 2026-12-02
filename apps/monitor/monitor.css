@@ -417,3 +417,279 @@ audio.mesh-media{width:min(230px,65vw);height:44px}
 
 #instrument-graphic[data-field-view=handheld] [data-field-axial-ring]{stroke-width:1.7}
 #instrument-graphic[data-field-view=handheld] [data-field-phone] .instrument-line{stroke-width:.7;stroke-opacity:.9}
+
+/* Level: one stable numerical readout, fixed geometry, compact controls. */
+#instrument-view[data-tool=level] #instrument-headline{
+ display:block;min-height:1.15em;white-space:nowrap;overflow-wrap:normal;
+ font-size:clamp(2rem,10vw,3rem);margin:.65rem 0 .2rem;
+ font-variant-numeric:tabular-nums;
+}
+#instrument-view[data-tool=level] #instrument-headline:empty::before{content:"—";color:var(--site-muted)}
+#instrument-view[data-tool=level] #instrument-primary-label{display:none}
+#instrument-view[data-tool=level] #instrument-status{min-height:1.25em;margin:.2rem 0 .45rem}
+#instrument-view[data-tool=level] #instrument-status:empty{visibility:hidden}
+#level-compare-actions{gap:.65rem;margin:.25rem 0;flex-wrap:nowrap}
+#level-compare-actions button{width:44px;height:44px;min-width:44px;min-height:44px;border:0;padding:0}
+#level-compare-actions button:disabled{opacity:.3}
+#level-placement{margin:.65rem 0;text-align:left}
+#instrument-graphic[data-level-graphic=absolute] .level-bubble{fill:color-mix(in srgb,var(--site-accent) 15%,transparent)}
+#instrument-graphic[data-level-graphic=compare]{max-height:min(190px,42dvh);margin:.2rem auto}
+.compare-track{fill:color-mix(in srgb,var(--site-fg) 4%,transparent);stroke:var(--site-border);stroke-width:1}
+.compare-target{fill:color-mix(in srgb,var(--site-fg) 9%,transparent);stroke:none}
+.compare-zero{stroke:var(--site-fg);stroke-width:1.1;stroke-opacity:.75}
+.compare-tick{stroke:var(--site-muted);stroke-width:.8}
+.compare-displacement{stroke:var(--site-accent);stroke-opacity:.55;stroke-width:2;stroke-linecap:round}
+.compare-bubble{fill:var(--site-bg);stroke:var(--site-accent);stroke-width:2.4}
+.compare-bubble[data-aligned=true]{fill:color-mix(in srgb,var(--site-accent) 25%,var(--site-bg))}
+
+/* Tools: shared collection hierarchy and focused single-result workspace.
+   Scope the layout to Tools; Device retains its own collection styles. */
+.tools-app main{padding-top:0}
+#tools-view-title{display:flex;align-items:center;min-height:44px;font-size:clamp(.85rem,3.8vw,1.25rem)}
+.tools-app:has(#instrument-nav[hidden]) #tools-view-title{display:none}
+.tools-app #instrument-nav{position:static;border:0;margin:0;gap:0}
+#instrument-nav button{min-width:44px;min-height:44px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted);padding:0}
+#instrument-nav button[aria-current=page]{color:var(--site-accent);border-bottom-color:var(--site-accent)}
+.tools-app #sensor-details{margin:0}
+.tools-app .sensor-status{min-height:44px;display:flex;align-items:center;justify-content:space-between}
+.tools-app .sensor-group{border:0}
+.tools-app #instrument-list button{min-height:44px;padding:.4rem 0}
+.tools-app #instrument-list button:last-child{border-bottom:0}
+.tools-app:has(:is(#instrument-view,#heart-view,#dipole-view,#morse-view,.measurement-view):not([hidden])){height:100dvh;min-height:0}
+.tools-app:has(:is(#instrument-view,#heart-view,#dipole-view,#morse-view,.measurement-view):not([hidden])) main{display:flex;flex-direction:column;flex:1 1 0;min-height:0;padding:0 0 max(.45rem,env(safe-area-inset-bottom))}
+.tools-app:has(:is(#instrument-view,#heart-view,#dipole-view,#morse-view,.measurement-view):not([hidden])) #instruments-section{display:flex;flex:1 1 0;flex-direction:column;min-height:0;padding:0;margin:0;border:0}
+.tools-app :is(#instrument-view,#heart-view,#dipole-view,#morse-view,.measurement-view):not([hidden]){display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;width:100%;margin:0;padding:0}
+.tools-app :is(#instrument-view,#heart-view,#dipole-view,#morse-view,.measurement-view)>.section-title{min-height:44px;flex-shrink:0;margin:0;gap:0}
+.tools-app :is(#instrument-view,#heart-view,#dipole-view,#morse-view,.measurement-view)>.section-title h2{flex:1;min-width:0;overflow-wrap:anywhere}
+.tools-app :is(.section-title,.tool-commands,.measurement-toolbar) button{min-height:44px;min-width:44px;border:0;background:transparent;margin:0}
+.tools-app #toolkit-modes,.tools-app #heart-modes{flex-shrink:0}
+.tools-app .tool-carousel{display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px!important;align-items:center;flex-shrink:0;margin:0!important;border:0;gap:0;touch-action:pan-y;user-select:none;min-height:44px}
+.tools-app .tool-carousel[hidden]{display:none!important}
+.tools-app .tool-carousel>button{min-height:44px;min-width:44px;border:0;background:transparent;padding:0;color:var(--site-muted)}
+.tools-app .tool-mode-open{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;gap:1px}
+.tools-app .tool-mode-open span{font:.86rem/1.2 "Pixelify Sans",monospace;color:var(--site-accent);overflow-wrap:anywhere}
+.tools-app .tool-mode-open small{font:.65rem "Syne Mono",monospace;color:var(--site-muted)}
+.tool-mode-dialog{--dialog-width:32rem}
+.tool-mode-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+.tools-app .tool-mode-choices button{min-width:0;min-height:44px;border:1px solid var(--site-border);background:transparent;padding:.45rem;white-space:normal;overflow-wrap:anywhere}
+.tools-app .tool-mode-choices button[aria-pressed=true]{border-color:var(--site-accent);color:var(--site-accent)}
+.tools-app .tool-stage{flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:stretch;overflow:auto;gap:.2rem}
+.tools-app .tool-stage>svg:not([hidden]),.tools-app #dipole-camera:not([hidden]){display:block;width:100%;height:100%;flex:1 1 0;min-height:0;max-height:none;max-width:none;margin:0;border:0;padding:0;object-fit:contain}
+.tools-app #instrument-graphic[data-level-graphic=compare]{max-height:none;margin:0}
+.tools-app #instrument-graphs-primary:not(:empty){display:flex;flex:1 1 0;flex-direction:column;min-height:0;gap:.15rem;overflow:hidden;margin:0}
+.tools-app #instrument-graphs-primary .instrument-trace{display:flex;flex:1 1 0;flex-direction:column;min-height:0;border:0;padding:0;margin:0}
+.tools-app #instrument-graphs-primary .history-chart{height:100%;max-height:none;min-height:0;flex:1 1 0;margin:0}
+.tools-app .tool-stage .history-legend{flex-shrink:0;margin:0;font-size:.7rem}
+.tools-app .tool-footer{flex-shrink:0;min-width:0;max-height:65%;overflow:auto}
+.tools-app .tool-commands,.tools-app .measurement-toolbar,.tools-app .measurement-view .tool-footer>.action-group{display:flex;align-items:center;justify-content:center;gap:0;margin:0;flex-wrap:wrap}
+.tools-app :is(.tool-commands,.measurement-toolbar,.tool-footer>.action-group):not(:has(button:not([hidden])),:has(output)){display:none}
+.tools-app .tool-commands button{min-width:44px;min-height:44px;padding:.15rem .4rem}
+.tools-app #level-compare-actions{margin:0;gap:0}
+.tools-app .tool-result{text-align:center;min-height:56px;display:flex;flex-direction:column;justify-content:center;gap:0}
+.tools-app :is(#instrument-headline,#heart-headline,.measurement-result,#sensor-headline){display:block;font:clamp(1.35rem,6.6vw,2.1rem)/1.2 "Pixelify Sans",monospace;color:var(--site-accent);margin:0;min-height:1.2em;overflow-wrap:anywhere;white-space:normal;font-variant-numeric:tabular-nums}
+.tools-app #instrument-headline:empty::before,.tools-app #sensor-headline:empty::before{content:"—";color:var(--site-muted)}
+.tools-app :is(#instrument-primary-label,#instrument-status,#magnetic-hint,#heart-status,#sensor-device,.tool-result .sensor-meta){margin:0;text-align:center;min-height:0;line-height:1.35;font-size:.75rem}
+.tools-app #instrument-view[data-reading-state=paused] #instrument-status{border:0;padding:0}
+.tools-app #instrument-view[data-tool=level] #instrument-headline{font:clamp(1.35rem,6.6vw,2.1rem)/1.2 "Pixelify Sans",monospace;margin:0;white-space:normal}
+.tools-app #instrument-view[data-tool=level] #instrument-status{margin:0;min-height:0}
+.tools-app #instrument-view[data-tool=level] #instrument-status:empty{display:none}
+.tools-app .tool-footer .measurement-details{border:0;margin:0;max-height:30dvh;overflow:auto;min-width:0}
+.tools-app .tool-footer .measurement-details>summary{min-height:44px}
+.tools-app .tool-footer .measurement-details:not([open]){overflow:hidden}
+.tools-app #instrument-calibrate{margin:0}
+.tools-app .heart-capture{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.tools-app #heart-placement,.tools-app #heart-result{display:flex;flex:1 1 0;min-height:0;flex-direction:column;justify-content:center;overflow:auto}
+.tools-app #heart-placement svg,.tools-app #heart-plot,.tools-app .pulse-placement{flex:1 1 0;min-height:0;max-height:none;max-width:none;width:100%;height:100%;margin:0;border:0;padding:0}
+.tools-app #heart-placement p,.tools-app .measurement-view .tool-stage .sensor-meta{flex-shrink:0;margin:.15rem auto;font-size:.8rem;max-width:48ch}
+.tools-app #heart-export{margin:0}
+.tools-app #heart-progress{margin:auto;height:5px}
+.tools-app .heart-duration{margin:0;min-height:44px;flex-wrap:wrap}
+.tools-app .heart-options button{border-bottom:2px solid transparent}
+.tools-app .heart-options button[aria-pressed=true]{border-bottom-color:var(--site-accent)}
+.tools-app .measurement-view .tool-footer>.action-group:empty{display:none}
+.tools-app .measurement-view .tool-stage>.measurement-chart{flex:1 1 0;height:100%;max-height:none;margin:0;border:0;padding:0}
+.tools-app .measurement-view .tool-footer .sensor-meta{margin:0}
+.tools-app .measurement-view .tool-stage .heart-audio{flex-shrink:0;margin:0 auto}
+.tools-app #sensor-inspector{position:fixed;inset:0;margin:0;width:100%;height:100dvh;max-width:none;max-height:none;padding:max(.45rem,env(safe-area-inset-top)) max(var(--app-gutter),env(safe-area-inset-right)) max(.45rem,env(safe-area-inset-bottom)) max(var(--app-gutter),env(safe-area-inset-left));border:0;background:var(--site-bg)}
+.tools-app #sensor-inspector[open]{display:flex;flex-direction:column;overflow:hidden}
+.tools-app #sensor-inspector>.app-dialog-head{flex-shrink:0;margin:0}
+.tools-app #sensor-inspector>.tool-stage,.tools-app #sensor-inspector>.tool-footer{width:min(100%,48rem);margin-inline:auto}
+.tools-app #sensor-scope{display:flex;flex-direction:column;flex:1 1 0;min-height:0;justify-content:center}
+.tools-app #sensor-chart{height:100%;min-height:0;flex:1 1 0;margin:0}
+.tools-app #sensor-scope>.section-title{flex-shrink:0;margin:0;min-height:44px}
+.tools-app #sensor-scope .sensor-meta{margin:0}
+.tools-app #morse-view .morse-selectors{gap:0;flex-shrink:0}
+.tools-app #morse-view .morse-tabs{border:0;margin:0;flex-shrink:0}
+.tools-app #morse-view :is(#morse-receiver,#morse-sender){flex:1 1 0;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.tools-app #morse-view .morse-editor{flex:1 1 0;min-height:0}
+.tools-app #morse-view textarea{flex:1 1 0;min-height:44px}
+.tools-app #morse-view #morse-output{flex:1 1 0;max-height:none;min-height:0}
+.tools-app #morse-view .morse-status-row{flex-shrink:0}
+.tools-app .mesh-fullscreen .mesh-heading{border:0}
+.tools-app #instrument-graphic[data-field-view=handheld] [data-field-phone] .instrument-case{stroke-width:.8;stroke-opacity:.8}
+.tools-app #instrument-graphic[data-field-view=handheld] :is([data-field-vector],[data-field-tip],[data-field-axial-ring]){stroke-width:1.05}
+.tools-app #instrument-graphic[data-field-view=handheld] [data-field-grid]{stroke-width:.6;stroke-opacity:.5}
+.tools-app #instrument-graphic[data-field-view=handheld] [data-field-grid].instrument-rear{stroke-width:.55;stroke-opacity:.28}
+.tools-app #instrument-graphic[data-field-view=handheld] [data-field-phone] .instrument-line{stroke-width:.6;stroke-opacity:.5}
+@media(max-height:520px) and (orientation:landscape){
+ .tools-app .tool-footer{max-height:60%;display:grid;grid-template-columns:minmax(44px,auto) minmax(0,1fr);align-items:center;gap:0 .4rem}
+ .tools-app .tool-footer>.measurement-details,.tools-app .tool-footer>.sensor-meta,.tools-app .tool-footer>#dipole-result{grid-column:1/-1}
+ .tools-app .tool-footer .tool-result{min-height:36px}
+ .tools-app .tool-footer .measurement-details>summary{min-height:44px}
+ .tools-app .tool-stage:has(#instrument-graphic:not([hidden])):has(#instrument-graphs-primary:not(:empty)){flex-direction:row}
+ .tools-app .tool-stage:has(#instrument-graphic:not([hidden])):has(#instrument-graphs-primary:not(:empty))>svg{width:50%;height:100%}
+ .tools-app #heart-placement{flex-direction:row;align-items:center}
+ .tools-app #heart-placement p{max-width:48%;margin:0}
+ .tools-app #heart-placement svg{width:50%;height:100%}
+ .tools-app #heart-placement .heart-placement{margin:0}
+}
+
+.tools-app #instrument-view[data-tool=level] #instrument-headline{white-space:nowrap}
+/* A disabled command has a separate help target. Enabled buttons retain
+   their normal keyboard and pointer interaction. */
+.tools-app .tool-help-target{display:inline-grid;place-items:center;min-height:44px;min-width:44px}
+.tools-app .tool-help-target:has(>button[hidden]){display:none!important}
+.tools-app .tool-help-target:has(>button:disabled)>button{pointer-events:none}
+.tools-app .tool-help-target:focus-visible{outline:2px solid var(--site-accent);outline-offset:-2px}
+.tools-app #sensor-inspector:has(#sensor-scope[hidden])>.tool-stage{display:none}
+.tools-app #sensor-inspector:has(#sensor-scope[hidden])>.tool-footer{flex:1 1 0;max-height:none;display:flex;flex-direction:column}
+.tools-app #sensor-inspector:has(#sensor-scope[hidden]) .tool-result{flex:1 1 0}
+.tools-app .measurement-history-detail{display:flex;flex-direction:column;min-height:0;flex:1 1 0}
+.tools-app .measurement-history-dialog:has(.measurement-history-detail){position:fixed;inset:0;margin:0;width:100%;height:100dvh;max-width:none;max-height:none;border:0;padding:var(--app-gutter);overflow:hidden}
+.tools-app .measurement-history-dialog[open]:has(.measurement-history-detail){display:flex;flex-direction:column}
+.tools-app .measurement-count{font:.75rem var(--ui-font);color:var(--site-muted);min-height:30px;text-align:right}
+.tools-app .mesh-directory-bar #mesh-room-total{margin-left:auto;white-space:nowrap;font:.7rem var(--ui-font)}
+.tools-app .mesh-directory-bar .action-group{margin:0}
+.tools-app #mesh-setup{border:0}
+.tools-app #mesh-filter{touch-action:pan-y}
+.tools-app .mesh-directory-bar{gap:.25rem}
+.tools-app .tool-commands:has(#morse-start){flex-shrink:0}
+.tools-app .measurement-toolbar button{min-width:44px;padding:.1rem .35rem}
+.tools-app .tool-result{min-height:72px}
+.tools-app #instrument-status:not(:empty){max-height:3.2em;overflow:auto}
+@media(max-height:520px) and (orientation:landscape){
+ .tools-app .tool-footer{grid-template-columns:minmax(44px,auto) minmax(0,1fr) minmax(70px,auto)}
+ .tools-app .tool-footer>.measurement-details:not([open]){grid-column:auto}
+ .tools-app .tool-footer>.measurement-details[open]{grid-column:1/-1}
+ .tools-app .tool-result{min-height:52px}
+ .tools-app .measurement-view .tool-footer>.measurement-toolbar{grid-column:1}
+ .tools-app .measurement-view .tool-footer>.tool-result{grid-column:2}
+ .tools-app .measurement-view .tool-stage{gap:0}
+ .tools-app .measurement-view .tool-stage .sensor-meta{max-width:65ch}
+ .tools-app .measurement-view .tool-footer .measurement-details{max-height:26dvh}
+}
+
+.tools-app #communicator-menu .app-index{margin:0;border:0}
+.tools-app #communicator-menu .app-index button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:.4rem 0;border:0;border-bottom:1px solid var(--site-border);background:transparent}
+.tools-app #communicator-menu .app-index button:last-child{border-bottom:0}
+.tools-app #instrument-view[data-primary-trace=true] #instrument-graphs-primary:empty{display:flex;flex:1 1 0;min-height:0}
+@media(max-height:520px) and (orientation:landscape){
+ .tools-app #instrument-view[data-primary-trace=true] .tool-stage:has(#instrument-graphic:not([hidden])){flex-direction:row}
+ .tools-app #instrument-view[data-primary-trace=true] .tool-stage:has(#instrument-graphic:not([hidden]))>svg{width:50%;height:100%}
+}
+
+.tools-app #mesh-link-state{font:.75rem/1.35 var(--ui-font);color:var(--site-muted);margin:0 0 .25rem;text-align:right}
+.tools-app .mesh-fullscreen #mesh-link-state{flex:none;margin:0;font-size:.7rem}
+.tools-app #mesh-pair-panel .mesh-dialog-actions button{min-height:44px;font:.8rem/1.25 var(--ui-font)}
+
+/* Device: diagnostic collections and focused live-reading workspaces.
+   Scope all additions to Device; Tools uses the same legacy stylesheet. */
+.device-app main{padding-top:0}
+.device-app .device-title-row{display:flex;align-items:center;justify-content:space-between;gap:.45rem;min-height:44px}
+.device-app .device-title-row h1{font-size:clamp(.85rem,3.8vw,1.25rem);min-width:0;overflow-wrap:anywhere}
+.device-app #state{font:.75rem/1.2 "Pixelify Sans",monospace;max-width:45%;overflow-wrap:anywhere}
+.device-app .quicknav{position:static;border:0;margin:0;gap:0;grid-template-columns:repeat(7,minmax(44px,1fr));flex-shrink:0}
+.device-app .quicknav button{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted)}
+.device-app .quicknav button[aria-current=page]{color:var(--site-accent);border-bottom-color:var(--site-accent)}
+.device-app .quicknav button svg,.device-app .device-commands button svg,.device-app .device-history-head button svg{width:var(--app-icon);height:var(--app-icon)}
+.device-app main>section{padding:.35rem 0 0;margin:0;border:0;min-width:0}
+.device-app .device-identity{padding:.4rem 0}
+.device-app .device-identity h2{font:.95rem/1.4 "Pixelify Sans",monospace}
+.device-app #device-summary{font:.75rem/1.4 "Syne Mono",monospace;color:var(--site-muted);margin:.1rem 0}
+.device-app #device-summary:empty{display:none}
+.device-app #overview-tiles{border:0;gap:.65rem}
+.device-app #overview-tiles>div{border:0;padding:.35rem 0;min-height:68px}
+.device-app #overview-tiles span{white-space:normal;overflow-wrap:anywhere;font:.73rem/1.25 "Pixelify Sans",monospace}
+.device-app #overview-tiles strong{font:clamp(1.15rem,6vw,2.1rem)/1.3 "Pixelify Sans",monospace}
+.device-app #overview-details{margin:.35rem 0 0}
+.device-app :is(.device-workspace,#network-section):not([hidden]){display:flex;flex-direction:column;min-height:0;min-width:0}
+.device-app:is([data-panel=battery-section],[data-panel=memory-section],[data-panel=storage-section],[data-panel=cpu-section],[data-panel=network-section][data-network=latency]){height:100dvh;min-height:0;overflow:hidden}
+.device-app:is([data-panel=battery-section],[data-panel=memory-section],[data-panel=storage-section],[data-panel=cpu-section],[data-panel=network-section][data-network=latency]) main{display:flex;flex-direction:column;flex:1 1 0;min-height:0;padding:0 0 max(.45rem,env(safe-area-inset-bottom))}
+.device-app .device-workspace:not([hidden]),.device-app[data-network=latency] #network-section:not([hidden]){flex:1 1 0;padding:0}
+.device-app .device-stage{display:flex;flex-direction:column;justify-content:center;align-items:stretch;flex:1 1 0;min-height:0;min-width:0;overflow:hidden}
+.device-app .device-stage>svg{display:block;width:100%;height:100%;flex:1 1 0;min-height:0;max-height:none;max-width:none;padding:0;margin:0;border:0}
+.device-app .device-outline{fill:none;stroke:var(--site-fg);stroke-width:1.2}
+.device-app .device-fill{fill:var(--site-accent)}
+.device-app .device-available{fill:none;stroke:var(--site-muted);stroke-width:.7;stroke-dasharray:3 2}
+.device-app .device-reserved{fill:var(--site-muted);fill-opacity:.5;stroke:var(--site-fg);stroke-width:.7}
+.device-app .device-graphic-label{fill:var(--site-muted);font:20px "Pixelify Sans",monospace}
+.device-app .device-capacity-legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;flex:none;margin:.25rem 0;text-align:center;font:.72rem/1.3 "Syne Mono",monospace;color:var(--site-muted)}
+.device-app .device-capacity-legend>span{display:flex;flex-direction:column;gap:.12rem;overflow-wrap:anywhere}
+.device-app .device-capacity-legend>span>span::before{content:"";display:inline-block;width:.65em;height:.65em;margin-right:.3em;border:1px solid currentColor}
+.device-app .capacity-used>span::before{background:var(--site-accent);border-color:var(--site-accent)!important}
+.device-app .capacity-reserved>span::before{background:var(--site-muted)}
+.device-app .capacity-available>span::before{border-style:dashed!important}
+.device-app .device-capacity-legend strong{font-weight:400;color:var(--site-fg)}
+.device-app .device-footer{flex:none;display:flex;flex-direction:column;justify-content:center;align-items:stretch;max-height:58%;min-width:0;overflow:auto}
+.device-app .device-commands{display:flex;justify-content:center;align-items:center;gap:0;flex:none}
+.device-app :is(.device-commands,.device-history-head) button{display:grid;place-items:center;border:0;background:transparent;min-width:44px;min-height:44px;padding:0;color:var(--site-muted)}
+.device-app .device-commands button[aria-pressed=true]{color:var(--site-accent)}
+.device-app .device-result{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:88px;text-align:center;color:var(--site-muted);font:.75rem/1.35 "Syne Mono",monospace;overflow-wrap:anywhere}
+.device-app .device-value{display:block;font:clamp(1.4rem,6vw,2.1rem)/1.35 "Pixelify Sans",monospace;color:var(--site-accent);font-variant-numeric:tabular-nums}
+.device-app .device-result>span:empty{display:none}
+.device-app .device-result-label{color:var(--site-fg);font:.8rem/1.3 "Pixelify Sans",monospace}
+.device-app #cpu-clusters{max-height:30dvh;overflow:auto;align-items:stretch;justify-content:flex-start;min-height:54px}
+.device-app #cpu-clusters .cluster{margin:0;padding:.1rem .15rem;min-height:24px}
+.device-app #cpu-clusters .cluster div{gap:.65rem;padding:0;align-items:center}
+.device-app #cpu-clusters .cluster div span:last-child{color:var(--site-accent)}
+.device-app #cpu-legend{justify-content:center;flex:none;gap:.45rem;margin:0;font-size:.7rem;max-height:2.8em;overflow:auto}
+.device-app .history-chart .ping-axis{font:10px "Syne Mono",monospace}
+.device-app #device-network-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;flex:none;margin:0}
+.device-app #device-network-nav button{min-width:0;min-height:44px;border:0;border-bottom:2px solid transparent;padding:.1rem;background:transparent;color:var(--site-muted);white-space:normal;overflow-wrap:anywhere}
+.device-app #device-network-nav button[aria-pressed=true]{border-bottom-color:var(--site-accent);color:var(--site-accent)}
+.device-app #network-info,.device-app #connection-events{padding-top:.35rem}
+.device-app .device-network-summary{padding:.35rem 0 .45rem}
+.device-app #transport{font:1.15rem/1.3 "Pixelify Sans",monospace;color:var(--site-accent)}
+.device-app .device-network-summary .signal{margin:0}
+.device-app #ping-monitor .device-result{min-height:105px}
+.device-app #ping-target{font-size:.68rem}
+.device-app .device-history-head{display:flex;align-items:center;justify-content:space-between;min-height:44px;gap:.35rem}
+.device-app #connection-count{font:.75rem "Syne Mono",monospace;color:var(--site-muted)}
+.device-app #connection-empty{margin:.25rem 0 .5rem}
+.device-app .device-details-dialog{--dialog-width:32rem;overflow:auto}
+.device-app .device-details-dialog .app-dialog-head{position:sticky;top:0;background:var(--site-bg);z-index:1}
+.device-app #system-section>div+div{margin-top:.7rem}
+.device-app #system-section h2{color:var(--site-muted);font:.8rem/1.3 "Pixelify Sans",monospace;margin:.35rem 0}
+@media(max-height:520px) and (orientation:landscape){
+ .device-app .device-footer{flex-direction:row;align-items:center;justify-content:center;gap:.6rem;max-height:48%}
+ .device-app .device-result{min-height:52px;flex:1 1 0}
+ .device-app #ping-monitor .device-result{min-height:65px}
+ .device-app #cpu-clusters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.15rem .65rem;max-height:26dvh}
+ .device-app #cpu-clusters .cluster:last-child:nth-child(odd){grid-column:1/-1}
+ .device-app .device-capacity-legend{margin:0}
+}
+
+/* Raw sensor inspector: one stage, one command strip and one readout.
+   The viewport-sized SVG coordinate system keeps text and lines at
+   consistent pixel sizes regardless of aspect ratio. */
+.tools-app #sensor-inspector>.app-dialog-head button{min-width:44px;min-height:44px;border:0;background:transparent}
+.tools-app #sensor-scope>.section-title{min-height:28px}
+.tools-app #sensor-chart .ping-axis{font:10px "Syne Mono",monospace}
+.tools-app #sensor-baseline:empty{display:none}
+.tools-app #sensor-scope #sensor-legend{min-height:1.3em;flex-shrink:0;justify-content:center}
+.tools-app #sensor-inspector .tool-footer .tool-result{min-height:94px}
+.tools-app #sensor-rate{font:.72rem/1.35 "Syne Mono",monospace;color:var(--site-muted);margin:0;text-align:center;min-height:1.35em}
+.tools-app #sensor-rate[hidden]{display:none}
+.tools-app #sensor-inspector .tool-commands{min-height:44px}
+.tools-app #sensor-inspector .tool-footer>.tool-commands{flex-shrink:0}
+.tools-app .sensor-group dd .sensor-kind{font:.68rem/1.3 "Syne Mono",monospace;color:var(--site-muted);margin:.1rem 0 0}
+.tools-app .sensor-group dl>div{gap:.65rem}
+.tools-app .sensor-group dt{min-width:0;overflow-wrap:anywhere}
+.tools-app .sensor-group dd{min-width:0;overflow-wrap:anywhere}
+.tools-app #sensor-inspector:has(#sensor-scope[hidden]) .tool-result{order:0}
+.tools-app #sensor-inspector:has(#sensor-scope[hidden]) .tool-commands{order:1}
+.tools-app #sensor-inspector:has(#sensor-scope[hidden]) #sensor-diagnostics{order:2}
+@media(max-height:520px) and (orientation:landscape){
+ .tools-app #sensor-inspector:not(:has(#sensor-scope[hidden])) .tool-footer{grid-template-columns:minmax(44px,auto) minmax(0,1fr) minmax(70px,auto)}
+ .tools-app #sensor-inspector .tool-footer .tool-result{min-height:68px}
+}

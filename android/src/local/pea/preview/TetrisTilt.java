@@ -14,7 +14,9 @@ final class TetrisTilt implements SensorEventListener {
     private final Activity activity;
     private final SensorManager manager;
     private final Sensor sensor;
+    interface PoseCallback { void sample(double x,double y,double z); }
     private Callback callback;
+    private PoseCallback poseCallback;
     private boolean calibrated,absolute;
     private int rotation=-1;
     private double roll0,pitch0,roll,pitch,sentRoll,sentPitch;
@@ -34,13 +36,20 @@ final class TetrisTilt implements SensorEventListener {
         try{if(manager.registerListener(this,sensor,33333))return true;}catch(RuntimeException ignored){}
         stop();return false;
     }
+    boolean startPose(PoseCallback cb){
+        stop();
+        if(sensor==null)return false;
+        poseCallback=cb;
+        try{if(manager.registerListener(this,sensor,33333))return true;}catch(RuntimeException ignored){}
+        stop();return false;
+    }
     void stop(){
-        if(manager!=null&&callback!=null)manager.unregisterListener(this);
-        callback=null;calibrated=false;rotation=-1;last=0;roll=pitch=roll0=pitch0=0;
+        if(manager!=null&&(callback!=null||poseCallback!=null))manager.unregisterListener(this);
+        callback=null;poseCallback=null;calibrated=false;rotation=-1;last=0;roll=pitch=roll0=pitch0=0;
     }
     private static double delta(double a,double b){return Math.atan2(Math.sin(a-b),Math.cos(a-b));}
     @Override public void onSensorChanged(SensorEvent event){
-        if(callback==null||event.sensor!=sensor||event.values.length<3)return;
+        if((callback==null&&poseCallback==null)||event.sensor!=sensor||event.values.length<3)return;
         if(last!=0&&event.timestamp-last<30000000L)return;
         last=event.timestamp;
         double x=event.values[0],y=event.values[1],z=event.values[2];
@@ -51,6 +60,13 @@ final class TetrisTilt implements SensorEventListener {
         if(r==Surface.ROTATION_90){sx=y;sy=-x;}
         else if(r==Surface.ROTATION_180){sx=-x;sy=-y;}
         else if(r==Surface.ROTATION_270){sx=-y;sy=x;}
+        if(poseCallback!=null){
+            // A gravity sensor is preferred; reject strong linear acceleration
+            // when only the accelerometer is available.
+            if(sensor.getType()==Sensor.TYPE_ACCELEROMETER&&Math.abs(norm-9.80665)>1.5)return;
+            poseCallback.sample(sx/norm,sy/norm,z/norm);
+            return;
+        }
         if(absolute){
             double a=Math.toDegrees(Math.asin(Math.max(-1,Math.min(1,sx/norm))));
             double b=Math.toDegrees(Math.asin(Math.max(-1,Math.min(1,-sy/norm))));

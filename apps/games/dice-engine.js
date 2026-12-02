@@ -183,6 +183,27 @@
   const distance=wheelNormalize(dir*(end-angle))+turns*TAU;
   return {angle:angle+dir*distance,duration:1800+turns*330};
  }
+ // Bottle angle increases clockwise in the flat screen view.
+ // Invert the tilted floor projection before computing angular impulse.
+ function bottleFloor(camera,x,y){
+  const [a,,b]=camera.right,[c,,d]=camera.up,det=b*c-a*d;
+  return [(-d*x-b*y)/det,(c*x+a*y)/det];
+ }
+ function bottleImpulse(angle,camera,point,velocity){
+  if(![angle,...point,...velocity].every(Number.isFinite))return 0;
+  const [x,z]=bottleFloor(camera,point[0]-.215*camera.right[1],point[1]+.215*camera.up[1]);
+  const [vx,vz]=bottleFloor(camera,...velocity);
+  // Contact on the bottle's long axis and bounded cross-section.
+  const cs=Math.cos(angle),sn=Math.sin(angle);
+  const axial=Math.max(-.83,Math.min(.70,-x*sn+z*cs)),radial=Math.max(-.215,Math.min(.215,x*cs+z*sn));
+  const rx=radial*cs-axial*sn,rz=radial*sn+axial*cs;
+  return Math.max(-25,Math.min(25,2.8*(rx*vz-rz*vx)));
+ }
+ const bottleFriction=5.2,bottleMaxSpeed=25;
+ function bottleStep(angle,velocity,seconds){
+  const t=Math.min(Math.max(0,seconds),Math.abs(velocity)/bottleFriction),sign=Math.sign(velocity);
+  return {angle:wheelNormalize(angle+velocity*t-sign*bottleFriction*t*t/2),velocity:sign*Math.max(0,Math.abs(velocity)-bottleFriction*t)||0};
+ }
  function uniform(sides,random){const limit=4294967296-4294967296%sides;let n;do{n=random();}while(n>=limit);return n%sides+1;}
  function layout(count,w,h){
   let columns=1,best=0;for(let n=1;n<=count;n++){const rows=Math.ceil(count/n),size=Math.min(w/n,h/rows);if(size>best){best=size;columns=n;}}
@@ -367,5 +388,5 @@
   return simulation.elapsed>=18?"unsettled":"moving";
  }
  function readBody(body){const q=body.quaternion;return {x:body.position.x,y:body.position.y,z:body.position.z,q:[q.w,q.x,q.y,q.z]};}
- return {overheadCamera,wheelNormalize,spinnerDegrees,spinnerTarget,types,meshes,ballRadius,ballLines,ballWindow,ballSurface,windowWidth,ballTextLayout,ballPixel,ballAnswers,ballAnswer,scrambleText,energize,add,sub,mul,dot,cross,unit,qmul,axis,rotate,slerp,settled,uniform,layout,height,playfieldView,coinFlight,result,createWorld,readBody,isResting,launchScale,nudge,settleCoin,advance};
+ return {overheadCamera,wheelNormalize,spinnerDegrees,spinnerTarget,bottleFloor,bottleImpulse,bottleStep,bottleFriction,bottleMaxSpeed,types,meshes,ballRadius,ballLines,ballWindow,ballSurface,windowWidth,ballTextLayout,ballPixel,ballAnswers,ballAnswer,scrambleText,energize,add,sub,mul,dot,cross,unit,qmul,axis,rotate,slerp,settled,uniform,layout,height,playfieldView,coinFlight,result,createWorld,readBody,isResting,launchScale,nudge,settleCoin,advance};
 });

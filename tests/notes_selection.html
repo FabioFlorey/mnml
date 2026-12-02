@@ -16,6 +16,11 @@
   const n=root.children[0].querySelector(".block-text");n.focus();const range=document.createRange();range.setStart(n.firstChild,0);range.setEnd(n.firstChild,5);getSelection().removeAllRanges();getSelection().addRange(range);await wait();
   eq("selection toolbar visible",document.querySelector("#selection-tools").hidden,false);
   button("Bold").click();await wait();eq("bold preserved",NoteBlocks.blocks()[0].runs[0],{text:"alpha",marks:["bold"]});
+  eq("selected bold state",button("Bold").getAttribute("aria-pressed"),"true");
+  button("Bold").dispatchEvent(new KeyboardEvent("keydown",{key:"F10",shiftKey:true,bubbles:true,cancelable:true}));
+  await wait();eq("format explanation",document.querySelector("#app-icon-help").open,true);eq("help does not format",NoteBlocks.blocks()[0].runs[0].marks,["bold"]);
+  peaBack();await wait();eq("selection retained after help",getSelection().toString(),"alpha");
+
   button("Italic").click();await wait();eq("italic preserved",NoteBlocks.blocks()[0].runs[0],{text:"alpha",marks:["bold","italic"]});
   button("Block background").click();await wait();root.querySelector(".block-color[data-block-color=pink]").click();eq("block background",NoteBlocks.blocks()[0].color,"pink");
   document.getElementById("find-replace").click();await wait();
@@ -28,8 +33,45 @@
   eq("one sync per replace",changes,4);
   find.value="[literal]";find.dispatchEvent(new Event("input"));eq("literal regex metacharacters",d.querySelector(".notes-find-count").textContent,"1 / 1");
   button("Show match").click();await wait();eq("match selected",getSelection().toString(),"[literal]");
-  button("Delete block").click();await wait();eq("delete selected block",NoteBlocks.blocks().length,2);
+  eq("no destructive text selection command",!!button("Delete block"),false);
+  button("More selection actions").click();button("Block actions").click();button("Delete block").click();await wait();eq("delete from explicit block actions",NoteBlocks.blocks().length,2);
+  const old=NoteBlocks.blocks();
+  NoteBlocks.load([text("first"),text("second"),text("third")]);const first=root.children[0].querySelector(".block-text");first.focus();await wait();
+  first.dispatchEvent(new KeyboardEvent("keydown",{key:"a",ctrlKey:true,bubbles:true,cancelable:true}));
+  eq("document-wide selection",root.querySelectorAll(".block-selected").length,3);eq("document toolbar",document.querySelector("#selection-tools").dataset.mode,"document");
+  const clip=new DataTransfer();document.dispatchEvent(new ClipboardEvent("copy",{clipboardData:clip,bubbles:true,cancelable:true}));
+  eq("copy all body text",clip.getData("text/plain"),"first\nsecond\nthird");
+  button("Bold").click();eq("format all blocks",NoteBlocks.blocks().map(b=>b.runs[0].marks),[["bold"],["bold"],["bold"]]);
+  button("Clear selection").click();await wait();
+  NoteBlocks.restoreCursor({index:0,field:0,offset:0,start:0});await wait();button("Block actions").click();button("Select blocks").click();
+  root.children[2].querySelector(".block-content").click();
+  eq("two selected",root.querySelectorAll(".block-selected").length,2);
+  button("Duplicate blocks").click();eq("batch duplicate",NoteBlocks.blocks().map(b=>b.runs[0].text),["first","second","third","first","third"]);
+  NoteBlocks.load([text("first"),{type:"columns",columns:[[{text:"left",marks:[]}],[{text:"right",marks:[]}]]}]);
+  NoteBlocks.restoreCursor({index:1,field:1,offset:2,start:0});await wait();
+  button("Italic").click();await wait();eq("column selection formatting",NoteBlocks.blocks()[1].columns[1],[{text:"ri",marks:["italic"]},{text:"ght",marks:[]}]);
+  document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"a",ctrlKey:true,bubbles:true,cancelable:true}));
+  eq("whole note includes columns",document.querySelector("#selection-tools").dataset.mode,"document");
+  const columnClip=new DataTransfer();document.dispatchEvent(new ClipboardEvent("copy",{clipboardData:columnClip,bubbles:true,cancelable:true}));
+  eq("column text included in copy",columnClip.getData("text/plain"),"first\nleft\nright");
+  button("Bold").click();eq("all column runs formatted",NoteBlocks.blocks()[1].columns.every(r=>r.every(x=>x.marks.includes("bold"))),true);
+  button("Clear selection").click();await wait();
+  document.getElementById("find-replace").click();await wait();
+  const columnsDialog=document.querySelector(".notes-find-dialog"),[cf,cr]=columnsDialog.querySelectorAll("input[type=text]");cf.value="right";cf.dispatchEvent(new Event("input"));eq("search includes second column",columnsDialog.querySelector(".notes-find-count").textContent,"1 / 1");cr.value="new";button("Replace all").click();await wait();eq("replace in column",NoteBlocks.blocks()[1].columns[1].map(r=>r.text).join(""),"new");columnsDialog.close();await wait();
+  NoteBlocks.load([{type:"columns",columns:[[{type:"text",runs:[{text:"left",marks:[]}]},{type:"table",rows:[["Find this","Other"]]}],[{text:"right",marks:[]}]]}]);
+  NoteBlocks.restoreCursor({index:0,field:0,offset:0,start:0});await wait();
+  const target=NoteBlocks.captureInsertion();
+  document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"a",ctrlKey:true,bubbles:true,cancelable:true}));
+  const mixedClip=new DataTransfer();document.dispatchEvent(new ClipboardEvent("copy",{clipboardData:mixedClip,bubbles:true,cancelable:true}));
+  eq("nested table included in document copy",mixedClip.getData("text/plain"),"left\nFind this\tOther\nright");
+  button("Bold").click();eq("only text runs formatted",NoteBlocks.blocks()[0].columns[0][0].runs[0].marks,["bold"]);
+  eq("table unchanged by rich formatting",NoteBlocks.blocks()[0].columns[0][1].rows,[["Find this","Other"]]);
+  button("Clear selection").click();await wait();
+  document.getElementById("find-replace").click();await wait();
+  const mixedDialog=document.querySelector(".notes-find-dialog"),[mf,mr]=mixedDialog.querySelectorAll("input[type=text]");mf.value="Find this";mf.dispatchEvent(new Event("input"));eq("search nested table cell",mixedDialog.querySelector(".notes-find-count").textContent,"1 / 1");mr.value="Replaced";button("Replace all").click();await wait();eq("replace in nested table",NoteBlocks.blocks()[0].columns[0][1].rows,[["Replaced","Other"]]);mixedDialog.close();await wait();
+  eq("old insertion target invalidated",target.valid(),false);
+  NoteBlocks.load(old);
   out.textContent="PASS: selection formatting, color, find/replace, collapsed content, literal match, delete block";
- }catch(e){out.textContent="FAIL: "+e.message;}
+ }catch(e){out.textContent="FAIL: "+e.stack;}
 })();
 </script>

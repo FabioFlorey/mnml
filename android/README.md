@@ -1,9 +1,6 @@
-# PEA Android — migration preview
+# mnml Android — build and implementation guide
 
-The original PWA remains on master. This branch builds a separate, standalone
-ARM64 Android package (local.pea.preview), with embedded CPython 3.13,
-Chaquopy 17.2, SQLite and all six application interfaces. Termux is not needed
-by the APK. Existing data is not included or modified.
+The standalone ARM64 Android package (local.pea.preview) includes embedded CPython 3.13, Chaquopy 17.2 and SQLite. Termux is not required. Existing data is not included or modified.
 
 ## Build
 SDK 36 / build-tools 36.0.0, NDK r28c, Gradle 8.13, JDK 21, host Python 3.13.
@@ -18,10 +15,9 @@ small-q5_1.bin and vad.bin. Model SHA-256:
 
 Run android/build-native.sh all, then android/build-android.sh. The latter
 stages only tracked application files and the explicit models, builds and
-verifies android/build/PEA-android.apk. Native build sources and archives are
+verifies android/build/mnml.apk. Native build sources and archives are
 retained locally; consult their original license files before redistribution.
-The existing local preview signing key is retained outside Git. This is a
-private development package, not a production release.
+Version 1.00 uses the existing application identity and signing certificate for in-place upgrades. The signing key remains outside Git. The standard APK is non-debuggable; experimental runtime isolation flags remain disabled by default.
 
 ## Integrated
 - Original Notes/RSS/Monitor/Media/QR interfaces and Python backends.
@@ -35,7 +31,7 @@ private development package, not a production release.
   vCard, Smart Poster), until stopped or the screen is left. Reads NDEF, barcode and MIFARE metadata
   when supported by the hardware. Supports writing and explicit formatting of
   standard NDEF tags; no emulation of scanned credentials.
-- Local HTTP on 127.0.0.1:18764 allows TCP address reuse after restart and requires a per-process session cookie for all
+- Local HTTP on 127.0.0.1:18764 (isolated runtime pilot: 18765) allows TCP address reuse after restart and requires a per-process session cookie for all
   routes. WebView restricts navigation and resources to the local UI. Explicit
   user-initiated external links may open in a separate browser after confirmation.
 - Internet permission supports RSS and requested remote media; no external
@@ -1043,10 +1039,10 @@ independent listening mode, not synchronized mechanical-acoustic fusion;
 heart-sound quality and cardiac origin remain dependent on physical
 coupling and device hardware.
 
-## Comms (v0.99 development — memory-only)
+## Communicator (v0.99 development — memory-only)
 
-In Tools, choose Comms → Bluetooth → Join Everyone. The radio network
-supports independent rooms without reconnecting. The room directory uses the same flat rows, icon tabs, and theme-aware dialogs as RSS. Tap a room to open the full conversation; Back returns to the directory without ending the session. Returning to the Tools menu also retains the live session in RAM, including drafts and messages; leaving the page or backgrounding wipes it. The All, Private, and My groups tabs filter the directory. The latter hides Everyone, private conversations, and pending invitations; it never exposes unjoined groups. The filter is not saved:
+In Instruments, choose Communicator → Bluetooth → Join Everyone. The radio network
+supports independent rooms without reconnecting. The room directory uses the same flat rows, icon tabs, and theme-aware dialogs as RSS. Tap a room to open the full conversation; Back returns to the directory without ending the session. Returning to the Instruments menu also retains the live session in RAM, including drafts and messages; leaving the page or backgrounding wipes it. The All, Private, and My groups tabs filter the directory. The latter hides Everyone, private conversations, and pending invitations; it never exposes unjoined groups. The filter is not saved:
 
 - **Everyone**: any nearby compatible installation can join. Messages
   use a fresh, session-only OpenPGP signing identity and pseudonym.
@@ -1080,19 +1076,22 @@ only the owner can issue recognized membership updates. Leaving a group or remov
 not a remote revocation; create a fresh group without an excluded
 participant.
 
-Comms does not write chat text, drafts, room membership,
+Communicator does not write chat text, drafts, room membership,
 contacts, private keys, public-key trust, identifiers, packet caches,
 or message IDs to any file, database, preferences, browser storage,
-clipboard, backup, or network service. Startup attempts to remove the known legacy chat identity files, atomic-file remnants and wrapping key. A cleanup failure blocks Comms; this is not a guarantee of erasure of every historical copy.
+clipboard, backup, or network service. The old v0.96/v0.97 development
+identity wrapping key and exactly the legacy Communicator files and
+their atomic-file remnants are deleted on startup. A cleanup failure
+blocks Communicator rather than restoring or generating stored identity.
 Other application modules' data are untouched. All session state is
 held in Java/native-library and WebView process memory, cleared or
-released when leaving the Tools page, backgrounding, ending the session, or after
+released when leaving the Instruments page, backgrounding, ending the session, or after
 one hour. A new session requires a new NFC touch. Chat content and
 invitations expire after 15 minutes; signed timestamps impose a 15-minute
 past and two-minute future acceptance window. Devices need reasonably
 synchronized clocks.
 
-The Comms window requests Android FLAG_SECURE to suppress
+The Communicator window requests Android FLAG_SECURE to suppress
 screenshots, screen recording and recent-app previews. WebView form
 saving/autofill are disabled; the composer disables spellcheck and
 autocomplete, requests IME_FLAG_NO_PERSONALIZED_LEARNING, and suppresses
@@ -1132,7 +1131,8 @@ the signed timestamp window. Compromising current keys exposes
 current session ciphertext; there is no per-message ratchet.
 Open networks are subject to jamming, flooding and active relay
 attacks. This is a custom application protocol, not Bluetooth SIG Mesh,
-and not independently audited. All participating devices must use v0.99 (wire protocol 7); v0.96–v0.98 cannot join. The rest of mnml continues to store its own unrelated data.
+and not independently audited. All devices must use this new wire
+protocol. The rest of mnml continues to store its own unrelated data.
 
 The v0.99 interface uses Tetris-style carousel/gallery selectors,
 a room directory with in-memory previews and unread counts, and
@@ -1143,10 +1143,10 @@ The notification contains a generic title only, no contact, room
 identifier, or message body. It is cleared on session end or app
 backgrounding and times out after one minute. Android may retain
 generic notification history and channel settings independently of
-Comms. No background radio or persistent service is used.
+Communicator. No background radio or persistent service is used.
 
 The attachment picker and voice recorder use only session memory for
-Comms content. Images are resized and re-encoded as JPEG; audio
+Communicator content. Images are resized and re-encoded as JPEG; audio
 and video imports must fit the 48 KiB limit and a supported container.
 Voice recording uses a supported browser audio encoder (preferably
 Opus), requests microphone permission explicitly, and stops after
@@ -1160,39 +1160,74 @@ Imported files can contain source metadata; audio/video imports are not
 transcoded to strip it. Device/OS-managed memory and permission state
 are outside the application's guarantees.
 
-## Morse (v0.99)
+### RSS multimedia reader
 
-Tools → Comms → Morse → Light / Audio → Send / Receive.
-Standard Morse timing uses a 300 ms dot, three-unit dash and character
-gap, seven-unit word gap. Inputs accept up to 80 normalized Latin
-letters, digits, supported punctuation and spaces, with a 180-second
-transmission budget. Accents are normalized; unsupported characters
-are rejected. Receive starts with a short calibration period and
-stops automatically after three minutes.
+RSS and Atom article content now uses bounded, typed text/image/audio/video
+blocks rather than raw publisher HTML. Media RSS and RSS/Atom enclosures
+are included; inline images retain their relative positions and use the
+existing compressed image cache and Images preference. Existing RSS
+database and backup rows migrate without losing saved items; refresh old
+feeds to populate media metadata that was previously discarded.
 
-Light sends through the rear flashlight; the receiver samples the
-rear camera's luminance without a preview or saved images. Audio
-uses a 20 kHz, 48 kHz-sampled, low-amplitude sinusoid with tapered
-pulse edges, built-in speaker routing, and narrowband microphone
-detection. Camera/microphone permissions and system privacy indicators
-remain active. No recorded frames or PCM are intentionally saved.
-Both modes require explicit Start and stop on backgrounding, navigation
-or cancellation. The receiver displays decoded text and a signal trace.
+Direct media plays through local, borderless controls after explicit
+Play, with no autoplay or publisher scripts. The local media endpoint
+accepts only keys from stored articles and uses public-IP-pinned,
+bounded HTTP(S) fetches. Byte ranges are limited to 4 MiB each; origins
+without range support must return a file no larger than 32 MiB. Media
+compatibility depends on Android WebView's decoders and the publisher's
+server. YouTube references open externally; arbitrary embedded players and
+provider-specific authentication are not supported.
 
-Morse is not encrypted or authenticated. Physical reception depends
-on line of sight, ambient light, noise, device frequency response and
-system audio routing. 20 kHz is not guaranteed inaudible, and speaker
-distortion can create audible components; use low volume and avoid
-exposing nearby people or animals unnecessarily. Synthetic encoder,
-decoder and UI tests passed; actual multi-device optical/audio
-transmission, range and acoustic output level are not verified.
+Adaptive HLS (.m3u8) and MPEG-DASH (.mpd) manifests, including MIME-only
+enclosures, open the in-app Android Media3 player on explicit Play.
+The player supports live and on-demand playback, adaptive bitrates,
+and a compact borderless play/pause, stop and seek bar. Direct HTTP
+adaptive streams are not supported; manifests and their resources must
+use public HTTPS. All requests use an isolated public-IP-checked HTTP
+client, with bounded redirect count, no cookie jar, no proxy, and no
+download/offline cache. Leaving the article or backgrounding releases
+the player. The browser-only version offers the original stream link.
 
-## v0.100 — mobile editor, reader and instruments
+For authorized Widevine playback, choose the gear icon on the stream
+row and enter the provider's HTTPS license URL. The Android MediaDrm
+and Media3 license exchange handles encrypted DASH and supported
+fragmented-MP4 HLS; there is no decryption or rights bypass, offline
+license storage, or provider-specific credential/login handling.
+The license server must grant the device permission. Other DRM
+schemes, provider-specific access workflows and unsupported codecs
+are not implemented. License URL is not stored by mnml.
 
-Notes uses an editing accessory above the keyboard, long-press selection actions, compact paragraphs, and a single /color picker. Backgrounds and transcript blocks are stored as validated semantic fields in the existing note and backup format. Older app versions cannot read new transcript blocks reliably; use the current build to restore new backups. Existing blocks are not automatically reclassified.
 
-The RSS reader supports sanitized typed text/image/audio/video blocks, a bounded range proxy, and foreground native Media3 HLS/DASH playback. An optional Widevine license URL must be authorized by the provider; authenticated subscription services, cookies and arbitrary DRM systems are not supported. Network requests are restricted to public destinations. Stream decoder initialization was tested; full physical playback and Widevine interoperability were not verified.
+### Isolated runtime retirement pilot
 
-Magnetics Field fixes the handset front elevation and shows magnetic magnitude by arrow length at the indicated scale, with a dashed subdued back arrow and axial dot/cross. Level and Motion use revised wireframes. These are sensor displays, not calibrated reference instruments. Optical and acoustic Morse detectors use improved adaptive rejection and support 18/19/20 kHz audio. Real-world range and physical measurement behavior remain unverified.
+Build the native exec guard with `android/build-native.sh guard`, then build with both `-PmnmlRuntimePilot=true -PmnmlRuntimeRetire=true`. Neither flag is enabled by default. The pilot package and HTTP port differ from production. Scheduler callbacks remain native and bind the runtime only for the operation; after all bindings and admitted work drain the private runtime can retire. For synthetic instrumentation only, install the isolated pilot with notification permission and allow its exact alarms, then run `adb shell am instrument -w -e schedulerPilot true local.pea.preview.runtimepilot.test/local.pea.preview.StreamSmokeInstrumentation`. See the release notes for remaining hardware and interoperability limitations. Do not activate production isolation or change production origin until migration and release gates pass.
 
-App-owned routine diagnostics are suppressed and repeated warning categories are bounded; Android, Chromium and vendor system logs are not fully controllable. Version code 100, version name 0.100, signed using the existing local preview key. Bluetooth wire protocol remains 7.
+
+### Mixed soak and isolated legacy upgrade fixture
+
+For the isolated retirement pilot only, the instrumentation runner supports `-e concurrencySoak true -e soakRounds 100 -e soakGroup 50 -e soakOsJobs true` (100 revisioned Notes/FFmpeg/RSS cycles, real empty-feed JobScheduler callbacks and runtime retirement between groups). This is synthetic stress, not production network traffic.
+
+Prepare the source-derived v0.100 fixture using `python3 android/tests/prepare_legacy_upgrade_fixture.py /path/to/legacy/mnml /path/to/new/output` (Python with tarfile data filtering). The helper requires the exact v0.100 commit, generates and verifies synthetic legacy DBs/backups, stages only application sources, changes package identity/port to runtimepilot/18765, and reuses pinned current native engine/model assets. Build the prepared directory's android project with assembleDebug and assembleDebugAndroidTest. On a dedicated test device, install the isolated legacy app and test APK, run instrumentation with `-e upgradeSeed true` then `-e upgradeSeedVerify true` (both must pass). Install-replace with the current retirement pilot and its test APK (do not clear app data); run `-e upgradePilot true`. All package identities must be local.pea.preview.runtimepilot and its test package; never run the upgrade fixture on production. Remove only the synthetic packages after testing. No actual legacy production binary/data or downgrade test is implied.
+
+
+### Repeat profile, media stress and host rollback
+
+On an idle dedicated test handset, install only an isolated retirement pilot and matching test APK. The runner accepts `-e foregroundProfile true` for six-route combined package PSS, natural retirement and Device reopening; keep-awake is scoped to the test Activity. Compare retained pilot builds with identical instrumentation and fresh isolated installations, and exclude samples taken after focus loss. Instrumentation PSS must not be directly compared with shell-only measurements. Use `-e notesRecovery true` for the synthetic physical Notes recovery suite.
+
+Run `python3 android/tests/prepare_media_stress_fixtures.py` before building androidTest to generate public speech and synthetic video/DNG test-only assets. `-e mediaStress true` validates real media export, cancellation/retry, RAW, speech and parallel public HTTPS feed refresh. The default StreamSmokeInstrumentation run tests public HLS/DASH/Widevine playback. These tests are isolated-pilot only; do not install them over production data.
+
+After staging current and v0.100 application sources, run `node android/tests/production_origin_rehearsal.mjs /path/to/legacy/android/build/generated/pea/python` on a host where port 18764 is unused. It creates a disposable Chromium profile and synthetic SQLite data, switches staged backends at the real production origin, recovers drafts, verifies OPFS/localStorage and rolls back. It does not connect to a phone or operate on a real user database. This historical rehearsal is not a new physical production upgrade test. See the release notes for current validation and remaining limitations.
+
+
+### Physical acquisition and extended media regression
+
+On an idle isolated runtimepilot installation, `-e hardwareSmoke true -e hardwareDenied true` verifies actual Android Back and denied permission paths with no runtime grants. Grant only CAMERA/RECORD_AUDIO to the synthetic pilot for `-e hardwareSmoke true`; it checks accelerometer samples/stop, microphone scalar sampling/release, and optical camera frames/release, emitting aggregate results only. It does not validate over-air NFC or Bluetooth/Morse exchange. Stop testing when the user needs the handset.
+
+`-e mediaStress true -e mediaPairs 3` runs six 60-second video exports plus 12 public RSS refreshes at 15s intervals, cancellation/retry, RAW and speech. The mixed soak accepts `-e soakRounds 200 -e soakGroup 100 -e soakOsJobs true` with concurrencySoak. Use the generated test-only media assets. Clean lint is required for standard and pilot; rerun lintReportDebug when checking manifest/resource changes. Final idle launcher reclamation must be retested; no production package rollback authorized or completed in this phase.
+
+
+### Isolated forward-version rollback rehearsal and native API preflight
+
+Prepare the legacy fixture with the existing helper and `--rollback` to build a test-only versionCode 109 of the v0.100 source. Use only a dedicated synthetic runtimepilot installation: seed versionCode 100 using upgradeSeed, confirm upgradeSeedVerify after process restart, install-replace with the 108 retirement pilot and its current test APK, then run rollbackSeed. Install-replace with the 109 legacy fixture and matching instrumentation, run rollbackVerify. Require success at each stage; do not clear data between replacements. The 109 fixture is a normal higher-version update using older source, not a production downgrade. Remove only the synthetic packages afterward.
+
+Run `python3 android/tests/apk_native_api_audit.py APK NDK_LLVM_PREBUILT_DIRECTORY --api 29` to audit native ELF objects (including nested Chaquopy archives) against public API 29 NDK stubs. Passing this check is not a substitute for Android 10 device testing.

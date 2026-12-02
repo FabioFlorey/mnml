@@ -17,22 +17,28 @@ mnml is a local-first Android app suite with a compact, monochrome-friendly inte
 - Games — Tetris projections and Chance (coins, dice, Magic 8 Ball and direction-selecting bottle spinner).
 - Settings — shared appearance, English / Italian interface and app preferences.
 
-## Current development snapshot
+## Version 1.00
 
-Version **0.100** (prerelease). [Download the signed APK](https://github.com/FabioFlorey/mnml/releases/tag/v0.100). Italian localization covers the main interfaces; some advanced explanations and native messages remain in English. ARM64, Android 10 (API 29) or later; the bundled native speech engine requires compatible CPU instructions. Network access is used for explicitly requested online features and enabled RSS refreshes. There is no analytics or cloud account requirement.
+[Download mnml.apk](https://github.com/FabioFlorey/mnml/releases/tag/v1.00). ARM64, Android 10 (API 29) or later. The standard APK is non-debuggable and retains the existing signing certificate and application ID, allowing in-place updates without clearing local data. The embedded Python runtime and offline speech models require no Termux installation or cloud account.
 
-Points supports full-screen turn-and-walk guidance, fresh location fixes and Notes UUID links. Magnetics includes field, finder, AC and camera-referenced localization views. Heart includes hands-free mechanical measurements, optical pulse and filtered acoustic recording/playback. All measurement capture and analysis are local. Raw mechanical samples are released after analysis by default; optional raw JSON export and filtered WAV export require user action. Notes backups include Points and explicitly saved measurement results. See the Android build notes for hardware requirements and measurement limitations.
+### Changes in v1.00
 
-Comms creates temporary contact identities and group keys in memory and discards them at session end. Bluetooth chat includes room filtering, NFC invitations, replies, bounded attachments, voice clips and generic foreground direct-message notifications. Everyone is open to any joining participant. All Bluetooth peers need wire protocol 7 (v0.99 or v0.100). Morse Light uses the flashlight and rear camera without a preview; Morse Audio uses a selectable low-amplitude 18, 19 or 20 kHz carrier and microphone detection. Both operate only in the foreground. Optical and acoustic Morse are unencrypted. See [Comms setup and limitations](android/README.md#comms-v099-development--memory-only) and [Morse](android/README.md#morse-v099). The signed APK and software regression tests passed; end-to-end exchanges, physical measurement/tilt behavior and acoustic range are not independently verified.
+- Unified minimalist workspace and collection rules across Device, Tools, Sensors, RSS, Notes, Codes, Chance and Settings, with contextual hold explanations and responsive stages.
+- Notes: explicit manual saves, a compact save indicator, two- and three-column layouts with text, images and tables, lossless layout conversion, and undo/redo.
+- Codes: a Chance-style format selector, generated and saved 3D cards with restrained tilt response, whole-card presentation and centered quarter-turn rotation, plus validated card-library backup and restore.
+- Chance: free-standing bottle with signed push torque, momentum and friction.
+- Device: battery and storage visualizations, expanding RAM and CPU graphs, grouped system information, and separate connection, latency and history views.
+- Tools: shared instrument workspace, focused sensor inspector, actual native event frequency alongside nominal hardware capability, and clear physical/derived/vendor measurement classifications.
+- Comms: dedicated NFC pairing identifier, clearer pairing roles and Bluetooth exchange state, and handshake reliability improvements. Both phones should use v1.00 for NFC contact pairing.
+- General Settings: separate language, theme gallery and wallpaper sections. Native launcher and memory-management improvements retain the existing default runtime; isolated runtime experiments are opt-in.
 
-### Changes in v0.100
+### Validation and limitations
 
-- Notes: compact mobile editing accessory, Enter-to-create paragraphs, selection formatting, block actions, literal Find/Replace, /color palette, theme-aware pastel backgrounds and distinct editable transcript blocks. Note rows open on tap and show actions on hold. Transcript and background metadata are preserved in backups; older releases do not support the new block schema.
-- RSS: typed multimedia reader blocks, controlled audio/video playback, HLS and DASH via native Media3, and optional authorized Widevine license URLs. Unbookmarked retention and hold actions are clearer. Larger feed support.
-- Tools: static front-facing magnetic field display with strength-scaled arrow and front/back distinction; revised Level, rotation and vibration wireframes; saved measurement history per tool.
-- Improved theme startup, Chance physics, Morse receive processing and consistent controls; quieter app-level diagnostics.
+The signed Android build, Android lint, 118 Python tests (2 skipped), and relevant JavaScript unit and browser regression suites passed. Browser tests use synthetic telemetry and communication fixtures. Pixel 8 installation and application launch are checked separately. Two-device Bluetooth/NFC exchanges, physical measurement calibration, external barcode scanning and other handset/OS combinations still need real-world validation. The app is a personal local-first tool suite, not a certified measuring instrument. English and Italian are supported; some advanced technical messages may remain in English.
 
-Native streaming was exercised through decoder initialization, but uninterrupted physical playback and DRM interoperability remain unverified. Magnetic display and mobile editor behavior were tested with synthetic readings and browser touch; physical sensor accuracy and real keyboard interaction are not independently validated. Existing local data is retained on an in-place update with the matching signing certificate.
+The latest Notes block format is not supported by older releases. Back up important local data before upgrading; do not assume that downgrading to an older APK is safe. Network access is used for explicitly requested online features and enabled RSS refreshes. Latency probes contact the displayed target only when enabled and the Latency view is active.
+
+Design reference: [Visual rules](docs/VISUAL%20RULES.md) and [3D wireframe standard](docs/3D%20WIREFRAME.md).
 
 ## Build from source
 
@@ -54,7 +60,7 @@ android/build-native.sh all
 android/build-android.sh
 ```
 
-The APK is written to `android/build/PEA-android.apk`. Generated binaries, model files, signing keys and personal data are not included in this repository. A fresh clone is not a self-contained offline build environment.
+The APK is written to `android/build/mnml.apk`. Generated binaries, model files, signing keys and personal data are not included in this repository. A fresh clone is not a self-contained offline build environment.
 
 The former Termux/PWA documentation is retained for reference in [docs/legacy-pwa.md](docs/legacy-pwa.md). The Android guide is authoritative for the current APK.
 

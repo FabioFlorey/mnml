@@ -47,24 +47,112 @@ def import_url(url, limit=LIMIT, check_active=None, *, read_output=pathlib.Path.
     if not IMPORT_LOCK.acquire(blocking=False):
         raise ValueError("Another media import is running")
     try:
-        try:
-            from . import hls
-            kinds={**MEDIA_TYPES,**hls.PLAYLIST_TYPES}
-            if urlsplit(url).path.lower().endswith('.m3u8'):kinds.update({'application/octet-stream':'.m3u8','text/plain':'.m3u8'})
-            raw, final, meta = downloader.fetch(url, budget=60, media_types=kinds, max_bytes=limit, check_active=check_active,
-                media_type_limits={kind:hls.MAX_PLAYLIST for kind,ext in kinds.items() if ext==".m3u8"})
-        except (OSError, ValueError) as e:
-            # Do not echo URLs, credentials, or remote content into the UI.
-            if isinstance(e, ValueError):
-                raise ValueError(str(e)[:160].replace("Feed host", "Media host").replace("feed URL", "media URL")) from None
-            raise ValueError("Unable to download media URL") from None
-        kind = meta["content_type"]
-        if kinds[kind]=='.m3u8':return hls.import_hls(raw,final,limit,check_active,read_output=read_output)
-        stem = pathlib.PurePosixPath(unquote(urlsplit(final).path)).stem
-        name = re.sub(r"[^A-Za-z0-9._-]+", "-", stem).strip(".-")[:100] or "imported"
-        return raw, kind, name + MEDIA_TYPES[kind]
+        with tempfile.TemporaryDirectory(prefix="pea-import-") as directory:
+            path=pathlib.Path(directory)/"download"
+            with path.open("w+b") as output:
+                try:
+                    from . import hls
+                    kinds={**MEDIA_TYPES,**hls.PLAYLIST_TYPES}
+                    if urlsplit(url).path.lower().endswith('.m3u8'):kinds.update({'application/octet-stream':'.m3u8','text/plain':'.m3u8'})
+                    raw, final, meta = downloader.fetch(url, budget=60, media_types=kinds, max_bytes=limit, check_active=check_active,
+                        media_type_limits={kind:hls.MAX_PLAYLIST for kind,ext in kinds.items() if ext==".m3u8"},output=output)
+                except (OSError, ValueError) as e:
+                    # Do not echo URLs, credentials, or remote content into the UI.
+                    if isinstance(e, ValueError):
+                        raise ValueError(str(e)[:160].replace("Feed host", "Media host").replace("feed URL", "media URL")) from None
+                    raise ValueError("Unable to download media URL") from None
+                # Compatibility with alternate/test download implementations.
+                if isinstance(raw,bytes):
+                    output.seek(0);output.truncate();output.write(raw)
+                output.flush();output.seek(0)
+                kind = meta["content_type"]
+                if kinds[kind]=='.m3u8':
+                    playlist=output.read(hls.MAX_PLAYLIST+1)
+                    if len(playlist)>hls.MAX_PLAYLIST:raise ValueError("Playlist exceeds import size limit")
+                    return hls.import_hls(playlist,final,limit,check_active,read_output=read_output)
+            stem = pathlib.PurePosixPath(unquote(urlsplit(final).path)).stem
+            name = re.sub(r"[^A-Za-z0-9._-]+", "-", stem).strip(".-")[:100] or "imported"
+            return read_output(path), kind, name + MEDIA_TYPES[kind]
     finally:
         IMPORT_LOCK.release()
+
+
+# Waveform analysis is independent of destructive editing. A single
+# analysis job is allowed, and input/output are always disk-backed.
+WAVE_LOCK = threading.Lock()
+WAVE_BYTES = 32 * 1024 * 1024
+WAVE_SECONDS = 600
+WAVE_RATE = 8000
+WAVE_BINS = 480
+
+def waveform(stream, length, check_active=None):
+    """Return bounded signed min/max bins, not a decoded audio buffer."""
+    if type(length) is not int or not 0 < length <= WAVE_BYTES:
+        raise ValueError("Waveform exceeds analysis limits")
+    if not WAVE_LOCK.acquire(blocking=False):
+        raise ValueError("Another waveform analysis is running")
+    try:
+        with tempfile.TemporaryDirectory(prefix="pea-wave-") as directory:
+            source = pathlib.Path(directory) / "source"
+            pcm = pathlib.Path(directory) / "wave.pcm"
+            with source.open("wb") as file:
+                remaining = length
+                while remaining:
+                    if check_active: check_active()
+                    chunk = stream.read(min(remaining, 256 * 1024))
+                    if not chunk: raise ValueError("Incomplete media")
+                    file.write(chunk);remaining -= len(chunk)
+            info = probe(source, check_active)
+            track = next((st for st in info.get("streams", []) if st.get("codec_type")=="audio"), None)
+            if not track: raise ValueError("No audio track")
+            channels = int(track.get("channels", 0))
+            if not 1 <= channels <= 32: raise ValueError("Unsupported channel count")
+            # The bundled Android FFmpeg deliberately includes WAV/
+            # pcm_s16le, not the raw float encoder/muxer. Sixteen-bit
+            # analysis is more than adequate for a screen waveform and
+            # does not modify the original media or export precision.
+            pcm_limit=WAVE_RATE*(WAVE_SECONDS+1)*channels*2+65536
+            if shutil.disk_usage(directory).free<pcm_limit+8*1024*1024:
+                raise ValueError("Not enough temporary storage for waveform")
+            process.run(["ffmpeg","-hide_banner","-loglevel","error","-nostdin",
+                         "-threads","2","-filter_threads","2",*INPUT,"-i",str(source),
+                         "-map","0:a:0","-vn","-sn","-dn","-ar",str(WAVE_RATE),
+                         "-map_metadata","-1","-c:a","pcm_s16le","-f","wav","-t",str(WAVE_SECONDS+1),
+                         "-fs",str(pcm_limit),str(pcm)],
+                        cwd=directory,timeout=60,check_active=check_active)
+            if pcm.stat().st_size>pcm_limit+65536:raise ValueError("Waveform exceeds analysis limits")
+            frame_bytes=channels*2
+            bins=[0.0]*(WAVE_BINS*2)
+            unpack="<"+"h"*channels
+            with wave.open(str(pcm),"rb") as file:
+                frames=file.getnframes()
+                if file.getnchannels()!=channels or file.getsampwidth()!=2 or file.getframerate()!=WAVE_RATE:
+                    raise ValueError("Invalid waveform format")
+                if not 0<frames<=WAVE_RATE*WAVE_SECONDS:raise ValueError("Waveform exceeds analysis limits")
+                if frames<WAVE_BINS:
+                    samples=list(struct.iter_unpack(unpack,file.readframes(frames)))
+                    if len(samples)!=frames:raise ValueError("Incomplete waveform")
+                    for i in range(WAVE_BINS):
+                        frame=samples[i*frames//WAVE_BINS]
+                        bins[i*2]=min(0,min(frame))/32768
+                        bins[i*2+1]=max(0,max(frame))/32768
+                else:
+                    offset=0
+                    while offset<frames:
+                        if check_active:check_active()
+                        data=file.readframes(min(4096,frames-offset))
+                        if not data or len(data)%frame_bytes:raise ValueError("Incomplete waveform")
+                        for frame in struct.iter_unpack(unpack,data):
+                            index=min(WAVE_BINS-1,((offset+1)*WAVE_BINS-1)//frames)*2
+                            bins[index]=min(bins[index],min(frame)/32768)
+                            bins[index+1]=max(bins[index+1],max(frame)/32768)
+                            offset+=1
+                    if offset!=frames:raise ValueError("Incomplete waveform")
+            return {"bins":bins,"frames":frames,"rate":WAVE_RATE}
+    except (subprocess.TimeoutExpired,subprocess.CalledProcessError,OSError,TypeError,KeyError,OverflowError,wave.Error,EOFError):
+        raise ValueError("Waveform unavailable for this format") from None
+    finally:
+        WAVE_LOCK.release()
 
 
 def parse_edit(query):

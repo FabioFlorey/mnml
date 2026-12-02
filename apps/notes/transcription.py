@@ -43,7 +43,7 @@ def run(args, timeout, cwd, cancel=None, check_active=None):
     check_cancel(cancel)
     if check_active:check_active()
     try:
-        with subprocess.Popen([str(a) for a in native.command(args)], cwd=cwd, stdin=subprocess.DEVNULL,
+        with native.popen([str(a) for a in args], cwd=cwd, stdin=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
             deadline=time.monotonic()+timeout
             try:
@@ -69,7 +69,7 @@ def start_worker(exe, model, vad, batch=False):
     """The same native engine and wire protocol for live and saved audio."""
     args=[exe,"--pea-live",str(model),str(vad)]
     if batch:args.append("--batch")
-    proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+    proc=native.popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL,bufsize=0)
     try:
         os.set_blocking(proc.stdin.fileno(),False)
@@ -153,7 +153,7 @@ def decoded_frames(source,check):
           "-protocol_whitelist","file,pipe","-f","matroska","-i",source,
           "-map","0:a:0","-vn","-sn","-dn","-threads","2","-filter_threads","2",
           "-af","highpass=f=80","-ar","16000","-ac","1","-c:a","pcm_s16le","-map_metadata","-1","-f","wav","pipe:1"]
-    proc=subprocess.Popen([str(a) for a in native.command(args)],stdin=subprocess.DEVNULL,
+    proc=native.popen([str(a) for a in args],stdin=subprocess.DEVNULL,
                           stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
     try:
         fd=proc.stdout.fileno()

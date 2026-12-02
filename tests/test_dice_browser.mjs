@@ -370,7 +370,7 @@ try{
  // Bottle uses absolute gravity (not the relative camera of dice).
  await ev("peaDiceTilt(tiltCalls.at(-1).token,0,0)");
  const flatBottle=await ev("document.querySelector('#dice-board').toDataURL()");
- // Capture the projected bottle edges, excluding the three bezel strokes.
+ // Capture the projected bottle edges; no separate plane is drawn.
  // Positive screen-up reference must displace the elevated bottle toward
  // that side of the screen, rather than mirroring the camera.
  const projection=await ev("("+(()=>{
@@ -378,8 +378,8 @@ try{
   const originals={stroke:g.stroke,moveTo:g.moveTo,lineTo:g.lineTo};
   let strokes=0,points=[];
   g.stroke=function(...args){strokes++;return originals.stroke.apply(this,args);};
-  for(const name of ['moveTo','lineTo'])g[name]=function(x,y){if(strokes>=3)points.push([x,y]);return originals[name].call(this,x,y);};
-  function sample(roll,pitch){strokes=0;points=[];peaDiceTilt(tiltCalls.at(-1).token,roll,pitch);return [0,1].map(i=>(Math.min(...points.map(p=>p[i]))+Math.max(...points.map(p=>p[i])))/2);}
+  for(const name of ['moveTo','lineTo'])g[name]=function(x,y){points.push([x,y]);return originals[name].call(this,x,y);};
+  function sample(roll,pitch){strokes=0;points=[];peaDiceTilt(tiltCalls.at(-1).token,roll,pitch);if(strokes!==4)throw Error("Unexpected plane or bezel strokes: "+strokes);return [0,1].map(i=>(Math.min(...points.map(p=>p[i]))+Math.max(...points.map(p=>p[i])))/2);}
   try{return [sample(30,0),sample(-30,0),sample(0,30),sample(0,-30)];}
   finally{for(const key of Object.keys(originals))g[key]=originals[key];peaDiceTilt(tiltCalls.at(-1).token,0,0);}
  }).toString()+")()");
@@ -394,6 +394,27 @@ try{
  assert.ok(bottleTransparency>.94,"No solid faces or plane shadow");
  await ev(`window.bottleFills=0;{const g=document.querySelector('#dice-board').getContext('2d');for(const name of ['fill','fillRect','fillText']){const fn=g[name].bind(g);g[name]=(...a)=>{bottleFills++;return fn(...a);};}}window.dispatchEvent(new Event('pea-appearance'));`);
  assert.equal(await ev("bottleFills"),0);
+ // Observe the actual gesture-to-physics path without adding a test
+ // interface to production. Reset the mode between comparable gestures.
+ await ev(`window.bottlePushes=[];window.bottleSteps=[];{const impulse=PeaDice.bottleImpulse,step=PeaDice.bottleStep;PeaDice.bottleImpulse=(...args)=>{const v=impulse(...args);bottlePushes.push(v);return v;};PeaDice.bottleStep=(...args)=>{const s=step(...args);bottleSteps.push({before:args[1],after:s.velocity});return s;};}`);
+ const resetBottle=async()=>{await ev("document.querySelector('#dice-mode-next').click();document.querySelector('#dice-mode-prev').click();peaDiceTilt(tiltCalls.at(-1).token,0,0);bottlePushes=[];bottleSteps=[]");await sleep(70);};
+ const swipeBottle=async(side,dx,delay)=>{
+  const box=await ev("document.querySelector('#dice-board').getBoundingClientRect().toJSON()"),r=Math.min(box.width,box.height)*.43;
+  const start={x:box.x+box.width/2,y:box.y+box.height/2+side*r*.68},end={x:start.x+dx,y:start.y};
+  await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[start]});
+  await sleep(delay);await send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[end]});
+  await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  return await ev("bottlePushes[0]");
+ };
+ await resetBottle();const slow=await swipeBottle(-1,65,260);assert.ok(slow>0,"Neck pushed right spins clockwise");
+ await resetBottle();const fast=await swipeBottle(-1,65,90);assert.ok(fast>slow*1.35,"Faster push has more torque");
+ await resetBottle();const reverse=await swipeBottle(-1,-65,90);assert.ok(reverse<0,"Opposite direction");
+ await resetBottle();const base=await swipeBottle(1,65,90);assert.ok(base<0,"Pushing base reverses torque");
+ await resetBottle();await swipeBottle(-1,65,100);
+ const activeSteps=await ev("bottleSteps.length");
+ await swipeBottle(-1,-65,90);
+ assert.ok(await ev("bottlePushes.length>=2&&bottleSteps.length>="+activeSteps),"Push during spin is admitted");
+ await resetBottle();
  const wheelWorlds=await ev("worlds");
  await ev("document.querySelector('#dice-roll').click()");
  assert.equal(await ev("document.querySelector('#dice-roll').disabled"),true);

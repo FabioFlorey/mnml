@@ -89,7 +89,7 @@ const PointLibrary=(()=>{
  // A real page-like view, not a dialog. Keep the Notes editor DOM and
  // scroll state intact when opening a linked point.
  function closeView(){
-  if(!view)return false;
+  if(!view)return false;view.resize?.disconnect();
   const v=view;view=null;cleanup();v.node.remove();
   for(const [node,hidden] of v.previous)node.hidden=hidden;
   document.body.classList.remove("point-view-open");
@@ -178,14 +178,17 @@ const PointLibrary=(()=>{
   status.setAttribute("role","status");
   const s={kind,point:p,running:false,fix:null,heading:null,angle:null,dialAngle:null,result,...visual,status,accuracy,instruction,timer:0};session=s;
   s.start=button("Start",()=>start(s),"play");s.pause=button("Pause",()=>stop(),"pause");s.pause.hidden=true;
-  AppIcons.set(s.start,"play","Start");AppIcons.set(s.pause,"pause","Pause");head.append(s.start,s.pause);
+  AppIcons.set(s.start,"play","Start");AppIcons.set(s.pause,"pause","Pause");
+  const commands=el("div",undefined,"point-view-commands");commands.append(s.start,s.pause);
+  AppUI.explain(s.start,"Start","Begin the configured measurement.");AppUI.explain(s.pause,"Pause","Pause location and direction updates.");
   const content=el("div",undefined,"point-view-content"),reading=el("div",undefined,"point-reading");
   if(kind==="guide"){
-   content.append(instruction,visual.stage,result);
+   content.append(visual.stage);
    const details=el("details",undefined,"point-guide-details"),summary=el("summary",t("Details"));details.append(summary,accuracy,visual.reference,el("p",t("Hold the phone in front of you, top edge away when flat or screen facing you when upright. Turn your body until the arrow points up. Walk straight along a safe path."),"point-walk-hint"));
-   content.append(status,details);
-  }else{reading.append(result,accuracy,status);content.append(reading);}
-  d.append(content);
+   reading.append(instruction,result,status);
+   const footer=el("div",undefined,"point-view-footer");footer.append(commands,reading,details);d.append(content,footer);
+   const resize=new ResizeObserver(()=>{const b=content.getBoundingClientRect();visual.stage.style.setProperty("--point-stage-size",Math.max(1,Math.min(b.width,b.height))+"px");});resize.observe(content);view.resize=resize;
+  }else{reading.append(result,accuracy,status);content.append(reading);d.append(content,commands);}
   if(kind==="save"){
    const input=el("input");input.maxLength=240;input.placeholder=t("Name (optional)");input.setAttribute("aria-label",t("Name (optional)"));const select=folderSelect(folder),form=el("div",undefined,"point-save-form");
    s.save=button("Save",async()=>{if(!s.running||!view||!validFix(s.fix)||s.fix.accuracy>MAX_ACCURACY||performance.now()-s.received+s.fix.ageMs>MAX_AGE)return;
@@ -211,17 +214,20 @@ const PointLibrary=(()=>{
  async function render(){
   const root=document.getElementById("point-list");if(!root)return;
   try{const serial=++generation;await refresh();if(serial!==generation)return;if(folder&&!data.folders.some(f=>f.id===folder))folder="";
-   root.replaceChildren();const bar=document.getElementById("point-folder");bar.textContent=folder?data.folders.find(f=>f.id===folder).name:t("Navigation");
+   root.replaceChildren();const bar=document.getElementById("point-folder");bar.textContent=folder?data.folders.find(f=>f.id===folder).name:t("Points");
+   document.getElementById("point-new-folder").hidden=!!folder;
    if(!folder)for(const f of data.folders){const row=el("div",undefined,"point-row"),open=namedButton(f.name,()=>{folder=f.id;render();},"folder"),menu=button("Edit folder",async()=>{const d=modal("Edit folder");const input=el("input");input.value=f.name;input.maxLength=240;d.append(input,button("Save",async()=>{try{await api("point_folder_rename",{id:f.id,name:input.value});d.close();await render();}catch(e){await AppUI.ask(e.message);}}),button("Delete folder",async()=>{if(await AppUI.ask("Delete folder? Points become unfiled.")){await api("point_folder_delete",{id:f.id});d.close();await render();}},"trash-can"));},"ellipsis");row.append(open,menu);root.append(row);}
    for(const p of data.points.filter(p=>(p.folder||"")===folder)){const row=el("div",undefined,"point-row"),open=namedButton(display(p),()=>guide(p.id),"location-dot"),meta=el("small","±"+format(p.accuracy,1)+" m");open.append(meta);row.append(open,button("Edit point",()=>edit(p),"ellipsis"));root.append(row);}
-   if(!root.childElementCount)root.append(el("p",t("No points"),"point-status"));
-  }catch(e){root.textContent=e.message;}
+   const n=root.childElementCount;document.getElementById("point-count").textContent=n+" "+t(folder?(n===1?"point":"points"):(n===1?"item":"items"));
+   if(!n)root.append(el("p",t("No points"),"point-status"));
+  }catch(e){root.textContent=e.message;document.getElementById("point-count").textContent="—";}
  }
  if(document.getElementById("point-list")){
-  for(const a of document.querySelectorAll(".point-navigation a"))a.addEventListener("click",e=>{e.preventDefault();cleanup();location.replace(a.href);});
+  for(const a of document.querySelectorAll(".point-navigation [data-route]")){a.onclick=()=>{cleanup();location.replace(a.dataset.route);};AppUI.explain(a,()=>a.textContent,"Open this navigation tool.");}
   document.getElementById("point-save").onclick=()=>measure("save");
   document.getElementById("point-back").onclick=()=>{if(folder){folder="";render();}else location.replace("/instruments/");};
   document.getElementById("point-new-folder").onclick=async()=>{const name=await AppUI.ask("Folder name","",{title:"New folder"});if(name?.trim())try{await api("point_folder_create",{name});await render();}catch(e){await AppUI.ask(e.message);}};
+  for(const [id,title,body] of [["point-back","Back","Return to the preceding view."],["point-new-folder","New folder","Create a folder for saved points."],["point-save","Save here","Measure the current location and explicitly save a point."]])AppUI.explain(document.getElementById(id),title,body);
   window.peaAppBack=()=>{document.getElementById("point-back").click();return true;};render();
  }
  return {choose,guide,label,heading,signed,walkingInstruction};

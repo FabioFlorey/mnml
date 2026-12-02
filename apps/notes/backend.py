@@ -53,10 +53,10 @@ def folder_id(c,d):
     if folder is not None and not c.execute("SELECT 1 FROM folders WHERE id=?",(folder,)).fetchone():raise ValueError("Folder not found")
     return folder
 
-def get(c,id):
+def get(c,id,asset_data=True):
     row=c.execute("SELECT * FROM notes WHERE id=?",(id,)).fetchone()
     if row is None:raise ValueError("Note not found")
-    return features.decorate(c,row)
+    return features.decorate(c,row,asset_data=asset_data)
 
 def state():
     with db() as c:
@@ -88,7 +88,7 @@ def save_note(c,d,recording=None):
         features.store_audio(c,id,aid,file)
     features.put_assets(c,id,d.get("assets",[]),blocks)
     features.index(c,id)
-    return get(c,id)
+    return get(c,id,asset_data=d.get("compact_assets") is not True)
 
 def save_recording(d,aid,file):
     with db() as c:
@@ -194,7 +194,7 @@ def action(name,d,check_active=None):
             parents=[item(r) for r in rows.values() if r["id"]!=nid and any(b["type"]=="page" and b["id"]==nid for b in r["blocks"])]
             backlinks=[item(r) for r in rows.values() if r["id"]!=nid and any(b["type"]=="link" and b["id"]==nid for b in r["blocks"])]
             return {"children":children,"parents":parents,"backlinks":backlinks}
-        if name=="get":return get(c,field(d,"id",64))
+        if name=="get":return get(c,field(d,"id",64),asset_data=d.get("compact_assets") is not True)
         if name=="save":return save_note(c,d)
         if name=="duplicate":
             c.execute("BEGIN IMMEDIATE")

@@ -1,5 +1,5 @@
 "use strict";
-const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={};
+const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={},MediaBack={};
 (()=>{
  const views=[...document.querySelectorAll(".media-views a")];
  const panels=[...document.querySelectorAll(".media-panel")];
@@ -46,7 +46,15 @@ const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={};
   function message(text){status.textContent=tr(text);status.hidden=!text;AppUI.report(status,text.endsWith("…")?"":text);}
   open.addEventListener("click",()=>picker.click());
   replace.addEventListener("click",async()=>{if(!crop.unsaved()||await AppUI.ask("Replace the current image? Unsaved edits will be discarded.",null,{title:"Replace image",confirmLabel:"Replace"}))MediaSources.open(kind);});
-  close.addEventListener("click",async()=>{if(!crop.unsaved()||await AppUI.ask("Discard unsaved image edits?",null,{title:"Close image",confirmLabel:"Discard"}))release();});
+  function cancelImport(){
+   if(!request)return false;
+   epoch++;request.abort();request=null;replace.disabled=open.disabled=false;picker.value="";
+   if(!objectURL){open.hidden=false;close.hidden=actions.hidden=true;}
+   message("Cancelled.");return true;
+  }
+  async function closeEditor(){if(cancelImport())return;if(!crop.unsaved()||await AppUI.ask("Discard unsaved image edits?",null,{title:"Close image",confirmLabel:"Discard"}))release();}
+  close.addEventListener("click",closeEditor);
+  MediaBack.images=()=>{if(cancelImport())return true;if(!objectURL)return false;closeEditor();return true;};
   async function importFile(file,owned=false){
    if(!file||request)return false;
    const raw=rawPattern.test(file.name)||/^image\/x-(?:adobe-dng|canon-cr[23]|nikon-nef|sony-arw|fuji-raf|panasonic-rw2|olympus-orf|pentax-pef|raw)$/.test(file.type);
@@ -58,15 +66,13 @@ const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={};
    const controller=new AbortController();request=controller;replace.disabled=open.disabled=true;
    try{
     if(raw||!owned){
-     const bytes=await file.arrayBuffer();if(token!==epoch)return false;
-     if(bytes.byteLength!==file.size)throw Error("Incomplete image file.");
      if(raw){
-      const response=await fetch("/api/media/edit?kind=image&op=raw",{method:"POST",body:bytes,headers:{"Content-Type":"application/octet-stream","X-Local-Media":"1"},signal:controller.signal,cache:"no-store"});
+      const response=await fetch("/api/media/edit?kind=image&op=raw",{method:"POST",body:file,headers:{"Content-Type":"application/octet-stream","X-Local-Media":"1"},signal:controller.signal,cache:"no-store"});
       if(!response.ok){const error=await response.json().catch(()=>({}));throw Error(error.error||"RAW development failed.");}
       const blob=await response.blob();if(token!==epoch)return false;
       if(!blob.size||blob.type!=="image/png")throw Error("Invalid RAW output.");
       file=new File([blob],file.name.replace(/\.[^.]+$/,"")+".png",{type:"image/png"});
-     }else file=new File([bytes],file.name,{type:file.type});
+     }else{const bytes=await file.arrayBuffer();if(token!==epoch)return false;if(bytes.byteLength!==file.size)throw Error("Incomplete image file.");file=new File([bytes],file.name,{type:file.type});}
     }
     candidateURL=URL.createObjectURL(file);
     const candidate=new Image();
@@ -386,6 +392,7 @@ const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={};
   for(const button of actions)AppIcons.set(button,button.dataset.fa,button.dataset.faLabel);
   const menu=AppUI.menu("More "+kind+" actions",actions);footer.insertBefore(menu,document.getElementById("close-"+kind));
  }
+ window.peaAppBack=()=>{const panel=panels.find(p=>!p.hidden);return !!MediaBack[panel?.id]?.();};
  document.querySelector('header a[href="/"]')?.addEventListener("click",async e=>{
   if(!Object.values(MediaUnsaved).some(check=>check()))return;
   e.preventDefault();if(await AppUI.ask("Discard unsaved edits and leave Media Studio?",null,{title:"Leave Media Studio",confirmLabel:"Discard"}))location.href="/";

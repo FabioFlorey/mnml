@@ -131,7 +131,7 @@ const AppUI=(()=>{
     row.setAttribute("aria-pressed",String(option.value===selected));if(option.value===selected&&!row.disabled)focus=row;
     row.onclick=()=>{answer=option.value;dialog.close();};list.append(row);
    }
-   dialog.append(head,list);document.body.append(dialog);
+   dialog.append(head,list);lightDismiss(dialog);document.body.append(dialog);
    dialog.addEventListener("close",()=>{dialog.remove();resolve(answer);},{once:true});
    dialog.showModal();(focus||list.querySelector("button:not(:disabled)")||close).focus();
   });
@@ -211,7 +211,7 @@ const AppUI=(()=>{
      b.type="button";b.textContent=String(day);b.disabled=!!(min&&key<min||max&&key>max);b.setAttribute("aria-pressed",String(key===value));b.setAttribute("aria-label",d.toLocaleDateString(locale,{dateStyle:"full"}));b.onclick=()=>{answer=key;dialog.close();};grid.append(b);
     }
    }
-   draw();dialog.append(head,nav,grid);document.body.append(dialog);dialog.addEventListener("close",()=>{dialog.remove();resolve(answer);},{once:true});dialog.showModal();
+   draw();dialog.append(head,nav,grid);dialog.classList.add("app-calendar-dialog");lightDismiss(dialog);document.body.append(dialog);dialog.addEventListener("close",()=>{dialog.remove();resolve(answer);},{once:true});dialog.showModal();
   });
  }
  if(typeof document!=="undefined"){
@@ -233,6 +233,135 @@ const AppUI=(()=>{
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
  }
  async function discard(edited){return !edited||!!(await ask("Discard unsaved edits?"));}
+ // When a hold opens a dialog under the finger, Android/Chromium may
+ // retarget the eventual synthetic click to a button in that dialog.
+ // Consume that click globally, but disarm on a new intentional press.
+ let heldClick=false;
+ if(typeof document!=="undefined"){
+  document.addEventListener("pointerdown",()=>{heldClick=false;},true);
+  document.addEventListener("click",e=>{
+   if(!heldClick)return;
+   heldClick=false;
+   if(e.detail!==0||e.pointerType==="touch"){e.preventDefault();e.stopImmediatePropagation();}
+  },true);
+ }
+ // Context actions on touch hold, mouse context menu and keyboard.
+ function holdAction(node,callback){
+  let timer=0,point=null,suppressed=false;
+  const cancel=()=>{clearTimeout(timer);timer=0;point=null;};
+  const open=()=>{if(point)heldClick=true;cancel();suppressed=true;callback();};
+  node.addEventListener("pointerdown",e=>{
+   cancel();const control=e.target.closest("button,a,input,select,textarea,summary");if(control&&control!==node)return;
+   suppressed=false;if(e.isPrimary&&e.button===0){point=[e.clientX,e.clientY];timer=setTimeout(open,500);}
+  });
+  node.addEventListener("pointermove",e=>{if(point&&Math.hypot(e.clientX-point[0],e.clientY-point[1])>10)cancel();});
+  for(const name of ["pointerup","pointercancel","pointerleave","lostpointercapture"])node.addEventListener(name,cancel);
+  node.addEventListener("touchstart",e=>{if(e.touches.length!==1)cancel();},{passive:true});
+  node.addEventListener("contextmenu",e=>{e.preventDefault();if(!suppressed)open();});
+  node.addEventListener("keydown",e=>{if(e.key==="ContextMenu"||e.shiftKey&&e.key==="F10"){e.preventDefault();open();}});
+  node.addEventListener("click",e=>{if(suppressed&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppressed=false;}},true);
+  node.setAttribute("aria-haspopup","dialog");
+  return cancel;
+ }
+ // Reusable opt-in purpose explanations. No global bindings on document text.
+ let helpDialog,helpTitle,helpBody;
+ const helpBound=new WeakSet(),activeHolds=new Set();
+ function lightDismiss(dialog){
+  let pressed=false;
+  const outside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};
+  dialog.addEventListener("pointerdown",e=>{pressed=e.isPrimary&&e.button===0&&outside(e);});
+  dialog.addEventListener("pointercancel",()=>{pressed=false;});
+  dialog.addEventListener("click",e=>{const close=pressed&&outside(e);pressed=false;if(close){e.preventDefault();dialog.close();}});
+ }
+ function explain(node,title,description,afterClose){
+  if(!node||helpBound.has(node))return node;
+  helpBound.add(node);node.setAttribute("aria-description",tr("hold for explanation"));node.classList.add("app-explain");
+  const stop=holdAction(node,()=>{
+   const modal=document.activeElement?.closest("dialog[open]")||[...document.querySelectorAll("dialog[open]")].at(-1);
+   if(document.hidden||!node.isConnected||(modal&&!modal.contains(node)))return;
+   if(!helpDialog){
+    helpDialog=document.createElement("dialog");helpDialog.id="app-icon-help";helpDialog.setAttribute("aria-labelledby","app-help-title");
+    const head=document.createElement("div"),close=document.createElement("button");head.className="app-dialog-head";
+    helpTitle=document.createElement("h2");helpTitle.id="app-help-title";close.type="button";AppIcons.set(close,"xmark","Close explanation");close.onclick=()=>helpDialog.close();
+    helpBody=document.createElement("p");head.append(helpTitle,close);helpDialog.append(head,helpBody);lightDismiss(helpDialog);
+   }
+   helpTitle.textContent=tr(typeof title==="function"?title():title);helpBody.textContent=tr(typeof description==="function"?description():description);
+   document.body.append(helpDialog);
+   if(afterClose)helpDialog.addEventListener("close",afterClose,{once:true});
+   helpDialog.showModal();
+  });
+  node.addEventListener("pointerdown",e=>{if(e.isPrimary&&e.button===0)activeHolds.add(stop);});
+  return node;
+ }
+ if(typeof document!=="undefined"){
+  const cancelHolds=()=>{for(const stop of activeHolds)stop();activeHolds.clear();};
+  for(const name of ["pointerup","pointercancel","scroll"])document.addEventListener(name,cancelHolds,name==="scroll");
+  document.addEventListener("pointerdown",e=>{if(!e.isPrimary)cancelHolds();},true);
+  document.addEventListener("visibilitychange",()=>{cancelHolds();if(document.hidden&&helpDialog?.open)helpDialog.close();});
+  window.addEventListener("pagehide",cancelHolds);
+ }
+ // Bounded numeric selector with exact custom entry, preserving backing field
+ // and existing validation/change semantics. No writes on preview or cancel.
+ function bounded(field,{title,presets,format=n=>String(n),help="",unit=""}){
+  field.hidden=true;field.setAttribute("aria-label",tr(title));
+  const box=document.createElement("div");box.className="app-bounded";box.setAttribute("role","group");box.setAttribute("aria-label",tr(title));
+  const create=(icon,label)=>{const b=document.createElement("button");b.type="button";if(icon)AppIcons.set(b,icon,label);return b;};
+  const prev=create("chevron-left","Previous preset"),pick=create(),next=create("chevron-right","Next preset");
+  pick.className="app-bounded-value";pick.setAttribute("aria-haspopup","dialog");box.append(prev,pick,next);field.after(box);
+  const values=()=>[...new Set([...presets,field.valueAsNumber])].filter(n=>Number.isFinite(n)&&n>=+field.min&&n<=+field.max).sort((a,b)=>a-b);
+  function refresh(){const v=field.valueAsNumber;pick.textContent=Number.isFinite(v)?format(v):"—";pick.setAttribute("aria-label",tr(title)+": "+pick.textContent);prev.disabled=!values().some(n=>n<v);next.disabled=!values().some(n=>n>v);}
+  function set(v){if(!Number.isInteger(v)||v<+field.min||v>+field.max||v===field.valueAsNumber)return;field.value=String(v);field.dispatchEvent(new Event("input",{bubbles:true}));field.dispatchEvent(new Event("change",{bubbles:true}));refresh();}
+  prev.onclick=()=>{const v=values().filter(n=>n<field.valueAsNumber).at(-1);if(v!==undefined)set(v);};
+  next.onclick=()=>{const v=values().find(n=>n>field.valueAsNumber);if(v!==undefined)set(v);};
+  let choosing=false;
+  pick.onclick=async()=>{
+   if(choosing)return;choosing=true;
+   try{
+    const answer=await choose(tr(title),[...values().map(n=>({value:String(n),label:format(n)})),{value:"custom",label:tr("Custom")}],field.value);
+    if(answer===null)return;
+    if(answer!=="custom"){set(Number(answer));return;}
+    // A real numeric editor keeps invalid values editable until corrected.
+    const d=document.createElement("dialog"),form=document.createElement("form"),head=document.createElement("div"),h=document.createElement("h2"),close=create("xmark","Cancel"),label=document.createElement("label"),input=document.createElement("input"),ok=create("check","Confirm");
+    d.className="app-choice-dialog app-bounded-custom";head.className="app-dialog-head";h.textContent=tr(title);close.onclick=()=>d.close();head.append(h,close);
+    label.textContent=tr("Custom")+" · "+field.min+"–"+field.max+(unit?" "+tr(unit):"");input.type="number";input.inputMode="numeric";input.min=field.min;input.max=field.max;input.step="1";input.required=true;input.value=field.value;label.append(input);ok.type="submit";form.append(head,label,ok);d.append(form);
+    await new Promise(resolve=>{form.onsubmit=e=>{e.preventDefault();if(!input.checkValidity()||!Number.isInteger(input.valueAsNumber))return;set(input.valueAsNumber);d.close();};d.addEventListener("close",()=>{d.remove();resolve();},{once:true});document.body.append(d);d.showModal();input.focus();input.select();});
+   }finally{choosing=false;if(pick.isConnected)pick.focus({preventScroll:true});}
+  };
+  if(help){explain(pick,title,help);explain(prev,"Previous preset",help);explain(next,"Next preset",help);}
+  field.addEventListener("change",refresh);refresh();return {refresh,box};
+ }
+ // Save small, session-scoped navigation metadata, never a document or
+ // rendered list. An adjacent row is a fallback when a read/deleted item
+ // disappears. Bound both route count and serialized state.
+ const position=(()=>{
+  const key="mnml-view-position-v1",limit=32;
+  function read(){try{const a=JSON.parse(sessionStorage.getItem(key)||"[]");return Array.isArray(a)?a:[];}catch{return [];}}
+  function get(route){return read().find(x=>x.route===route)?.value||null;}
+  function put(route,value){
+   if(typeof route!=="string"||route.length>4096)return;
+   try{const rows=read().filter(x=>x.route!==route);rows.unshift({route,value});sessionStorage.setItem(key,JSON.stringify(rows.slice(0,limit)));}catch{}
+  }
+  function capture(rows,extra={}){
+   const nodes=Array.from(rows),visible=nodes.findIndex(n=>n.getBoundingClientRect().bottom>0);
+   const i=Math.max(0,visible),anchors=nodes.slice(i,i+5).map(n=>({id:n.dataset.id,y:n.getBoundingClientRect().top})).filter(a=>a.id);
+   return {...extra,y:Math.max(0,scrollY),anchors};
+  }
+  let interacted=false;
+  if(typeof window!=="undefined")for(const name of ["pointerdown","touchstart","wheel","keydown"])window.addEventListener(name,e=>{if(e.isTrusted)interacted=true;},{passive:true,capture:true});
+  async function restore(value,rows){
+   if(!value||interacted)return;
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   if(interacted)return;
+   const nodes=Array.from(typeof rows==="function"?rows():rows||[]);
+   const map=new Map(nodes.map(n=>[n.dataset.id,n]));
+   for(const a of value.anchors||[]){
+    const n=map.get(a.id);
+    if(n&&Number.isFinite(a.y)){window.scrollTo(0,Math.max(0,scrollY+n.getBoundingClientRect().top-a.y));return;}
+   }
+   if(Number.isFinite(value.y))window.scrollTo(0,Math.max(0,value.y));
+  }
+  return {get,put,capture,restore};
+ })();
  function back(){
   const dialogs=[...document.querySelectorAll("dialog[open]")];
   const modal=document.activeElement?.closest("dialog[open]")||dialogs.at(-1);
@@ -255,5 +384,5 @@ const AppUI=(()=>{
   return true;
  }
  if(typeof window!=="undefined")window.peaBack=back;
- return {formatTime,parseTime,nearingLimit,number,report,dismiss,offerOriginal,menu,discard,download,ask,choose,calendar,back};
+ return {holdAction,explain,bounded,lightDismiss,position,formatTime,parseTime,nearingLimit,number,report,dismiss,offerOriginal,menu,discard,download,ask,choose,calendar,back};
 })();

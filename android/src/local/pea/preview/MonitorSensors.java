@@ -37,6 +37,7 @@ final class MonitorSensors implements SensorEventListener {
         final int id; final Sensor sensor;
         String state="Waiting"; JSONArray values; long time=-1;
         int accuracy=-2; boolean armed; long samples; boolean primary;
+        final SensorRateWindow rate=new SensorRateWindow();
         Entry(int id,Sensor sensor){this.id=id;this.sensor=sensor;}
     }
     MonitorSensors(Context context){this.context=context.getApplicationContext();manager=context.getSystemService(SensorManager.class);}
@@ -48,6 +49,7 @@ final class MonitorSensors implements SensorEventListener {
         JSONArray a=new JSONArray();
         for(float v:values){try{a.put(Float.isFinite(v)?(Object)(double)v:JSONObject.NULL);}catch(RuntimeException ignored){}}
         e.values=a;e.time=time;e.accuracy=accuracy;e.state="Reading";e.samples++;
+        if(inventory&&e.sensor.getReportingMode()==Sensor.REPORTING_MODE_CONTINUOUS)e.rate.add(time);
         if(magneticAC&&e.sensor.getType()==Sensor.TYPE_MAGNETIC_FIELD)ac.add(time,values,e.sensor.getMaximumRange());
         if(vibration&&e.sensor.getType()==Sensor.TYPE_LINEAR_ACCELERATION&&values.length>=3&&Float.isFinite(values[0])&&Float.isFinite(values[1])&&Float.isFinite(values[2])){
             double power=(double)values[0]*values[0]+(double)values[1]*values[1]+(double)values[2]*values[2];
@@ -101,7 +103,7 @@ final class MonitorSensors implements SensorEventListener {
         manager.unregisterListener(this);
         for(Entry e:sensors.values()){
             if(e.armed)try{manager.cancelTriggerSensor(triggers,e.sensor);}catch(RuntimeException ignored){}
-            e.armed=false;e.values=null;e.time=-1;e.samples=0;e.accuracy=-2;e.state="Open to measure";
+            e.armed=false;e.values=null;e.time=-1;e.samples=0;e.rate.clear();e.accuracy=-2;e.state="Open to measure";
         }
         selected=null;
         if(enabled)for(Entry e:sensors.values())if(e.id==id){selected=e.sensor;selectedAt=SystemClock.elapsedRealtimeNanos();activate(e);break;}
@@ -172,6 +174,7 @@ final class MonitorSensors implements SensorEventListener {
                         if(Double.isFinite(r.at60))put(row,"ac60",r.at60);
                     }
                 }
+                if(inventory&&s==selected&&s.getReportingMode()==Sensor.REPORTING_MODE_CONTINUOUS)put(row,"observedHz",e.rate.hertz(now));
                 put(row,"values",e.values);put(row,"sampleMs",e.time<0?null:e.time/1e6);put(row,"ageMs",e.time<0?null:Math.max(0,(now-e.time)/1000000));put(row,"accuracy",e.accuracy);put(row,"state",e.state);list.put(row);
                 // Trigger sensors deliver one event and disarm. Re-arm at most
                 // once per second; preserve the last event and timestamp.

@@ -6,6 +6,7 @@
  const setStatus=s=>$("heart-status").textContent=t(s);
  function svg(tag,attrs={},text){const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;return n;}
  function controls(){
+  document.querySelector(".heart-configuration summary").textContent=t("Settings")+" · "+$("heart-duration").value+" s";
   $("heart-start").hidden=running||processing;$("heart-stop").hidden=!running&&!processing;
   $("heart-duration").disabled=running||processing||exporting;for(const b of $("heart-duration-options").children){b.disabled=$("heart-duration").disabled;b.setAttribute("aria-pressed",String(b.dataset.heartDuration===$("heart-duration").value));}$("heart-start").disabled=exporting;
   $("heart-raw").disabled=running||processing||exporting;
@@ -22,11 +23,11 @@
  }
  function close(){
   if(!opened)return false;
-  stop();opened=false;view.hidden=true;$("instrument-menu").hidden=false;$("instrument-nav").hidden=false;window.peaAppBack=previousBack;return true;
+  stop();opened=false;view.hidden=true;$("instrument-menu").hidden=false;$("instrument-nav").hidden=false;window.peaAppBack=previousBack;restoreToolCatalog();return true;
  }
  function open(){
   if(opened)return;
-  if(tool)closeTool();opened=true;previousBack=window.peaAppBack;window.peaAppBack=close;
+  if(tool)closeTool();rememberToolCatalog();opened=true;previousBack=window.peaAppBack;window.peaAppBack=close;
   $("instrument-menu").hidden=true;$("instrument-nav").hidden=true;view.hidden=false;
   $("heart-headline").textContent="—";$("heart-result").hidden=true;$("heart-placement").hidden=false;$("heart-raw").checked=false;
   setStatus("Tap Start to measure");controls();window.scrollTo(0,0);
@@ -36,6 +37,7 @@
   if(!window.PeaNative?.setHeartSession){setStatus("Android instrument access unavailable");return;}
   const duration=Number($("heart-duration").value);if(![30,60,120].includes(duration))return;
   const capacity=(duration+3)*200*6;
+  document.querySelector(".heart-configuration").open=false;
   recording={algorithm:HeartEngine.config.version,duration,settling:3,placement:"supine_unattached_sternum",keepRaw:$("heart-raw").checked,accelerometer:new Float64Array(capacity),gyroscope:new Float64Array(capacity),anomalies:0};
   counts={accelerometer:0,gyroscope:0};
   result=null;nextSequence=0;running=true;$("heart-headline").textContent="—";$("heart-result").hidden=true;$("heart-plot").setAttribute("hidden","");$("heart-plot").replaceChildren();

@@ -172,3 +172,16 @@ label.settings-row.app-segment-setting{grid-template-columns:1fr;gap:0}
 
 /* Keep the icon's source text from flashing for a frame before SVG setup. */
 [data-fa]:not(.icon-only):not(.icon-label){visibility:hidden}
+
+.app-explain{-webkit-touch-callout:none;user-select:none;touch-action:pan-y}
+#app-icon-help p{margin:.6rem 0;overflow-wrap:anywhere}
+.app-bounded{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;min-width:0}
+.app-bounded button{min-height:44px;min-width:0;padding:0;border:0;background:transparent;color:var(--site-muted)}
+.app-bounded .app-bounded-value{font:1rem/1.2 var(--ui-font);color:var(--site-accent);min-height:52px;overflow-wrap:anywhere}
+.app-bounded-custom label{display:grid;gap:.35rem;margin:.5rem 0}
+.app-bounded-custom input{min-height:44px;width:100%}
+.app-calendar-dialog{width:min(440px,calc(100vw - 8px));max-width:calc(100vw - 8px);padding-inline:3px}
+.app-calendar-dialog .app-calendar-grid{gap:0}
+@media(min-width:320px) and (max-width:360px){.app-calendar-dialog{width:calc(100vw - 4px);max-width:calc(100vw - 4px);padding-inline:1px}}
+
+@media(prefers-reduced-motion:reduce){.app-bounded *{transition:none}}

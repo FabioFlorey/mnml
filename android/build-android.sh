@@ -15,10 +15,10 @@ for name in pea_ffmpeg pea_ffprobe pea_qjs pea_raw pea_whisper avcodec_pea avfil
     fi
 done
 python3 android/stage.py
-"$GRADLE" -p android --no-daemon --console=plain assembleDebug
+"$GRADLE" -Dorg.gradle.jvmargs=-Xmx2g -p android --no-daemon --console=plain lintDebug assembleDebug
 APK=android/build/outputs/apk/debug/PEA-Android-debug.apk
 if [ ! -f "$APK" ]; then APK=android/build/outputs/apk/debug/android-debug.apk; fi
 test -f "$APK"
 "$SDK/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-cp "$APK" android/build/PEA-android.apk
-ls -lh android/build/PEA-android.apk
+cp "$APK" android/build/mnml.apk
+ls -lh android/build/mnml.apk

@@ -64,16 +64,37 @@ try{
  const privateData=async(data)=>ev("peaMonitorTool(toolToken,"+JSON.stringify(data)+")");
  const q=(axis,deg)=>[...axis.map(v=>v*Math.sin(deg*Math.PI/360)),Math.cos(deg*Math.PI/360)];
  const take=async(label,full=true)=>{
-  for(const [theme,width,height] of [["dark",360,740],["light",320,640],["monochrome",740,360]]){
+  for(const [theme,width,height] of [["dark",360,740],["light",320,480],["monochrome",740,360],["dark",1280,900],["light",393,873]]){
    await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:true});await ev("PeaAppearance.select("+JSON.stringify(theme)+");document.fonts.ready.then(()=>true)");await sleep(80);
-   const detail=await ev(`(()=>{const shown=n=>n.getClientRects().length&&!n.closest("[hidden]");const stages=[...document.querySelectorAll("svg[role=img],canvas")].filter(shown).map(n=>({id:n.id||n.getAttribute("class")||n.getAttribute("aria-label"),label:n.getAttribute("aria-label"),width:Math.round(n.getBoundingClientRect().width),height:Math.round(n.getBoundingClientRect().height),geometry:n instanceof SVGElement?[...n.querySelectorAll("path,line,circle,ellipse,rect,polygon,polyline")].map(e=>({type:e.tagName,cls:e.getAttribute("class"),fill:getComputedStyle(e).fill,stroke:getComputedStyle(e).stroke,dash:getComputedStyle(e).strokeDasharray})):[],visible:n instanceof SVGElement?[...n.children].filter(e=>e.getAttribute("visibility")!=="hidden").length:null}));const text=[...document.querySelectorAll("#instrument-headline,#instrument-status,#heart-headline,#heart-status,.measurement-result,.point-result,.point-instruction,#dice-total,#projection-label,#dipole-status")].filter(shown).map(n=>n.textContent);return {stages,text,overflow:document.documentElement.scrollWidth>innerWidth+1,visibleTabs:[...document.querySelectorAll(".toolkit-modes,.magnetic-modes,.point-navigation")].filter(shown).map(n=>({text:n.textContent,top:Math.round(n.getBoundingClientRect().top)}))};})()`);
+   const detail=await ev(`(()=>{const shown=n=>n.getClientRects().length&&!n.closest("[hidden]");const stages=[...document.querySelectorAll("svg[role=img],canvas")].filter(shown).map(n=>({id:n.id||n.getAttribute("class")||n.getAttribute("aria-label"),label:n.getAttribute("aria-label"),width:Math.round(n.getBoundingClientRect().width),height:Math.round(n.getBoundingClientRect().height),geometry:n instanceof SVGElement?[...n.querySelectorAll("path,line,circle,ellipse,rect,polygon,polyline")].map(e=>({type:e.tagName,cls:e.getAttribute("class"),fill:getComputedStyle(e).fill,stroke:getComputedStyle(e).stroke,dash:getComputedStyle(e).strokeDasharray})):[],visible:n instanceof SVGElement?[...n.children].filter(e=>e.getAttribute("visibility")!=="hidden").length:null}));const text=[...document.querySelectorAll("#instrument-headline,#instrument-status,#heart-headline,#heart-status,.measurement-result,.point-result,.point-instruction,#dice-total,#projection-label,#dipole-status")].filter(shown).map(n=>n.textContent);const box=n=>n?{x:n.getBoundingClientRect().x,y:n.getBoundingClientRect().y,width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height,bottom:n.getBoundingClientRect().bottom}:null;const modal=[...document.querySelectorAll("dialog[open]")].at(-1);const active=modal||document.querySelector("#instrument-view:not([hidden]),#heart-view:not([hidden]),#dipole-view:not([hidden]),#morse-view:not([hidden]),.measurement-view");const workspace=active?{id:active.id||active.className,stage:box(active.querySelector(".tool-stage")),footer:box(active.querySelector(".tool-footer")),result:box(active.querySelector(".tool-result")),scrollHeight:active.scrollHeight,clientHeight:active.clientHeight}:null;return {workspace,stages,text,overflow:document.documentElement.scrollWidth>innerWidth+1,visibleTabs:[...document.querySelectorAll(".toolkit-modes,.magnetic-modes,.point-navigation")].filter(shown).map(n=>({text:n.textContent,top:Math.round(n.getBoundingClientRect().top)}))};})()`);
    rows.push({label,theme,width,height,...detail});
-   if(full&&theme==="dark"){const shot=await send("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});await fs.writeFile(output+"/"+label.replace(/[^a-z0-9_-]+/gi,"-")+".png",Buffer.from(shot.data,"base64"));}
+   if(full){const shot=await send("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});await fs.writeFile(output+"/"+label.replace(/[^a-z0-9_-]+/gi,"-")+"-"+theme+"-"+width+"x"+height+".png",Buffer.from(shot.data,"base64"));}
   }
   console.log("REVIEWED "+label);
  };
  const open=async(id,mode=null)=>{await go("/instruments/");await ev("chooseTool("+JSON.stringify(id)+","+JSON.stringify(mode)+")");await sleep(80);};
+ if(process.argv.includes("--level-only")){
+  const vector=d=>[0,9.80665*Math.sin(d*Math.PI/180),9.80665*Math.cos(d*Math.PI/180)];
+  await open("level","absolute");await take("Level waiting");
+  await sensor([sample("gravity",[-.2,0,9.81])]);await take("Level left");
+  await sensor([sample("gravity",vector(12.3))]);await take("Level forward");
+  await sensor([sample("gravity",[0,9.81,0])]);await take("Level standing");
+  await open("level","compare");await sensor([sample("gravity",vector(2))]);await take("Compare waiting");
+  await ev("document.querySelector('#level-reference').click()");
+  for(let i=0;i<9;i++){await sleep(100);await sensor([sample("gravity",vector(2),{sampleMs:await ev("performance.now()"),samples:i+1})]);}
+  assert.ok(Math.abs(await ev("compareReference")-2)<1e-6);
+  await take("Compare aligned");
+  await sensor([sample("gravity",vector(-2))]);await take("Compare negative");
+  await sensor([sample("gravity",vector(26))]);await take("Compare expanded");
+  await ev("document.querySelector('#level-clear').click()");await take("Compare cleared");
+  assert.ok(rows.every(row=>!row.overflow));
+  await fs.writeFile(output+"/report.json",JSON.stringify({rows,errors,outside},null,2));
+  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
+  console.log("PASS: "+rows.length+" Level and Compare visual samples, no overflow or script errors");
+ }else{
  const base=[sample("gravity",[0,0,9.81]),sample("magnetic_field",[0,40,-20])];
+ await go("/instruments/");await take("Tools catalog");await ev("chooseTool('compass');document.querySelector('#toolkit-modes .tool-mode-open').click()");await take("Navigation chooser");await ev("peaBack()");
+
  await open("compass");await take("Compass waiting");
  await sensor(base);await sleep(400);await take("Compass flat north");
  await sensor([sample("rotation_vector",[...q([0,0,1],-90),.1]),sample("gravity",[0,0,9.81])]);await sleep(600);await take("Compass flat east");
@@ -103,27 +124,36 @@ try{
  await go("/instruments/");await ev("document.querySelector('[data-heart]').click()");await take("Heart mechanical ready");
  for(const mode of ["pulse","pcg","voice","pitch"]){await go("/instruments/");await ev("openMeasurement("+JSON.stringify(mode)+")");await take("Measurement "+mode+" ready");}
  await go("/instruments/");await ev("document.querySelector('[data-measurement=voice]').click();document.querySelector('#measurement-history').click()");await take("Saved measurement library");
- await go("/instruments/");await ev("document.querySelector('#instrument-nav a[href=\"#sensors-section\"]').click()");await ev("(()=>{const c=calls.findLast(x=>x.kind==='raw');if(c)peaMonitorSensors(c.token,"+JSON.stringify(base)+")})()");await take("Raw Sensors");
+ await go("/instruments/");await ev("document.querySelector('#instrument-nav button[data-panel=\"sensors-section\"]').click()");await ev("(()=>{const c=calls.findLast(x=>x.kind==='raw');if(c)peaMonitorSensors(c.token,"+JSON.stringify(base.map((s,i)=>({...s,id:i+1,mode:0,primary:true})))+")})()");await take("Raw Sensors");
+ await ev("document.querySelector('.sensor-group dl>div').click()");await ev("(()=>{const c=calls.findLast(x=>x.kind==='raw');if(c)peaMonitorSensors(c.token,"+JSON.stringify(base.map((s,i)=>({...s,id:i+1,mode:0,primary:true})))+")})()");await take("Sensor inspector");
  await go("/points/");await take("Points list");await ev("document.querySelector('.point-row:nth-child(2)>button:first-child')?.click()");await sleep(200);await take("Points guidance waiting");
  await ev(`(()=>{const c=calls.findLast(x=>x.kind==="guide");if(c){peaPointFix(c.token,{state:"Fix",latitude:40,longitude:14,accuracy:3,captured:Date.now(),ageMs:0,distance:126,bearingTrue:45,declination:0});peaPointHeading(c.token,[{type:"android.sensor.rotation_vector",state:"Reading",ageMs:0,accuracy:3,values:[0,0,0,1,.1]}],0);}})()`);await take("Points guidance live");
+ if(!process.argv.includes("--tools-only")){
  for(const mode of ["coin","dice","ball","wheel"]){await go("/games/dice/");await ev("document.querySelector('#dice-mode-open').click();document.querySelector('[data-mode="+mode+"]').click()");await sleep(150);await ev("(()=>{const c=calls.findLast(x=>x.kind===\x27diceTilt\x27);if(c)peaDiceTilt(c.token,0,0)})()");await take("Chance "+mode+" flat");await ev("(()=>{const c=calls.findLast(x=>x.kind==='diceTilt');if(c)peaDiceTilt(c.token,35,25)})()");await take("Chance "+mode+" tilted");}
  await go("/games/tetris/");await ev("document.querySelector('#projection-open').click()");await take("Tetris projection gallery");
  const projections=await ev("[...document.querySelectorAll('[data-projection]')].map(n=>n.dataset.projection)");
  for(const mode of projections){await go("/games/tetris/");await ev("document.querySelector('#projection-open').click();document.querySelector('[data-projection="+mode+"]').click()");await ev("document.querySelector('#tetris-start').click()");await sleep(200);await take("Tetris "+mode+" active");if(mode.endsWith("3d")){await ev("(()=>{const c=calls.findLast(x=>x.kind==='tetrisTilt');if(c)peaTetrisTilt(c.token,25,30)})()");await take("Tetris "+mode+" tilted");}}
+ }
  for(const [mode,data] of [["room",{duration:.68,low:.6,high:.76}],["pulse",{rate:72,cycles:7}],["voice",{duration:8.4,pitch:184,source:"Unprocessed"}],["pcg",{duration:5,sampleRate:8000,pcm:null}]]){
-  await go("/instruments/");await ev("openMeasurement("+JSON.stringify(mode)+")");await ev("document.querySelector('.measurement-view .measurement-toolbar button').click()");
+  await go("/instruments/");await ev("openMeasurement("+JSON.stringify(mode)+")");await ev("document.querySelector('.measurement-view .measurement-toolbar button[aria-label=Start]').click()");
   const cb=mode==="pulse"?"peaOpticalUpdate":"peaAcousticUpdate";
   await ev("(()=>{const c=calls.findLast(x=>x.kind==="+JSON.stringify(mode)+");if(c)"+cb+"(c.token,{state:'Measuring',progress:.5,accepted:1})})()");await take("Measurement "+mode+" running");
   const fixture={...data,state:"Measurement complete",done:true,times:Array.from({length:50},(_,i)=>i/10),trace:Array.from({length:50},(_,i)=>mode==="room"?-i*.8:Math.sin(i*.65)),trace2:mode==="room"?Array.from({length:50},(_,i)=>-i*.9):undefined};
   await ev("(()=>{const c=calls.findLast(x=>x.kind==="+JSON.stringify(mode)+");if(c){const d="+JSON.stringify(fixture)+";if(d.pcm===null)d.pcm=btoa(String.fromCharCode(...new Uint8Array(80000)));"+cb+"(c.token,d)}})()");
   await take("Measurement "+mode+" result");
  }
- await go("/instruments/");await ev("openMeasurement('pitch')");await ev("document.querySelector('.measurement-view .measurement-toolbar button').click()");
+ await go("/instruments/");await ev("openMeasurement('pitch')");await ev("document.querySelector('.measurement-view .measurement-toolbar button[aria-label=Start]').click()");
  for(let i=0;i<5;i++){await ev("(()=>{const c=calls.findLast(x=>x.kind==='pitch');if(c)peaAcousticUpdate(c.token,{state:'Reading',pitch:"+ (184+i)+",source:'Unprocessed'})})()");await sleep(100);}
  await take("Measurement pitch live");
+ await go("/instruments/");await ev("document.querySelector('[data-communicator]').click()");await take("Comms catalog");
+ await ev("document.querySelector('#communicator-morse').click()");await take("Morse send");await ev("document.querySelector('#morse-rx').click()");await take("Morse receive");await ev("document.querySelector('#morse-audio').click()");await take("Morse audio receive");
+ await ev("peaBack();document.querySelector('#communicator-bluetooth').click()");await take("Bluetooth setup");
+ await ev("document.querySelector('#mesh-generate').click()");await ev(`(()=>{const t=calls.find(c=>c.kind==="prepare")?.token;if(t){window.auditMesh=t;peaMeshUpdate(t,{sessionReady:true,fingerprint:"a".repeat(40),username:"mnml-1234567890ab",contacts:[],groups:[],invitations:[]});peaMeshUpdate(t,{state:"Room active",ready:true,contacts:[],groups:[],invitations:[]});}})()`);await take("Bluetooth directory");
+ await ev("document.querySelector('#mesh-room [data-room=public]')?.click()");await take("Bluetooth conversation");
  await fs.writeFile(output+"/report.json",JSON.stringify({rows,errors,outside},null,2));
  console.log("REVIEW "+rows.length+" samples, "+errors.length+" runtime errors");
  if(errors.length||outside.length)throw Error(JSON.stringify({errors,outside}));
+ }
 }finally{
  ws?.close();browser?.kill();server.kill();await sleep(250);await fs.rm(dir,{recursive:true,force:true});
 }

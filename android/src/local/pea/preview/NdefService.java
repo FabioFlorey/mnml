@@ -7,8 +7,9 @@ import android.os.Bundle;
 /** Payload is ephemeral and armed only by a foreground activity. */
 public final class NdefService extends HostApduService {
     private static Type4 session;
-    static synchronized void arm(byte[] ndef) {
-        session=new Type4(ndef);
+    static synchronized void arm(byte[] ndef) {arm(ndef,false);}
+    static synchronized void arm(byte[] ndef,boolean mesh) {
+        session=new Type4(ndef,mesh);
     }
     static synchronized void disarm() { session=null; }
     @Override public byte[] processCommandApdu(byte[] command, Bundle extras) {

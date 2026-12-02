@@ -26,3 +26,11 @@
 .nfc-scan-status{display:flex;align-items:center;gap:.5rem}.nfc-scan-status p{flex:1;margin:.35rem 0}.nfc-result-kind{font:1rem var(--ui-font);color:var(--site-fg)}#tag-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 
 #read-start.nfc-read-stage{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.65rem}
+
+.nfc-library-entry{border-bottom:var(--control-border)}
+.nfc-library-row{width:100%;min-height:44px;display:grid;grid-template-columns:24px minmax(0,1fr) 16px;align-items:center;text-align:left;gap:.65rem;padding:var(--row-padding) 0;background:none;border:0;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.nfc-library-row>span{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere;gap:.15rem}
+.nfc-library-row>.fa-icon:last-child{color:var(--site-muted)}
+.nfc-saved-actions{width:min(380px,calc(100% - 24px))}
+.nfc-saved-buttons{display:grid;grid-template-columns:1fr}
+.nfc-saved-buttons>button{min-height:44px;justify-content:flex-start;text-align:left;padding:.4rem .3rem}

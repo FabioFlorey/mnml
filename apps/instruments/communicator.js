@@ -136,7 +136,7 @@
   row.addEventListener("contextmenu",e=>{e.preventDefault();cancel();if(!held)showMessageActions(m);});
   row.tabIndex=0;row.addEventListener("keydown",e=>{if(e.key==="ContextMenu"||e.shiftKey&&e.key==="F10"){e.preventDefault();showMessageActions(m);}});
  }
- function status(s){$("mesh-status").textContent=t(s==="Room active"?"Online":s==="Message queued"?"":s==="Generating ephemeral key…"?"Connecting…":s==="Ready to join public room"?"Connecting…":s==="Compare the fingerprint before trusting."?"Verify fingerprint":s==="Group created; invitations queued"?"Group created":s==="Touched contact trusted"?"Contact added":s==="Group invitation accepted"?"Joined":s);}
+ function status(s){$("mesh-status").textContent=t(s==="Room active"?"Bluetooth session active":s==="Message queued"?"":s==="Generating ephemeral key…"?"Connecting…":s==="Ready to join public room"?"Connecting…":s==="Compare the fingerprint before trusting."?"Verify fingerprint":s==="Group created; invitations queued"?"Group created":s==="Touched contact trusted"?"Contact added":s==="Group invitation accepted"?"Joined":s);}
  function roomTitle(r){
   if(r==="public")return t("Everyone");
   if(r.startsWith("dm:"))return t("Private")+" · "+r.slice(3,11).toUpperCase();
@@ -164,6 +164,7 @@
    room="";detail=false;reply="";attachment=null;composePreview();$("mesh-text").value="";
   }
   $("mesh-room-empty").hidden=!!el.children.length;
+  $("mesh-room-total").textContent=el.children.length+" "+t(el.children.length===1?"room":"rooms");
   const choices=["all","private","groups"],index=choices.indexOf(filter);
   $("mesh-filter-label").textContent=t(["All","Private","My groups"][index]);$("mesh-filter-count").textContent=(index+1)+" / 3";
   for(const b of $("mesh-filter-gallery").querySelectorAll("[data-filter]")){b.setAttribute("aria-pressed",String(b.dataset.filter===filter));b.disabled=!!pending;}
@@ -246,8 +247,17 @@
  window.visualViewport?.addEventListener("resize",viewport);window.visualViewport?.addEventListener("scroll",viewport);window.addEventListener("resize",viewport);
  log.addEventListener("scroll",()=>{if(nearBottom())clearNew();},{passive:true});
  $("mesh-new-messages").onclick=bottom;
+ function bluetoothState(){return window.PeaNative?.meshBluetoothState?.()||"unknown";}
+ function showBluetoothState(){
+  if(!opened||preparing||starting||active)return;
+  const state=bluetoothState();
+  if(state==="off")status("Enable Bluetooth");
+  else if(state==="unavailable")status("Bluetooth LE unavailable");
+  else if(state==="permission")status("Permission required");
+  else if(state==="on")status("Tap Join Everyone");
+ }
  function controls(){
-  $("mesh-setup").hidden=active;$("mesh-chat").hidden=!active;$("mesh-stop").hidden=!preparing&&!starting&&!active&&!fingerprint;
+  $("mesh-link-state").hidden=!active;$("mesh-setup").hidden=active;$("mesh-chat").hidden=!active;$("mesh-stop").hidden=!preparing&&!starting&&!active&&!fingerprint;
   $("mesh-generate").disabled=preparing||starting;
   $("mesh-directory").hidden=detail;$("mesh-conversation").hidden=!detail;view.classList.toggle("mesh-fullscreen",opened&&detail);$("mesh-details").hidden=!detail;viewport();$("mesh-title").textContent=detail&&room?roomTitle(room):t("Bluetooth");
   $("mesh-chat-name").textContent=username;
@@ -278,7 +288,7 @@
   discardVoice();
   if(document.activeElement&&view.contains(document.activeElement))document.activeElement.blur();
   const was=preparing||starting||active||!!fingerprint;preparing=starting=active=ready=false;token++;clearTimeout(watchdog);watchdog=0;pending=null;
-  fingerprint=username=tap=inviteRoom="";contacts=[];groups=[];invitations=[];room="public";filter="all";detail=false;history=[];selection.clear();drafts.clear();unread.clear();replyDrafts.clear();removed.clear();reply="";attachment=null;actionMessage=null;picking=false;composePreview();dispose(log);for(const url of mediaUrls)URL.revokeObjectURL(url);mediaUrls.clear();nfcMode="";nfcRequest++;nfcActive=false;
+  fingerprint=username=tap=inviteRoom="";$("mesh-link-state").textContent="";contacts=[];groups=[];invitations=[];room="public";filter="all";detail=false;history=[];selection.clear();drafts.clear();unread.clear();replyDrafts.clear();removed.clear();reply="";attachment=null;actionMessage=null;picking=false;composePreview();dispose(log);for(const url of mediaUrls)URL.revokeObjectURL(url);mediaUrls.clear();nfcMode="";nfcRequest++;nfcActive=false;
   if(was)window.PeaNative?.meshStop?.();
   $("mesh-text").value="";$("mesh-nfc-status").textContent="";for(const id of ["mesh-pair-panel","mesh-group-panel","mesh-filter-dialog","mesh-room-details","mesh-attach-dialog","mesh-message-dialog"])if($(id).open)$(id).close();status(reason);refresh();
  }
@@ -312,7 +322,7 @@
  function open(){
   if(opened||!categoryOpen)return;
   opened=true;window.PeaNative?.meshPrivacy?.(true);window.peaAppBack=back;
-  $("communicator-menu").hidden=true;view.hidden=false;status(active?"Room active":"");refresh();window.scrollTo(0,0);
+  $("communicator-menu").hidden=true;view.hidden=false;status(active?"Room active":"");refresh();showBluetoothState();window.scrollTo(0,0);
  }
  $("communicator-back").onclick=categoryBack;
  $("communicator-bluetooth").onclick=e=>{e.preventDefault();open();};
@@ -409,6 +419,10 @@
   if(!opened||preparing||starting||active||document.hidden)return;
   const n=window.PeaNative;if(!n?.meshPrepare){status("Android instrument access unavailable");return;}
   if(!n.meshAllowed?.()){status("Permission required");n.requestMeshPermission?.();return;}
+  const radio=bluetoothState();
+  if(radio==="off"){status("Enable Bluetooth");n.requestMeshBluetooth?.();return;}
+  if(radio==="unavailable"){status("Bluetooth LE unavailable");return;}
+
   if(fingerprint){start();return;}
   preparing=true;status("Generating ephemeral key…");controls();n.meshPrepare(++token);
   watchdog=setTimeout(()=>{if(preparing)stop("Unable to generate session keys");},30000);
@@ -453,21 +467,27 @@
   if(opened&&d.openRoom&&known(d.openRoom)&&!visible(d.openRoom))filter="private";
   if(opened&&d.openRoom&&visible(d.openRoom)){if(!pending&&!picking&&room!==d.openRoom){if(detail&&known(room))saveComposer();room=d.openRoom;restoreComposer();}if(!pending&&!picking)detail=true;changed=true;if($("mesh-group-panel").open)$("mesh-group-panel").close();selection.clear();}
   if(d.starting===true&&active)ready=false;
-  if(d.ready===true){ready=active=true;starting=false;clearTimeout(watchdog);watchdog=0;}
+  if(d.ready===true){if(!active)$("mesh-link-state").textContent=t("Searching for nearby devices");ready=active=true;starting=false;clearTimeout(watchdog);watchdog=0;}
   else if(starting&&d.starting!==true&&d.state){starting=false;clearTimeout(watchdog);watchdog=0;}
   if(d.state&&!(filter!=="all"&&d.state==="New group invitation"))status(d.state);
+  if(active&&Number.isInteger(d.nearby)&&d.nearby>=0&&d.nearby<=32){
+   const label=d.recentExchange===true?t("Recent Bluetooth exchange completed"):d.nearby?d.nearby+" "+t(d.nearby===1?"nearby device detected":"nearby devices detected"):t("Searching for nearby devices");
+   $("mesh-link-state").textContent=label;
+  }
+
   if(pending&&["Room message limit reached","Message too long","Unable to send message"].includes(d.state))pending=null;
   if(changed)refresh();else{const count=history.length;prune();if(detail&&log.children.length!==history.filter(m=>m.room===room).length)renderChat();else if(!detail&&count!==history.length)options();controls();}
   if(opened&&d.sessionReady&&!active&&!starting&&fingerprint)start();
  };
- window.peaMeshPermission=()=>{if(opened&&!preparing&&!active)status(window.PeaNative?.meshAllowed?.()?"Tap Join Everyone":"Permission required");};
+ window.peaMeshPermission=()=>{if(opened&&!preparing&&!active){status(window.PeaNative?.meshAllowed?.()?"Tap Join Everyone":"Permission required");showBluetoothState();}};
+ window.peaMeshBluetoothResult=showBluetoothState;
  function nfc(action){
   if(!fingerprint||!active||!window.PeaNative?.meshNfc)return;
   tap="";nfcMode=action;nfcActive=action!=="stop";$("mesh-nfc-status").textContent="";window.PeaNative.meshNfc(action,"contact","",token,++nfcRequest);controls();
  }
  window.peaMeshNfc=(id,request,state)=>{
   if(id!==token||request!==nfcRequest||!opened||!active||document.hidden)return;
-  $("mesh-nfc-status").textContent=t(state.startsWith("Ready to")?"Ready":state==="Public key received. Verify and import."?"Received":state);nfcActive=state==="Ready to share. Tap the receiving phone."||state==="Ready to receive. Tap the sharing phone.";controls();
+  $("mesh-nfc-status").textContent=t(state);nfcActive=state==="Ready to share. Tap the receiving phone."||state==="Ready to receive. Tap the sharing phone."||state==="No compatible key received. Reposition both phones and retry.";controls();
  };
  function pairFor(id=""){
   inviteRoom=id;
@@ -490,6 +510,15 @@
  $("mesh-filter-next").onclick=()=>setFilter(filters[(filters.indexOf(filter)+1)%3]);
  $("mesh-filter-open").onclick=()=>{if(!$("mesh-filter-dialog").open)$("mesh-filter-dialog").showModal();};
  $("mesh-filter-close").onclick=()=>$("mesh-filter-dialog").close();
+ AppUI.lightDismiss($("mesh-filter-dialog"));
+ const filterControl=$("mesh-filter");let filterSwipe=null,filterSuppress=0;
+ filterControl.addEventListener("pointerdown",e=>{if(e.isPrimary&&e.button===0)filterSwipe=[e.clientX,e.clientY];});
+ filterControl.addEventListener("pointercancel",()=>{filterSwipe=null;});
+ filterControl.addEventListener("pointerup",e=>{if(filterSwipe&&Math.abs(e.clientX-filterSwipe[0])>40&&Math.abs(e.clientY-filterSwipe[1])<30){setFilter(filters[(filters.indexOf(filter)+(e.clientX>filterSwipe[0]?2:1))%3]);filterSuppress=performance.now()+350;}filterSwipe=null;});
+ filterControl.addEventListener("click",e=>{if(e.detail&&performance.now()<filterSuppress){e.preventDefault();e.stopPropagation();}},{capture:true});
+ $("mesh-filter-open").addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();setFilter(filters[(filters.indexOf(filter)+(e.key==="ArrowLeft"?2:1))%3]);}});
+ for(const b of document.querySelectorAll(".morse-tabs button"))AppUI.explain(b,()=>b.textContent,"Choose the Morse medium, direction or carrier frequency before starting.");
+
  for(const b of $("mesh-filter-gallery").querySelectorAll("[data-filter]"))b.onclick=()=>setFilter(b.dataset.filter);
  $("mesh-notifications").onclick=()=>window.PeaNative?.requestMeshNotifications?.();
  window.peaMeshNotificationPermission=controls;
@@ -538,7 +567,7 @@
  };
  const entry=document.createElement("button"),label=document.createElement("span"),title=document.createElement("strong"),hint=document.createElement("small");
  entry.type="button";entry.dataset.communicator="";entry.setAttribute("aria-label",t("Comms"));title.textContent=t("Comms");hint.textContent=t("Bluetooth · Morse");label.append(title,hint);entry.append(AppIcons.svg("share-nodes"),label,AppIcons.svg("chevron-right"));entry.onclick=openCategory;$("instrument-list").append(entry);
- window.peaMeshForeground=available=>{if(!available&&(active||preparing||starting||fingerprint))stop();};
+ window.peaMeshForeground=available=>{if(!available&&(active||preparing||starting||fingerprint))stop();showBluetoothState();};
  const background=window.peaMeasurementBackground;window.peaMeasurementBackground=(controlledHandoff=false)=>{background?.();if(!(controlledHandoff===true&&picking&&!voice?.recorder)&&(opened||active||preparing||starting||fingerprint))stop();};
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&(voice?.recorder||!picking)&&(opened||active||preparing||starting||fingerprint))stop();});window.addEventListener("pagehide",()=>{if(opened||active||preparing||starting||fingerprint)stop();if(opened)close();if(categoryOpen)categoryBack();});
 })();

@@ -74,3 +74,6 @@ assert.equal(G.fieldDisplay([0,0,0],100,98),null);
 assert.equal(G.fieldDisplay([0,0,-50],100,98).inclination,-90);
 assert.equal(G.fieldDisplay([0,100,0],100,98).length,98);
 console.log("PASS: full magnetic magnitude, azimuth, signed depth, axial limit and zero field");
+
+for(const [delta,range] of [[0,5],[5,5],[5.01,15],[-15,15],[29,30],[60,60],[90,90],[-180,180]])assert.equal(G.compareRange(delta),range);
+console.log("PASS: symmetric differential level scale includes the full signed range");

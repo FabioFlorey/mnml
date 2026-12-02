@@ -116,7 +116,10 @@ class Reminders(unittest.TestCase):
         n=backend.action("save",{**n,"blocks":[{**self.block,"enabled":True}]})
         with backend.db() as c:
             def fail(_):raise RuntimeError("mock failure")
-            with self.assertLogs(level="ERROR"):reminders.tick(c,self.now,fail,lambda *_:None)
+            reminders._reminder_log_times.clear()
+            with self.assertLogs(level="WARNING") as logged:reminders.tick(c,self.now,fail,lambda *_:None)
+            self.assertIn("RuntimeError",logged.output[0])
+            self.assertNotIn("mock failure",logged.output[0])
         self.assertFalse(self.tick(self.now+59))
         self.assertEqual(len(self.tick(self.now+60)),1)
 if __name__=="__main__":unittest.main()

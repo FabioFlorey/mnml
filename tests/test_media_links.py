@@ -36,6 +36,23 @@ class MediaLinks(unittest.TestCase):
                 self.assertNotIn("Authorization", headers)
                 self.assertEqual(headers["Accept-Encoding"], "identity")
 
+    def test_direct_import_returns_open_disk_file(self):
+        from contextlib import ExitStack
+        raw=b"fixture"*65536
+        with patch.object(rss.socket,"getaddrinfo",side_effect=self.public_dns),patch.object(rss.http.client,"HTTPSConnection") as conn:
+            conn.return_value.getresponse.return_value=Response(raw,Content_Type="video/mp4",Content_Length=str(len(raw)))
+            with ExitStack() as stack:
+                stream,mime,name=media.import_url("https://example.org/clip.mp4",read_output=lambda p:stack.enter_context(p.open("rb")))
+                self.assertEqual(mime,"video/mp4")
+                self.assertEqual(name,"clip.mp4")
+                self.assertFalse(stream.closed)
+                self.assertEqual(stream.read(),raw)
+                # The private job directory is already removed, but the
+                # open descriptor remains valid until HTTP delivery ends.
+                from pathlib import Path
+                self.assertFalse(Path(stream.name).exists())
+            self.assertTrue(stream.closed)
+
     def test_private_redirect_and_private_dns(self):
         for address in ("127.0.0.1", "192.168.1.1", "169.254.169.254", "224.0.0.1"):
             with patch.object(rss.socket, "getaddrinfo", return_value=[

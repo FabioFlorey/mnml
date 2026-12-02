@@ -33,12 +33,12 @@ final class MeasurementCamera {
     private final CameraManager cameras;
     private final SensorManager sensors;
     private final Handler ui=new Handler(Looper.getMainLooper());
-    private final HandlerThread thread=new HandlerThread("mnml-optical-measurement");
-    private final Handler worker;
+    private HandlerThread thread;
+    private Handler worker;
     private volatile Session active;
     MeasurementCamera(Context c){
         context=c.getApplicationContext();cameras=context.getSystemService(CameraManager.class);sensors=context.getSystemService(SensorManager.class);
-        thread.start();worker=new Handler(thread.getLooper());
+
     }
     boolean allowed(){return context.checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED;}
     void start(Callback cb){start(false,cb);}
@@ -46,13 +46,18 @@ final class MeasurementCamera {
     private void start(boolean magnetic,Callback cb){
         stop();
         if(!allowed()){cb.update(MonitorInstruments.status("Permission required"));return;}
-        Session s=new Session(magnetic,cb);active=s;worker.post(s::open);
+        ensureWorker();Session s=new Session(magnetic,cb);active=s;worker.post(s::open);
     }
     void stop(){
         Session s=active;active=null;
         if(s!=null){s.cancelled=true;worker.postAtFrontOfQueue(s::close);}
     }
-    void destroy(){stop();thread.quitSafely();}
+    private void ensureWorker(){
+        if(worker!=null)return;
+        thread=new HandlerThread("mnml-optical-measurement");
+        thread.start();worker=new Handler(thread.getLooper());
+    }
+    void destroy(){stop();if(thread!=null)thread.quitSafely();}
     static void put(JSONObject o,String k,Object v){MonitorInstruments.put(o,k,v);}
     static JSONArray array(double[] values){JSONArray a=new JSONArray();if(values!=null)for(double v:values)a.put(Double.isFinite(v)?v:JSONObject.NULL);return a;}
     final class Session implements SensorEventListener {

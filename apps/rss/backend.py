@@ -1,5 +1,5 @@
 """Local RSS/Atom subscriptions, with bounded public HTTP(S) fetching."""
-import io, re, datetime as dt, email.utils, hashlib, http.client, ipaddress, json, os, pathlib, socket, sqlite3, ssl, threading, time, xml.etree.ElementTree as ET
+import io, tempfile, re, datetime as dt, email.utils, hashlib, http.client, ipaddress, json, os, pathlib, socket, sqlite3, ssl, threading, time, xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from . import features, advanced, matching, media_content
 from urllib.parse import urlsplit,urljoin
@@ -17,6 +17,10 @@ SCHEMAS=set()
 IMAGE_FAILURES={}
 ALERT_LOCK=threading.Lock()
 alert_sender=None
+
+class RefreshCancelled(Exception):
+    """A cooperative scheduler cancellation, not a feed failure."""
+
 class Connection(sqlite3.Connection):
     def __exit__(self,*args):
         try:return super().__exit__(*args)
@@ -66,7 +70,7 @@ def checked_url(url):
     if p.port not in (None,80,443): raise ValueError("Use a standard HTTP(S) port")
     return p
 
-def fetch(url,discovery=False,image=False,validators=None,html=False,budget=15,media_types=None,max_bytes=None,check_active=None,media_type_limits=None,byte_range=None):
+def fetch(url,discovery=False,image=False,validators=None,html=False,budget=15,media_types=None,max_bytes=None,check_active=None,media_type_limits=None,byte_range=None,output=None):
     limit=(MAX_BYTES if image or html else MAX_FEED_BYTES) if max_bytes is None else max_bytes
     deadline=time.monotonic()+budget
     for _ in range(5):
@@ -124,7 +128,7 @@ def fetch(url,discovery=False,image=False,validators=None,html=False,budget=15,m
                         meta["content_range"]=match[0]
                         declared=str(end-start+1)
 
-            body=io.BytesIO();size=0
+            body=output if output is not None else io.BytesIO();size=0
             while True:
                 if check_active:check_active()
                 if time.monotonic()>deadline: raise ValueError("Feed timed out")
@@ -132,11 +136,13 @@ def fetch(url,discovery=False,image=False,validators=None,html=False,budget=15,m
                 if not chunk: break
                 size+=len(chunk)
                 if size>limit:
-                    if discovery:return body.getvalue(),url
+                    if discovery and output is None:return body.getvalue(),url
                     raise ValueError("Media file exceeds import size limit" if media_types else f"Response exceeds {limit//(1024*1024)} MiB")
                 body.write(chunk)
             if media_types is not None and (not size or declared is not None and size!=int(declared)):raise ValueError("Incomplete media download")
-            return (body.getvalue(),url,meta) if validators is not None or media_types is not None else (body.getvalue(),url)
+            result=body.getvalue() if output is None else body
+            if output is not None:output.flush();output.seek(0)
+            return (result,url,meta) if validators is not None or media_types is not None else (result,url)
         finally: conn.close()
     raise ValueError("Too many redirects")
 
@@ -338,46 +344,137 @@ def extract_article(d):
         c.execute("INSERT OR REPLACE INTO reader_extracted(item_id,content,blocks) VALUES(?,?,?)",(item,content,media_content.encode(blocks)))
         return features.article(c,{"id":item})
 
-def parse(raw,base):
-    if len(raw)>MAX_FEED_BYTES or b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():raise ValueError("Unsupported XML declaration or size")
-    try:root=ET.fromstring(raw)
-    except ET.ParseError:raise ValueError("Invalid RSS/Atom XML")
-    kind=local(root.tag)
-    if kind=="feed":container=root;entries=children(root,"entry")
-    elif kind in ("rss","rdf"):
-        channels=children(root,"channel")
-        if not channels:raise ValueError("Missing RSS channel")
-        container=channels[0];entries=children(root if kind=="rdf" else container,"item")
-    else:raise ValueError("URL is not an RSS or Atom feed")
-    title=plain(value(container,"title"),160) or urlsplit(base).hostname
-    items=[]
-    for e in entries[:250]:
-        title_i=plain(value(e,"title"),300) or "(Untitled)"
-        link=advanced.clean_link(article_link(e,base))
-        summary=plain(value(e,"description","summary","content","encoded"),800)
-        stamp=date(value(e,"pubdate","published","updated","date"))
-        guid=value(e,"guid","id") or link or title_i+"|"+summary
-        # Select actual textual content; Media RSS content is an enclosure,
-        # not an HTML body. Atom XHTML children retain their markup here.
-        raw_content=""
-        for tag in ("encoded","content","description","summary"):
-            for node in children(e,tag):
-                if node.tag.startswith(media_content.MRSS):continue
-                raw_content=media_content.inner_html(node)
-                if raw_content:break
+class FeedXML:
+    """Bounded XML target: retain only the current title or entry subtree.
+    Reject DTDs at the parser level, including non-UTF-8 documents."""
+    def __init__(self,emit=None):
+        self.stack=[]
+        self.kind=None
+        self.channel=False
+        self.root_base=None
+        self.channel_base=None
+        self.title=""
+        self.builder=None
+        self.capture_depth=0
+        self.capture_kind=None
+        self.emit=emit
+        self.count=0
+    def doctype(self,*args):
+        raise ValueError("Unsupported XML declaration or size")
+    def start(self,tag,attrs):
+        name=local(tag)
+        depth=len(self.stack)
+        if depth>=256:raise ValueError("Feed XML nesting exceeds limit")
+        parent=self.stack[-1] if self.stack else None
+        first_channel=depth==1 and name=="channel" and self.kind in ("rss","rdf") and not self.channel
+        if depth==0:
+            self.kind=name
+            if name not in ("feed","rss","rdf"):raise ValueError("URL is not an RSS or Atom feed")
+            self.root_base=attrs.get(media_content.XML_BASE)
+        if first_channel:
+            self.channel=True
+            self.channel_base=attrs.get(media_content.XML_BASE)
+        # Mark the first direct channel separately; later channels must
+        # not supply items or titles (matches the former parser).
+        role="channel" if first_channel else name if name!="channel" else "ignored_channel"
+        self.stack.append(role)
+        if self.builder is None:
+            title=(not self.emit and not self.title and name=="title" and
+                   (self.kind=="feed" and depth==1 or self.kind in ("rss","rdf") and depth==2 and parent=="channel"))
+            entry=(self.emit and self.count<250 and
+                   (self.kind=="feed" and depth==1 and name=="entry" or
+                    self.kind=="rdf" and depth==1 and name=="item" or
+                    self.kind=="rss" and depth==2 and parent=="channel" and name=="item"))
+            if title or entry:
+                self.builder=ET.TreeBuilder()
+                self.capture_depth=depth
+                self.capture_kind="title" if title else "entry"
+        if self.builder is not None:self.builder.start(tag,attrs)
+    def data(self,text):
+        if self.builder is not None:self.builder.data(text)
+    def end(self,tag):
+        if self.builder is not None:
+            self.builder.end(tag)
+            if len(self.stack)-1==self.capture_depth:
+                node=self.builder.close()
+                self.builder=None
+                if self.capture_kind=="title":self.title="".join(node.itertext()).strip()
+                else:
+                    self.count+=1
+                    self.emit(node)
+        self.stack.pop()
+    def close(self):
+        if self.kind in ("rss","rdf") and not self.channel:raise ValueError("Missing RSS channel")
+        return self
+
+def scan_xml(raw,target,check_active=None):
+    # Accept a seekable disk-backed source or legacy bytes. Validate
+    # every byte, including declarations spanning chunk boundaries.
+    stream=io.BytesIO(raw) if isinstance(raw,(bytes,bytearray)) else raw
+    stream.seek(0)
+    parser=ET.XMLParser(target=target)
+    total=0;tail=b""
+    try:
+        while True:
+            if check_active:check_active()
+            chunk=stream.read(65536)
+            if not chunk:break
+            total+=len(chunk)
+            if total>MAX_FEED_BYTES or re.search(br"<!DOCTYPE|<!ENTITY",tail+chunk,re.I):
+                raise ValueError("Unsupported XML declaration or size")
+            tail=chunk[-16:]
+            parser.feed(chunk)
+        return parser.close()
+    except ET.ParseError:raise ValueError("Invalid RSS/Atom XML") from None
+
+def feed_info(raw,base,check_active=None):
+    meta=scan_xml(raw,FeedXML(),check_active)
+    entry_base=media_content.safe_url(meta.root_base,base) or base
+    if meta.kind!="feed":entry_base=media_content.safe_url(meta.channel_base,entry_base) or entry_base
+    return plain(meta.title,160) or urlsplit(base).hostname,entry_base
+
+def parse_entry(e,base,entry_base):
+    title_i=plain(value(e,"title"),300) or "(Untitled)"
+    link=advanced.clean_link(article_link(e,base))
+    summary=plain(value(e,"description","summary","content","encoded"),800)
+    stamp=date(value(e,"pubdate","published","updated","date"))
+    guid=value(e,"guid","id") or link or title_i+"|"+summary
+    # Select actual textual content; Media RSS content is an enclosure,
+    # not an HTML body. Atom XHTML children retain their markup here.
+    raw_content=""
+    for tag in ("encoded","content","description","summary"):
+        for node in children(e,tag):
+            if node.tag.startswith(media_content.MRSS):continue
+            raw_content=media_content.inner_html(node)
             if raw_content:break
-        if not raw_content:
-            raw_content=next((x.text or "" for x in e.iter() if x.tag==media_content.MRSS+"description" and x.text),"")
-        content=readable(raw_content)
-        if not summary:summary=plain(raw_content,800)
-        entry_base=media_content.safe_url(root.get(media_content.XML_BASE),base) or base
-        if container is not root:entry_base=media_content.safe_url(container.get(media_content.XML_BASE),entry_base) or entry_base
-        blocks=media_content.entry_blocks(e,raw_content,entry_base,link)
-        if not content:content="\n\n".join(b["text"] for b in blocks if b["kind"]=="text")[:30000]
-        video=int(any(b["kind"] in ("video","external",*media_content.STREAMS) for b in blocks) or (urlsplit(link).hostname or "").lower() in advanced.YOUTUBE_HOSTS)
-        image=next((b["url"] for b in blocks if b["kind"]=="image"),"") or article_image(e,base)
-        items.append((hashlib.sha256(guid.encode()).hexdigest(),title_i,link,summary,stamp,image,content,video,media_content.encode(blocks)))
+        if raw_content:break
+    if not raw_content:
+        raw_content=next((x.text or "" for x in e.iter() if x.tag==media_content.MRSS+"description" and x.text),"")
+    content=readable(raw_content)
+    if not summary:summary=plain(raw_content,800)
+    blocks=media_content.entry_blocks(e,raw_content,entry_base,link)
+    if not content:content="\n\n".join(b["text"] for b in blocks if b["kind"]=="text")[:30000]
+    video=int(any(b["kind"] in ("video","external",*media_content.STREAMS) for b in blocks) or (urlsplit(link).hostname or "").lower() in advanced.YOUTUBE_HOSTS)
+    image=next((b["url"] for b in blocks if b["kind"]=="image"),"") or article_image(e,base)
+    return (hashlib.sha256(guid.encode()).hexdigest(),title_i,link,summary,stamp,image,content,video,media_content.encode(blocks))
+
+def parse(raw,base):
+    title,entry_base=feed_info(raw,base)
+    items=[]
+    scan_xml(raw,FeedXML(emit=lambda e:items.append(parse_entry(e,base,entry_base))))
     return title,items
+
+def spool_entries(raw,base,file,check_active=None):
+    # Complete validation and conversion before acquiring a database
+    # write transaction. A malformed or cancelled tail never commits a partial feed.
+    title,entry_base=feed_info(raw,base,check_active)
+    def emit(entry):
+        if check_active:check_active()
+        file.write(json.dumps(parse_entry(entry,base,entry_base),ensure_ascii=False).encode("utf-8")+b"\n")
+    scan_xml(raw,FeedXML(emit=emit),check_active)
+    file.seek(0)
+    return title
+
 
 class FeedLinks(HTMLParser):
     def __init__(self):
@@ -408,7 +505,7 @@ def discover(d):
         try:raw,final=fetch(url,discovery=True)
         except (OSError,http.client.HTTPException,UnicodeError) as e:raise ValueError(clean(str(e),160) or "Feed discovery failed") from e
         try:
-            title,_=parse(raw,final);return {"feeds":[{"url":final,"title":title}]}
+            title,_=feed_info(raw,final);return {"feeds":[{"url":final,"title":title}]}
         except ValueError:pass
         parser=FeedLinks();parser.feed(raw.decode("utf-8",errors="replace"))
         found={}
@@ -428,7 +525,7 @@ def discover(d):
                 candidate=origin.scheme+"://"+origin.netloc+suffix
                 try:
                     raw,resolved=fetch(candidate,discovery=True,budget=3)
-                    title,_=parse(raw,resolved)
+                    title,_=feed_info(raw,resolved)
                     found[resolved]={"url":resolved,"title":title}
                     break
                 except (OSError,ValueError,http.client.HTTPException,UnicodeError):pass
@@ -493,52 +590,80 @@ def prune(c,fid):
     c.execute("DELETE FROM items WHERE feed_id=? AND id NOT IN (SELECT item_id FROM reader_bookmarks) AND id NOT IN (SELECT id FROM items WHERE feed_id=? ORDER BY COALESCE(published,added) DESC,id DESC LIMIT ?)",(fid,fid,cfg["retention"]))
     if cfg["days"]:c.execute("DELETE FROM items WHERE feed_id=? AND id NOT IN (SELECT item_id FROM reader_bookmarks) AND COALESCE(published,added)<?",(fid,int(time.time())-cfg["days"]*86400))
 
-def refresh(d):
+def refresh(d,check_active=None):
     fid=int(d["id"])
+    if check_active:check_active()
     with ACTIVE_LOCK:
         if fid in ACTIVE:return {"id":fid,"new":0,"busy":True}
         ACTIVE.add(fid)
     try:
-        result=refresh_one(fid)
+        result=refresh_one(fid,check_active)
+        # Committed refreshes retain durable alerts. Do not start new
+        # notification delivery on a cancelled background job.
+        if check_active:check_active()
         try:deliver_alerts()
         except sqlite3.Error:pass
         return result
     finally:
         with ACTIVE_LOCK:ACTIVE.discard(fid)
 
-def refresh_one(fid):
+def refresh_one(fid,check_active=None):
+    attempt=int(time.time())
+    def check():
+        if check_active:check_active()
+    def record_attempt(c):
+        c.execute("INSERT INTO reader_validators(feed_id,last_attempt) VALUES(?,?) ON CONFLICT(feed_id) DO UPDATE SET last_attempt=excluded.last_attempt",(fid,attempt))
+    check()
     with db() as c:
         r=c.execute("SELECT * FROM feeds WHERE id=?",(fid,)).fetchone()
         v=c.execute("SELECT * FROM reader_validators WHERE feed_id=?",(fid,)).fetchone()
         validators=dict(v) if v else {}
-        if r:c.execute("INSERT INTO reader_validators(feed_id,last_attempt) VALUES(?,?) ON CONFLICT(feed_id) DO UPDATE SET last_attempt=excluded.last_attempt",(fid,int(time.time())))
     if not r:raise ValueError("Feed not found")
     if not FETCH_SLOTS.acquire(blocking=False):raise ValueError("Reader busy; retry")
+    spool=download=None
     try:
         try:
-            raw,final,meta=fetch(r["url"],validators=validators)
+            download=tempfile.TemporaryFile()
+            raw,final,meta=fetch(r["url"],validators=validators,output=download,check_active=check_active)
+            check()
             if raw is None:
                 with db() as c:
+                    c.execute("BEGIN IMMEDIATE")
                     current=c.execute("SELECT url FROM feeds WHERE id=?",(fid,)).fetchone()
                     if current and current["url"]==r["url"]:
+                        check()
+                        record_attempt(c)
                         prune(c,fid)
                         advanced.note_health(c,fid,0)
                         c.execute("UPDATE feeds SET last_fetch=?,error=NULL WHERE id=?",(int(time.time()),fid))
+                        check()
                 return {"id":fid,"new":0,"unchanged":True}
-            title,items=parse(raw,final)
+            spool=tempfile.TemporaryFile()
+            title=spool_entries(raw,final,spool,check_active)
+            del raw
+            download.close();download=None
         except (OSError,ValueError,http.client.HTTPException,UnicodeError) as e:
+            check()
             msg=clean(str(e),160) or "Fetch failed"
             with db() as c:
                 cur=c.execute("UPDATE feeds SET error=? WHERE id=? AND url=?",(msg,fid,r["url"]))
-                if cur.rowcount:advanced.note_health(c,fid)
+                if cur.rowcount:
+                    record_attempt(c)
+                    advanced.note_health(c,fid)
+                check()
             return {"error":msg,"id":fid}
         now=int(time.time())
         with db() as c:
+            c.execute("BEGIN IMMEDIATE")
             current=c.execute("SELECT url,title FROM feeds WHERE id=?",(fid,)).fetchone()
             if not current or current["url"]!=r["url"]:raise ValueError("Feed changed during refresh")
+            check()
+            record_attempt(c)
             c.execute("UPDATE feeds SET title=? WHERE id=? AND title=? AND title<>?",(title,fid,urlsplit(r["url"]).hostname,title))
             count=0
-            for guid,t,url,summary,published,image,content,video,blocks in items:
+            for line in spool:
+                check()
+                guid,t,url,summary,published,image,content,video,blocks=json.loads(line)
                 cur=c.execute("INSERT OR IGNORE INTO items(feed_id,guid,title,url,summary,published,added,image) VALUES(?,?,?,?,?,?,?,?)",(fid,guid,t,url,summary,published,now,image));count+=cur.rowcount
                 if image:c.execute("UPDATE items SET image=? WHERE feed_id=? AND guid=? AND image<>?",(image,fid,guid,image))
                 if cur.rowcount and url and features.preferences(c)["dedup"]:
@@ -553,8 +678,12 @@ def refresh_one(fid):
             prune(c,fid)
             advanced.note_health(c,fid,count)
             c.execute("UPDATE feeds SET last_fetch=?,error=NULL WHERE id=?",(now,fid))
+            check()
         return {"id":fid,"new":count}
-    finally:FETCH_SLOTS.release()
+    finally:
+        if spool is not None:spool.close()
+        if download is not None:download.close()
+        FETCH_SLOTS.release()
 def deliver_alerts():
     """Only post committed, unread matches; remember each article across refreshes."""
     if alert_sender is None or not ALERT_LOCK.acquire(blocking=False):return

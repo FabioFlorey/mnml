@@ -167,14 +167,14 @@ body[data-rss-view=reader] .rss-category-actions,body[data-rss-view=category] .r
 .rss-detail-nav a[aria-label="Next article"]{margin-left:auto}
 .rss-detail-nav a[aria-label="Previous article"]{margin-left:0}
 
-#data-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+#data-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
 #data-toolbar button{width:100%;min-height:44px}
 
 #previous-articles{display:block;width:100%;margin-bottom:.35rem}
 
-.rss-rule-scopes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3rem;margin:.25rem 0 .65rem}
-.rss-rule-scopes button{border:0;border-bottom:1px solid var(--site-border);color:var(--site-muted);padding:.3rem;min-height:44px}
-.rss-rule-scopes button[aria-pressed=true]{color:var(--site-fg);border-bottom:2px solid var(--site-accent)}
+.rss-rule-scopes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0 0 .25rem}
+.rss-rule-scopes button{border:0;border-bottom:2px solid transparent;color:var(--site-muted);padding:.3rem;min-height:44px}
+.rss-rule-scopes button[aria-pressed=true]{color:var(--site-accent);border-bottom:2px solid var(--site-accent)}
 .rss-rule-target{font:.85rem "Pixelify Sans",monospace;color:var(--site-muted);margin:.8rem 0 .15rem;overflow-wrap:anywhere}
 .rss-rule-row .rss-rule-open{flex:1;display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:0;background:transparent;min-width:0;gap:.2rem;overflow-wrap:anywhere;padding:.35rem 0}
 .rss-rule-open small{color:var(--site-muted);font:.75rem "Syne Mono",monospace}
@@ -232,3 +232,136 @@ body[data-rss-view=reader] .rss-category-actions,body[data-rss-view=category] .r
 .rss-item .rss-meta{gap:0}
 .rss-hold-article{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .rss-item-controls .app-menu-panel{background:var(--site-bg)}
+
+/* A visible, consistent section title precedes the shared icon menu. */
+.rss-view-heading{min-height:44px;margin:0;align-items:center}
+.rss-view-heading h1{min-width:0;overflow-wrap:anywhere}
+/* Stack the menu rows with no ornamental rules or inter-row gutters.
+   The 44px touch targets, not extra margins, determine the row height. */
+main>.rss-view-heading+.rss-views{margin:0;border:0}
+body[data-rss-view=reader] .rss-category-actions,body[data-rss-view=category] .rss-category-actions{
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0;
+}
+.rss-category-actions #new-folder[hidden]{display:none!important}
+.rss-category-actions:has(#new-folder[hidden]) #add{grid-column:5}
+.rss-category-actions .rss-disabled-help{min-width:0;width:100%}
+.rss-category-actions button{width:100%;min-width:0}
+
+
+/* Sensors-style long-press help, without permanent info labels. */
+.rss-views [aria-haspopup=dialog],.rss-category-actions [aria-haspopup=dialog]{
+ -webkit-touch-callout:none;user-select:none;touch-action:pan-y;
+}
+#rss-icon-help h2{min-width:0;overflow-wrap:anywhere}
+#rss-help-body{margin:.65rem 0;overflow-wrap:anywhere}
+.rss-disabled-help{flex:1;display:flex;min-width:0;min-height:44px}
+.rss-disabled-help button{width:100%}
+.rss-disabled-help.help-disabled button{pointer-events:none}
+.rss-disabled-help:focus-visible{outline:1px solid var(--site-accent);outline-offset:2px}
+
+/* Navigation is a command strip, not a row of previewable WebView links. */
+main>.rss-views>button[data-route]{
+ position:relative;display:flex;align-items:center;justify-content:center;
+ min-width:0;min-height:var(--app-target);padding:0;gap:0;
+ color:var(--site-muted);border:0;border-bottom:2px solid transparent;
+ background:transparent;font:.85rem "Pixelify Sans",monospace;
+}
+main>.rss-views>button[data-route][aria-current=page]{
+ color:var(--site-accent);border-bottom-color:var(--site-accent)
+}
+main>.rss-views>button[data-route]:is(:hover,:focus-visible){color:var(--site-accent)}
+main>.rss-views>button[data-route]>.fa-icon{flex:none}
+
+/* One compact row: sort controls, optional scoped search, and exact count. */
+.rss-list-toolbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;margin:0;border:0}
+.rss-list-toolbar #rss-count{grid-column:5}
+.rss-list-toolbar button{min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted);-webkit-touch-callout:none;user-select:none;touch-action:pan-y}
+.rss-list-toolbar button:is([aria-pressed=true],[aria-expanded=true]){color:var(--site-accent);border-bottom-color:var(--site-accent)}
+.rss-list-toolbar button:is(:hover,:focus-visible){color:var(--site-accent)}
+#articles>.rss-empty{margin:.25rem 0 .5rem}
+#rss-count{min-width:0;text-align:center;color:var(--site-muted);font:clamp(.65rem,2.7vw,.85rem) "Pixelify Sans",monospace;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.rss-folder-search{margin:.35rem 0}
+.rss-folder-search .rss-field{margin:0}
+.rss-folder-search input{width:100%;min-width:0}
+
+/* Label the count without adding another toolbar or changing its height. */
+#rss-count{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;line-height:1.15}
+#rss-count-value{color:var(--site-fg);font-size:clamp(.85rem,3.2vw,1.05rem);max-width:100%;overflow-wrap:anywhere}
+#rss-count-label{font-size:.65rem;white-space:nowrap}
+
+/* Common collection layout: preserve five-column alignment across views. */
+.rss-explain{-webkit-touch-callout:none;user-select:none;touch-action:pan-y}
+#folder-up{border:0;padding:0;background:transparent;color:var(--site-muted)}
+#folder-up:hover,#folder-up:focus-visible{color:var(--site-accent)}
+.rss-row-count{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;line-height:1.15;gap:1px}
+.rss-row-count small{font:.65rem "Pixelify Sans",monospace;color:var(--site-muted);white-space:nowrap}
+.rss-article-actions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0}
+.rss-article-actions:has(>:nth-child(6)){grid-template-columns:repeat(6,minmax(0,1fr))}
+.rss-article-actions button,.rss-detail-nav button{display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted)}
+.rss-article-actions button[aria-pressed=true]{color:var(--site-accent);border-bottom-color:var(--site-accent)}
+.rss-article-actions button:is(:hover,:focus-visible),.rss-detail-nav button:is(:hover,:focus-visible){color:var(--site-accent)}
+.rss-detail-nav button[data-direction=next]{margin-left:auto}
+.rss-article-actions>.rss-disabled-help{width:100%}
+.rss-player-controls>.rss-disabled-help{flex:0 0 44px}
+.rss-translation-actions{margin:0 0 .35rem;gap:.45rem}
+.rss-detail-nav{border-top:0;padding:0;margin:.35rem 0}
+
+/* Dedicated global search stays visible, below the contiguous icon strips. */
+body[data-rss-view=search] .rss-field{margin:.35rem 0}
+body[data-rss-view=settings] .app-segments button:not([aria-pressed=true]){border-bottom-color:transparent}
+.rss-rule-row{display:flex;align-items:center;gap:.45rem}
+.rss-rule-row>.icon-only{flex:none}
+
+/* Settings is a compact control panel, not one long administration form. */
+.rss-settings-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0}
+.rss-settings-nav button{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted)}
+.rss-settings-nav button[aria-pressed=true]{color:var(--site-accent);border-bottom-color:var(--site-accent)}
+.rss-settings-nav button:is(:hover,:focus-visible){color:var(--site-accent)}
+.rss-settings-heading{display:flex;align-items:center;justify-content:space-between;gap:.45rem;min-height:44px;margin:0}
+.rss-settings-heading h2{color:var(--site-accent)}
+#rss-pref-feedback{font:.75rem "Pixelify Sans",monospace;color:var(--site-muted);text-align:right}
+.rss-settings-panel{padding:0;margin:0;border:0}
+.rss-pref-number{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;gap:.25rem;min-height:64px}
+.rss-pref-number h3,.rss-layout-picker h3{margin:0;font:.85rem/1.35 "Syne Mono",monospace;overflow-wrap:anywhere}
+.rss-pref-selector{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;min-width:0}
+.rss-pref-selector button{min-width:0;min-height:44px;padding:0;border:0;background:transparent}
+.rss-pref-selector button[data-step]{display:grid;place-items:center;color:var(--site-muted)}
+.rss-pref-selector button[data-step]:disabled{opacity:.22}
+.rss-pref-selector .rss-pref-value{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;color:var(--site-accent);line-height:1.15;min-height:60px}
+.rss-pref-amount{font:clamp(.85rem,3.8vw,1.2rem) "Pixelify Sans",monospace;font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere}
+.rss-pref-unit{font:.65rem "Syne Mono",monospace;color:var(--site-muted);max-width:100%;overflow-wrap:anywhere}
+.rss-pref-toggle{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:.65rem;min-height:48px;cursor:pointer;font:.85rem/1.35 "Syne Mono",monospace}
+.rss-pref-toggle input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;pointer-events:none}
+.rss-pref-toggle .rss-switch{width:36px;height:20px;justify-self:center;position:relative;border:1px solid var(--site-muted);background:transparent}
+.rss-pref-toggle .rss-switch::after{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;background:var(--site-muted);transition:transform .12s}
+.rss-pref-toggle input:checked+.rss-switch{border-color:var(--site-accent)}
+.rss-pref-toggle input:checked+.rss-switch::after{transform:translateX(16px);background:var(--site-accent)}
+.rss-pref-toggle:has(input:focus-visible){outline:2px solid var(--site-accent);outline-offset:2px}
+.rss-pref-toggle:has(input:checked)>span:first-child{color:var(--site-fg)}
+.rss-inactive-pref{color:var(--site-muted)}
+#android-rss-schedule{margin:.25rem 0 .4rem;font-size:.73rem}
+.rss-layout-picker{margin:0 0 .4rem}
+#rss-layout-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;margin:.5rem 0}
+.rss-layout-option{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;min-width:0;padding:.4rem;border:1px solid var(--site-border);background:transparent;color:var(--site-muted);gap:.4rem;text-align:left}
+.rss-layout-option[aria-pressed=true]{border-color:var(--site-accent);color:var(--site-accent)}
+.rss-layout-preview{display:block;min-width:0;min-height:112px;padding:0;color:var(--site-muted);font:.68rem/1.3 "Syne Mono",monospace}
+.rss-layout-preview .rss-article-body.has-image{grid-template-columns:minmax(28px,31%) minmax(0,1fr);gap:.3rem}
+.rss-layout-preview[data-rss-layout=expanded] .rss-article-body.has-image{grid-template-columns:1fr}
+.rss-layout-image{display:grid;place-items:center;aspect-ratio:3/2;min-width:0;max-height:62px;border:1px solid var(--site-border)}
+.rss-layout-preview[data-rss-layout=expanded] .rss-layout-image{aspect-ratio:16/9}
+.rss-layout-image svg{width:var(--app-icon);height:var(--app-icon)}
+.rss-layout-sample-title,.rss-layout-sample-summary,.rss-layout-sample-meta{display:block;overflow-wrap:anywhere}
+.rss-layout-sample-title{font-weight:bold;color:var(--site-fg)}
+.rss-layout-sample-summary,.rss-layout-sample-meta{font-size:.62rem}
+.rss-layout-sample-meta{margin-top:.25rem}
+.rss-layout-name{text-align:center;font:.85rem "Pixelify Sans",monospace}
+.rss-rule-count{color:var(--site-muted);font:.8rem "Pixelify Sans",monospace}
+.rss-settings-panel .rss-section-head{min-height:44px}
+.rss-settings-panel .rss-rule-row{padding:.2rem 0}
+.rss-settings-panel .rss-rule-open{min-height:44px}
+.rss-rule-menu{align-self:stretch}
+.rss-data-group{padding:0;margin:0 0 .8rem;border:0}
+.rss-data-group h2{font:.82rem "Pixelify Sans",monospace;margin:0 0 .35rem}
+.rss-data-group .backup-actions button{border:0;background:transparent;color:var(--site-fg);text-align:center}
+.rss-data-group .backup-actions button:is(:hover,:focus-visible){color:var(--site-accent)}
+@media(max-width:350px){.rss-pref-number{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}}

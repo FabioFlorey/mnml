@@ -37,23 +37,36 @@ try{
   $("theme").click();assert(A.current()==="monochrome","Dark -> Monochrome");
   $("theme").click();assert(A.current()==="light","Without Custom: Monochrome -> Light");
   document.querySelector('[data-theme-choice="dark"]').click();
-  const presetDialog=$("preset-dialog"),presetList=$("preset-list");
+  const presetDialog=$("preset-dialog"),presetList=$("preset-list"),gallery=$("preset-gallery-dialog");
+  const section=key=>{document.querySelector('[data-section="'+key+'"]').click();assert([...document.querySelectorAll("[data-settings-panel]")].filter(n=>!n.hidden).map(n=>n.dataset.settingsPanel).join()===key,"Only active panel visible");};
+  const preset=name=>{if(!gallery.open)$("preset-open").click();presetList.querySelector('[data-preset="'+name+'"]').click();};
+  const wall=()=>{section("wallpaper");$("wallpaper-edit").click();};
+  section("language");assert($("language-options").getBoundingClientRect().width>0&&$("appearance-themes").getBoundingClientRect().width===0,"Inactive themes are hidden");
+  section("themes");assert($("appearance-themes").querySelectorAll(".theme-sample").length===3,"Faithful base theme previews");
+  const old=A.current(),raw=localStorage.getItem("phone-monitor-theme"),set=Storage.prototype.setItem;
+  try{Storage.prototype.setItem=function(k,v){if(k==="phone-monitor-theme")throw Error("Fixture write failure");return set.call(this,k,v);};document.querySelector('[data-theme-choice="light"]').click();assert(A.current()===old&&localStorage.getItem("phone-monitor-theme")===raw&&$("appearance-status").textContent.includes("Unable to save"),"Failed theme selection preserves actual state");}
+  finally{Storage.prototype.setItem=set;}
+  document.querySelector('[data-theme-choice="light"]').click();document.querySelector('[data-theme-choice="dark"]').click();
+  assert(A.current()==="dark"&&$("appearance-status").textContent==="Saved.","Successful choice saves quietly");
+  const before=JSON.stringify(A.settings()),beforeTheme=A.current(),beforeRaw=localStorage.getItem("phone-monitor-theme");
+  try{Storage.prototype.setItem=function(k,v){if(k==="pea-appearance-v1")throw Error("Fixture write failure");return set.call(this,k,v);};let failed=false;try{A.savePalette("#102030","#ffffff");}catch{failed=true;}assert(failed&&JSON.stringify(A.settings())===before&&A.current()===beforeTheme&&localStorage.getItem("phone-monitor-theme")===beforeRaw,"Failed palette commit rolls back theme selection");}finally{Storage.prototype.setItem=set;}
+
   assert(presetList.children.length===8,"Base themes missing");
   const positions=[...$("appearance-themes").children].map(b=>b.getBoundingClientRect().top);
   assert(positions.length===3&&positions.every(y=>y===positions[0]),"Base themes must share a row");
   for(const button of presetList.children){
-   button.click();assert(presetDialog.open&&!$("palette-dialog").open,"Preset must open directly");
+   if(!gallery.open)$("preset-open").click();button.click();assert(presetDialog.open&&!$("palette-dialog").open,"Preset must open directly");
    assert($("preset-title").textContent===button.dataset.preset,"Preset name missing");
    assert(A.settings().custom===null,"Preset saved before Apply");
-   assert(window.peaBack()&&!presetDialog.open,"Back must cancel preview");
+   assert(window.peaBack()&&!presetDialog.open&&gallery.open,"Back cancels preview and returns to gallery");
   }
-  presetList.querySelector('[data-preset="Monokai"]').click();
+  preset("Monokai");
   assert($("preset-preview").style.backgroundColor==="rgb(39, 40, 34)","Monokai background");
   assert($("preset-preview-accent").style.color==="rgb(166, 226, 46)","Monokai accent");
   $("preset-apply").click();
   assert(A.current()==="preset"&&A.settings().custom===null&&A.palette().background==="#272822"&&A.palette().accent==="#a6e22e","Monokai not saved");
   assert(A.themes().length===3,"Preset must not occupy the custom slot");
-  $("custom-edit").click();
+  section("themes");$("custom-edit").click();
   const color=(key,value)=>{document.querySelector('[data-color-choice="'+key+'"]').click();$("palette-hex").value=value;$("palette-hex").dispatchEvent(new Event("input"));};
   color("background","#102030");color("accent","#102030");
   assert($("palette-save").disabled&&$("palette-status").textContent.includes("contrast"),"Invalid contrast accepted");
@@ -64,11 +77,11 @@ try{
   assert(A.current()==="custom"&&A.palette().background==="#102030"&&A.palette().accent==="#84d7ff","Custom palette not saved");
   assert(getComputedStyle(document.documentElement).getPropertyValue("--site-bg").trim()==="#102030","Custom palette not applied");
   assert(!document.querySelector('[data-theme-choice="custom"]').hidden,"Saved Custom hidden");
-  $("custom-edit").click();color("accent","#ffffff");assert(window.peaBack(),"Back should close palette dialog");await sleep(50);
+  section("themes");$("custom-edit").click();color("accent","#ffffff");assert(window.peaBack(),"Back should close palette dialog");await sleep(50);
   assert(!$("palette-dialog").open&&A.palette().accent==="#84d7ff","Cancelled edit changed theme");
   const c=document.createElement("canvas");c.width=1800;c.height=1000;const g=c.getContext("2d");g.fillStyle="#113355";g.fillRect(0,0,1800,1000);g.fillStyle="#dd9944";g.fillRect(400,0,300,1000);
   const blob=await new Promise(r=>c.toBlob(r,"image/png"));const dt=new DataTransfer();dt.items.add(new File([blob],"fixture.png",{type:"image/png"}));
-  $("wallpaper-edit").click();
+  wall();
   $("wallpaper-file").files=dt.files;$("wallpaper-file").dispatchEvent(new Event("change"));
   await wait(()=>$("wallpaper-preview").hidden===false,"Wallpaper not previewed");
   assert(!A.settings().wallpaper&&!document.documentElement.hasAttribute("data-wallpaper"),"Wallpaper saved before Apply");
@@ -79,16 +92,16 @@ try{
   $("wallpaper-apply").click();await sleep(50);
   assert(A.settings().wallpaper&&document.documentElement.hasAttribute("data-wallpaper"),"Wallpaper not applied");
   assert(getComputedStyle(document.body,"::before").opacity==="0.25","Wallpaper opacity");
-  $("wallpaper-edit").click();$("wallpaper-remove").click();assert(window.peaBack(),"Back should cancel wallpaper");await sleep(50);assert(A.settings().wallpaper,"Cancel removed saved wallpaper");
+  wall();$("wallpaper-remove").click();assert(window.peaBack(),"Back should cancel wallpaper");await sleep(50);assert(A.settings().wallpaper,"Cancel removed saved wallpaper");
   $("theme").click();assert(A.current()==="light"&&A.palette().background==="#f5f5f5"&&!document.documentElement.hasAttribute("data-wallpaper"),"Custom -> Light");
   $("theme").click();assert(A.current()==="dark"&&A.palette().background==="#111111"&&!document.documentElement.hasAttribute("data-wallpaper"),"Light -> Dark");
   $("theme").click();assert(A.current()==="monochrome"&&!document.documentElement.hasAttribute("data-wallpaper"),"Dark -> Monochrome");
   $("theme").click();assert(A.current()==="custom"&&A.palette().background==="#102030"&&document.documentElement.hasAttribute("data-wallpaper"),"Monochrome -> Custom");
-  presetList.querySelector('[data-preset="Nord"]').click();$("preset-apply").click();
+  section("themes");preset("Nord");$("preset-apply").click();
   assert(A.current()==="preset"&&A.palette().background==="#2e3440"&&A.settings().wallpaper&&A.settings().opacity===25&&A.settings().custom.background==="#102030","Preset overwrote manual palette or wallpaper");
   document.querySelector('[data-theme-choice="custom"]').click();assert(A.palette().background==="#102030","Manual palette not restored");
-  $("custom-edit").click();color("background","#102030");color("accent","#84d7ff");$("palette-save").click();
-  $("wallpaper-edit").click();$("wallpaper-all").click();assert([...$("wallpaper-apps").querySelectorAll("input")].every(c=>!c.checked),"Clear all failed");
+  section("themes");$("custom-edit").click();color("background","#102030");color("accent","#84d7ff");$("palette-save").click();
+  wall();$("wallpaper-all").click();assert([...$("wallpaper-apps").querySelectorAll("input")].every(c=>!c.checked),"Clear all failed");
   assert(A.settings().apps.join(",")===A.apps.join(","),"Selection persisted before Apply");
   for(const name of ["launcher","notes","codes","games"]){document.querySelector('#wallpaper-apps input[value="'+name+'"]').click();}
   $("wallpaper-apply").click();await sleep(50);
@@ -108,11 +121,23 @@ try{
  await send("Page.navigate",{url:origin+"/settings/"});await sleep(500);
  for(const [width,height] of [[320,480],[393,740],[740,393],[1280,900]]){
   await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<600});
-  assert.equal(await ev("document.documentElement.scrollWidth <= innerWidth"),true,"Horizontal overflow "+width);
+  for(const key of ["language","themes","wallpaper"]){
+   await ev(`document.querySelector('[data-section="${key}"]').click()`);
+   assert.equal(await ev("document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.settings-nav button')].every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44)&&document.querySelectorAll('[data-settings-panel]:not([hidden])').length===1"),true,"Section layout "+key+" "+width);
+  }
+  const audit=path.join(process.cwd(),"android/build/settings-ui-audit");await fs.mkdir(audit,{recursive:true});
+  for(const key of ["language","themes","wallpaper"]){
+   await ev(`document.querySelector('[data-section="${key}"]').click();document.fonts.ready.then(()=>true)`);
+   const shot=await send("Page.captureScreenshot",{format:"png"});await fs.writeFile(path.join(audit,`${width}x${height}-${key}.png`),Buffer.from(shot.data,"base64"));
+  }
+  await ev("document.querySelector('[data-section=themes]').click();document.querySelector('#preset-open').click()");
+  assert.equal(await ev("document.querySelector('#preset-gallery-dialog').open&&[...document.querySelectorAll('.preset-choice')].every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44&&b.querySelector('.theme-sample'))"),true,"Visual gallery "+width);
+  const galleryShot=await send("Page.captureScreenshot",{format:"png"});await fs.writeFile(path.join(audit,`${width}x${height}-gallery.png`),Buffer.from(galleryShot.data,"base64"));
+  await ev("document.querySelector('#preset-gallery-close').click()");
  }
- await ev("document.getElementById('wallpaper-edit').click();document.getElementById('wallpaper-remove').click();document.getElementById('wallpaper-apply').click()");
+ await ev("document.querySelector('[data-section=wallpaper]').click();document.getElementById('wallpaper-edit').click();document.getElementById('wallpaper-remove').click();document.getElementById('wallpaper-apply').click()");
  assert.equal(await ev("PeaAppearance.settings().wallpaper"),"");
- await ev("document.getElementById('appearance-reset').click()");
+ await ev("document.querySelector('[data-section=themes]').click();document.getElementById('appearance-reset').click()");
  await ev("document.querySelector('.app-question button[type=submit]').click()");
  await sleep(100);
  assert.equal(await ev("PeaAppearance.current()"),"dark");

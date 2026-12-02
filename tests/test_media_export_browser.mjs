@@ -40,13 +40,16 @@ try{
   const originalBytes=bytes(original),editedBytes=bytes(edited),body=blob=>new Response(blob,{headers:{"Content-Type":blob.type}});
   const mp4=b=>new Blob([b],{type:"video/mp4"});
   const requests=[],exports=[];
-  let resolveSave;
+  let resolveSave,delayTrim=false,trimStarted=false;
   const fetchOriginal=window.fetch;
   window.fetch=async(url,opt)=>{
    const u=new URL(url,location.href);if(u.pathname!=="/api/media/edit")return fetchOriginal(url,opt);
    const op=u.searchParams.get("op");
    if(op==="transcribe")return body(new Blob(["1\n00:00:00,500 --> 00:00:01,500\nFirst caption\n"],{type:"text/plain"}));
-   if(op==="trim")return body(mp4(editedBytes));
+   if(op==="trim"){
+    if(delayTrim){trimStarted=true;await new Promise((resolve,reject)=>{if(opt.signal.aborted)reject(new DOMException("Cancelled","AbortError"));else opt.signal.addEventListener("abort",()=>reject(new DOMException("Cancelled","AbortError")),{once:true});});}
+    return body(mp4(editedBytes));
+   }
    if(op==="subtitles"){
     const raw=await opt.body.arrayBuffer(),n=new DataView(raw).getUint32(0,false);
     requests.push({cues:JSON.parse(new TextDecoder().decode(raw.slice(4,4+n))),media:Array.from(new Uint8Array(raw.slice(4+n)))});
@@ -57,6 +60,13 @@ try{
   AppUI.download=(blob,name)=>{exports.push({blob,name});return new Promise(r=>resolveSave=r);};
   const file=new File([originalBytes],"original.mp4",{type:"video/mp4"});
   check(await MediaImports.video(file,true),"Video import");
+  delayTrim=true;$("video-end").value="0:02.000";$("video-trim-apply").click();
+  await until(()=>trimStarted,"Delayed processing");
+  check(peaBack(),"Back consumes active operation");
+  await until(()=>$("video-status").textContent==="Cancelled."&&!$("video-trim-apply").disabled,"Processing cancelled");
+  check($("video-preview").duration>3.9&&location.hash==="#video","Original media retained on cancellation");
+  delayTrim=false;$("video-trim-reset").click();
+
   $("video-subtitles-tab").click();await until(()=>$("video-subtitles-tab").getAttribute("aria-pressed")==="true","Subtitle tool");
   $("video-sub-auto").click();await until(()=>$("video-sub-text").value==="First caption","Generated subtitle");
   check(MediaUnsaved.video(),"Caption is unsaved");
@@ -82,6 +92,20 @@ try{
   $("video-save").click();await until(()=>exports.length===5,"Retry export");
   resolveSave(true);await until(()=>!$("video-save").disabled,"Retry complete");
   check(!MediaUnsaved.video(),"Successful retry marks correct revision saved");
+  check(peaBack(),"Back closes exported editor");
+  await until(()=>$("open-video").hidden===false,"Return to import");
+  check(location.hash==="#video","Editor closed without leaving active tab");
+  check(await MediaImports.video(file,true),"Reimport");
+  $("video-end").value="0:02.000";
+  check(peaBack(),"Back opens discard confirmation");
+  await until(()=>document.querySelector(".app-question[open]"),"Discard prompt");
+  document.querySelector(".app-question[open] [aria-label=Cancel]").click();
+  await sleep(60);check(!$("video-preview").hidden&&$("video-end").value==="0:02.000","Cancel retains edits");
+  check(peaBack(),"Back confirms close");
+  await until(()=>document.querySelector(".app-question[open]"),"Discard prompt again");
+  document.querySelector(".app-question[open] button[type=submit]").click();
+  await until(()=>!$("open-video").hidden,"Discard returns to import");
+
   return "PASS: real video editor, delayed export, caption/media revision isolation, single export, cancelled export and retry";
  };
  console.log(await ev("("+run.toString()+")("+JSON.stringify(original)+","+JSON.stringify(edited)+")"));

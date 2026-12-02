@@ -63,6 +63,11 @@ const InstrumentGeometry=(()=>{
   return Math.asin(clamp(x*Math.cos(angle)+y*Math.sin(angle),-1,1))*180/Math.PI;
  }
  function vialOffset(slope,travel,range=10){return clamp(slope/range,-1,1)*travel;}
+ // Only expand when needed; never clip an actual differential slope.
+ function compareRange(delta){
+  const n=Math.abs(delta);
+  return [5,15,30,60,90,180].find(limit=>n<=limit)||180;
+ }
  function angularArc(v){
   if(!Array.isArray(v)||v.length!==3||!v.every(Number.isFinite))return null;
   const speed=Math.hypot(...v)*180/Math.PI;
@@ -137,6 +142,6 @@ const InstrumentGeometry=(()=>{
   const axial=planar/magnitude<.01;
   return {magnitude,length,axial,offset:axial?[0,0]:[length*v[0]/planar,-length*v[1]/planar],behind:v[2]<0,inclination:Math.atan2(v[2],planar)*180/Math.PI};
  }
- return {node,line,path,group,ring,rectangle,camera,worldCamera,gravity,clamp,dot,vialSlope,vialOffset,angularArc,vibrationScale,fieldScale,rotate,multiplyQuaternion,magneticYawAnchor,handheldFrame,fieldDisplay};
+ return {node,line,path,group,ring,rectangle,camera,worldCamera,gravity,clamp,dot,vialSlope,vialOffset,compareRange,angularArc,vibrationScale,fieldScale,rotate,multiplyQuaternion,magneticYawAnchor,handheldFrame,fieldDisplay};
 })();
 if(typeof module!=="undefined")module.exports=InstrumentGeometry;
