@@ -27,7 +27,7 @@
   peaBack();await wait();eq("selection retained after help",getSelection().toString(),"alpha");
 
   button("Italic").click();await wait();eq("italic preserved",NoteBlocks.blocks()[0].runs[0],{text:"alpha",marks:["bold","italic"]});
-  button("Block background").click();await wait();root.querySelector(".block-color[data-block-color=pink]").click();eq("block background",NoteBlocks.blocks()[0].color,"pink");
+  button("More selection actions").click();button("Block background").click();await wait();root.querySelector(".block-color[data-block-color=pink]").click();eq("block background",NoteBlocks.blocks()[0].color,"pink");
   document.getElementById("find-replace").click();await wait();
   const d=document.querySelector(".notes-find-dialog"),[find,replace]=d.querySelectorAll("input[type=text]");
   find.value="alpha";find.dispatchEvent(new Event("input"));eq("all matches including hidden",d.querySelector(".notes-find-count").textContent,"1 / 4");

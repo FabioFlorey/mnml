@@ -6,6 +6,26 @@ approval.
 
 ## [Unreleased] — 2026-12-07
 
+- Implement approved Note editor menu ownership (R6). Share the Back,
+  Save circle, Page actions and Settings header and editor chrome with the
+  paired laptop. Remove duplicate navigation, theme and editing actions.
+- Move Focus, Pin, laptop visibility, Folder, Tags and calendar date to
+  contextual full-screen Note Settings. Preserve manual draft save,
+  saved-property guards, cursor restoration and laptop permissions.
+- Use five equal directly visible writing and text-selection accessory
+  targets. Move list indentation, block type/layout, color, search and
+  other context-dependent actions into the block/selection menus; retain
+  file, clipboard and URL image sources and note references in insertion.
+- Verify four viewport sizes including shortened keyboard-height layout,
+  real saved-property writes, manual metadata save, caret restoration,
+  touch selection/reorder, image/column/audio edits and renderer recovery.
+
+- Audit only: inspect the open Note header, Page actions and writing
+  accessory in isolated browser fixtures at three viewport sizes. Record
+  duplicate commands, the oversized Focus switch grid and horizontal
+  accessory overflow in the local findings. Proposed reorganization
+  awaits owner review; no application behavior changed.
+
 - Correct the actual visible Planner secondary submenu: New folder,
   New object, date Sort, Filter and Search. Replace the former
   List/Pinned/Folders/New/Sort row and remove the duplicate overflow menu.

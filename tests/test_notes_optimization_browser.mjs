@@ -79,7 +79,7 @@ try{
  await ev("document.querySelector('#selection-tools [data-history=redo]').click()");
  assert.equal(await ev("plainBlocks(NoteBlocks.blocks())"),"ABC");
  assert.equal(await ev("document.activeElement.matches('#blocks [contenteditable]')"),true);
- assert.equal(await ev("(()=>{const t=document.querySelector('#selection-tools');const bs=[...t.querySelectorAll('button:not([hidden])')];return bs.length>=8&&bs.every(b=>b.getBoundingClientRect().width>=44)&&t.scrollWidth>=t.clientWidth;})()"),true,"Accessory scrolls with full-size icons");
+ assert.equal(await ev("(()=>{const t=document.querySelector('#selection-tools');const bs=[...t.querySelectorAll('button:not([hidden])')];return bs.length===5&&bs.every(b=>b.getBoundingClientRect().width>=44)&&t.scrollWidth===t.clientWidth;})()"),true,"Five full-size accessory commands fit without scrolling");
  await sleep(1100);assert.equal(await ev("saveRequests.length"),0);assert.equal(await ev("document.querySelector('#save-note').dataset.saveState"),"dirty");
  await ev("document.querySelector('#save-note').click()");await until("!dirty&&!saving&&note.revision>0","First save");
  await ev("saveRequests.length=0");
@@ -107,7 +107,7 @@ try{
  assert.equal(await ev("document.querySelectorAll('.notes-insert-grid button').length"),6);
  await ev("document.querySelector('.notes-insert-picker [aria-label=Close]').click()");await until("!document.querySelector('.notes-insert-picker')","Picker closed");
  assert.equal(await ev("NoteBlocks.cursor().offset"),2);
- await ev("NoteBlocks.restoreCursor({index:1,field:0,offset:2,start:2});document.querySelector('#selection-tools [data-indent=\"1\"]').click()");
+ await ev("NoteBlocks.restoreCursor({index:1,field:0,offset:2,start:2});document.querySelector('.notes-toolbar-grip').click();document.querySelector('.block-menu [aria-label=Indent]').click()");
  assert.equal(await ev("NoteBlocks.blocks()[1].indent"),1);
  await ev("NoteBlocks.restoreCursor({index:0,field:0,offset:5,start:0})");await until("!document.querySelector('[data-inline-link]').hidden","Link selection");
  await ev("document.querySelector('[data-inline-link]').click()");await until("!!document.querySelector('.app-question[open]')","Link editor");
@@ -162,23 +162,23 @@ try{
  assert.equal(await ev("NoteBlocks.blocks().find(b=>b.type==='columns').columns[0].length"),2);
  await ev("undoRedo(false)");assert.equal(await ev("NoteBlocks.blocks().find(b=>b.type==='columns').columns[0].length"),3);
  // Conversion must preserve attachment IDs and actual table data.
- await ev("document.querySelector('.note-column').focus();document.querySelector('#selection-tools [data-column-layout]').click();document.querySelector('.block-menu [data-column-count=\"1\"]').click()");
+ await ev("document.querySelector('.note-column').focus();document.querySelector('.notes-toolbar-grip').click();document.querySelector('.block-menu [aria-label=\"Column layout\"]').click();document.querySelector('.block-menu [data-column-count=\"1\"]').click()");
  assert.equal(await ev("NoteBlocks.blocks().some(b=>b.type==='columns')"),false);
  assert.equal(await ev("NoteBlocks.blocks().find(b=>b.type==='image').asset"),imageId);
  assert.equal(await ev("NoteBlocks.blocks().find(b=>b.type==='table').rows[1][0]"),"cell content");
  await ev("undoRedo(false)");assert.equal(await ev("NoteBlocks.blocks().find(b=>b.type==='columns').columns[0][1].asset"),imageId);
  // Exercise an occupied three-to-two layout, then one column, with
  // actual nested assets and table cells. Each transition is one history step.
- await ev("document.querySelector('.note-column').focus();document.querySelector('[data-column-layout]').click();document.querySelector('[data-column-count=\"3\"]').click()");
+ await ev("document.querySelector('.note-column').focus();document.querySelector('.notes-toolbar-grip').click();document.querySelector('.block-menu [aria-label=\"Column layout\"]').click();document.querySelector('[data-column-count=\"3\"]').click()");
  await ev("(()=>{const n=document.querySelector('[data-column-index=\"2\"].note-column');n.focus();document.execCommand('insertText',false,'Third column');})()");
  const beforeLayout=await ev("NoteBlocks.blocks()");
- await ev("document.querySelector('[data-column-layout]').click();document.querySelector('[data-column-count=\"2\"]').click()");
+ await ev("document.querySelector('.notes-toolbar-grip').click();document.querySelector('.block-menu [aria-label=\"Column layout\"]').click();document.querySelector('[data-column-count=\"2\"]').click()");
  assert.deepEqual(await ev("NoteBlocks.blocks().find(b=>b.type==='columns').columns[1].map(b=>b.runs.map(r=>r.text).join(''))"),["Right column","Third column"]);
  assert.equal(await ev("document.activeElement.textContent"),"Third column");
  await ev("undoRedo(false)");assert.deepEqual(await ev("NoteBlocks.blocks()"),beforeLayout);
  await ev("undoRedo(true)");
  const twoLayout=await ev("NoteBlocks.blocks()");
- await ev("document.querySelector('.note-column-media table td [contenteditable]').focus();document.querySelector('[data-column-layout]').click();document.querySelector('[data-column-count=\"1\"]').click()");
+ await ev("document.querySelector('.note-column-media table td [contenteditable]').focus();document.querySelector('.notes-toolbar-grip').click();document.querySelector('.block-menu [aria-label=\"Column layout\"]').click();document.querySelector('[data-column-count=\"1\"]').click()");
  assert.equal(await ev("document.activeElement.textContent"),"cell content");
  assert.equal(await ev("NoteBlocks.blocks().find(b=>b.type==='image').asset"),imageId);
  await ev("undoRedo(false)");assert.deepEqual(await ev("NoteBlocks.blocks()"),twoLayout);

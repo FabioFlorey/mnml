@@ -488,6 +488,9 @@ const NoteBlocks=(()=>{
   const common=[["text","Text","Aa"],["h1","Heading","Aa"],["task","Checklist","☐ Task"],["bullet","Bullet list","• Aa"],["image","Image",""],["table","Table","▦"]];
   const samples={text:"Aa",transcript:"Aa",h1:"Aa",h2:"Aa",h3:"Aa",task:"☐ Task",bullet:"• Aa",number:"1. Aa",quote:"❝ Aa",code:"{ }",toggle:"▸ Aa",table:"▦",divider:"—"};
   function choose(t){
+   if(t==="note-reference"&&context.noteLink&&mode==="insert"){
+    const destination=captureInsertion(row,null);closeMenu();context.noteLink(destination);return;
+   }
    if(!allowed(t))return;
    if(t==="columns"){
     grid.replaceChildren();
@@ -507,6 +510,7 @@ const NoteBlocks=(()=>{
     const tile=(label,fn)=>{const b=button(label,fn);grid.append(b);};
     tile("Choose image file",()=>{closeMenu();selectRow(row);context.file?.(target||captureInsertion(row,null));});
     if(context.remoteImage)tile("Paste image URL",()=>apply("image"));
+    if(context.pasteImage)tile("Paste image",()=>{const destination=target||captureInsertion(row,null);closeMenu();context.pasteImage(destination);});
     foot.replaceChildren(button("Back",draw));foot.hidden=false;placeMenu(row);return;
    }
    apply(t);
@@ -533,11 +537,12 @@ const NoteBlocks=(()=>{
    grid.replaceChildren();foot.replaceChildren();
    const q=search.value.trim().toLowerCase(),all=[...types,["color","Color"]].filter(([t])=>t!=="columns"||mode==="insert"||richTypes.has(row.block.type));
    const available=(nested?all.filter(([t])=>nestedTypes.has(t)):all).filter(([t])=>allowed(t));
+   if(!nested&&mode==="insert"&&context.noteLink)available.push(["note-reference","Link note"]);
    const items=q?available.filter(([t,l])=>(t+" "+l+" "+tr(l)+(t==="color"?" colour":"")).toLowerCase().includes(q)):nested?common.filter(([t])=>nestedTypes.has(t)):expanded?available:common;
-   for(const [t,l,sample] of items.filter(([t])=>allowed(t))){
+   for(const [t,l,sample] of items.filter(([t])=>t==="note-reference"||allowed(t))){
     const b=button(l,()=>choose(t));b.replaceChildren();b.dataset.blockChoice=t;
     const preview=element("span",sample||samples[t]||"","notes-insert-preview");preview.dataset.type=t;preview.setAttribute("aria-hidden","true");
-    if(!preview.textContent)preview.append(AppIcons.svg(blockIcons[l]||"file-lines"));
+    if(!preview.textContent)preview.append(AppIcons.svg(t==="note-reference"?"link":blockIcons[l]||"file-lines"));
     b.append(preview,element("span",tr(l)));if(mode==="types")b.setAttribute("aria-pressed",String(row.block.type===t));grid.append(b);
    }
    if(!q&&!nested){more.textContent=tr(expanded?"Fewer block types":"More block types");more.setAttribute("aria-label",more.textContent);more.setAttribute("aria-expanded",String(expanded));foot.append(more);}
@@ -628,6 +633,13 @@ const NoteBlocks=(()=>{
    }
   }
   if(!["audio","columns"].includes(b.type))menu.append(button("Change block type",()=>showMenu(row)));
+  if(listTypes.has(b.type)){
+   const indent=button("Indent",()=>{closeMenu();adjustIndent(row,1);focusBoundary(row,false);});
+   const outdent=button("Outdent",()=>{closeMenu();adjustIndent(row,-1);focusBoundary(row,false);});
+   AppIcons.set(indent,"indent","Indent",true);AppIcons.set(outdent,"outdent","Outdent",true);
+   indent.disabled=(b.indent||0)>=4;outdent.disabled=!(b.indent||0);
+   menu.append(indent,outdent);
+  }
   if(b.type==="table")menu.append(button("+ Row",()=>{closeMenu();if(b.rows.length<200){b.rows.push(Array(b.rows[0].length).fill(""));replace(row);}}),button("+ Column",()=>{closeMenu();if(b.rows[0].length<30){b.rows.forEach(r=>r.push(""));replace(row);}}));
   if(b.type==="web"&&context.remoteImage)menu.append(button("Convert to image",()=>{closeMenu();remoteImage(b.url,imageTarget(row,b)).catch(()=>{});}));
   if(b.type==="audio")menu.append(button("Rename audio",async()=>{const name=await AppUI.ask("Audio title",b.label||"Voice note");if(row.parentElement===root&&name?.trim()){closeMenu();b.label=[...name.trim()].slice(0,240).join("");replace(row);}}));
@@ -858,6 +870,7 @@ const NoteBlocks=(()=>{
   tools.dataset.mode=wholeSelection?"document":batchMode?"blocks":selecting?"selection":"editing";
   document.body.classList.toggle("notes-writing",!!field&&root.contains(field)||document.activeElement?.id==="title");
   tools.hidden=!(row||selecting||wholeSelection||batchMode)||!menu?.hidden||!!document.querySelector("dialog[open]");
+  tools.setAttribute("aria-label",tr(selecting?"Selection actions":"Writing actions"));
   const count=tools.querySelector(".notes-selected-count");if(count){count.hidden=!(wholeSelection||batchMode);count.textContent=pickedRows().length+" "+tr("selected");}
   for(const b of tools.querySelectorAll("[data-tools-mode]")){
    const m=b.dataset.toolsMode,now=tools.dataset.mode;b.hidden=!(m==="both"||m===now||m==="row"&&["editing","selection"].includes(now)||m==="text"&&["selection","document"].includes(now)||m==="batch"&&["document","blocks"].includes(now));
@@ -867,12 +880,7 @@ const NoteBlocks=(()=>{
   const duplicate=tools.querySelector('[aria-label="'+tr("Duplicate blocks")+'"]');if(duplicate)duplicate.disabled=pickedRows().some(r=>!canCopyBlock(r.block));
   const erase=tools.querySelectorAll('[data-tools-mode=blocks],[data-tools-mode=document]');
   for(const b of erase){if(b.hasAttribute("data-batch-delete"))b.disabled=pickedRows().some(r=>r.block.type==="audio");if(b.hasAttribute("data-batch-convert"))b.disabled=pickedRows().some(r=>!richTypes.has(r.block.type));}
-  for(const b of tools.querySelectorAll("[data-indent]"))b.disabled=!row||!listTypes.has(row.block.type)||(b.dataset.indent==="1"?(row.block.indent||0)>=4:!(row.block.indent||0));
-  if(context.history){const state=context.history.state();for(const b of tools.querySelectorAll("[data-history]"))b.disabled=!state[b.dataset.history];}
-  const typeButton=tools.querySelector("[data-type-picker]"),layoutButton=tools.querySelector("[data-column-layout]");
-  const columns=row?.block?.type==="columns";
-  if(typeButton){typeButton.disabled=row?.block?.type==="audio";if(columns)typeButton.hidden=true;}
-  if(layoutButton){layoutButton.hidden=!columns||tools.dataset.mode!=="editing";}
+  const historyState=context.history?.state()||{};for(const b of tools.querySelectorAll("[data-history]"))b.disabled=!historyState[b.dataset.history];
   const selectedRuns=selecting&&target?.contentEditable!=="plaintext-only"?sliceRuns(richRuns(target),offsetIn(target,selection.startContainer,selection.startOffset),offsetIn(target,selection.endContainer,selection.endOffset)):[];
   for(const b of tools.querySelectorAll("[data-command]:not([data-command=''])")){
    b.disabled=!wholeSelection&&target?.contentEditable==="plaintext-only";
@@ -940,7 +948,7 @@ const NoteBlocks=(()=>{
   const action=(icon,label,fn,mode="both",command="")=>{
    const b=button(label,fn);AppIcons.set(b,icon,label);b.dataset.command=command;b.dataset.toolsMode=mode;
    b.onpointerdown=e=>e.preventDefault();tools.append(b);
-   const descriptions={Undo:"Undo the last document edit.",Redo:"Redo an undone document edit.","Insert below":"Insert a new block below the active block.","Change block type":"Choose a different type for this block.","Column layout":"Choose one, two or three columns without losing content.",Bold:"Toggle bold on the selected text.",Italic:"Toggle italic on the selected text.",Strikethrough:"Toggle strikethrough on the selected text.","Block background":"Choose a background color for this block.","Block actions":"Open actions for the active block.","Delete block":"Delete the active block after confirmation.","Find and replace":"Find text in this note and optionally replace it."};
+   const descriptions={Undo:"Undo the last document edit.",Redo:"Redo an undone document edit.","Insert below":"Insert a new block below the active block.","Change block type":"Choose a different type for this block.","Column layout":"Choose one, two or three columns without losing content.","Inline link":"Set or remove the web link on the selected text.","More selection actions":"Open the remaining actions for the current text selection.",Bold:"Toggle bold on the selected text.",Italic:"Toggle italic on the selected text.",Strikethrough:"Toggle strikethrough on the selected text.","Block background":"Choose a background color for this block.","Block actions":"Open actions for the active block.","Delete block":"Delete the active block after confirmation.","Find and replace":"Find text in this note and optionally replace it."};
    let heldRange=null,heldField=null,heldRow=null;
    if(typeof AppUI!=="undefined"&&label!=="Block actions")AppUI.explain(b,label,()=>{
     heldRange=selection?.cloneRange()||null;heldField=selectedField;heldRow=current();
@@ -955,7 +963,7 @@ const NoteBlocks=(()=>{
   const current=()=>selectedRow()||document.activeElement?.closest?.(".note-block")||active;
   const withRow=fn=>{const row=current();if(row?.parentElement===root)fn(row);};
   const count=element("span",undefined,"notes-selected-count");count.hidden=true;tools.append(count);
-  const handle=action("grip-vertical","Block actions",()=>withRow(blockActions),"row");
+  const handle=action("grip-vertical","Block actions",()=>withRow(blockActions),"editing");
   handle.classList.add("notes-toolbar-grip");
   handle.addEventListener("contextmenu",e=>e.preventDefault());
   handle.setAttribute("aria-description",tr("Tap for block actions. Hold and drag to reorder the active block."));
@@ -996,20 +1004,13 @@ const NoteBlocks=(()=>{
   handle.addEventListener("pointerup",()=>stopDrag(true));handle.addEventListener("pointercancel",()=>stopDrag(false));handle.addEventListener("lostpointercapture",()=>stopDrag(false));
   handle.addEventListener("click",e=>{if(ignoreClick){e.preventDefault();e.stopImmediatePropagation();}},true);
   action("plus","Insert below",()=>withRow(openInsertPicker),"editing");
-  action("heading","Change block type",()=>withRow(row=>showMenu(row)),"editing").dataset.typePicker="";
-  action("columns","Column layout",()=>withRow(openColumnLayout),"editing").dataset.columnLayout="";
-  action("indent","Indent",()=>withRow(row=>adjustIndent(row,1)),"editing").dataset.indent="1";
-  action("outdent","Outdent",()=>withRow(row=>adjustIndent(row,-1)),"editing").dataset.indent="-1";
-  action("image","Attach",()=>context.file?.(captureInsertion()),"editing");
-  if(context.history){
-   action("rotate-left","Undo",()=>context.history.undo(),"editing").dataset.history="undo";
-   action("rotate-right","Redo",()=>context.history.redo(),"editing").dataset.history="redo";
-  }
+  action("rotate-left","Undo",()=>context.history?.undo(),"editing").dataset.history="undo";
+  action("rotate-right","Redo",()=>context.history?.redo(),"editing").dataset.history="redo";
   action("chevron-down","Dismiss keyboard",()=>{document.activeElement?.blur();window.PeaNative?.notesKeyboard?.(false);},"editing");
   for(const [icon,label,command] of [["bold","Bold","bold"],["italic","Italic","italic"],["strikethrough","Strikethrough","strikeThrough"]]){
    action(icon,label,()=>formatSelection(command),"text",command);
   }
-  action("link","Link",async()=>{
+  action("link","Inline link",async()=>{
    const n=selectedField,range=selection?.cloneRange();if(!n||!range||n.contentEditable==="plaintext-only"||typeof AppUI==="undefined")return;
    const source=richRuns(n),a=offsetIn(n,range.startContainer,range.startOffset),b=offsetIn(n,range.endContainer,range.endOffset),middle=sliceRuns(source,a,b);
    const existing=middle.length&&middle.every(r=>r.href===middle[0].href)?middle[0].href||"":"";
@@ -1021,12 +1022,10 @@ const NoteBlocks=(()=>{
    n.replaceChildren();richFill(n,[...sliceRuns(source,0,a),...middle,...sliceRuns(source,b)]);
    n.dispatchEvent(new Event("input",{bubbles:true}));selectOffsets(n,a,b);
   },"selection").dataset.inlineLink="";
-  action("circle-half-stroke","Block background",()=>withRow(row=>openColors(row)),"selection");
   action("ellipsis","More selection actions",()=>withRow(row=>{
    closeMenu();menu.hidden=false;menu.dataset.mode="actions";row.append(menu);
-   menu.append(button("Select all",selectDocument),button("Block actions",()=>blockActions(row)),button("Find and replace",()=>findReplace(selection?.toString()||"")),button("Close",closeMenu));placeMenu(row);refreshTools();
+   menu.append(button("Select all",selectDocument),button("Block actions",()=>blockActions(row)),button("Block background",()=>openColors(row)),button("Find and replace",()=>{const text=selection?.toString()||"";closeMenu();findReplace(text);}),button("Close",closeMenu));placeMenu(row);refreshTools();
   }),"selection");
-  action("select-all","Select all",selectDocument,"selection");
 
 
   async function copyDocument(cut=false){
@@ -1052,6 +1051,9 @@ const NoteBlocks=(()=>{
   });
   document.addEventListener("focusin",e=>{if(e.target.id==="title"&&(wholeSelection||batchMode))clearBatch();refreshTools();});
   document.addEventListener("focusout",()=>setTimeout(refreshTools,0));
+  document.addEventListener("toggle",e=>{if(e.target instanceof HTMLDialogElement)refreshTools();},true);
+  document.addEventListener("close",e=>{if(e.target instanceof HTMLDialogElement)refreshTools();},true);
+  window.addEventListener("mnml-view-settings",refreshTools);
   const resized=()=>{positionTools();if(!menu.hidden)placeMenu(menu.parentElement);else requestAnimationFrame(revealCaret);};
   window.visualViewport?.addEventListener("resize",resized);
   window.visualViewport?.addEventListener("scroll",resized);
@@ -1284,7 +1286,7 @@ const NoteBlocks=(()=>{
   document.getElementById("find-replace")?.addEventListener("click",()=>{document.getElementById("page-menu")?.close();findReplace();});
   const addButton=document.getElementById("add-block");
   addButton.onpointerdown=e=>e.preventDefault();
-  addButton.onclick=()=>{const focused=document.activeElement?.closest(".note-block"),anchor=getSelection()?.anchorNode,selected=(anchor?.nodeType===1?anchor:anchor?.parentElement)?.closest(".note-block");const after=[focused,selected,active].find(r=>r?.parentElement===root);openBlockPicker(after,"insert","",null);};
+  addButton.onclick=()=>openBlockPicker(root.lastElementChild,"insert","",null);
  }
  function cursor(){
   const n=document.activeElement?.closest?.("[contenteditable]"),row=n?.closest(".note-block");

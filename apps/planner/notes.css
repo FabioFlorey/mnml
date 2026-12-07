@@ -45,9 +45,8 @@ body[data-view=edit] .title-field input:focus{outline:0}
 .block-page{display:block;padding:.12rem 0;font-weight:600;color:var(--site-accent)}
 .block-menu{position:absolute;z-index:20;top:100%;left:20px;right:0;max-width:340px;max-height:45dvh;overflow:auto;padding:5px;background:var(--site-bg);border:1px solid var(--site-border);display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .block-menu button{direction:ltr;display:flex;align-items:center;justify-content:flex-start;gap:.5rem;text-align:left;font:.85rem var(--ui-font);min-width:0;min-height:44px;padding:.4rem;border:0;background:transparent}.block-menu button>.fa-icon{width:var(--app-icon);height:var(--app-icon);flex:0 0 var(--app-icon)}.block-menu button:hover,.block-menu button:focus-visible{color:var(--site-accent);background:var(--site-border)}
-#selection-tools{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);z-index:30;background:var(--site-bg);border:1px solid var(--site-border);padding:.25rem;display:flex;gap:3px;}
 #selection-tools[hidden],.block-menu[hidden],[hidden]{display:none!important}
-.block-footer{opacity:.8;margin:.15rem 0 0}.block-footer button{border:0;background:transparent;color:var(--site-muted);font:14px system-ui,sans-serif}
+.block-footer{margin:0}.block-footer button{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--site-muted)}
 #page-relations{border-top:1px solid var(--site-border);padding:.7rem 0;font:14px system-ui,sans-serif}#page-relations h3{font-size:.8rem;color:var(--site-muted)}#page-relations a{display:block;padding:.35rem 0;color:var(--site-accent)}
 [data-note-font=small] #blocks{font-size:.86rem}[data-note-font=large] #blocks{font-size:1.16rem}[data-note-font=xlarge] #blocks{font-size:1.35rem}
 
@@ -90,9 +89,7 @@ body[data-view=edit] .title-field{margin:.25rem 0 .45rem;padding:0;min-width:0}b
 .page-dialog-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:.35rem .75rem;background:var(--site-bg);border-bottom:1px solid var(--site-border)}
 .page-dialog-head button{min-width:44px;min-height:44px;border:0;font:1.3rem system-ui,sans-serif}
 .page-menu-body{padding:.35rem .75rem .75rem}
-.menu-buttons{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:0}
 .page-menu-body button{font:.85rem var(--ui-font);min-height:44px}
-.menu-buttons button{border:0;text-align:left;padding:.35rem}
 .page-menu-section,.settings-section{border:0}
 .page-menu-section>summary,.settings-section>summary{cursor:pointer;padding:.65rem .2rem;font:.85rem var(--ui-font);min-height:44px}
 .page-menu-section .notes-field{margin:.3rem 0}.page-menu-section .notes-field input,.page-menu-section .notes-field select{min-height:44px}
@@ -100,10 +97,7 @@ body[data-view=edit] .title-field{margin:.25rem 0 .45rem;padding:0;min-width:0}b
 .page-dialog .danger-action{width:100%;text-align:left;border:0;border-top:1px solid var(--site-border);margin-top:.3rem;padding:.6rem .35rem}
 .settings-content{padding:.1rem .3rem .65rem}
 .settings-content p{margin:.3rem 0}
-body.notes-focus .nav-menu{display:none}
-body.notes-focus .compact-header{border-bottom-color:transparent}
 body.notes-focus #blocks{min-height:0}
-body.notes-focus .block-footer{opacity:.6}
 #reminder-list .note-row{padding-top:.5rem;padding-bottom:.5rem}
 #reminder-list h2{margin:.65rem 0 .25rem}
 
@@ -145,7 +139,6 @@ body.notes-focus .block-footer{opacity:.6}
 body[data-view] main{padding-bottom:max(1rem,env(safe-area-inset-bottom))}
 .block-content table{overflow-wrap:anywhere}
 .block-content pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
-#selection-tools{max-width:calc(100% - 1rem);flex-wrap:wrap;justify-content:center;bottom:max(1rem,env(safe-area-inset-bottom))}
 
 .collection-row{display:flex;align-items:center;gap:.35rem;border-bottom:1px solid var(--site-border)}
 .collection-row>.notes-collection,.collection-row>.template-use{flex:1;min-width:0;border:0;text-align:left;background:transparent;color:var(--site-fg);overflow-wrap:anywhere}
@@ -207,8 +200,6 @@ body[data-view] main{padding-bottom:max(1rem,env(safe-area-inset-bottom))}
 .note-block>.block-content{min-height:44px;align-items:flex-start}
 .note-block>.block-content>.block-text{min-height:44px;padding-block:.3rem}
 .block-menu{position:fixed;inset:auto;z-index:46;overscroll-behavior:contain}
-#selection-tools{z-index:45;max-width:calc(100% - 16px);gap:0;flex-wrap:wrap;justify-content:center;padding:.15rem;background:var(--site-bg)}
-#selection-tools>button{min-width:44px;min-height:44px;border:0;background:transparent;padding:0}
 .notes-find-dialog{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
 .notes-find-dialog .notes-find-case{color:var(--site-muted)}
 .notes-find-preview{white-space:pre-wrap;overflow-wrap:anywhere;min-height:2em}
@@ -218,12 +209,7 @@ body[data-view] main{padding-bottom:max(1rem,env(safe-area-inset-bottom))}
 /* Mobile accessory: fixed to the visible keyboard edge, not the document.
    No row of swatches until Color is selected. Large targets remain usable
    at 320px, with horizontal scrolling only on exceptionally narrow views. */
-#selection-tools{transform:none;max-width:none;bottom:0;padding:0 6px;min-height:44px;display:flex;flex-wrap:nowrap;justify-content:space-evenly;align-items:center;border:0;border-top:1px solid var(--site-border);overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x}
-#selection-tools>button{flex:0 0 44px;margin:0}
-#selection-tools[data-mode=selection]{justify-content:space-between}
-#selection-tools[data-mode=selection]>button{flex:1 0 44px}
-body.notes-accessory-visible main{padding-bottom:calc(58px + env(safe-area-inset-bottom))}
-#selection-tools[hidden]{display:none!important}
+body.notes-accessory-visible main{padding-bottom:calc(45px + env(safe-area-inset-bottom))}
 .block-menu[data-mode=color]{grid-template-columns:1fr;padding:6px;overscroll-behavior:contain}
 .block-menu[data-mode=color] .block-palette{grid-template-columns:repeat(4,minmax(44px,1fr))}
 .block-menu[data-mode=color] .block-color{min-height:64px}
@@ -303,7 +289,7 @@ body[data-view=settings] .settings-row:has(.app-bounded){grid-template-columns:m
 @media(max-width:350px){.reminder-clock-fields{grid-template-columns:1fr}}
 
 /* The existing status circle is an explicit save target, not a notification. */
-body[data-view=edit] #save-note{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;background:transparent;color:var(--site-muted)}
+[data-component=editor-header] #save-note{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;background:transparent;color:var(--site-muted)}
 #save-note::after{content:"";width:11px;height:11px;border:1.5px solid currentColor;border-radius:50%;box-sizing:border-box}
 #save-note[data-save-state=dirty]{color:var(--site-accent)}
 #save-note[data-save-state=dirty]::after{background:currentColor}
@@ -312,15 +298,9 @@ body[data-view=edit] #save-note{display:grid;place-items:center;min-width:44px;m
 body[data-view=edit] #status[data-quiet=true]{display:none}
 body[data-view=edit] #status[data-quiet=true]::after{display:none}
 body[data-view=edit] #status:empty{display:none}
-body[data-view=edit].notes-writing .nav-menu,body[data-view=edit].notes-writing #theme{display:none}
-body[data-view=edit].notes-writing .compact-header{border-bottom-color:transparent}
-body[data-view=edit].notes-writing .block-footer{visibility:hidden}
 body[data-view=edit] .note-block:only-child[data-type=text] .block-text:empty::before{content:attr(data-placeholder);color:var(--site-muted);pointer-events:none}
 
 /* Compact writing controls and meaningful static insertion previews. */
-#selection-tools{justify-content:flex-start;scrollbar-width:none;gap:4px;padding-inline:4px}
-#selection-tools[data-mode=selection]{justify-content:flex-start}
-#selection-tools[data-mode=selection]>button{flex:0 0 44px}
 #selection-tools .notes-selected-count{flex:0 0 auto;padding-inline:.35rem;color:var(--site-muted);font:.75rem var(--ui-font);white-space:nowrap}
 .block-menu.notes-insert-picker{display:grid;grid-template-columns:1fr;padding:5px;gap:4px;max-width:440px}
 .notes-picker-head{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:2px}
@@ -407,3 +387,77 @@ body[data-view=edit] .note-block:only-child[data-type=text] .block-text:empty::b
 
 /* Never present fallback-font rows or a list before its saved scroll anchor. */
 #note-list[data-initializing]{visibility:hidden}
+
+/* One editor header and five-slot contextual writing accessory. */
+.editor-header-actions {
+  display:flex;
+  align-items:center;
+  gap:var(--layout-gap);
+  width:100%;
+}
+.editor-header-actions > :is(button,a) {
+  flex:0 0 var(--app-target);
+  min-width:var(--app-target);
+  min-height:var(--app-target);
+  padding:0;
+  border:0;
+  background:transparent;
+}
+.editor-header-actions > #page-actions {margin-inline-start:auto}
+body.notes-focus .editor-header-actions > #page-actions {visibility:hidden}
+body:is(.notes-writing,.notes-accessory-visible) .block-footer {display:none}
+#selection-tools {
+  position:fixed;
+  z-index:45;
+  bottom:0;
+  left:0;
+  width:100%;
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  align-items:center;
+  min-height:var(--app-target);
+  padding:0;
+  gap:0;
+  background:var(--site-bg);
+  box-shadow:inset 0 1px 0 var(--site-border);
+  overflow-x:auto;
+  scrollbar-width:none;
+  overscroll-behavior-x:contain;
+}
+#selection-tools > button {
+  min-height:var(--app-target);
+  min-width:var(--app-target);
+  width:100%;
+  padding:0;
+  margin:0;
+  border:0;
+  background:transparent;
+}
+/* Multi-block/document selection retains its distinct selection operations. */
+#selection-tools:is([data-mode=document],[data-mode=blocks]) {
+  display:flex;
+  justify-content:flex-start;
+}
+#selection-tools:is([data-mode=document],[data-mode=blocks]) > button {
+  flex:1 0 var(--app-target);
+}
+.editor-command-list > button,
+.editor-command-list > details > summary,
+.editor-command-list > details > button,
+#view-settings-screen #planner-note-date {
+  display:flex;
+  align-items:center;
+  gap:.5rem;
+  width:100%;
+  min-height:var(--app-target);
+  padding:0;
+  border:0;
+  background:transparent;
+  text-align:start;
+  box-shadow:inset 0 -1px 0 var(--site-border);
+}
+.editor-command-list .danger-action {margin:0}
+.editor-command-list > button > .fa-icon,
+.editor-command-list > details > button > .fa-icon {flex:0 0 var(--app-icon)}
+#view-settings-screen .settings-row {margin:0}
+#view-settings-screen #note-settings-status {margin:.3rem 0}

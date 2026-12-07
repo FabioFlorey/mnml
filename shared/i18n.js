@@ -3154,3 +3154,11 @@ Its contents will remain in the collection.|Il contenuto rimarrà nella raccolta
 Its notes will remain in Notes.|Le note rimarranno in Note.
 Planner settings|Impostazioni Planner
 `);
+
+PeaLanguage.add(`
+Writing actions|Azioni di scrittura
+Selection actions|Azioni sulla selezione
+Link note|Collega nota
+Save the note first to change its pin.|Salva la nota prima di modificare il fissaggio.
+Save the note first to change its laptop visibility.|Salva la nota prima di modificarne la visibilità sul computer.
+`);

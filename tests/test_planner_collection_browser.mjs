@@ -280,7 +280,7 @@ try {
   await command('filter');
   await pick('Research');
   await until(
-    "new URLSearchParams(location.search).get('tag')==='#research'",
+    "new URLSearchParams(location.search).get('tag')==='#research'&&document.readyState==='complete'&&typeof AppUI!=='undefined'",
     'Saved filter reused'
   );
   const taskId = await ev('crypto.randomUUID()');

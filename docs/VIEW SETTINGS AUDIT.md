@@ -104,3 +104,14 @@ baseline, not a claim that every issue remains unchanged.
 The browser regression checks common full-viewport geometry at 320 and
 393 px, return navigation, rejection of external return targets, and
 preservation of the actual editor draft and control nodes.
+
+### Note editor implementation follow-up — 2026-12-07
+
+The editor now uses the shared full-screen Settings component with
+Focus, Pin and Hidden from laptop switches, existing Folder and Tags
+inputs, and calendar-date action. Pin and laptop visibility use the
+existing saved-note operations, while Folder/Tags remain draft metadata
+until explicit Save. The paired editor has local Focus settings without
+phone-only authority. The earlier baseline observations above are
+historical; collection-level Pin/Secret commands remain separate
+compliance work.

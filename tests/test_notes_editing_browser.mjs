@@ -49,8 +49,9 @@ try{
    const point=selector=>ev(`(()=>{const n=document.querySelector(${JSON.stringify(selector)});n.scrollIntoView({block:'center'});const r=n.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
    const tap=async selector=>{const p=await point(selector);await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[p]});await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await sleep(100);};
    const hold=async selector=>{const p=await point(selector);await sleep(100);await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[p]});await sleep(700);await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await sleep(150);};
-   assert.equal(await ev("document.querySelector('#selection-tools .notes-toolbar-grip').hidden"),false,"Block actions accessible during word selection");
-   await tap("#selection-tools .notes-toolbar-grip");
+   assert.equal(await ev("document.querySelector('#selection-tools .notes-toolbar-grip').hidden"),true,"Block actions move into selection actions");
+   await tap('#selection-tools [aria-label="More selection actions"]');
+   await tap('.block-menu [aria-label="Block actions"]');
    assert.equal(await ev("document.querySelector('.block-menu').hidden"),false);
    await tap('.block-menu [aria-label="Delete block"]');
    assert.equal(await ev("NoteBlocks.blocks().length"),1,"Delete text block from selection toolbar");

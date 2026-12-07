@@ -2,7 +2,6 @@
 const LaptopNotes=(()=>{
  let pane,root,title,tools,add,history,assets=new Map(),initialAssets=new Set(),editable=false,record=null,hostApi=null,changed=()=>{},generation=0;
  const E=AppUI.element;
- const icon=(name,label,fn)=>{const b=E("button");b.type="button";AppIcons.set(b,name,label);b.onclick=fn;return b;};
  const notice=e=>hostApi?.notice(e?.message||String(e));
  function used(blocks){
   const ids=new Set();
@@ -31,51 +30,71 @@ const LaptopNotes=(()=>{
  }
  function init(){
   pane=E("form",undefined,"desktop-note");pane.id="desktop-note";
-  const bar=E("div",undefined,"desktop-note-actions"),heading=E("label",undefined,"app-field title-field");
+  const chrome=document.getElementById("laptop-editor-chrome").content.cloneNode(true);
+  const bar=chrome.querySelector('[data-component=editor-header]'),heading=E("label",undefined,"app-field title-field");
+  bar.classList.add("desktop-note-actions");
   title=E("input");title.id="title";title.placeholder=tr("Title");title.setAttribute("aria-label",tr("Title"));title.maxLength=256;title.autocomplete="off";heading.append(title);
   root=E("div");root.id="blocks";root.setAttribute("aria-label",tr("Page blocks"));
-  tools=E("div");tools.id="selection-tools";tools.hidden=true;tools.setAttribute("role","toolbar");tools.setAttribute("aria-label",tr("Text formatting"));
+  tools=chrome.querySelector("#selection-tools");
   const file=E("input");file.type="file";file.multiple=true;file.accept="image/png,image/jpeg,image/webp,image/gif";file.hidden=true;
   let target=null;file.onchange=()=>{const files=[...file.files];file.value="";images(files,target);target=null;};
   const attach=t=>{if(editable){target=t;file.click();}};
-  add=icon("plus","Add block",()=>{});add.id="add-block";
-  const footer=E("div",undefined,"notes-actions block-footer");footer.append(add);
-  const back=icon("arrow-left","Back",()=>hostApi.back()),undoButton=icon("rotate-left","Undo",()=>undo()),redoButton=icon("rotate-right","Redo",()=>undo(true));
-  const image=icon("image","Image",()=>attach(NoteBlocks.captureInsertion())),find=icon("magnifying-glass","Find and replace",()=>{});find.id="find-replace";
-  const link=icon("link","Link",async()=>{
-   try{const id=await AppUI.choose(tr("Link"),(await hostApi.notes()).map(n=>({value:n.id,label:n.title})).filter(n=>n.value!==record?.id));if(id!=null&&editable){const list=await hostApi.notes(),n=list.find(x=>x.id===id);if(n)NoteBlocks.insertMedia({type:"link",id,text:n.title});}}catch(e){notice(e);}
-  });
-  const save=E("button");save.type="submit";AppIcons.set(save,"check","Save note");
-  const del=icon("trash-can","Delete permanently",()=>hostApi.remove(record));
-  bar.append(back,undoButton,redoButton,image,find,link,save,del);
+  const footer=chrome.querySelector(".block-footer"),pageMenu=chrome.querySelector("#page-menu");
+  add=footer.querySelector("#add-block");
+  const back=bar.querySelector("#back"),save=bar.querySelector("#save-note");
+  const pageActions=bar.querySelector("#page-actions"),settings=bar.querySelector("#editor-settings"),del=pageMenu.querySelector("#delete");
+  back.onclick=()=>hostApi.back();
+  pageActions.onclick=()=>pageMenu.showModal();
+  pageMenu.querySelector("#close-page-menu").onclick=()=>pageMenu.close();
+  pageMenu.addEventListener("click",e=>{if(e.target===pageMenu)pageMenu.close();});
+  settings.onclick=()=>ViewSettings.open();
+  for(const button of [save,settings])button.addEventListener("pointerdown",e=>e.preventDefault());
+  del.onclick=()=>{pageMenu.close();hostApi.remove(record);};
+  const link=async target=>{
+   try{
+    const epoch=generation,list=await hostApi.notes();
+    const id=await AppUI.choose(tr("Link note"),list.map(n=>({value:n.id,label:n.title})).filter(n=>n.value!==record?.id));
+    const n=list.find(n=>n.id===id);
+    if(n&&epoch===generation&&editable&&target.valid())target.insert([{type:"link",id,text:n.title}]);
+   }catch(e){notice(e);}
+  };
   const restriction=E("p",tr("Edit protected content on the phone"),"notes-muted");restriction.hidden=true;
-  pane.append(bar,heading,restriction,root,footer,tools,file);
+  pane.append(bar,heading,restriction,root,footer,tools,file,pageMenu);
+  AppIcons.apply(pane);AppIcons.set(del,"trash-can","Delete permanently",true);
+  AppUI.explain(save,"Save note","Tap the circle to save changes.");
   // Register once, with the pane attached so the common editor finds its
   // toolbar. Keep it detached and scrubbed outside the note view.
   hostApi.host.append(pane);
   history=NotesHistory.create();
   NoteBlocks.init(root,{desktop:true,allowedTypes:["text","transcript","h1","h2","h3","bullet","number","task","quote","code","divider","toggle","table","columns","image","web","reminder","task_link","project_link"],update:changedBlocks,notice,asset:id=>assets.get(id),images,file:attach,
-   history:{undo:()=>undo(),redo:()=>undo(true),breakGroup:()=>history.breakGroup(),state:()=>{const s=history.stats();return {undo:s.undo>0,redo:s.redo>0};}}});
+   noteLink:link,history:{undo:()=>undo(),redo:()=>undo(true),breakGroup:()=>history.breakGroup(),state:()=>{const s=history.stats();return {undo:s.undo>0,redo:s.redo>0};}}});
   title.oninput=()=>changed();title.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();NoteBlocks.focus();}};
-  pane.onsubmit=async e=>{e.preventDefault();if(save.disabled)return;save.disabled=true;const epoch=generation;
+  pane.onsubmit=async e=>{e.preventDefault();if(save.disabled)return;save.disabled=true;save.dataset.saveState="saving";const epoch=generation;
    try{const blocks=NoteBlocks.blocks(),ids=used(blocks),value={title:title.value,...(editable?{blocks,assets:[...ids].filter(id=>!initialAssets.has(id)).map(id=>assets.get(id)).filter(Boolean)}:{})};await hostApi.save(record,value);}
-   catch(e){if(epoch===generation)notice(e);}finally{save.disabled=false;}
+   catch(e){if(epoch===generation){save.dataset.saveState="error";notice(e);}}finally{if(epoch===generation)save.disabled=false;}
   };
-  pane.sync=()=>{for(const b of [undoButton,redoButton,image,find,link,add])b.hidden=!editable;del.hidden=!record||!editable;restriction.hidden=editable;root.inert=!editable;};
+  pane.sync=()=>{add.hidden=!editable;del.hidden=!record||!editable;pageActions.disabled=del.hidden;restriction.hidden=editable;root.inert=!editable;save.disabled=false;save.dataset.saveState="clean";};
+  pane.dirty=()=>{save.dataset.saveState="dirty";};
+  pane.settings=()=>{
+   let cursor=null;const epoch=generation;
+   return {title:tr("Note"),before:()=>{cursor=NoteBlocks.cursor();},rows:()=>[
+    ViewSettings.group("",[ViewSettings.switchFor("Focus mode",()=>document.body.classList.contains("notes-focus"),value=>document.body.classList.toggle("notes-focus",value))])
+   ],after:()=>{if(cursor&&epoch===generation&&pane.isConnected&&!document.hidden)NoteBlocks.restoreCursor(cursor);NoteBlocks.refresh();}};
+  };
  }
  function open(host,data,api){
-  generation++;hostApi={...api,host};record=data;editable=!data||data.blocks_editable===true||data.text_editable===true;changed=api.changed;
+  generation++;hostApi={...api,host};record=data;editable=!data||data.blocks_editable===true||data.text_editable===true;changed=()=>{pane?.dirty();api.changed();};
   assets=new Map((data?.assets||[]).map(a=>[a.id,a]));initialAssets=new Set(assets.keys());
   if(!pane)init();else host.append(pane);
   title.value=data?.title||"";document.body.dataset.view="edit";
   NoteBlocks.load(data?.blocks||[]);history.reset(NoteBlocks.blocks());
   if(data&&editable)NoteBlocks.markPlannerRows(NoteBlocks.plannerRows());
-  pane.sync();NoteBlocks.refresh();return pane;
+  document.getElementById("view-settings").hidden=true;pane.sync();NoteBlocks.refresh();return pane;
  }
  function clear(){
   generation++;editable=false;record=null;assets.clear();initialAssets.clear();changed=()=>{};
-  if(pane){NoteBlocks.load([]);history.reset([]);title.value="";tools.hidden=true;pane.remove();root.inert=false;}
-  hostApi=null;delete document.body.dataset.view;document.body.classList.remove("notes-writing","notes-multiselect");
+  if(pane){pane.querySelector("#page-menu")?.close();NoteBlocks.load([]);history.reset([]);title.value="";tools.hidden=true;pane.remove();root.inert=false;}
+  hostApi=null;delete document.body.dataset.view;document.body.classList.remove("notes-writing","notes-multiselect","notes-focus","notes-accessory-visible");
  }
- return {open,clear};
+ return {open,clear,settings:()=>pane?.isConnected?pane.settings():null};
 })();

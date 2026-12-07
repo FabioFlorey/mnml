@@ -1,0 +1,11 @@
+{# Stored in the editor until the shared Settings screen hosts the controls.
+   IDs and input listeners are retained so explicit save still owns metadata. #}
+<div id="note-settings-source" hidden>
+{{ S.switch("focus", "Focus mode", classes="settings-row") }}
+{{ S.switch("pin", "Pinned", classes="settings-row") }}
+{{ S.switch("planner-laptop-privacy", "Hidden from laptop", classes="settings-row") }}
+<label class="app-field notes-field settings-row">Folder<select id="folder"></select></label>
+<label class="app-field notes-field settings-row">Tags<input id="tags" maxlength="1000" placeholder="Comma separated"></label>
+<button id="planner-note-date" class="settings-row" type="button" data-fa="calendar-days" data-fa-text data-fa-label="Show on Calendar">Show on Calendar</button>
+<p id="note-settings-status" class="app-status" role="status" hidden></p>
+</div>

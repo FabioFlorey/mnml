@@ -106,6 +106,15 @@ The icon target determines the row height; do not make the glyph itself 44 px. D
 
 Keep a small intentional separation from actual content when needed. The reference empty-list message uses 0.25rem top margin and 0.5rem bottom margin. Content rows, input fields, charts and technical diagrams may still use necessary separators or outlines. This rule preserves functional menu-row separators while removing duplicate ornamental borders. Preview galleries may have small gaps and meaningful tile outlines, while a scene may use a small functional gap between picker, stage and footer. The 44 px row height and zero inter-row gap are rules for stacked command strips, not for preview cards, result panels or every component.
 
+**Open Note editor:** follow R6 in [COMPONENTS.md](COMPONENTS.md).
+The shared upper editor header has Back, Save, Page actions and Settings.
+The lower writing accessory and text-selection accessory each have five
+equal, directly visible 44 px-minimum targets. Keep the neutral bottom
+separator on the header and the neutral boundary on the keyboard-side
+accessory. Contextual menus own other commands; never squeeze a settings
+switch into an icon grid or require lateral scrolling to dismiss the
+keyboard. The document is the primary surface, not a third control strip.
+
 ## 5. Icons and selection
 
 - Primary navigation and common actions MUST use the shared icon system, not boxed text buttons, redundant captions or decorative cards. The Chance visual picker is a deliberate exception: a preview tile contains meaningful visual information needed to identify an option.

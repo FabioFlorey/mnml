@@ -3,6 +3,7 @@
 {% import "shared/templates/header.html" as H with context %}
 {% import "shared/templates/heading.html" as T %}
 {% import "shared/templates/switch.html" as S %}
+{% import "apps/planner/components/editor-chrome.html" as EC %}
 {% block head %}
 <link rel="icon" href="/shared/icons/icon-192.png">
 
@@ -49,15 +50,16 @@
 {% endblock %}
 {% block body_attributes %} data-view="edit"{% endblock %}
 {% block header %}
-{% call H.shell(true) %}<a id="back" class="header-back" href="/planner/" aria-label="Back to notes" data-fa="arrow-left" data-fa-label="Back to notes">← <span>Notes</span></a><button id="save-note" type="button" disabled aria-label="Save note" data-save-state="clean"></button><span id="status" role="status" aria-live="polite"></span><div class="header-actions"><button id="page-actions" type="button" aria-label="Page actions" data-fa="ellipsis" data-fa-label="Page actions">⋯</button><details class="nav-menu"><summary aria-label="Navigation" data-fa="bars">☰</summary><nav class="notes-nav app-menu" aria-label="Notes views"><a href="/planner/" data-fa="file-lines">Notes</a><a href="/planner/folders/" data-fa="folder">Folders</a><a href="/planner/search/" data-fa="magnifying-glass">Search</a><a href="/planner/reminders/" data-fa="bell">Reminders</a><a href="/planner/settings/" data-fa="gear">Settings</a><a href="/" data-fa="house">All apps</a></nav></details>{{ H.settings_button() }}{{ H.theme_button() }}</div>{% endcall %}
+{% call H.shell(true) %}{{ EC.commands() }}<span id="status" role="status" aria-live="polite" hidden></span>{% endcall %}
 {% endblock %}
 {% block content %}
 <main><h1 class="sr-only">Page</h1><form id="editor">
 
 <label class="app-field notes-field title-field"><input id="title" enterkeyhint="next" maxlength="256" placeholder="Title" aria-label="Title" autocomplete="off"></label>
 <div id="blocks" aria-label="Page blocks"></div>
-<div class="notes-actions block-footer"><button id="add-block" type="button" data-fa="plus" data-fa-label="Add block">＋ Block</button></div>
-<div id="selection-tools" hidden role="toolbar" aria-label="Text formatting"></div>
+{{ EC.footer() }}
+<input id="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
 {% include "apps/planner/components/edit-page-menu.html" %}
+{% include "apps/planner/components/edit-settings.html" %}
 </form></main>
 {% endblock %}

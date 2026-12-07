@@ -16,7 +16,7 @@
 
 Use this order in the phone and desktop navigation. Keep folders and search accessible within Notes. Move existing Notes preferences under Planner settings. Update the launcher, section headers, accessibility labels, translations and desktop title together. Preserve existing routes, shortcuts, storage names, record IDs and backup compatibility. The mnml suite keeps its name.
 
-New offers **Note**, **Task** and **Project**. Note opens the current editor. Task opens a checklist or Kanban board. Project opens a Gantt chart of its tasks, with optional deadlines and a choice of PERT or GERT for estimating duration and identifying critical paths.
+New in each collection creates only that object. The Note collection opens the writing editor directly. Task opens a checklist or Kanban board. Project opens a Gantt chart of its tasks, with optional deadlines and a choice of PERT or GERT for estimating duration and identifying critical paths.
 
 Notes gains two live blocks. Embedding a Task displays its checklist or board **inside the note**. Embedding a Project displays its **Gantt chart inside the note**. Standalone tasks and tasks in projects support notifications through the existing Notes reminder block. Sharing here means embedding the same personal record in one or more notes.
 
@@ -217,7 +217,7 @@ Reuse [the block renderer](../apps/planner/blocks.js), [block validation](../app
 
 ### Desktop web version of Planner
 
-**Required.** After pairing, open the familiar Notes collection in the browser. Use the same navigation labels, New menu, icons, typography, themes, editor, Save indicator, block picker, reminders and confirmation dialogs as on the phone. Keep the same actions and their meanings across screen sizes. Adapt the layout to the available browser width.
+**Required.** After pairing, open the familiar Notes collection in the browser. Use the same navigation labels, object-specific New command, icons, typography, themes, editor chrome, Save indicator, block picker, reminders and confirmation dialogs as on the phone, within the authorized laptop capabilities. Keep the same actions and their meanings across screen sizes. Adapt the layout to the available browser width.
 
 Reuse the [Notes navigation](../apps/planner/collection-nav.inc), [editor](../apps/planner/edit.html), [Notes styles](../apps/planner/notes.css), shared controls and [visual rules](VISUAL%20RULES.md). Apply responsive styles to the shared views. Preserve the phone layout and keep browser access limited to authorized records and actions. The phone-only visibility controls stay on the phone.
 
@@ -320,3 +320,27 @@ all-day, timed and recurring events; event search covers the Events list,
 not only one calendar month. The existing calendar-source filter remains
 separate. Existing authenticated laptop capabilities are not broadened
 by this phone/web menu change.
+
+### Open Note editor — approved command ownership
+
+The upper editor header uses the shared Back, Save circle, Page actions
+and Settings construction. Page actions contains note-level operations
+only. The shared Settings screen hosts the editor's existing metadata
+inputs and actual Boolean state; Pin, visibility and calendar-date
+changes require a saved note. Folder and Tags remain part of the manual
+Save transaction. Focus is session-local and can be reversed in Settings.
+Opening and closing the menus does not persist the draft.
+
+While editing body text, the lower writing accessory is one five-column
+row: Block actions, Insert below, Undo, Redo and Dismiss keyboard.
+Selected text changes the row to Bold, Italic, Strikethrough, inline web
+link and More selection actions. Type conversion, list indentation,
+column layout, color and document search remain contextual. The insertion
+picker exposes local file, supported clipboard and URL image sources and
+existing note-reference insertion where allowed. End-of-document insertion
+remains available when not writing. Whole-document and multi-block
+selection retain their distinct operations.
+
+The laptop reuses editor-chrome.html and NoteBlocks, with the same save
+indicator and writing toolbar. It exposes local Focus settings, not
+phone-only property controls or previously unauthorized operations.

@@ -1,0 +1,21 @@
+{% import "shared/templates/header.html" as H %}
+{% macro commands(laptop=false) -%}
+<div class="editor-header-actions" data-component="editor-header" role="group" aria-label="Note actions">
+{% if laptop %}<button id="back" type="button" data-fa="arrow-left" data-fa-label="Back to notes">Back</button>{% else %}<a id="back" class="header-back" href="/planner/" data-fa="arrow-left" data-fa-label="Back to notes">Back</a>{% endif %}
+<button id="save-note" type="{{ 'submit' if laptop else 'button' }}" disabled aria-label="Save note" data-save-state="clean"></button>
+<button id="page-actions" type="button" data-fa="ellipsis" data-fa-label="Page actions">Page actions</button>
+{% if laptop %}<button id="editor-settings" type="button" data-settings-entry data-fa="gear" data-fa-label="Settings">Settings</button>{% else %}{{ H.settings_button() }}{% endif %}
+</div>
+{%- endmacro %}
+{% macro footer() -%}
+<div class="block-footer"><button id="add-block" type="button" data-fa="plus" data-fa-label="Add block">Add block</button></div>
+<div id="selection-tools" data-component="editor-footer" hidden role="toolbar" aria-label="Writing actions"></div>
+{%- endmacro %}
+{% macro actions(laptop=false) -%}
+<dialog id="page-menu" data-component="editor-actions" class="page-dialog" aria-label="Page actions">
+<div class="page-dialog-head"><strong>Page actions</strong><button type="button" id="close-page-menu" data-fa="xmark" data-fa-label="Close">Close</button></div>
+<div class="page-menu-body editor-command-list">
+{{ caller() }}
+<button id="delete" class="danger-action" type="button" data-fa="trash-can" data-fa-text data-fa-label="Delete permanently">Delete permanently</button>
+</div></dialog>
+{%- endmacro %}

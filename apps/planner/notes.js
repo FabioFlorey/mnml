@@ -274,6 +274,22 @@ function undoRedo(redo=false){
 function fileData(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",",2)[1]);r.onerror=()=>reject(r.error);r.readAsDataURL(file);});}
 const imageBytes=a=>{const data=a.data||"";return data.length*3/4-(data.endsWith("==")?2:data.endsWith("=")?1:0);};
 let pendingImageTarget=null;
+async function pasteNoteImage(target){
+ try{
+  if(!navigator.clipboard?.read)throw Error(tr("Clipboard image access unavailable; use + IMG"));
+  const files=[];for(const item of await navigator.clipboard.read()){const mime=item.types.find(t=>["image/png","image/jpeg","image/webp","image/gif"].includes(t));if(mime)files.push(await item.getType(mime));}
+  if(!files.length)throw Error(tr("No image on clipboard"));
+  if(target.valid())await addImages(files,target);
+ }catch(e){status(e.message||"Clipboard access denied");}
+}
+async function insertNoteLink(target){try{
+  const q=await AppUI.ask("Find a note to link","",{inputMode:"search"});if(!q?.trim())return;
+  const r=await api("list",{q:q.trim(),limit:20});
+  if(!r.notes.length)throw Error("No matching notes");
+  const chosen=r.notes.length===1?r.notes[0].id:await AppUI.choose(tr("Find a note to link"),r.notes.map(n=>({value:n.id,label:n.display_title})));const n=r.notes.find(n=>n.id===chosen);
+  if(n&&target.valid())target.insert([{type:"link",id:n.id,text:n.display_title}]);
+ }catch(e){status(e.message);}};
+
 async function addImages(files,target=NoteBlocks.captureInsertion()){
  if(!ready||!files.length)return;
  status("ADDING IMAGE");let size=[...snapshot().assets].filter(a=>a.mime!=="audio/webm").reduce((n,a)=>n+imageBytes(a),0);
@@ -350,7 +366,7 @@ function setFields(n,persisted=true){
  n=cleanAudio(n);note=n;attachments=new Map((n.assets||[]).map(a=>[a.id,a]));persistedAssets=new Set(persisted?(n.assets||[]).map(a=>a.id):[]);$("title").value=n.title||"";fitNoteTitle();
  currentBlocks=structuredClone(n.blocks);editHistory.reset(currentBlocks);
  options($("folder"),false,n.folder||"");$("tags").value=(n.tags||[]).join(", ");updateCounts();
- NoteBlocks.load(currentBlocks);if(persisted&&n.revision)NoteBlocks.markPlannerRows(NoteBlocks.plannerRows());AppIcons.set($("pin"),"thumbtack",n.pinned?"Unpin":"Pin");$("pin").setAttribute("aria-pressed",String(!!n.pinned));
+ NoteBlocks.load(currentBlocks);if(persisted&&n.revision)NoteBlocks.markPlannerRows(NoteBlocks.plannerRows());$("pin").checked=!!n.pinned;
 }
 async function save(){
  if(recordingUpload)return false;
@@ -461,6 +477,7 @@ async function editor(){
   history:{undo:()=>undoRedo(false),redo:()=>undoRedo(true),state:()=>editHistory.stats(),breakGroup:()=>editHistory.breakGroup()},
   asset:id=>attachments.get(id),remoteImage:addRemoteImage,images:(files,target)=>addImages(files,target).catch(e=>status(e.message)),
   file:target=>{pendingImageTarget=target||NoteBlocks.captureInsertion();$("image-file").click();},
+  pasteImage:pasteNoteImage,noteLink:insertNoteLink,
   recordingOptions:()=>({noteId:note.id,prepare:async()=>{if(!note.revision){dirty=true;if(!await save())throw Error(tr("Save the note first using the circle."));}},hasAsset:async id=>{if(attachments.has(id))return true;const n=await api("get",{id:note.id}).catch(()=>null);return !!n?.assets?.some(a=>a.id===id);}}),
   audio:async(blob,duration,row,insert,transcript,plan,recordingId)=>{
    if(!ready||!row.isConnected)throw Error("Note is no longer open");
@@ -544,10 +561,27 @@ async function editor(){
  }
 
  const pageMenu=$("page-menu");
- $("page-actions").onclick=()=>{if(!pageMenu.open)pageMenu.showModal();pageRelations().catch(()=>{});};
+ for(const id of ["duplicate","history","save-template","delete","copy-draft","planner-note-date"]){
+  const button=$(id);AppIcons.set(button,button.dataset.fa,button.dataset.faLabel,true);
+ }
+
+ $("view-settings").addEventListener("pointerdown",e=>e.preventDefault());
+ let pageCursor=null,pageBlocks=null;
+ $("page-actions").addEventListener("pointerdown",e=>e.preventDefault());
+ $("page-actions").onclick=()=>{
+  if(pageMenu.open)return;
+  pageCursor=document.activeElement?.id==="title"?{title:true,start:$("title").selectionStart,end:$("title").selectionEnd}:NoteBlocks.cursor();
+  pageBlocks=currentBlocks;pageMenu.showModal();pageRelations().catch(()=>{});
+ };
+ pageMenu.addEventListener("close",()=>{
+  if(!document.hidden&&!leaving&&ready&&pageBlocks===currentBlocks&&!document.querySelector("dialog[open]")){
+   if(pageCursor?.title){$("title").focus({preventScroll:true});$("title").setSelectionRange(pageCursor.start,pageCursor.end);}
+   else if(pageCursor)NoteBlocks.restoreCursor(pageCursor);
+  }
+  pageCursor=null;pageBlocks=null;NoteBlocks.refresh();
+ });
  $("close-page-menu").onclick=()=>pageMenu.close();
  pageMenu.addEventListener("click",e=>{if(e.target===pageMenu)pageMenu.close();});
- for(const id of ["undo","redo","image","paste-image","link","focus"])$(id).addEventListener("click",()=>pageMenu.close());
  pageRelations().catch(()=>{});
 try{const back=sessionStorage.getItem("notes-return");if(back&&back.startsWith("/planner/")&&!back.startsWith("//"))$("back").href=back;}catch{}
  status((await NotesLocal.markers()).some(x=>x.id===note.id&&x.pending)?"RECORDING REMOVED LOCALLY · DELETION PENDING":offline?"OFFLINE":note.revision?"SAVED":"NEW");
@@ -579,28 +613,53 @@ try{const back=sessionStorage.getItem("notes-return");if(back&&back.startsWith("
   leaveEditor("/planner/edit/?capture=1").then(ok=>{if(!ok)cancel();}).catch(e=>{cancel();status(e.message);});
   return true;
  };
- if($("planner-laptop-privacy"))$("planner-laptop-privacy").onclick=async()=>{try{await requireSaved();$("page-menu").close();await Planner.notePrivacy(note.id);}catch(e){status(e.message);}};
- if($("planner-note-date"))$("planner-note-date").onclick=async()=>{try{await requireSaved();$("page-menu").close();await Planner.dateNote(note.id);}catch(e){status(e.message);}};
+ // Settings host the actual metadata inputs. Pin/privacy remain explicit
+ // saved-record operations; no implicit save or optimistic disclosure.
+ let settingsEpoch=0, settingsBusy=false, privacyKnown=false, privacyHidden=false;
+ const settingsStatus=message=>{const out=$("note-settings-status");out.textContent=message||"";out.hidden=!message;};
+ const syncSettings=()=>{
+  const locked=settingsBusy||dirty||!note?.revision||!!saving||recordingUpload;
+  $("pin").checked=!!note?.pinned;
+  $("pin").disabled=locked;
+  $("planner-laptop-privacy").checked=privacyHidden;
+  $("planner-laptop-privacy").disabled=locked||!privacyKnown;
+  $("planner-note-date").disabled=locked;
+ };
+ const settingsWrite=async(write)=>{
+  if(settingsBusy){syncSettings();return;}
+  settingsBusy=true;syncSettings();settingsStatus("");
+  try{await requireSaved();await write();}
+  catch(e){if(ViewSettings.isOpen)settingsStatus(e.message);else status(e.message);}
+  finally{settingsBusy=false;syncSettings();}
+ };
  $("focus").onchange=()=>document.body.classList.toggle("notes-focus",$("focus").checked);
- ViewSettings.register(()=>({title:tr("Editor"),rows:()=>[ViewSettings.group(tr("Editor"),[ViewSettings.host($("focus").closest("label"))])]}));
- $("undo").onclick=()=>undoRedo(false);$("redo").onclick=()=>undoRedo(true);
- $("image").onclick=()=>{pendingImageTarget=NoteBlocks.captureInsertion();$("image-file").click();};
- $("paste-image").onclick=async()=>{try{
-  if(!navigator.clipboard?.read)throw Error("Clipboard image access unavailable; use + IMG");
-  const target=NoteBlocks.captureInsertion(),files=[];for(const item of await navigator.clipboard.read()){const mime=item.types.find(t=>["image/png","image/jpeg","image/webp","image/gif"].includes(t));if(mime)files.push(await item.getType(mime));}
-  if(!files.length)throw Error("No image on clipboard");await addImages(files,target);
- }catch(e){status(e.message||"Clipboard access denied");}};
+ $("pin").onchange=()=>{const pinned=$("pin").checked;settingsWrite(async()=>{const result=await api("pin",{id:note.id,pinned});note.pinned=result.pinned;});};
+ $("planner-laptop-privacy").onchange=()=>{const hidden=$("planner-laptop-privacy").checked;settingsWrite(async()=>{privacyHidden=(await api("planner_note_privacy",{id:note.id,hidden})).hidden;privacyKnown=true;});};
+ $("planner-note-date").onclick=()=>settingsWrite(()=>Planner.dateNote(note.id));
+ for(const id of ["folder","tags"])$(id).addEventListener("input",syncSettings);
+ let settingsCursor=null;
+ ViewSettings.register(()=>({title:tr("Note"),before:()=>{
+  settingsCursor=document.activeElement?.id==="title"?{title:true,start:$("title").selectionStart,end:$("title").selectionEnd}:NoteBlocks.cursor();
+  if(!settingsBusy){privacyKnown=false;privacyHidden=false;}syncSettings();settingsStatus("");
+ },rows:()=>{
+  const epoch=++settingsEpoch;
+  const rows=["focus","pin","planner-laptop-privacy","folder","tags","planner-note-date","note-settings-status"].map(id=>ViewSettings.host($(id).closest("label")||$(id)));
+  if(note.revision&&!settingsBusy)api("planner_note_privacy",{id:note.id}).then(result=>{
+   if(epoch!==settingsEpoch)return;
+   privacyHidden=result.hidden;privacyKnown=true;syncSettings();
+  }).catch(e=>{if(epoch===settingsEpoch)settingsStatus(e.message);});
+  return [ViewSettings.group("",rows)];
+ },after:()=>{
+  settingsEpoch++;settingsStatus("");
+  if(!document.hidden&&settingsCursor?.title){$("title").focus({preventScroll:true});$("title").setSelectionRange(settingsCursor.start,settingsCursor.end);}
+  else if(!document.hidden&&settingsCursor)NoteBlocks.restoreCursor(settingsCursor);
+  settingsCursor=null;NoteBlocks.refresh();
+ }}));
+ AppUI.explain($("pin"),"Pinned","Save the note first to change its pin.");
+ AppUI.explain($("planner-laptop-privacy"),"Hidden from laptop","Save the note first to change its laptop visibility.");
 $("image-file").addEventListener("cancel",()=>{pendingImageTarget=null;});
 $("image-file").onchange=async e=>{try{await addImages([...e.target.files],pendingImageTarget||NoteBlocks.captureInsertion());}catch(err){status(err.message);}finally{pendingImageTarget=null;e.target.value="";}};
- $("link").onclick=async()=>{try{
-  const q=await AppUI.ask("Find a note to link","",{inputMode:"search"});if(!q?.trim())return;
-  const r=await api("list",{q:q.trim(),limit:20});
-  if(!r.notes.length)throw Error("No matching notes");
-  const chosen=r.notes.length===1?r.notes[0].id:await AppUI.choose(tr("Find a note to link"),r.notes.map(n=>({value:n.id,label:n.display_title})));const n=r.notes.find(n=>n.id===chosen);
-  if(n)NoteBlocks.insertMedia({type:"link",id:n.id,text:n.display_title});
- }catch(e){status(e.message);}};
  $("copy-draft").onclick=()=>copyDraft().catch(e=>status(e.message));
- $("pin").onclick=async()=>{try{await requireSaved();note=await api("pin",{id:note.id,pinned:!note.pinned});AppIcons.set($("pin"),"thumbtack",note.pinned?"Unpin":"Pin");$("pin").setAttribute("aria-pressed",String(!!note.pinned));}catch(e){status(e.message);}};
  $("duplicate").onclick=async()=>{try{await requireSaved();const n=await api("duplicate",{id:note.id,newid:crypto.randomUUID()});location.href="/planner/edit/?id="+n.id;}catch(e){status(e.message);}};
  $("history").onclick=()=>revisionList().catch(e=>status(e.message));
  $("save-template").onclick=async()=>{const name=await AppUI.ask("Template name","");if(name?.trim())try{await api("template",{name,title:$("title").value,blocks:structuredClone(currentBlocks)});await templates();status("TEMPLATE SAVED");}catch(e){status(e.message);}};
@@ -830,8 +889,8 @@ function setupNotesControls(){
  "folder-up":["Parent folder","Return to Folders."],"note-sort":["Sort notes",()=>tr("Choose the ordering of notes.")+" "+($("sort")?.selectedOptions[0]?.textContent||"")],
  "add-folder":["Add folder","Create a folder for organizing notes."],"more":["More notes","Load the next group of notes."],"reminder-diagnostics":["Notification diagnostics","Show notification testing controls."],"test-notification":["Test notification","Request a test notification without changing reminders."],
  backup:["Export backup","Export Planner, Points."],"restore-backup":["Restore backup","Restore Planner and, if included, Points after confirmation."],
- back:["Back to notes","Return to the originating notes view."],"page-actions":["Page actions","Open commands and information for this note."],"add-block":["Add block","Insert a new block in this note."],focus:["Focus mode / Exit focus","Hide or restore editor chrome."],pin:["Pin / Unpin","Keep this note in the pinned collection or remove its pin."],duplicate:["Duplicate","Create a separate copy of the note."],history:["History","Inspect earlier saved versions of this note."],"save-template":["Save as template","Save the current note as a reusable template."],
- undo:["Undo","Undo the last document edit."],redo:["Redo","Redo an undone document edit."],image:["Image","Insert an image from a local file."],"paste-image":["Paste image","Insert an image from the clipboard."],"find-replace":["Find and replace","Find text in this note and optionally replace it."],link:["Link","Find another note to link."],delete:["Delete permanently","Delete this note permanently after confirmation."]
+ back:["Back to notes","Return to the originating notes view."],"page-actions":["Page actions","Open commands and information for this note."],"add-block":["Add block","Insert a new block in this note."],duplicate:["Duplicate","Create a separate copy of the note."],history:["History","Inspect earlier saved versions of this note."],"save-template":["Save as template","Save the current note as a reusable template."],
+ delete:["Delete permanently","Delete this note permanently after confirmation."]
  };
  for(const [id,d] of Object.entries(definitions))AppUI.explain($(id),...d);
  if($("folder-up"))$("folder-up").onclick=()=>location.assign("/planner/folders/");

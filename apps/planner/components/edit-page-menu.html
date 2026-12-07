@@ -1,12 +1,8 @@
-<dialog id="page-menu" class="page-dialog" aria-label="Page actions">
-<div class="page-dialog-head"><strong>Page actions</strong><button type="button" id="close-page-menu" aria-label="Close" data-fa="xmark" data-fa-label="Close">×</button></div>
-<div class="page-menu-body">
-<div class="menu-buttons">{{ S.switch("focus", "Focus mode") }}<button id="pin" type="button" data-fa="thumbtack" data-fa-label="Pin">PIN</button><button id="duplicate" type="button" data-fa="copy" data-fa-label="Duplicate">Duplicate</button><button id="history" type="button" data-fa="clock-rotate-left" data-fa-label="History">History</button><button id="save-template" type="button" data-fa="file-pen" data-fa-label="Save as template">Save as template</button></div>
-<div class="page-menu-section"><div id="toolbar" class="notes-actions notes-toolbar">
-<button id="undo" type="button" data-fa="rotate-left" data-fa-label="Undo">Undo</button><button id="redo" type="button" data-fa="rotate-right" data-fa-label="Redo">Redo</button><button id="image" type="button" data-fa="image" data-fa-label="Image">Image</button><button id="paste-image" type="button" data-fa="paste" data-fa-label="Paste image">Paste image</button><button id="find-replace" type="button" data-fa="magnifying-glass" data-fa-label="Find and replace"></button><button id="link" type="button" data-fa="link" data-fa-label="Link">Link</button>
-<input id="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden></div></div>
-<details class="page-menu-section"><summary>Organize</summary><button id="planner-note-date" type="button" data-fa="calendar-days" data-fa-label="Show on Calendar">Show on Calendar</button><button id="planner-laptop-privacy" type="button" data-fa="mobile-screen" data-fa-label="Laptop visibility">Laptop visibility</button><label class="app-field notes-field">Folder<select id="folder"></select></label><label class="app-field notes-field">Tags<input id="tags" maxlength="1000" placeholder="Comma separated"></label></details>
-<details class="page-menu-section"><summary>Templates</summary><div id="templates"></div></details><details class="page-menu-section"><summary>Page information</summary><div class="notes-count" id="counts"></div>
-<section id="page-relations" hidden></section><nav id="note-neighbors" class="notes-actions" aria-label="Adjacent notes"></nav></details>
-<div id="revisions" hidden></div><button id="copy-draft" hidden type="button" data-fa="copy" data-fa-label="Save as copy">Save as copy</button><button id="delete" class="danger-action" type="button" data-fa="trash-can" data-fa-label="Delete permanently">Delete permanently</button>
-</div></dialog>
+{% call EC.actions() %}
+<button id="duplicate" type="button" data-fa="copy" data-fa-text data-fa-label="Duplicate">Duplicate</button>
+<button id="history" type="button" data-fa="clock-rotate-left" data-fa-text data-fa-label="History">History</button>
+<div id="revisions" hidden></div>
+<details class="page-menu-section"><summary>Templates</summary><button id="save-template" type="button" data-fa="file-pen" data-fa-text data-fa-label="Save as template">Save as template</button><div id="templates"></div></details>
+<details class="page-menu-section"><summary>Page information</summary><div class="notes-count" id="counts"></div><section id="page-relations" hidden></section><nav id="note-neighbors" class="notes-actions" aria-label="Adjacent notes"></nav></details>
+<button id="copy-draft" hidden type="button" data-fa="copy" data-fa-text data-fa-label="Save as copy">Save as copy</button>
+{% endcall %}

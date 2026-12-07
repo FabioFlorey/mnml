@@ -14,7 +14,8 @@
  function resetEditor(){
   LaptopNotes.clear();
   reminder?.dispose();reminder=null;draft=null;current=null;dirty=false;
-  for(const d of document.querySelectorAll("dialog")){d.close();d.remove();}
+  for(const d of document.querySelectorAll("dialog")){d.close();if(d.id!=="view-settings-screen")d.remove();}
+  $("view-settings").hidden=!active;
   $("editor").replaceChildren();recordCache.clear();getSelection()?.removeAllRanges();
  }
  function clear(){
@@ -249,5 +250,5 @@
   else if(result.state==="unavailable")message("Start a connection on the phone.");
  }).catch(e=>message(e.message)).finally(()=>{busy=false;$("claim").querySelector("button").disabled=false;});
  $("view-settings").hidden=!active;
- ViewSettings.register(()=>({admitted:active,title:$("section-title").textContent}));
+ ViewSettings.register(()=>({...(LaptopNotes.settings()||{title:$("section-title").textContent}),admitted:active}));
 })();

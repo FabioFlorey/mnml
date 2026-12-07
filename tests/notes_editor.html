@@ -38,7 +38,7 @@
   place(n,2);key(n,"Enter");eq("middle split first",value(),"al");eq("middle split second",value(1),"pha");
   n=blockText(1);document.execCommand("insertText",false,"X");eq("caret after split",value(1),"Xpha");
   NoteBlocks.load([text(),text("next")]);n=blockText();place(n,0);key(n,"Backspace");eq("leading empty removed",NoteBlocks.blocks(),[text("next")]);
-  NoteBlocks.load([text("first"),text("second")]);place(blockText(),5);blockText().dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));document.getElementById("add-block").click();eq("six quick choices",document.querySelectorAll(".notes-insert-grid button").length,6);document.querySelector(".notes-insert-grid button[aria-label=Text]").click();await new Promise(r=>setTimeout(r,80));
+  NoteBlocks.load([text("first"),text("second")]);place(blockText(),5);blockText().dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));document.querySelector('#selection-tools [aria-label="Insert below"]').click();eq("six quick choices",document.querySelectorAll(".notes-insert-grid button").length,6);document.querySelector(".notes-insert-grid button[aria-label=Text]").click();await new Promise(r=>setTimeout(r,80));
   eq("explicit new block",NoteBlocks.blocks(),[text("first"),text(),text("second")]);eq("explicit new caret",document.activeElement===blockText(1),true);
   for(const [prefix,type] of [["# ","h1"],["- ","bullet"],["[] ","task"],["1. ","number"],["> ","quote"]]){
    NoteBlocks.load([text()]);n=blockText();place(n,0);document.execCommand("insertText",false,prefix);
