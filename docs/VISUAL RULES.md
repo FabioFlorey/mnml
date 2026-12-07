@@ -108,8 +108,11 @@ Keep a small intentional separation from actual content when needed. The referen
 
 **Open Note editor:** follow R6 in [COMPONENTS.md](COMPONENTS.md).
 The shared upper editor header has Back, Save, Page actions and Settings.
-The lower writing accessory and text-selection accessory each have five
-equal, directly visible 44 px-minimum targets. Keep the neutral bottom
+The lower writing accessory has five equal, directly visible 44 px-minimum
+targets. Selected body text uses two five-column rows of ten formatting
+and conversion commands; no lateral scrolling. Android selection handles
+remain native, but the floating system command menu is suppressed for
+the supported note-body selection. Keep the neutral bottom
 separator on the header and the neutral boundary on the keyboard-side
 accessory. Contextual menus own other commands; never squeeze a settings
 switch into an icon grid or require lateral scrolling to dismiss the

@@ -81,10 +81,12 @@ public final class MainActivity extends Activity {
     }
   }
 
+  private final NotesSelection notesSelection = new NotesSelection();
+
   private android.view.ActionMode.Callback notesSelectionCallback(
       WebView owner, android.view.ActionMode.Callback delegate) {
-    return NotesSelection.wrap(
-        this, owner, delegate, () -> owner == web && onPage("/planner/edit/"));
+    return notesSelection.wrap(
+        this, owner, delegate, () -> owner == web && resumed && onPage("/planner/edit/"));
   }
 
   private String currentTheme = "dark", currentLanguage = "en";
@@ -812,6 +814,12 @@ public final class MainActivity extends Activity {
         new WebView(this) {
           @Override
           public android.view.ActionMode startActionMode(
+              android.view.ActionMode.Callback callback) {
+            return super.startActionMode(notesSelectionCallback(this, callback));
+          }
+
+          @Override
+          public android.view.ActionMode startActionMode(
               android.view.ActionMode.Callback callback, int type) {
             return super.startActionMode(notesSelectionCallback(this, callback), type);
           }
@@ -974,6 +982,7 @@ public final class MainActivity extends Activity {
             if (view != web) return;
             if (plannerEntryCover && (url == null || !"/planner/".equals(Uri.parse(url).getPath())))
               releasePlannerEntryCover();
+            notesSelection.reset();
             currentPath = "";
             backPending = false;
             invalidateHomeSnapshot();
@@ -1736,6 +1745,28 @@ public final class MainActivity extends Activity {
               if (laptopAccess == null) laptopAccess = new LaptopAccess(MainActivity.this);
               laptopAccess.show();
             }
+          });
+    }
+
+    @JavascriptInterface
+    public void notesBodySelection(boolean selected) {
+      dispatch(
+          () -> {
+            if (owner == web && resumed && onPage("/planner/edit/"))
+              notesSelection.update(selected);
+          });
+    }
+
+    @JavascriptInterface
+    public void notesSelectionClipboard(String command) {
+      if (!"copy".equals(command) && !"cut".equals(command) && !"paste".equals(command)) return;
+      dispatch(
+          () -> {
+            if (owner != web || !resumed || !onPage("/planner/edit/")) return;
+            if (!notesSelection.clipboard(command))
+              owner.evaluateJavascript(
+                  "window.peaNotesClipboardFallback?.(" + org.json.JSONObject.quote(command) + ")",
+                  null);
           });
     }
 
@@ -2927,6 +2958,9 @@ public final class MainActivity extends Activity {
     super.onResume();
     bridgeLifecycle++;
     resumed = true;
+    if (onPage("/planner/edit/"))
+      web.evaluateJavascript("window.peaNotesSelectionRefresh?.()", null);
+
     if (nativeHome && web != null && !homeSnapshot.pending()) {
       homeSnapshot.reset();
       scheduleHomeReclaim();
@@ -2973,6 +3007,7 @@ public final class MainActivity extends Activity {
 
   @Override
   protected void onPause() {
+    notesSelection.update(false);
     if (laptopAccess != null) laptopAccess.cancelAuthentication();
     bridgeLifecycle++;
     resumed = false;

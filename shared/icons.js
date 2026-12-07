@@ -49,6 +49,9 @@ paths["radio-waves"]=[24,24,"M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM7 6 8.5 7.5a6.4 
 paths.bolt=[24,24,"M13 1 3 14h8l-1 9L21 9h-8z"];
 paths["chart-bars"]=[24,24,"M2 2h2v18h18v2H2zm5 11h3v5H7zm5-5h3v10h-3zm5-5h3v15h-3z"];
 paths["touch-point"]=[24,24,"M12 1a7 7 0 1 0 0 14v-2a5 5 0 1 1 5-5h2a7 7 0 0 0-7-7zm-2 7a2 2 0 0 1 4 0v6l2-1 5 2v4l-3 4h-7l-6-8 2-1 3 3z"];
+paths.highlighter=[24,24,"M3 16 15 4l5 5L8 21H3zm2 2v1h2l9-9-3-3zm-2 4h18v2H3z"];
+paths.underline=[24,24,"M4 2h3v10a5 5 0 0 0 10 0V2h3v10a8 8 0 0 1-16 0zM3 22h18v2H3z"];
+paths.eraser=[24,24,"M2 14 13 3a2 2 0 0 1 3 0l6 6a2 2 0 0 1 0 3L12 22H8L2 16zm2 1 5 5h2l5-5-7-7zM14 20h8v2h-8z"];
 function svg(name){const icon=paths[name];if(!icon)throw Error("Unknown icon "+name);const s=document.createElementNS(ns,"svg");s.setAttribute("class","fa-icon fa-"+name);s.setAttribute("viewBox","0 0 "+icon[0]+" "+icon[1]);s.setAttribute("aria-hidden","true");s.setAttribute("focusable","false");for(const d of [].concat(icon[2])){const p=document.createElementNS(ns,"path");p.setAttribute("fill","currentColor");p.setAttribute("d",d);s.append(p);}return s;}
 function set(node,name,label,withText=false){if(!node)return node;label=typeof PeaLanguage==="undefined"?label:PeaLanguage.t(label);node.classList.add(withText?"icon-label":"icon-only");node.classList.remove(withText?"icon-only":"icon-label");node.removeAttribute("title");if(node.getAttribute("aria-hidden")!=="true"){node.setAttribute("aria-label",label);}node.replaceChildren(svg(name));if(withText)node.append(document.createTextNode(label));return node;}
 function apply(root=document){for(const n of root.querySelectorAll("[data-fa]")){

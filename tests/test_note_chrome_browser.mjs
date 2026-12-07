@@ -14,13 +14,13 @@ const footer = () => ev(`(() => {
     targets:buttons.map(b=>{const r=b.getBoundingClientRect();return [r.width,r.height];})};
 })()`);
 const editing = ["Block actions","Insert below","Undo","Redo","Dismiss keyboard"];
-const selected = ["Bold","Italic","Strikethrough","Inline link","More selection actions"];
+const selected = ["Bold","Italic","Strikethrough","Highlight","Inline link","Underline","Inline code","Clear formatting","Change block type","More selection actions"];
 const checkFooter = (shape, names, height) => {
   assert.equal(shape.hidden, false);
   assert.deepEqual(shape.names, names);
   assert.equal(shape.overflow, 0);
   assert.ok(Math.abs(shape.bottom-height)<1);
-  assert.ok(shape.height>=44&&shape.height<=46);
+  assert.ok(shape.height>=44*(names.length/5)&&shape.height<=46*(names.length/5));
   assert.ok(shape.targets.every(([w,h])=>w>=44&&h>=44&&Math.abs(w-shape.width/5)<1));
 };
 try {
@@ -30,6 +30,7 @@ try {
   for (const [width,height] of [[320,640],[393,873],[740,360],[320,260]]) {
     await send("Emulation.setDeviceMetricsOverride",{width,height,mobile:true,deviceScaleFactor:1});
     await go(href); await until("ready","Note ready");
+    await ev("window.selectionSignals=[];window.PeaNative={notesBodySelection:value=>selectionSignals.push(value)};window.peaNotesSelectionRefresh()");
     assert.deepEqual(await ev("[...document.querySelectorAll('[data-component=editor-header] > *')].map(b=>b.id)"),["back","save-note","page-actions","view-settings"]);
     assert.equal(await ev("!!document.querySelector('#theme,.nav-menu')"),false);
     await ev("NoteBlocks.restoreCursor({index:0,field:0,offset:2,start:2})");
@@ -38,6 +39,11 @@ try {
     await ev("NoteBlocks.restoreCursor({index:0,field:0,offset:3,start:0})");
     await until("document.querySelector('#selection-tools').dataset.mode==='selection'","Text selected");
     checkFooter(await footer(),selected,height);
+    assert.equal(await ev("selectionSignals.at(-1)"),true,"Native body selection reported");
+    await ev("document.getElementById('title').focus();document.getElementById('title').select()");
+    await until("selectionSignals.at(-1)===false","Native title selection restored");
+    await ev("NoteBlocks.restoreCursor({index:0,field:0,offset:3,start:0})");
+    await until("selectionSignals.at(-1)===true","Body selection restored");
     await click('#selection-tools [aria-label="More selection actions"]');
     assert.equal(await ev(`!!document.querySelector('.block-menu:not([hidden]) [aria-label="Block actions"]')`),true);
     await click('.block-menu [aria-label="Close"]');
@@ -81,6 +87,27 @@ try {
   await click('#view-settings-back');await until("!ViewSettings.isOpen&&!document.getElementById('view-settings-body').children.length","Settings metadata returned");
   await click('#save-note');await until("!dirty&&!saving&&note.revision>originalRevision","Explicit metadata Save");
   assert.equal(await ev("(async()=>(await api('get',{id:note.id})).tags.includes('fixture-tag'))()"),true);
+  // Persisted inline marks and textual conversion preserve literal text.
+  await go("/planner/edit/");await until("ready","Formatting fixture");
+  await ev("NoteBlocks.load([{type:'text',runs:[{text:'/literal text',marks:[]}]}]);currentBlocks=NoteBlocks.blocks();changed();NoteBlocks.restoreCursor({index:0,field:0,offset:8,start:0})");
+  await until("document.querySelector('#selection-tools').dataset.mode==='selection'","Select literal text");
+  await click('[data-command=highlight]');await until("!!document.querySelector('#blocks mark')","Highlight applied");
+  await click('[data-command=underline]');await until("!!document.querySelector('#blocks u')","Underline applied");
+  await click('[data-command=code]');await until("!!document.querySelector('#blocks code')","Inline code applied");
+  assert.equal(await ev("getSelection().toString()"),"/literal");
+  await click('[data-convert-selection]');
+  assert.deepEqual(await ev("[...document.querySelectorAll('.block-menu [data-block-choice]')].map(b=>b.dataset.blockChoice)"),["text","transcript","h1","h2","h3","bullet","number","task","quote","code","toggle"]);
+  await click('[data-block-choice=h2]');
+  await until("NoteBlocks.blocks()[0].type==='h2'","Textual conversion");
+  assert.equal(await ev("NoteBlocks.blocks()[0].runs.map(r=>r.text).join('')"),"/literal text");
+  await click('#save-note');await until("!dirty&&!saving&&note.revision>0","Explicit formatted Save");
+  const formatted=await ev("note.id");
+  await go("/planner/edit/?id="+formatted);await until("ready","Reopen formatted note");
+  assert.deepEqual(await ev("NoteBlocks.blocks()[0].runs[0].marks"),["code","highlight","underline"]);
+  await ev("NoteBlocks.restoreCursor({index:0,field:0,offset:8,start:0})");
+  await until("document.querySelector('#selection-tools').dataset.mode==='selection'","Reselect formatted text");
+  await click('[data-clear-format]');await until("!document.querySelector('#blocks mark,#blocks u,#blocks code')","Clear formatting");
+  assert.equal(await ev("dirty&&NoteBlocks.blocks()[0].runs.map(r=>r.text).join('')==='/literal text'"),true);
   // Preserve the note-reference operation formerly in Page actions.
   await go("/planner/edit/");await until("ready","New note fixture");
   await ev("NoteBlocks.focus();document.querySelector('#selection-tools [aria-label=\"Insert below\"]').click()");
@@ -97,5 +124,5 @@ try {
   await until("NoteBlocks.blocks().some(b=>b.type==='image'&&b.asset)","Clipboard image inserted");
   assert.equal(await ev("dirty&&note.revision===0"),true,"Insertion does not auto-save");
   assert.deepEqual(f.errors,[]);
-  console.log("PASS: common header, fixed five-slot footers, contextual dialogs, real pin/privacy, focus, explicit metadata save and caret restoration");
+  console.log("PASS: common header, five-slot writing and ten-slot selection footers, contextual dialogs, real pin/privacy, focus, explicit metadata save and caret restoration");
 }finally{await f.close();}

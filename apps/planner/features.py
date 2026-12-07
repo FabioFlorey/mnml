@@ -11,7 +11,7 @@ MAX_NOTE_IMAGES=24*1024*1024
 AUDIO_CHUNK=1024*1024
 MAX_NOTE_TEXT=8*1024*1024
 TYPES={"text","transcript","h1","h2","h3","bullet","number","task","quote","code","divider","toggle","table","columns","image","video","page","link","web","reminder","audio","point","task_link","project_link"}
-MARKS={"bold","italic","strike","code"}
+MARKS={"bold","italic","strike","code","highlight","underline"}
 BLOCK_COLORS={"grey","pink","peach","yellow","green","blue","lavender"}
 def text(v,n=512*1024):
     if not isinstance(v,str) or len(v.encode())>n:raise ValueError("Invalid text")

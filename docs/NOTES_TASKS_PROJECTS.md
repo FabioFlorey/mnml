@@ -333,9 +333,16 @@ Opening and closing the menus does not persist the draft.
 
 While editing body text, the lower writing accessory is one five-column
 row: Block actions, Insert below, Undo, Redo and Dismiss keyboard.
-Selected text changes the row to Bold, Italic, Strikethrough, inline web
-link and More selection actions. Type conversion, list indentation,
-column layout, color and document search remain contextual. The insertion
+Selected text uses two five-column rows: Bold, Italic, Strikethrough,
+Highlight and inline web link; Underline, Inline code, Clear formatting,
+Change block type and More selection actions. Underline and highlight
+are validated inline marks, saved with the existing explicit Save.
+The type picker exposes the textual blocks without offering destructive
+media replacement. List indentation, column layout, block color and
+document search remain contextual. Android's ActionMode stays alive
+for selection handles but its native floating menu is replaced for
+supported body selections; title and ordinary field menus stay native.
+Copy, cut, paste and select all remain accessible from selection actions. The insertion
 picker exposes local file, supported clipboard and URL image sources and
 existing note-reference insertion where allowed. End-of-document insertion
 remains available when not writing. Whole-document and multi-block

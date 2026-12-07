@@ -6,6 +6,18 @@ approval.
 
 ## [Unreleased] — 2026-12-07
 
+- Replace the Android floating text-selection menu for supported Note
+  body selections while retaining the WebView selection lifecycle and
+  handles; ordinary title/input selections remain native. Route explicit
+  clipboard commands through selection actions.
+- Expand text selection to two equal five-column rows. Add persisted
+  inline highlighting and underline, inline code, clear formatting and
+  textual block conversion. Keep ordinary writing at five controls.
+- Verify selection scope signals, four viewport geometries, saved inline
+  marks, backup validation, literal text conversion and existing editing
+  regressions. Real Android selection-menu verification is pending a
+  connected device.
+
 - Implement approved Note editor menu ownership (R6). Share the Back,
   Save circle, Page actions and Settings header and editor chrome with the
   paired laptop. Remove duplicate navigation, theme and editing actions.

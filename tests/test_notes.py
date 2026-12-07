@@ -44,6 +44,16 @@ class Notes(unittest.TestCase):
             with self.assertRaises(ValueError):notes.features.validate_blocks([{**paragraph("Text"),"color":invalid}])
         self.assertEqual(notes.features.validate_blocks([paragraph("Old text")]),[paragraph("Old text")])
 
+    def test_inline_highlight_and_underline_round_trip(self):
+        blocks=[{"type":"text","runs":[{"text":"Marked","marks":["code","highlight","underline"]},{"text":" plain","marks":[]}]}]
+        n=self.create(blocks=blocks)
+        self.assertEqual(notes.action("get",{"id":n["id"]})["blocks"],blocks)
+        backup=notes.action("backup",{})
+        notes.action("restore_backup",{"confirm":True,"backup":backup})
+        self.assertEqual(notes.action("get",{"id":n["id"]})["blocks"],blocks)
+        with self.assertRaises(ValueError):
+            notes.features.validate_runs([{"text":"bad","marks":["arbitrary-css"]}])
+
     def test_columns(self):
         block={"type":"columns","columns":[[{"text":"Left column","marks":["bold"]}],[{"text":"Right column","marks":[],"href":"https://example.invalid/"}],[]]}
         n=self.create(blocks=[block])

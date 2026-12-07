@@ -3162,3 +3162,9 @@ Link note|Collega nota
 Save the note first to change its pin.|Salva la nota prima di modificare il fissaggio.
 Save the note first to change its laptop visibility.|Salva la nota prima di modificarne la visibilità sul computer.
 `);
+
+PeaLanguage.add(`
+Underline|Sottolineato
+Inline code|Codice nel testo
+Clear formatting|Rimuovi formattazione
+`);

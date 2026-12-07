@@ -94,7 +94,7 @@ const LaptopNotes=(()=>{
  function clear(){
   generation++;editable=false;record=null;assets.clear();initialAssets.clear();changed=()=>{};
   if(pane){pane.querySelector("#page-menu")?.close();NoteBlocks.load([]);history.reset([]);title.value="";tools.hidden=true;pane.remove();root.inert=false;}
-  hostApi=null;delete document.body.dataset.view;document.body.classList.remove("notes-writing","notes-multiselect","notes-focus","notes-accessory-visible");
+  hostApi=null;delete document.body.dataset.view;document.body.classList.remove("notes-writing","notes-multiselect","notes-focus","notes-accessory-visible","notes-selection-visible");
  }
  return {open,clear,settings:()=>pane?.isConnected?pane.settings():null};
 })();
