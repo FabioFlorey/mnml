@@ -8,14 +8,17 @@
 #include <stdint.h>
 #include <time.h>
 
+/** Return monotonic elapsed milliseconds for the execution deadline. */
 static int64_t millis(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC,&t);
     return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
 }
+/** Return nonzero once the monotonic deadline passed through opaque has expired; QuickJS owns rt. */
 static int interrupt(JSRuntime *rt, void *opaque) {
     (void)rt;return millis()>*(int64_t*)opaque;
 }
+/** Write explicit script log arguments to stdout under the cumulative output bound. Return a QuickJS exception if conversion or the bound fails. */
 static JSValue log_message(JSContext *ctx, JSValueConst self,int argc,JSValueConst *argv) {
     (void)self;
     static size_t written=0;
@@ -28,9 +31,11 @@ static JSValue log_message(JSContext *ctx, JSValueConst self,int argc,JSValueCon
     }
     fputc('\n',stdout);fflush(stdout);return JS_UNDEFINED;
 }
+/** Reject all module loads with a QuickJS reference error; return NULL. */
 static JSModuleDef *reject_module(JSContext *ctx,const char *name,void *opaque){
     (void)name;(void)opaque;JS_ThrowReferenceError(ctx,"Module imports disabled");return NULL;
 }
+/** Evaluate the admitted local challenge script with memory, stack, time and output limits; return nonzero for invalid input or evaluation failure. No filesystem/network/process API is installed in JavaScript. */
 int main(int argc,char **argv){
     if(argc==2&&(!strcmp(argv[1],"--help")||!strcmp(argv[1],"--version"))){puts("QuickJS version 2026-06-04");return 0;}
     if(argc!=3||strcmp(argv[1],"--script"))return 2;

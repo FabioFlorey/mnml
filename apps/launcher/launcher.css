@@ -1,3 +1,4 @@
+/* Launcher list and app identity presentation; derive common dimensions from shared/base.css and the native layout contract. */
 #install-button{display:inline-grid;place-items:center;color:var(--site-muted);background:transparent;border:0;width:44px;min-height:44px;padding:0}
 #install-button:hover,#install-button:focus-visible{color:var(--site-accent)}
 #install-button svg{display:block}

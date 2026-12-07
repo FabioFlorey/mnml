@@ -1,0 +1,7 @@
+{
+  "name": "mnml-documentation-check",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Development-only syntax parser for the documentation gate",
+  "dependencies": {"acorn": "8.15.0"}
+}

@@ -1,4 +1,5 @@
 {# Native checkbox is the state and interaction owner. The track is decorative. #}
+{# Render the canonical binary setting. id identifies the real checkbox, text is its accessible label, checked is initial state, classes/row_id extend the row, hidden applies to the whole control. The track is decorative; consumers use input.checked. See R1 in docs/COMPONENTS.md. -#}
 {% macro switch(id, text, checked=false, classes="", row_id="", hidden=false) -%}
 <label class="app-switch{% if classes %} {{ classes }}{% endif %}"{% if row_id %} id="{{ row_id }}"{% endif %}{% if hidden %} hidden{% endif %}><span>{{ text }}</span><input id="{{ id }}" type="checkbox" role="switch"{% if checked %} checked{% endif %}><span class="app-switch-track" aria-hidden="true"></span></label>
 {%- endmacro %}

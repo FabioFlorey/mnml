@@ -1,3 +1,4 @@
+{# Crop ratio selection with shared D.head; media image editor owns crop state. -#}
 <dialog id="ratio-dialog" aria-label="Crop aspect ratio">{{ D.head("Crop aspect ratio", "ratio-close", title_id="", close_label="Close ratios", close_text="Close") }}<div class="ratio-row visual-gallery" role="group" aria-label="Aspect ratio">
 <button type="button" data-ratio="1/1">1:1</button><button type="button" data-ratio="16/9">16:9</button><button type="button" data-ratio="9/16">9:16</button><button type="button" data-ratio="3/4">3:4</button><button type="button" data-ratio="4/3">4:3</button><button type="button" data-ratio="4/5">4:5</button><button type="button" data-ratio="3/2">3:2</button><button type="button" data-ratio="free">Free</button><button type="button" id="ratio-custom">Custom</button>
 </div>

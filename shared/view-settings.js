@@ -2,21 +2,32 @@
 
 // Full-screen settings for views with volatile state. Never navigate away
 // from a draft, start acquisition, or create a second preference store.
+/** Own one contextual settings screen per live view; reuse real controls and preserve draft/session state. See docs/COMPONENTS.md (R2/R3). */
 const ViewSettings = (() => {
   let provider = null;
   let active = null;
   let moved = [];
   const screen = document.getElementById("view-settings-screen");
   const body = document.getElementById("view-settings-body");
+  /** Translate a settings label with the current app dictionary. */
   const tr = text => typeof PeaLanguage !== "undefined" ? PeaLanguage.t(text) : text;
+  /** Return the current view heading, falling back to the document title. */
   const title = () => document.querySelector("main .app-section-heading h1,main h1.app-section-heading,#dice-mode-label,main h1")?.textContent.trim() || document.title;
+  /** Construct a translated settings status message. */
   const label = text => AppUI.element("p", tr(text), "app-status");
 
+  /**
+   * Register the sole settings provider for this view.
+   * @param {Function} resolve Returns a fresh descriptor with title, rows,
+   * optional admission, before/after hooks or a delegated open operation.
+   * @throws {Error} If a provider has already been registered.
+   */
   function register(resolve) {
     if (provider) throw Error("Duplicate view settings provider");
     provider = resolve;
   }
 
+  /** Build a shared settings group from a title and existing non-null row nodes. */
   function group(name, rows) {
     const section = AppUI.element("section", undefined, "settings-group");
     if (name) section.append(AppUI.element("h2", tr(name)));
@@ -26,6 +37,11 @@ const ViewSettings = (() => {
 
   // Existing real controls can be temporarily hosted by the settings screen.
   // Restore their exact DOM position on close; listeners, IDs and state survive.
+  /**
+   * Reserve the original location of a connected control before reparenting.
+   * @param {Element} node Live input or row; its identity and listeners survive.
+   * @returns {Element|null} The original node, or null if unavailable/already hosted.
+   */
   function host(node) {
     if (!node?.isConnected || moved.some(entry => entry.node === node)) return null;
     const marker = document.createComment("settings control");
@@ -34,6 +50,7 @@ const ViewSettings = (() => {
     return node;
   }
 
+  /** Return hosted controls in reverse order to their original DOM markers. */
   function restore() {
     for (const {node, marker} of moved.reverse()) {
       if (marker.isConnected) marker.replaceWith(node);
@@ -41,6 +58,16 @@ const ViewSettings = (() => {
     moved = [];
   }
 
+  /**
+   * Bind the canonical switch to a single existing preference owner.
+   * @param {string} name Accessible setting label.
+   * @param {Function} read Reads the actual current Boolean value.
+   * @param {Function} write Applies an explicit change, synchronously or asynchronously.
+   * @param {Function} disabled Reports whether the setting is unavailable.
+   * @returns {HTMLElement} The shared switch row.
+   * @remarks Blocks concurrent writes from this row and reconciles from
+   * read() after success or failure; never creates another persisted value.
+   */
   function switchFor(name, read, write, disabled = () => false) {
     const {row, input} = AppUI.switchField(name, {checked: !!read(), classes: "settings-row"});
     input.disabled = !!disabled();
@@ -59,6 +86,7 @@ const ViewSettings = (() => {
     return row;
   }
 
+  /** Create the standard gear action for a dynamically rendered view. */
   function entry() {
     const button = AppUI.element("button");
     button.type = "button";
@@ -68,6 +96,7 @@ const ViewSettings = (() => {
     return button;
   }
 
+  /** Open the admitted view settings without navigation; restore moved controls on construction failure. */
   function open() {
     if (!screen || screen.open || active || document.hidden) return;
     const spec = provider?.() || {title: title()};
@@ -121,6 +150,7 @@ const ViewSettings = (() => {
     "/planner/settings/": new Set(["/planner/","/planner/folders/","/planner/search/","/planner/reminders/","/planner/calendar/","/planner/tasks/","/planner/projects/"]),
     "/settings/": new Set(["/"])
   };
+  /** Resolve a bounded same-app return path, falling back safely and stripping abandoned Planner creation routes. */
   function returnURL() {
     const paths = allowed[location.pathname];
     if (!paths) return null;
@@ -136,6 +166,7 @@ const ViewSettings = (() => {
     } catch {}
     return location.pathname === "/settings/" ? "/" : "/" + location.pathname.split("/")[1] + "/";
   }
+  /** Add the current admitted return route and contextual section to a settings destination. */
   function destination(path) {
     const paths = allowed[path];
     if (!paths?.has(location.pathname)) return path;
@@ -150,11 +181,13 @@ const ViewSettings = (() => {
   }
   const routeBack = document.querySelector("main[data-component=settings] [data-settings-back]");
   if (routeBack) {
+    /** Replace the settings history entry with the validated originating view. */
     const back = () => { location.replace(returnURL() || "/"); return true; };
     routeBack.onclick = back;
     // Register after app modules initialize their own Back handlers.
     document.addEventListener("DOMContentLoaded", () => { if (!window.peaAppBack) window.peaAppBack = back; });
   }
   return {register, group, host, switchFor, entry, open, destination, returnURL,
+    /** Whether the in-document settings screen is currently open. */
     get isOpen() {return !!screen?.open;}};
 })();

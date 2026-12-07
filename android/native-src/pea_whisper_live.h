@@ -10,6 +10,7 @@ constexpr uint32_t final_bit=1u<<31;
 // For continuous speech without a VAD pause, choose a low-energy cut with
 // a little look-ahead. Every sample is committed at most once: never decode
 // overlapping text and guess whether repeated words were actually spoken.
+/** Choose the least-energy cut in the bounded look-ahead window; audio holds pending PCM samples and start is the uncommitted interval. Return the cut sample index. */
 static size_t quiet_cut(const std::vector<float> & audio, size_t start) {
     constexpr size_t step=rate/100, radius=rate/100;
     const size_t lo=std::max(start+rate*2,audio.size()-rate*4/5);
@@ -26,6 +27,7 @@ static size_t quiet_cut(const std::vector<float> & audio, size_t start) {
 }
 }
 
+/** Run the private framed PCM protocol with model and VAD paths from argv. Emit length-prefixed UTF-8 results on stdout and return protocol/engine error codes on failure. Retain only uncommitted samples between frames. */
 static int pea_live_main(int argc, char ** argv) {
     using namespace pea_live;
     const bool batch=argc==5&&std::string(argv[4])=="--batch";

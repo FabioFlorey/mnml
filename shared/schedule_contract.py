@@ -10,6 +10,7 @@ MAX_EPOCH = (dt.datetime.max.replace(tzinfo=dt.timezone.utc)-dt.timedelta(days=1
 MAX_DURATION_DAYS = (dt.date.max-dt.date.min).days
 
 def epoch(value):
+    """Return whether value is an integer UTC epoch within the supported scheduling range; reject booleans."""
     return type(value) is int and 0<=value<=MAX_EPOCH
 
 NEXT_REMINDER = 'SELECT MIN(MAX(COALESCE(snooze,next_due),retry_at)) FROM note_reminder_state WHERE COALESCE(snooze,next_due) IS NOT NULL'
@@ -20,11 +21,24 @@ UNSENT_RSS = "SELECT 1 FROM reader_alerts WHERE sent=0 LIMIT 1"
 
 
 def browser_limits_source():
+    """Serialize the canonical civil-date and epoch limits as a generated JavaScript declaration."""
     import json
     values={"minDate":MIN_CIVIL,"maxDate":MAX_CIVIL,"maxEpoch":MAX_EPOCH,"maxDurationDays":MAX_DURATION_DAYS}
     return " const limits=Object.freeze("+json.dumps(values,separators=(",",":"))+");"
 
 def check_browser(root,write=False):
+    """Check the browser scheduling limits against this module.
+
+    Args:
+        root: Source repository root.
+        write: Replace the generated region if true; otherwise validate only.
+
+    Raises:
+        ValueError: If generated browser limits are stale and write is false.
+
+    Side effects:
+        Rewrites shared/planner-fields.js only when requested.
+    """
     path=root/"shared/planner-fields.js"
     source=path.read_text()
     start=" // BEGIN GENERATED LIMITS\n"

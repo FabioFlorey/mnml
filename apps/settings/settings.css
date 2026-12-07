@@ -1,3 +1,4 @@
+/* Global appearance, language and wallpaper content layouts; the common settings shell and control geometry live in shared/base.css. */
 #wallpaper-preview,#wallpaper-saved{position:relative;overflow:hidden;border:1px solid var(--site-border);background:var(--site-bg)}
 #wallpaper-image,#wallpaper-saved-image{width:100%;height:100%;object-fit:cover;display:block}
 .theme-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}

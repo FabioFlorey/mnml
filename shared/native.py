@@ -11,6 +11,7 @@ _NAMES = {"ffmpeg": "libpea_ffmpeg.so", "ffprobe": "libpea_ffprobe.so",
           "whisper-cli": "libpea_whisper.so", "raw": "libpea_raw.so", "qjs": "libpea_qjs.so"}
 
 def executable(name):
+    """Resolve name to an executable bundled Android engine, or a PATH executable on a host; return None if absent."""
     directory = os.environ.get("PEA_NATIVE_DIR")
     if directory and name in _NAMES:
         path = pathlib.Path(directory) / _NAMES[name]
@@ -18,6 +19,7 @@ def executable(name):
     return shutil.which(name)
 
 def command(args):
+    """Copy the argument vector and resolve its known native engine; raise OSError if the bundled engine is missing."""
     args = list(args)
     if os.environ.get("PEA_NATIVE_DIR") and str(args[0]) in _NAMES:
         resolved = executable(str(args[0]))
@@ -34,6 +36,28 @@ _launcher = None
 
 
 def guarded_spawn(factory, args, *remaining, **kwargs):
+    """Launch a subprocess through the optional isolated-runtime guard.
+
+    Args:
+        factory: Process constructor, normally subprocess.Popen.
+        args: Nonempty executable argument vector.
+        *remaining: Additional positional process-constructor arguments.
+        **kwargs: Process-constructor keyword arguments.
+
+    Returns:
+        The process object returned by factory.
+
+    Raises:
+        ValueError: If a guarded command uses an unsupported shell or engine.
+        OSError: If a required executable or guard is unavailable.
+
+    Side effects:
+        Lazily starts the single long-lived native launcher thread and spawns
+        a worker holding the runtime guard lock. The caller owns process cleanup.
+
+    References:
+        android/native-src/worker_guard.c; docs/ARCHITECTURE.md.
+    """
     lock = os.environ.get("PEA_NATIVE_GUARD_LOCK")
     if not lock:
         return factory(args, *remaining, **kwargs)
@@ -59,10 +83,31 @@ def guarded_spawn(factory, args, *remaining, **kwargs):
 
 
 def popen(args, *remaining, **kwargs):
+    """Spawn a resolved native command using the runtime guard when enabled; return the caller-owned Popen object."""
     return guarded_spawn(subprocess.Popen, command(args), *remaining, **kwargs)
 
 
 def run(args, *, timeout, cwd=None, stdout=subprocess.DEVNULL, check_active=None):
+    """Run a native command to completion with a bounded lifetime.
+
+    Args:
+        args: Executable argument vector.
+        timeout: Maximum elapsed seconds, measured monotonically.
+        cwd: Optional worker directory.
+        stdout: Subprocess output target; discarded by default.
+        check_active: Optional cancellation callback that may raise.
+
+    Returns:
+        Captured stdout when the output target is a pipe, otherwise None.
+
+    Raises:
+        subprocess.TimeoutExpired: If the deadline expires.
+        subprocess.CalledProcessError: If the engine exits unsuccessfully.
+
+    Side effects:
+        Starts a separate process group; kills and reaps it on cancellation or
+        failure while still running.
+    """
     if check_active:
         check_active()
     deadline = time.monotonic() + timeout

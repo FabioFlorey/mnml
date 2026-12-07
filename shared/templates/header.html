@@ -1,16 +1,20 @@
 {# Shared geometry; specialized editor/laptop content still uses the shell. #}
+{# Wrap caller() in the canonical app-header geometry; compact selects the common compact class. -#}
 {% macro shell(compact=true) -%}
 <header data-component="app-header"{% if compact %} class="compact-header"{% endif %}>{{ caller() }}</header>
 {%- endmacro %}
 
+{# Render the unique view-settings gear entry bound by shared/view-settings.js. -#}
 {% macro settings_button() -%}
 <button id="view-settings" type="button" data-settings-entry data-fa="gear" data-fa-label="Settings">Settings</button>
 {%- endmacro %}
 
+{# Render the shared appearance action bound by shared/theme.js; no local theme state. -#}
 {% macro theme_button() -%}
 <button id="theme" type="button" aria-label="Switch theme" data-fa="sun" data-fa-label="Switch to light theme">Light</button>
 {%- endmacro %}
 
+{# Render the app identity/back destination and admitted header actions. app is the registered app key, back/back_label define the route and accessible name, compact selects geometry; planner/game/launcher enable their specific entries, android controls native-only differences. See docs/COMPONENTS.md. -#}
 {% macro app_header(app, back="/", back_label="Back to apps", compact=true, planner=false, game=false, launcher=false) -%}
 {% call shell(compact) %}
 <a class="brand" href="{{ back }}"{% if not launcher %} aria-label="{{ back_label }}"{% endif %}>{% if launcher %}mnml{% else %}<span data-app-name="{{ app }}" data-app-name-style="lower">{{ app }}</span>{% endif %}<span class="cursor">_</span></a>

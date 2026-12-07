@@ -1,9 +1,12 @@
+{# Render one h1 with the supplied text and optional DOM id/classes. -#}
 {% macro title(text, id="", classes="") -%}
 <h1{% if id %} id="{{ id }}"{% endif %}{% if classes %} class="{{ classes }}"{% endif %}>{{ text }}</h1>
 {%- endmacro %}
+{# Wrap caller() in the shared section-heading layout; classes may extend but not redefine dimensions. -#}
 {% macro section(classes="") -%}
 <div class="app-section-heading{% if classes %} {{ classes }}{% endif %}">{{ caller() }}</div>
 {%- endmacro %}
+{# Render a stand-alone h1 using the same section-heading geometry. -#}
 {% macro single(text, id="", classes="") -%}
 {{ title(text, id, ("app-section-heading " ~ classes)|trim) }}
 {%- endmacro %}

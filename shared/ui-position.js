@@ -1,20 +1,25 @@
 'use strict';
 
 // Optional, bounded session navigation metadata; no record data.
+/** Create bounded, optional session navigation storage. Never persist a note draft or rendered list. */
 function createUiPosition() {
   // Save small, session-scoped navigation metadata, never a document or
   // rendered list. An adjacent row is a fallback when a read/deleted item
   // disappears. Bound both route count and serialized state.
+  /** Keep the storage key, limits and interaction guard private to this owner. */
   const position = (() => {
     const key = 'mnml-view-position-v1';
     const maxRoutes = 32;
     // Bound UTF-16 storage as well as entry count; no in-memory fallback cache.
     const maxStoredChars = 32 * 1024;
+    /** Admit only bounded string route keys. */
     const validRoute = (route) =>
       typeof route === 'string' && route.length <= 4096;
+    /** Admit only non-null object metadata, not arrays or primitives. */
     const validValue = (value) =>
       value !== null && typeof value === 'object' && !Array.isArray(value);
 
+    /** Read at most maxRoutes validated entries; corrupt or blocked storage yields an empty list. */
     function read() {
       try {
         const raw = sessionStorage.getItem(key);
@@ -34,10 +39,17 @@ function createUiPosition() {
       }
     }
 
+    /** Return the optional metadata for route, or null when absent. */
     function get(route) {
       return read().find((row) => row.route === route)?.value || null;
     }
 
+    /**
+     * Replace the route metadata, evicting older entries to satisfy both limits.
+     * @param {string} route Route key.
+     * @param {object} value Navigation-only metadata.
+     * @returns {boolean} Whether sessionStorage accepted the update.
+     */
     function put(route, value) {
       if (!validRoute(route) || !validValue(value)) return false;
       try {
@@ -58,6 +70,7 @@ function createUiPosition() {
         return false;
       }
     }
+    /** Capture scroll offset and up to five nearby record anchors, plus caller-supplied navigation metadata. */
     function capture(rows, extra = {}) {
       const nodes = Array.from(rows),
         visible = nodes.findIndex((n) => n.getBoundingClientRect().bottom > 0);
@@ -78,6 +91,14 @@ function createUiPosition() {
           },
           { passive: true, capture: true }
         );
+    /**
+     * Restore the first surviving record anchor after layout settles.
+     * @param {object} value Previously captured position metadata.
+     * @param {Iterable<Element>|Function} rows Current list nodes or a resolver.
+     * @returns {Promise<void>} Resolves after restoration or a safe no-op.
+     * @remarks Trusted user input cancels restoration; use the stored scroll
+     * offset only if no anchor survives.
+     */
     async function restore(value, rows) {
       if (!validValue(value) || interacted) return;
       await new Promise((r) =>

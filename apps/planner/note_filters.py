@@ -9,6 +9,21 @@ MAX_FILTERS = 64
 
 
 def validate_filters(rows):
+    """Validate the entire saved note-filter collection without changing it.
+
+    Args:
+        rows: List of dictionaries containing id, name and tag.
+
+    Returns:
+        The original validated list.
+
+    Raises:
+        ValueError: For invalid fields, duplicate identifiers/names, blank tags
+            or more than MAX_FILTERS entries.
+
+    References:
+        docs/NOTES_TASKS_PROJECTS.md; docs/COMPONENTS.md (R4).
+    """
     if not isinstance(rows, list) or len(rows) > MAX_FILTERS:
         raise ValueError("Invalid saved filters")
     ids, names = set(), set()
@@ -40,6 +55,26 @@ def validate_filters(rows):
 
 
 def action(c, d):
+    """List, add or delete explicit named note filters.
+
+    Args:
+        c: Planner SQLite connection; caller owns commit and rollback.
+        d: Operation payload, defaulting to list. Add requires name/tag;
+            delete uses a filter id.
+
+    Returns:
+        A dictionary with the current validated filters list.
+
+    Raises:
+        ValueError: For invalid operations or filter definitions.
+
+    Side effects:
+        Acquires a write transaction and replaces the single preference row
+        for mutations. Does not persist searches or search history.
+
+    References:
+        docs/COMPONENTS.md (R4); apps/planner/planner_backup.py.
+    """
     op = d.get("operation", "list")
     if op != "list":
         c.execute("BEGIN IMMEDIATE")

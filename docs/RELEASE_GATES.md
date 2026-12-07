@@ -4,6 +4,11 @@ This is a current verification checklist, not a feature roadmap or a
 publication approval. A passed host or static check does not imply a
 passed device check.
 
+- Run the mandatory [documentation gate](CODE%20DOCUMENTATION.md) and
+  review changed contracts in all languages, including native C/C++.
+  New/changed undocumented declarations and added debt exemptions fail
+  acceptance. Historical debt must be reported, not represented as full
+  documentation compliance.
 - Run all Python, JavaScript and browser suites, standalone Java fixtures,
   staged runtime integration, Android lint, build and test compilation.
 - Verify signed APK, 16 KiB ZIP/ELF alignment and API-29 native dependencies.

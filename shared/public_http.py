@@ -15,10 +15,29 @@ MAX_FEED_BYTES=8*1024*1024
 _DNS_SLOTS=threading.BoundedSemaphore(4)
 
 def resolve(host,port,deadline,check_active=None):
+    """Resolve a hostname with bounded DNS concurrency and a shared deadline.
+
+    Args:
+        host: DNS hostname.
+        port: TCP port.
+        deadline: Absolute monotonic expiry in seconds.
+        check_active: Optional cancellation callback.
+
+    Returns:
+        Socket address records from getaddrinfo.
+
+    Raises:
+        ValueError: If all resolver slots are busy or the deadline expires.
+        OSError: If DNS resolution fails.
+
+    Limitations:
+        A timed-out OS lookup retains its slot until the background thread exits.
+    """
     if not _DNS_SLOTS.acquire(blocking=False):
         raise ValueError("DNS resolver busy; retry")
     result=queue.Queue(maxsize=1)
     def lookup():
+        """Perform the admitted DNS lookup, report success or failure, and always release its semaphore slot."""
         try:result.put((True,socket.getaddrinfo(host,port,type=socket.SOCK_STREAM)))
         except Exception as error:result.put((False,error))
         finally:_DNS_SLOTS.release()
@@ -34,6 +53,7 @@ def resolve(host,port,deadline,check_active=None):
         return value
 
 def checked_url(url):
+    """Validate a public HTTP(S) URL and standard port; return its split components or raise ValueError."""
     if not isinstance(url,str) or len(url)>2048 or any(ord(x)<32 or x.isspace() for x in url): raise ValueError("Invalid URL")
     p=urlsplit(url)
     if p.scheme not in ("https","http") or not p.hostname or p.username or p.password or p.fragment: raise ValueError("Use a public HTTP or HTTPS feed URL")
@@ -43,6 +63,39 @@ def checked_url(url):
     return p
 
 def fetch(url,discovery=False,image=False,validators=None,html=False,budget=15,media_types=None,max_bytes=None,check_active=None,media_type_limits=None,byte_range=None,output=None,response_headers=False):
+    """Fetch bounded HTTP(S) content using validated, pinned public addresses.
+
+    Args:
+        url: Initial public HTTP(S) URL.
+        discovery: Permit a truncated discovery response at the byte limit.
+        image: Request supported image content.
+        validators: Optional URL, ETag and Last-Modified validation metadata.
+        html: Request HTML for discovery or reading.
+        budget: Total monotonic time budget in seconds.
+        media_types: Optional allowlist of accepted media MIME types.
+        max_bytes: Override the default feed/image size limit.
+        check_active: Optional cancellation callback.
+        media_type_limits: Additional per-MIME byte limits.
+        byte_range: Optional explicit HTTP Range header.
+        output: Optional seekable binary stream owned by the caller.
+        response_headers: Include selected response headers in metadata.
+
+    Returns:
+        (body, final_url), or (body, final_url, metadata) when requested.
+        Body is bytes or the supplied output stream, and None for a valid 304.
+
+    Raises:
+        ValueError: For invalid URLs, unsafe addresses/redirects, timeout,
+            invalid response metadata or exceeded byte limits.
+        OSError: For transport failures.
+
+    Side effects:
+        Performs network requests and writes to output if provided.
+        Closes each connection, not the caller-owned output stream.
+
+    References:
+        shared/network_policy.py; docs/ARCHITECTURE.md.
+    """
     limit=(MAX_BYTES if image or html else MAX_FEED_BYTES) if max_bytes is None else max_bytes
     deadline=time.monotonic()+budget
     for _ in range(5):
@@ -56,6 +109,7 @@ def fetch(url,discovery=False,image=False,validators=None,html=False,budget=15,m
         conn=(http.client.HTTPSConnection(host,port,timeout=timeout,context=ssl.create_default_context()) if p.scheme=="https" else http.client.HTTPConnection(host,port,timeout=timeout))
         # Pin the connection to a previously validated public address, retaining TLS hostname verification.
         def connect_addr(address,timeout=timeout,source_address=None):
+            """Connect to a previously validated socket address without resolving the hostname again; preserve TLS hostname verification."""
             last=None
             for family,kind,proto,_,sa in addresses:
                 if check_active:check_active()

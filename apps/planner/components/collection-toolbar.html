@@ -1,4 +1,5 @@
 {# The visible collection submenu is the five-command contract. #}
+{# Render the exact five R4 collection commands. notes selects stable note IDs; list_view supplies the hidden date-sort owner only on note list routes. JS binds object-specific commands. -#}
 {% macro toolbar(notes=false, list_view=true) -%}
 <div class="planner-collection-toolbar{% if notes %} notes-toolbar{% endif %}" data-component="planner-collection-toolbar" role="group" aria-label="Collection actions">
   {% for key, label, icon in [
@@ -18,6 +19,7 @@
   {% endif %}
 </div>
 {%- endmacro %}
+{# Render the inert canonical toolbar template for runtime record collections; collectionCommands binds a clone. -#}
 {% macro prototype() -%}
 <template id="planner-collection-toolbar-template">{{ toolbar() }}</template>
 {%- endmacro %}

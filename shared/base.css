@@ -1,3 +1,4 @@
+/* Canonical themes, typography, layout tokens, shared component geometry and accessibility states. Generated palette/layout regions are owned by shared/appearance_contract.py; app styles consume these tokens. See docs/COMPONENTS.md and docs/VISUAL RULES.md. */
 @font-face {
   font-family: 'Syne Mono';
   src: url(/shared/fonts/syne-mono-400.ttf) format('truetype');

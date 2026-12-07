@@ -1,3 +1,4 @@
+/* Media previews, timeline, grading and recording layouts; shared settings/control components own reusable interaction geometry. */
 .media-views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid var(--site-border);margin:.7rem 0}
 .media-views a{display:grid;place-items:center;min-height:44px;color:var(--site-muted);text-decoration:none;border-bottom:2px solid transparent}
 .media-views a[aria-current=page]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}

@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdint>
 #include <memory>
+/** Decode argv input RAW into an 8-bit RGB PPM at argv output, bounding raw memory and pixel count. Return zero only after a complete output write. */
 int main(int argc,char **argv){
     if(argc!=3)return 2;
     // Android's allocator reserves large virtual address ranges; an RLIMIT_AS

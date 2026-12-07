@@ -1,3 +1,4 @@
+/* NFC-specific read/write/emulate/library content and tag layouts. Header, switches, dialogs and settings retain shared/base.css geometry. */
 .nfc-nav{--nav-columns:4}
 .nfc-read-stage{display:grid;place-items:center;width:100%;height:clamp(130px,28dvh,240px);border:0;background:var(--site-bg);color:var(--site-muted)}
 #read-start.nfc-read-stage{border:0}

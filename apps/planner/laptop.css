@@ -1,3 +1,4 @@
+/* Paired Planner workspace and responsive editor arrangement; consume shared note editor and component styles without widening authorization. */
 /* Desktop layout only. Shared base, icons, dialogs, scheduling controls and
    project presentation are identical to the phone implementation. */
 body{min-height:100dvh}

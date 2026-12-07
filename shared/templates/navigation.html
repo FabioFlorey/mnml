@@ -1,3 +1,4 @@
+{# Render the shared icon route row. label is its accessible name; classes extend layout; items carry route/icon/label and optional id, section and real count hook. Navigation handlers own state. -#}
 {% macro route_nav(label, classes, items) -%}
 <nav class="app-nav {{ classes }}" data-columns="{{ items|length }}" aria-label="{{ label }}">
 {% for item in items %}

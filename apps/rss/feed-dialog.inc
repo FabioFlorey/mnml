@@ -1,3 +1,4 @@
+{# Reusable RSS feed editor markup; RSS feed editor bindings own validation and persistence. -#}
 <dialog id="feed-dialog" aria-labelledby="form-title"><div class="app-dialog-head"><h2 id="form-title">Add feed</h2><button type="button" id="cancel" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
 <form id="feed-form">
 <p id="feed-location" class="rss-empty"></p>

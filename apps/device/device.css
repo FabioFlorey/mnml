@@ -1,3 +1,4 @@
+/* Device live readouts and Tools instrument layouts, including charts, gauges and instrument-specific controls. Consume shared layout and theme tokens; no independent header sizing. */
 #state{font:.82rem "Pixelify Sans",monospace;color:var(--site-muted);text-align:right}#state[data-live=true]{color:var(--site-accent)}
 
 .overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--site-border)}.overview>div{min-width:0;padding:.85rem .55rem .7rem;text-decoration:none;color:var(--site-fg);border-right:1px solid var(--site-border)}.overview>div:first-child{padding-left:0}.overview>div:last-child{border:0;padding-right:0}.overview span{display:block;color:var(--site-muted);font:.76rem "Pixelify Sans",monospace;white-space:nowrap}.overview strong{display:block;font:clamp(1.2rem,6vw,2.2rem)/1.4 "Pixelify Sans",monospace;color:var(--site-fg);white-space:nowrap}

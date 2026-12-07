@@ -1,3 +1,4 @@
+/* RSS feed collections, article reading and media presentation; shared component geometry and theme variables remain authoritative. */
 #rss-status{font:.8rem "Pixelify Sans",monospace;color:var(--site-muted);text-align:right;overflow-wrap:anywhere}
 .rss-actions,.rss-filter{display:flex;gap:.4rem;flex-wrap:wrap;margin:.75rem 0}
 .rss-filter{border-block:1px solid var(--site-border);padding:.45rem 0}

@@ -6,6 +6,21 @@ approval.
 
 ## [Unreleased] — 2026-12-07
 
+- Establish the mandatory multilingual code documentation standard,
+  repository agent instructions and release gate. Require real contracts
+  for new/changed functions, methods, constructors and reusable components.
+- Add a host-only Python AST, Acorn and JDK documentation checker with
+  exact historical-debt fingerprints, pruning and regression fixtures.
+  Integrate the documentation tier into all-tier verification.
+- Hand-document shared Python contracts, saved filters, native selection
+  and lifecycle helpers, card motion, view settings and position storage,
+  reusable Jinja components/macros, all first-party CSS and native C/C++
+  named functions. No application behavior change intended.
+- Resolve 200 existing automated documentation omissions; retain the
+  remaining 8,446 as explicit legacy debt. All 54 rendered view/platform
+  combinations are byte-identical to the preceding commit. Native and
+  embedded-code contracts and semantic quality remain source-review gates.
+
 - Replace the Android floating text-selection menu for supported Note
   body selections while retaining the WebView selection lifecycle and
   handles; ordinary title/input selections remain native. Route explicit

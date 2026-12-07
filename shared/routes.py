@@ -168,12 +168,15 @@ STATIC_CACHE=(
     '/shared/fonts/pixelify-sans-400.ttf',
  )
 def public(root,android=False):
+    """Map admitted HTTP paths to source files under root, including native assets only for Android."""
     return {url:root/file for url,file in (WEB|ANDROID_ONLY if android else WEB).items()}
 
 def pages(android=False):
+    """Return the admitted HTML routes in registration order for the selected platform."""
     return tuple(url for url,file in (WEB|ANDROID_ONLY if android else WEB).items() if file.endswith(".html"))
 
 def cache_assets():
+    """Return canonical public offline assets, excluding legacy aliases."""
     return tuple(url for url in WEB if url not in ALIASES)+STATIC_CACHE
 
 # One launcher catalog; Android-only NFC is absent from the standalone PWA.
@@ -199,6 +202,7 @@ LEGACY_ASSETS={"/monitor/monitor.js":"/device/device.js","/monitor/monitor.css":
                "/media-studio/media-studio.css":"/media/media.css","/games/dice/":"/games/chance/","/games/dice":"/games/chance/"}
 
 def canonical_path(path):
+    """Translate a legacy application or asset path to its canonical route without rewriting unrelated paths."""
     if path in LEGACY_ASSETS:return LEGACY_ASSETS[path]
     for old,new in LEGACY_APP_IDS.items():
         for prefix in ("/","/api/"):
@@ -207,6 +211,7 @@ def canonical_path(path):
     return path
 
 def legacy_pages(android=False):
+    """Enumerate old page addresses retained for compatibility with the selected platform."""
     result=[]
     for path in pages(android):
         for old,new in LEGACY_APP_IDS.items():
@@ -215,6 +220,7 @@ def legacy_pages(android=False):
     return tuple(result)
 
 def offline_aliases():
+    """Map supported legacy and slashless routes to their canonical cached assets."""
     result={}
     for path in WEB:
         for old,new in LEGACY_APP_IDS.items():

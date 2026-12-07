@@ -16,11 +16,13 @@ final class NotesSelection {
   private boolean bodySelection;
   private Callback current;
 
+  /** Clear the previous page selection and callback reference during navigation. */
   void reset() {
     bodySelection = false;
     current = null;
   }
 
+  /** Update body-selection admission and invalidate only the active native menu when it changes. */
   void update(boolean selected) {
     if (bodySelection == selected) return;
     bodySelection = selected;
@@ -28,6 +30,10 @@ final class NotesSelection {
       current.mode.invalidate();
   }
 
+  /**
+   * Delegate an explicit clipboard action to the still-active WebView selection menu; return false
+   * when unavailable.
+   */
   boolean clipboard(String command) {
     Callback c = current;
     if (!bodySelection || c == null || c.mode == null || !c.active.getAsBoolean()) return false;
@@ -35,6 +41,9 @@ final class NotesSelection {
     return item != null && c.delegate.onActionItemClicked(c.mode, item);
   }
 
+  /**
+   * Wrap an admitted note editor callback once, leaving other WebView and Activity menus unchanged.
+   */
   ActionMode.Callback wrap(
       Activity activity, WebView owner, ActionMode.Callback delegate, BooleanSupplier active) {
     if (!active.getAsBoolean() || delegate instanceof Callback) return delegate;
@@ -49,6 +58,10 @@ final class NotesSelection {
     final Map<String, MenuItem> clipboard = new HashMap<>();
     ActionMode mode;
 
+    /**
+     * Capture the WebView owner, original callback and live admission predicate for one action
+     * mode.
+     */
     Callback(
         Activity activity, WebView owner, ActionMode.Callback delegate, BooleanSupplier active) {
       this.activity = activity;
@@ -57,6 +70,10 @@ final class NotesSelection {
       this.active = active;
     }
 
+    /**
+     * Resolve clipboard commands across Android and provider resource IDs, falling back to
+     * localized system labels.
+     */
     private String itemName(MenuItem item) {
       int id = item.getItemId();
       if (id == android.R.id.copy) return "copy";
@@ -77,6 +94,9 @@ final class NotesSelection {
       }
     }
 
+    /**
+     * Recognize the native select-all action by its resource identity or supported localized label.
+     */
     private boolean selectAll(MenuItem item) {
       String name = itemName(item);
       CharSequence title = item.getTitle();
@@ -88,6 +108,10 @@ final class NotesSelection {
                   || title.toString().equalsIgnoreCase("Seleziona tutto")));
     }
 
+    /**
+     * Capture clipboard items and clear native commands only for an admitted body selection,
+     * keeping handles alive.
+     */
     private boolean replace(Menu menu) {
       clipboard.clear();
       if (!active.getAsBoolean() || !bodySelection) return false;
@@ -106,6 +130,9 @@ final class NotesSelection {
       return true;
     }
 
+    /**
+     * Let Chromium create its mode first, then replace commands if the note body owns selection.
+     */
     @Override
     public boolean onCreateActionMode(ActionMode m, Menu menu) {
       if (!delegate.onCreateActionMode(m, menu)) return false;
@@ -115,12 +142,14 @@ final class NotesSelection {
       return true;
     }
 
+    /** Reapply the scoped command policy after Chromium refreshes its native menu. */
     @Override
     public boolean onPrepareActionMode(ActionMode m, Menu menu) {
       boolean changed = delegate.onPrepareActionMode(m, menu);
       return replace(menu) || changed;
     }
 
+    /** Release only this mode and forward destruction to Chromium. */
     @Override
     public void onDestroyActionMode(ActionMode m) {
       if (current == this) current = null;
@@ -129,6 +158,7 @@ final class NotesSelection {
       delegate.onDestroyActionMode(m);
     }
 
+    /** Preserve the provider selection geometry for native handles and ordinary menus. */
     @Override
     public void onGetContentRect(ActionMode m, View v, Rect rect) {
       if (delegate instanceof ActionMode.Callback2)
@@ -136,6 +166,10 @@ final class NotesSelection {
       else super.onGetContentRect(m, v, rect);
     }
 
+    /**
+     * Intercept select-all for the active note editor; ignore a stale asynchronous result and
+     * delegate ordinary actions.
+     */
     @Override
     public boolean onActionItemClicked(ActionMode m, MenuItem item) {
       if (!active.getAsBoolean() || !selectAll(item)) return delegate.onActionItemClicked(m, item);

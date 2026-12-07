@@ -16,6 +16,20 @@ PREFIX = '{% extends "shared/templates/base.html" %}'
 @lru_cache(maxsize=4)
 def environment(root):
     # Lazy import keeps the staged Android runtime free of Jinja dependencies.
+    """Build and cache the trusted Jinja environment for a source root.
+
+    Args:
+        root: Absolute path containing the repository templates.
+
+    Returns:
+        A strict, autoescaping Jinja environment with lazy imports.
+
+    Purpose:
+        Keep pre-rendered Android views independent of a Jinja runtime.
+
+    References:
+        docs/ARCHITECTURE.md; shared/templates/base.html.
+    """
     from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
     return Environment(
@@ -30,6 +44,22 @@ def environment(root):
 
 
 def render_view(file, *, android=False, root=ROOT):
+    """Return UTF-8 HTML for a repository-controlled view.
+
+    Args:
+        file: View path beneath root.
+        android: Include Android-only launcher entries when true.
+        root: Repository root used for template resolution.
+
+    Returns:
+        Rendered HTML bytes, or the unchanged bytes of an already-rendered view.
+
+    Raises:
+        ValueError: If the layout prefix is unknown or the view escapes root.
+
+    References:
+        shared/templates/base.html; docs/COMPONENTS.md.
+    """
     file = Path(file)
     raw = file.read_text(encoding="utf-8")
     if not raw.startswith(PREFIX):

@@ -1,3 +1,4 @@
+/* Chance view-specific dice, coin and other projection surfaces. Shared header and settings define the navigation/control geometry. */
 /* The canvas owns the space between the mode picker and the result footer. */
 body.chance-page{height:100dvh;min-height:100dvh}
 #dice-game{display:flex;flex:1 1 0;flex-direction:column;gap:.45rem;max-width:48rem;min-height:0;padding-bottom:max(.45rem,env(safe-area-inset-bottom))}

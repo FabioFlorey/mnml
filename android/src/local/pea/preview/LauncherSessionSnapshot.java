@@ -8,6 +8,7 @@ import org.json.JSONObject;
 
 /** Allowlisted, bounded navigation metadata only; never editor or record state. */
 final class LauncherSessionSnapshot {
+  /** Prevent construction of this stateless codec. */
   private LauncherSessionSnapshot() {}
 
   private static final int SESSION_LIMIT = 512 * 1024;
@@ -19,6 +20,10 @@ final class LauncherSessionSnapshot {
               "notes-reading-order",
               "notes-return"));
 
+  /**
+   * Return a script that captures only allowlisted session navigation strings within the character
+   * limit.
+   */
   static String captureScript() {
     return "(()=>{try{const"
                + " keys=['mnml-view-position-v1','rss-reading-context','notes-reading-order','notes-return'];const"
@@ -28,6 +33,10 @@ final class LauncherSessionSnapshot {
                + " null;}})()";
   }
 
+  /**
+   * Decode and validate the WebView JSON-encoded snapshot; reject unknown keys, non-string values
+   * and oversized state.
+   */
   static String decode(String encoded) throws org.json.JSONException {
     Object result = new org.json.JSONTokener(encoded == null ? "null" : encoded).nextValue();
     if (!(result instanceof String) || ((String) result).length() > SESSION_LIMIT)

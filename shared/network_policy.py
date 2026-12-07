@@ -20,6 +20,21 @@ V6 = tuple(map(ipaddress.ip_network, BLOCK_V6))
 GLOBAL_V6 = ipaddress.ip_network(ALLOW_V6)
 
 def public_address(value):
+    """Classify a numeric IP using the stable public-download policy.
+
+    Args:
+        value: IPv4 or IPv6 address accepted by ipaddress.ip_address.
+
+    Returns:
+        False for invalid, scoped, private or reserved addresses; otherwise true
+        for permitted public ranges. IPv4-mapped IPv6 uses the IPv4 rule.
+
+    Purpose:
+        Keep download and stream admission consistent across Python and Android.
+
+    References:
+        shared/public_http.py; generated Android NetworkPolicy.
+    """
     try:
         addr = ipaddress.ip_address(value)
     except ValueError:
@@ -34,13 +49,17 @@ def public_address(value):
     return not any(addr in net for net in V4)
 
 def public_host(host):
+    """Reject empty names and explicitly blocked local DNS suffixes after case and trailing-dot normalization."""
     host = host.lower().rstrip(".")
     return bool(host) and not any(host == name or host.endswith("." + name) for name in BLOCK_NAMES)
 
 def java_source():
+    """Generate the Android address/hostname policy from the same Python network ranges."""
     def row(net):
+        """Encode a network prefix length and packed address bytes as a Java integer-array literal."""
         return "new int[]{"+",".join(map(str, (net.prefixlen,*net.network_address.packed)))+"}"
     def rows(nets):
+        """Encode a sequence of IP networks as a Java two-dimensional integer-array literal."""
         return "new int[][]{"+",".join(map(row,nets))+"}"
     names=",".join('"'+name+'"' for name in BLOCK_NAMES)
     return """package local.pea.preview;

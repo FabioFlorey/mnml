@@ -1,3 +1,4 @@
+/* Code scanning, generator, saved card and full-screen presentation layouts. Card wireframe geometry comes from the renderer; shared controls remain canonical. */
 .code-nav{--nav-columns:3}
 .card-row{display:flex;align-items:center;gap:.45rem;width:100%;min-height:58px;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--site-border);padding:.55rem 0}
 .card-row>span{display:flex;flex-direction:column;flex:1;min-width:0;overflow-wrap:anywhere}

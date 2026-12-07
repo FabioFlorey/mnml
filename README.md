@@ -26,16 +26,19 @@ A successful production wrapper writes `android/build/mnml.apk` and its build-in
 ## Verify
 
 ```sh
+npm ci --prefix tests/documentation --ignore-scripts
 python3 tests/verify.py --out /tmp/mnml-tests --jobs 3
 ```
 
-The runner copies source into disposable storage, runs Python, JavaScript and
+The runner checks documentation contracts, then copies source into disposable storage, runs Python, JavaScript and
 browser suites plus standalone Java fixtures, and writes exit codes and logs to the chosen output directory.
-Use `--tier python`, `--tier js` `--tier browser` or `--tier java` for focused checks.
+Use `--tier documentation`, `--tier python`, `--tier js`, `--tier browser` or `--tier java` for focused checks.
 The Android build performs lint, assembly, signature, ZIP and ELF checks.
 Staged runtime and Android instrumentation checks are separate release gates.
 
 ## Documentation
+
+- [Mandatory code documentation standard](docs/CODE%20DOCUMENTATION.md): language conventions, docstring contracts and automated debt gate.
 
 - [Architecture](docs/ARCHITECTURE.md): ownership, boundaries and lifecycle.
 - [Behavior](docs/BEHAVIOR.md): current product contracts.

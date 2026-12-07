@@ -1,3 +1,4 @@
+/* Task/project/calendar data presentation and specialized record editors; shared navigation and collection actions remain in base.css. */
 .planner-section-nav{position:static!important}
 .planner-section-nav button{font:inherit;min-height:44px;min-width:0;padding:0 .1rem;overflow-wrap:anywhere;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted)}
 .planner-section-nav [aria-current=page]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}

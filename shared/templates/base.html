@@ -1,3 +1,4 @@
+{# Canonical document shell: viewport, theme, shared scripts, content blocks and optional full-screen settings host. Inputs: android, ephemeral and local_settings; view blocks supply only app-specific content. See shared/views.py and docs/COMPONENTS.md. -#}
 <!doctype html>
 <html lang="en"{% if ephemeral|default(false) %} data-ephemeral{% else %} data-theme="dark"{% endif %}>
 <head>

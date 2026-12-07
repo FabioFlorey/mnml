@@ -1,4 +1,5 @@
 {% import "shared/templates/header.html" as H %}
+{# Render the four R6 editor header commands. laptop selects a submit save and local Back/settings hooks, not additional authority. The caller owns save state and permission checks. -#}
 {% macro commands(laptop=false) -%}
 <div class="editor-header-actions" data-component="editor-header" role="group" aria-label="Note actions">
 {% if laptop %}<button id="back" type="button" data-fa="arrow-left" data-fa-label="Back to notes">Back</button>{% else %}<a id="back" class="header-back" href="/planner/" data-fa="arrow-left" data-fa-label="Back to notes">Back</a>{% endif %}
@@ -7,10 +8,12 @@
 {% if laptop %}<button id="editor-settings" type="button" data-settings-entry data-fa="gear" data-fa-label="Settings">Settings</button>{% else %}{{ H.settings_button() }}{% endif %}
 </div>
 {%- endmacro %}
+{# Render the append action and empty writing toolbar host; NoteBlocks populates contextual commands. -#}
 {% macro footer() -%}
 <div class="block-footer"><button id="add-block" type="button" data-fa="plus" data-fa-label="Add block">Add block</button></div>
 <div id="selection-tools" data-component="editor-footer" hidden role="toolbar" aria-label="Writing actions"></div>
 {%- endmacro %}
+{# Wrap caller() note-level operations in the shared action dialog and append the explicit destructive command. Consumers bind the confirmation and admission rules; laptop does not grant capabilities. -#}
 {% macro actions(laptop=false) -%}
 <dialog id="page-menu" data-component="editor-actions" class="page-dialog" aria-label="Page actions">
 <div class="page-dialog-head"><strong>Page actions</strong><button type="button" id="close-page-menu" data-fa="xmark" data-fa-label="Close">Close</button></div>

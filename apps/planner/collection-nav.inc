@@ -1,3 +1,4 @@
+{# Shared Planner section destinations; the consuming view owns route selection and Back behavior. -#}
 {% from "shared/templates/navigation.html" import route_nav %}
 {{ route_nav("Planner sections", "planner-section-nav", [
   {"route": "/planner/", "icon": "file-lines", "label": "Notes", "section": "notes"},

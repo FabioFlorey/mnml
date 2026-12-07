@@ -1,3 +1,4 @@
+{# Render the canonical launcher catalog from launcher_routes; hide NFC outside Android. Route names and localization come from shared/routes.py. -#}
 <nav class="app-index" aria-label="Applications">
 {% for route, label, italian, icon in launcher_routes %}
 {% if android or route != "/nfc/" %}

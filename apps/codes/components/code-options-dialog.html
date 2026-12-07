@@ -1,2 +1,3 @@
+{# QR-specific options inside the canonical Settings session; engine.js owns the active encoding parameters. -#}
 {% import "shared/templates/settings.html" as VS %}
 {% call VS.session("code-options-dialog", "QR Code", "code-options-back") %}<label class="settings-row">Error correction<select id="code-ecc" data-app-control="segments"><option value="L">Low</option><option value="M" selected>Medium</option><option value="Q">Quartile</option><option value="H">High</option></select></label><button id="code-options-close" type="button" data-fa="check" data-fa-label="Done">Done</button>{% endcall %}

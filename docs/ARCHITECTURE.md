@@ -214,3 +214,13 @@ The native launcher uses the generated LayoutContract from the same
 appearance contract. MeasurementBridge now owns optical/acoustic tool
 admission and permission routing; the Activity still owns foreground
 lifecycle and the shared keep-awake state.
+
+
+## Source documentation ownership
+
+The mandatory [code documentation standard](CODE%20DOCUMENTATION.md)
+requires function-level contracts and links to the actual component and
+behavior rules. Generated artifacts are documented at their generators.
+The host-only documentation gate reports unchanged historical debt and
+rejects new/changed undocumented declarations. Code reviewers remain
+responsible for semantic accuracy and native/embedded-script documentation.

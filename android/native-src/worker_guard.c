@@ -13,6 +13,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/** Return whether an absolute engine path has an admitted bundled executable basename; caller supplies the trusted native directory. */
 static int allowed(const char *path) {
     const char *name = strrchr(path, '/');
     if (!name || path[0] != '/') return 0;
@@ -22,6 +23,7 @@ static int allowed(const char *path) {
            !strcmp(name, "libpea_qjs.so");
 }
 
+/** Arm parent-death handling, verify the expected parent and owned lock file, then exec the admitted engine while retaining a shared lock. Return 125 for rejected admission or 126 for exec failure; success does not return. */
 int main(int argc, char **argv) {
     if (argc < 4 || argv[2][0] != '/' || !allowed(argv[3])) return 125;
     char *end = NULL;

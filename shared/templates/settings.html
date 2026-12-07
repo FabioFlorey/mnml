@@ -1,6 +1,7 @@
 {% import "shared/templates/heading.html" as T %}
 {# Full-screen settings. The route and session variants share the same shell.
    A session uses the dialog top layer to preserve unsaved/live view state. #}
+{# Render the shared settings heading and explicit Back control; optional ids/classes and hidden state retain view-specific bindings. -#}
 {% macro heading(title="Settings", id="", back_id="settings-back", back_hidden=false, classes="") -%}
 {% call T.section(("settings-heading " ~ classes)|trim) %}
 <button id="{{ back_id }}" type="button" data-settings-back data-fa="arrow-left" data-fa-label="Back"{% if back_hidden %} hidden{% endif %}>Back</button>
@@ -8,6 +9,7 @@
 {% endcall %}
 {%- endmacro %}
 
+{# Wrap caller() in a full-screen route settings main with the common heading, Back and optional ids/classes. -#}
 {% macro page(id="", classes="", title="Settings", title_id="", back_hidden=false, heading_classes="") -%}
 <main data-component="settings" class="settings-screen{% if classes %} {{ classes }}{% endif %}"{% if id %} id="{{ id }}"{% endif %}>
 {{ heading(title, title_id, back_hidden=back_hidden, classes=heading_classes) }}
@@ -15,6 +17,7 @@
 </main>
 {%- endmacro %}
 
+{# Wrap caller() in a full-screen modal settings screen that preserves the originating DOM and unsaved state; id/back_id/title_id are unique binding hooks. -#}
 {% macro session(id, title, back_id, title_id="") -%}
 <dialog id="{{ id }}" data-component="settings" class="settings-screen settings-session" aria-label="{{ title }}">
 {{ heading(title, title_id, back_id) }}
@@ -22,6 +25,7 @@
 </dialog>
 {%- endmacro %}
 
+{# Render a settings section with optional visible title, id/classes and hidden state; caller() provides actual rows. -#}
 {% macro group(title, id="", classes="", hidden=false) -%}
 <section class="settings-group{% if classes %} {{ classes }}{% endif %}"{% if id %} id="{{ id }}"{% endif %}{% if hidden %} hidden{% endif %}>
 {% if title %}<h2>{{ title }}</h2>{% endif %}
@@ -29,6 +33,7 @@
 </section>
 {%- endmacro %}
 
+{# Render exclusive settings sections from items with key, label and optional active, controls and icon. key names the data attribute; id/classes preserve bindings. State belongs to the consuming view. -#}
 {% macro nav(label, classes, items, key="section", id="") -%}
 <nav class="app-settings-nav {{ classes }}" data-columns="{{ items|length }}" aria-label="{{ label }}"{% if id %} id="{{ id }}"{% endif %}>
 {% for item in items %}

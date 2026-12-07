@@ -2,8 +2,13 @@ package local.pea.preview;
 
 /** Bounded uppercase hexadecimal display; preserves the existing byte limit. */
 final class HexStrings {
+  /** Prevent construction of this stateless formatter. */
   private HexStrings() {}
 
+  /**
+   * Format at most 512 bytes as uppercase hexadecimal; append original length when truncated and
+   * return empty for null.
+   */
   static String boundedUppercase(byte[] data) {
     if (data == null) return "";
     StringBuilder b = new StringBuilder();
