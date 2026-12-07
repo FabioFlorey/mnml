@@ -38,23 +38,30 @@ implementation conforms.
   according to the need to preserve the originating view and its draft.
   Settings with no real choices display a truthful empty state.
 
-- **R4 — Planner collection menus:** every Note, Reminder, Event, Task
-  and Project collection submenu starts with these commands, in order:
-  New folder, New object, Sort object (by date), Filter object, Search object.
-  Object names and filter criteria are specific to the collection. Folder
-  namespaces are independent, and creation in a selected folder must retain
-  its assignment. Use the shared `collectionCommands` builder, not five
-  independently defined menu layouts. Other real collection actions may
-  follow these commands. Momentary record/item context menus remain scoped
-  to their existing actions. Preserve the paired-laptop authorization boundary.
-- **R5 — Collection presentation:** one canonical Planner shortcut toolbar
-  with List, Pinned, Folders, New and Sort on every record collection,
-  including scoped Notes lists and the Events list. No ad hoc count row,
-  empty badge, or collection-specific spacing. Record metadata names a
-  real folder only when it is different from the current folder. Missing
-  metadata is omitted, never replaced with an "Unfiled" label. Keep actual
-  folder destinations, functional counts (e.g. task progress), and warnings
-  when they communicate information not already visible.
+- **R4 — Planner collection submenu:** the visible secondary command row
+  on every Note, Reminder, Event, Task and Project collection has exactly
+  five actions, in this order: New folder, New object, Sort object (by date),
+  Filter object, Search object. It is not a hidden overflow menu. The
+  object name and filter criteria are specific to the current collection.
+  Use the shared `collection-toolbar.html` template and
+  `collectionCommands` binding. New object opens the corresponding
+  editor directly, preserving the selected folder; it never offers other
+  object types. Browse folders and pinned records through Filter. Do not
+  repeat the five commands or collection navigation in another submenu.
+  Calendar-only commands remain in the calendar view, not the Events
+  list; reminder diagnostics belong to Reminders Settings. Individual
+  record/item context menus retain their own actual actions. Preserve
+  the paired-laptop authorization boundary.
+- **R5 — Collection presentation:** the R4 row has five equal icon targets,
+  no inter-row gap, one neutral bottom separator and accessible,
+  object-specific names/hold help. Apply the same construction to scoped,
+  search and folder-browser views. No ad hoc count row, empty badge or
+  collection-specific spacing. Record metadata names a real folder only
+  when it is different from the current folder. Do not show "Unfiled" as a
+  pseudo-folder, heading or placeholder. Explicit filtering for records
+  without a folder and explicit removal from a folder remain possible;
+  absence is never displayed as metadata. Retain meaningful counts (e.g.
+  task progress) and warnings when they communicate new information.
 
 
 See [current compliance audit](VIEW%20SETTINGS%20AUDIT.md) for coverage,
@@ -66,7 +73,7 @@ concrete deviations and the next implementation steps.
 | --- | --- | --- | --- |
 | Display an application view | App layout | [base.html](../shared/templates/base.html), [views.py](../shared/views.py) | Common document, fonts, palette, stylesheet and UI scripts; app-specific blocks supply content. |
 | Identify app and return to parent | App header | [header.html](../shared/templates/header.html), [base.css](../shared/base.css), [appearance_contract.py](../shared/appearance_contract.py) | Same header geometry, 44 px targets, 17 px icons. Native launcher consumes generated LayoutContract. Editor/laptop use shell for specialized commands. |
-| Browse Planner objects | Collection toolbar and metadata | [collection-toolbar.html](../apps/planner/components/collection-toolbar.html), [planner-controls.js](../apps/planner/planner-controls.js), [base.css](../shared/base.css) | Five equal icon targets, no standalone count row, optional real folder/context and aligned date. |
+| Browse Planner objects | Collection toolbar and metadata | [collection-toolbar.html](../apps/planner/components/collection-toolbar.html), [planner-controls.js](../apps/planner/planner-controls.js), [base.css](../shared/base.css) | Five visible R4 commands, equal icon targets, no standalone count or redundant folder label, aligned date. |
 | Configure current view | Full-screen Settings | [settings.html](../shared/templates/settings.html), [view-settings.js](../shared/view-settings.js), [base.css](../shared/base.css) | Shared heading, Back, groups, rows and navigation. Existing controls retain their owner; no duplicate preference storage. |
 | Identify current view | Section heading | [heading.html](../shared/templates/heading.html) | One heading scale and row origin; use `section` for contextual actions, `single` for title only. |
 | Turn an independent binary preference or mode on/off | Switch | [switch.html](../shared/templates/switch.html), [AppUI.switchField](../shared/ui-controls.js), [base.css](../shared/base.css) | A native checkbox with role=switch is authoritative. Entire label is a 44 px target; shared decorative track; keyboard, checked, disabled, native change, focus, reduced motion. |

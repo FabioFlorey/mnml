@@ -79,7 +79,7 @@
   const kind=section;if(kind==="calendar")return;
   try{
    const {folders}=await api("folders",{kind});
-   const choices=[{value:"*",label:tr("All folders")},{value:"",label:tr("Unfiled")},...folders.map(f=>({value:f.id,label:f.name})),{value:"new",label:tr("Add folder")},{value:"move",label:tr("Move to folder")},{value:"manage",label:tr("Folder actions")}];
+   const choices=[{value:"*",label:tr("All folders")},{value:"",label:tr("Without folder")},...folders.map(f=>({value:f.id,label:f.name})),{value:"new",label:tr("Add folder")},{value:"move",label:tr("Move to folder")},{value:"manage",label:tr("Folder actions")}];
    const selected=await AppUI.choose(tr("Folders"),choices,folderScopes[kind]);
    if(selected===null||kind!==section||!active)return;
    if(selected==="new"){
@@ -97,7 +97,7 @@
     if(op==="rename"){
      const name=await AppUI.ask(tr("Folder name"),folders.find(f=>f.id===id).name,{title:"Rename folder",maxLength:100,confirmLabel:"Save"});
      if(name?.trim())await api("folder",{kind,operation:"rename",id,name});
-    }else if(op==="delete"&&await AppUI.ask(tr("Its contents will become unfiled."),null,{title:"Delete folder",confirmLabel:"Delete"})){
+    }else if(op==="delete"&&await AppUI.ask(tr("Its contents will remain in the collection."),null,{title:"Delete folder",confirmLabel:"Delete"})){
      await api("folder",{kind,operation:"delete",id});if(folderScopes[kind]===id)folderScopes[kind]="*";
     }
     await load();

@@ -1,4 +1,4 @@
-const CACHE="local-apps-shell-278";
+const CACHE="local-apps-shell-279";
 const ASSETS=/* mnml:assets */[];
 const ALIASES=/* mnml:aliases */{};
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));

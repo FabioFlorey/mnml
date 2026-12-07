@@ -321,8 +321,6 @@ function createPlannerCalendar({ api, views, controls, navigation, save }) {
       : null;
     const actions = menu(
       'Calendar actions',
-      ...(eventTools ? [...eventTools.menu.lastChild.children] : []),
-
       btn('Today', () => {
         setDay(today());
         return returnToCalendar();
@@ -480,7 +478,8 @@ function createPlannerCalendar({ api, views, controls, navigation, save }) {
     async function draw() {
       const epoch = ++generation;
       controls.hidden = mode === 'events';
-      eventTools?.showToolbar(mode === 'events');
+      actions.hidden = mode === 'events';
+      if (actions.hidden) actions.open = false;
       const title = document.getElementById('planner-title');
       if (title)
         title.textContent =

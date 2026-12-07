@@ -89,8 +89,6 @@ main>.planner-section-nav>button.icon-only[aria-current=page]{color:var(--select
 .planner-view .planner-row>a,.planner-view .planner-row>a:visited{color:var(--site-fg);text-decoration:none}
 .planner-view .planner-row>a:hover,.planner-view .planner-row>a:focus-visible{color:var(--site-accent)}
 
-#notes-view-menu{margin-inline-start:auto}
-#notes-view-menu .app-menu-panel button[aria-current=page]{color:var(--selection-fg,var(--site-fg))}
 #planner-settings.icon-only[aria-current=page]{color:var(--selection-fg,var(--site-fg))}
 
 .planner-view .planner-primary,.planner-title-form .planner-primary,.planner-dialog .planner-primary{color:var(--site-muted)}

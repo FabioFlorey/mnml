@@ -15,9 +15,8 @@ try{
  assert.deepEqual(await ev("[...document.querySelectorAll('[data-planner-section]')].map(b=>b.getAttribute('aria-label'))"),["Notes","Reminders","Calendar","Tasks","Projects"]);
  const isNeutral=selector=>ev(`(()=>{const n=document.querySelector(${JSON.stringify(selector)}),sample=document.createElement("span");sample.style.color="var(--site-muted)";document.body.append(sample);const muted=getComputedStyle(sample).color;sample.remove();return !!n&&getComputedStyle(n).color===muted})()`);
  assert.equal(await isNeutral("#new-note"),true,"New uses ordinary muted icon color");
- await click("#new-note");
- await until("!!document.querySelector('.planner-new-grid')","Icon New menu");
- await click(".planner-new-grid [data-action=Task]");
+ await go("/planner/tasks/");
+ await click(".planner-collection-toolbar [data-collection-action=new]");
  await until("location.pathname==='/planner/tasks/'&&!!document.querySelector('.planner-title-form input')","Checklist draft opens directly");
  assert.equal(await ev("!!document.querySelector('#planner-new')"),false,"No duplicate global New");
  await ev("document.querySelector('.planner-item-entry input').value='Bread';document.querySelector('.planner-item-entry').requestSubmit()");
@@ -39,8 +38,8 @@ try{
  const r=(await api("get",{id})).record;
  await api("save",{...r,view:"checklist",states:["todo","done"],items:r.items.map(i=>({...i,start:"2026-12-06",deadline:"2026-12-07",duration:[2,2,2]})),schedule_mode:"items"});
  await go("/planner/");
- await click("#new-note");await until("!!document.querySelector('.planner-new-grid')","Global menu");
- await click(".planner-new-grid [data-action=Project]");
+ await go("/planner/projects/");
+ await click(".planner-collection-toolbar [data-collection-action=new]");
  await until("!!document.querySelector('.planner-gantt')","Project draft has Gantt before title");
  assert.equal(await ev("!!document.querySelector('#planner-new')"),false);
  await click('summary[aria-label="Project actions"]');await click('[data-action="Add member"]');await pick("Groceries");
@@ -76,8 +75,8 @@ try{
  await go("/planner/projects/");
  assert.equal(await ev("!!document.querySelector('#planner-new')"),false,"No New button in Project collection");
  await go("/planner/");
- await click("#new-note");await until("!!document.querySelector('.planner-new-grid')","Global menu");
- await click(".planner-new-grid [data-action=Task]");
+ await go("/planner/tasks/");
+ await click(".planner-collection-toolbar [data-collection-action=new]");
  await until("!!document.querySelector('.planner-task-toolbar [data-choice=board]')","Unified task draft");
  await click(".planner-task-toolbar [data-choice=board]");
  await until("!!document.querySelector('.planner-board')","Three-state task");
@@ -391,24 +390,24 @@ try{
  await until("!!document.querySelector("+JSON.stringify(reminderSelector+" .fa-secret")+")","Secret reminder icon");
  const states=await ev("AppUI.request('Planner','reminders',{})");
  assert.equal(states.reminders.find(r=>r.id===remindersFixture.id).hidden,true);
- await click('summary[aria-label="Reminder views"]');await click('.app-action-menu[open] [data-action=Filter]');await pick("Completed");
+ await click('.planner-collection-toolbar [data-collection-action=filter]');await pick("Completed");
  await until("!document.querySelector('.reminder-row')","Completed one-shots removed");
  assert.equal(states.reminders.some(r=>r.id===remindersFixture.expired),false);
  assert.equal(await ev("document.querySelector('#reminder-list').textContent.includes('Completed / sent')"),false);
- await click('[data-collection-action=sort]');await pick("Title");
- await click('summary[aria-label="Reminder views"]');await click('.app-action-menu[open] [data-action=Search]');
+ await click('[data-collection-action=sort]');await pick("Most recent");
+ await click('.planner-collection-toolbar [data-collection-action=search]');
  await until("!!document.querySelector('.planner-dialog[open] input[type=search]')","Search reminders");
  await ev("document.querySelector('.planner-dialog[open] input[type=search]').value='missing';document.querySelector('.planner-dialog[open] form').requestSubmit()");
  await until("!document.querySelector('.reminder-row')","Search filter");
  const heights=[];
  for(const path of ["/planner/","/planner/reminders/","/planner/calendar/","/planner/tasks/","/planner/projects/"]){
-  await go(path);await until("!!document.querySelector('.notes-heading .app-action-menu')","Section submenu");
+  await go(path);await until("!!document.querySelector('.planner-collection-toolbar')","Section submenu");
   heights.push(await ev("document.querySelector('.notes-heading').getBoundingClientRect().height"));
-  assert.deepEqual(await ev("[...document.querySelectorAll('.notes-heading [data-collection-command]')].map(b=>b.dataset.collectionCommand)"),["new-folder","new","sort","filter","search"],path);
+  assert.deepEqual(await ev("[...document.querySelectorAll('.planner-collection-toolbar [data-collection-command]')].map(b=>b.dataset.collectionCommand)"),["new-folder","new","sort","filter","search"],path);
 
   if(path!=="/planner/calendar/"){
    await until("document.querySelectorAll('.planner-collection-toolbar [data-collection-action]').length===5","Shared five actions");
-   assert.deepEqual(await ev("[...document.querySelectorAll('.planner-collection-toolbar [data-collection-action]')].map(b=>b.dataset.collectionAction)"),["list","pinned","folders","new","sort"]);
+   assert.deepEqual(await ev("[...document.querySelectorAll('.planner-collection-toolbar [data-collection-action]')].map(b=>b.dataset.collectionAction)"),["new-folder","new","sort","filter","search"]);
   }
  }
  assert.ok(heights.every(h=>h===heights[0]),JSON.stringify(heights));

@@ -304,8 +304,8 @@ Reuse the same renderers, validation, deletion rules and transaction handlers as
 ### Required collection submenus
 
 All five phone/web Planner collections (Notes, Reminders, Calendar Events,
-Tasks and Projects) expose the same first five submenu actions: New folder,
-New object, Sort by date, Filter, Search. Folder ownership is per object kind;
+Tasks and Projects) expose exactly five visible secondary-row actions: New folder,
+New object, Sort by date, Filter, Search. New opens only the current object editor. Folder browsing and pinned selection belong to Filter, not a duplicate action row. Folder ownership is per object kind;
 the same folder name may exist independently in each collection. Existing
 folders and assignments are retained by schema 8 migration.
 

@@ -1,22 +1,19 @@
-{# Canonical collection shortcuts: no badges, captions or result counter. #}
-{% macro toolbar(notes=false) -%}
+{# The visible collection submenu is the five-command contract. #}
+{% macro toolbar(notes=false, list_view=true) -%}
 <div class="planner-collection-toolbar{% if notes %} notes-toolbar{% endif %}" data-component="planner-collection-toolbar" role="group" aria-label="Collection actions">
-  <div class="planner-collection-scopes"{% if notes %} id="note-filters"{% endif %}>
-    {% for key, label, icon, route in [
-      ("list", "All notes" if notes else "List", "list", "/planner/"),
-      ("pinned", "Pinned notes" if notes else "Pinned", "thumbtack", "/planner/?scope=pinned"),
-      ("folders", "Folders", "folder", "/planner/folders/")
-    ] %}
-    <button type="button" data-collection-action="{{ key }}"{% if notes %} data-route="{{ route }}" data-note-filter="{{ "all" if key == "list" else key }}"{% endif %} data-fa="{{ icon }}" data-fa-label="{{ label }}">{{ label }}</button>
-    {% endfor %}
-  </div>
-  <button type="button" data-collection-action="new"{% if notes %} id="new-note" data-route="/planner/edit/"{% endif %} data-fa="file-circle-plus" data-fa-label="New">New</button>
-  <button type="button" data-collection-action="sort"{% if notes %} id="note-sort"{% endif %} data-fa="sort-notes" data-fa-label="{{ "Sort notes" if notes else "Sort" }}" aria-haspopup="dialog">Sort</button>
-  {% if notes %}
+  {% for key, label, icon in [
+    ("new-folder", "New folder", "folder-plus"),
+    ("new", "New note" if notes else "New", "file-circle-plus"),
+    ("sort", "Sort notes" if notes else "Sort", "sort-notes"),
+    ("filter", "Filter notes" if notes else "Filter", "filter"),
+    ("search", "Search notes" if notes else "Search", "magnifying-glass")
+  ] %}
+  <button type="button" data-collection-action="{{ key }}" data-collection-command="{{ key }}"{% if notes and key == "new" %} id="new-note"{% elif notes and key == "sort" %} id="note-sort"{% endif %} data-fa="{{ icon }}" data-fa-label="{{ label }}"{% if key != "new" %} aria-haspopup="dialog"{% endif %}>{{ label }}</button>
+  {% endfor %}
+  {% if notes and list_view %}
   <select hidden id="sort" aria-label="Sort notes">
     <option value="newest">Recently edited</option>
     <option value="oldest">Oldest</option>
-    <option value="title">Title</option>
   </select>
   {% endif %}
 </div>

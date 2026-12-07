@@ -1,4 +1,5 @@
 {% extends "shared/templates/base.html" %}
+{% set local_settings = true %}
 {% import "shared/templates/header.html" as H with context %}
 {% import "shared/templates/heading.html" as T %}
 {% import "shared/templates/switch.html" as S %}
@@ -44,6 +45,5 @@
 <main>{% call T.section("topline notes-heading") %}{{ T.title('Reminders', id='') }}{% endcall %}{% include "apps/planner/collection-nav.inc" %}
 {% from "apps/planner/components/collection-toolbar.html" import prototype %}
 {{ prototype() }}
-<button id="reminder-diagnostics" type="button" hidden data-fa="gear" data-fa-label="Notification diagnostics">Notification diagnostics</button>
 <div class="notes-status-line"><span id="status" role="status"></span></div><div id="reminder-diagnostics-panel" hidden><button id="test-notification" type="button" data-fa="bell" data-fa-label="Test notification" data-fa-text>Test notification</button></div><div id="notification-permissions" class="settings-group" hidden><p id="notification-status" class="app-status"></p><div class="action-group"><button id="enable-notifications" type="button">Enable notifications</button><button id="notification-settings" type="button">Notification settings</button><button id="precise-alarms" type="button">Precise alarms</button></div></div><div id="reminder-list"></div></main>
 {% endblock %}

@@ -3145,3 +3145,12 @@ Item state|Stato elemento
 Filter items|Filtra elementi
 Delete this event?|Eliminare questo evento?
 `);
+
+PeaLanguage.add(`
+Without folder|Senza cartella
+No folder|Nessuna cartella
+Remove from folder|Rimuovi dalla cartella
+Its contents will remain in the collection.|Il contenuto rimarrà nella raccolta.
+Its notes will remain in Notes.|Le note rimarranno in Note.
+Planner settings|Impostazioni Planner
+`);

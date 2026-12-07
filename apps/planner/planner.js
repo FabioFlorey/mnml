@@ -130,7 +130,7 @@ const Planner = (() => {
     plus,
     opts,
   };
-  const { mount, draftEditor, newRecord } = createPlannerRecords({
+  const { mount, draftEditor } = createPlannerRecords({
     api,
     channel,
     views,
@@ -185,102 +185,80 @@ const Planner = (() => {
         'Change editor preferences and manage backups.'
       );
     }
-    // Notes-specific navigation belongs in its own heading menu, not a second
-    // global navigation row. Settings is a common destination, not a Notes view.
     if (section === 'notes' && path !== 'settings') {
-      const heading = document.querySelector('.notes-heading');
-      if (!heading) return;
+      const bar = document.querySelector('.planner-collection-toolbar');
+      if (!bar) return;
       const scoped = new URLSearchParams(location.search);
-      const current =
-        path === 'folders' || scoped.has('folder') || scoped.has('tag')
-          ? 'folders'
-          : path === 'search'
-            ? 'search'
-            : scoped.get('scope') === 'unfiled'
-              ? 'unfiled'
-              : 'all';
-      const options = [
-        ['all', 'All notes', 'list', '/planner/'],
-        ['folders', 'Folders', 'folder', '/planner/folders/'],
-        [
-          'unfiled',
-          'Unfiled notes',
-          'folder-unfiled',
-          '/planner/?scope=unfiled',
-        ],
-        ['search', 'Search', 'magnifying-glass', '/planner/search/'],
-      ];
-      const actions = options.map(([id, label, icon, route]) => {
-        const b = btn(label, () => location.assign(route), icon);
-        b.dataset.noteView = id;
-        if (current === id) b.setAttribute('aria-current', 'page');
-        return b;
-      });
-      const commands = collectionCommands('note', {
-        'new-folder': async () => {
-          const name = await AppUI.ask(tr('Folder name'), '', {
-            title: 'New folder',
-            maxLength: 100,
-            confirmLabel: 'Save',
-          });
-          if (!name?.trim()) return;
-          const folder = await AppUI.request('Planner', 'folder', {
-            operation: 'add',
-            kind: 'note',
-            name: name.trim(),
-          });
-          location.assign('/planner/?folder=' + encodeURIComponent(folder.id));
+      collectionCommands(
+        'note',
+        {
+          'new-folder': async () => {
+            const name = await AppUI.ask(tr('Folder name'), '', {
+              title: 'New folder',
+              maxLength: 100,
+              confirmLabel: 'Save',
+            });
+            if (!name?.trim()) return;
+            const folder = await AppUI.request('Planner', 'folder', {
+              operation: 'add',
+              kind: 'note',
+              name: name.trim(),
+            });
+            location.assign(
+              '/planner/?folder=' + encodeURIComponent(folder.id)
+            );
+          },
+          new: () =>
+            location.assign(
+              '/planner/edit/' +
+                (scoped.has('folder')
+                  ? '?folder=' + encodeURIComponent(scoped.get('folder'))
+                  : '')
+            ),
+          sort: async () => {
+            const input = document.getElementById('sort');
+            const value = await AppUI.choose(
+              tr('Sort notes'),
+              [
+                { value: 'newest', label: tr('Recently edited') },
+                { value: 'oldest', label: tr('Oldest') },
+              ],
+              input?.value || 'newest'
+            );
+            if (value === null) return;
+            if (input) {
+              input.value = value;
+              input.dispatchEvent(new Event('change', { bubbles: true }));
+            } else location.assign('/planner/?sort=' + value);
+          },
+          filter: () => filterNotes(scoped),
+          search: async () => {
+            const value = await AppUI.ask(
+              tr('Search notes'),
+              document.getElementById('search')?.value || scoped.get('q') || '',
+              {
+                title: 'Search notes',
+                maxLength: 512,
+                confirmLabel: 'Search',
+              }
+            );
+            if (value === null) return;
+            const query = new URLSearchParams(scoped);
+            query.set('q', value.trim());
+            location.assign('/planner/search/?' + query);
+          },
         },
-        new: () =>
-          location.assign(
-            '/planner/edit/' +
-              (scoped.has('folder')
-                ? '?folder=' + encodeURIComponent(scoped.get('folder'))
-                : '')
-          ),
-        sort: async () => {
-          const input = document.getElementById('sort');
-          const value = await AppUI.choose(
-            tr('Sort notes'),
-            [
-              { value: 'newest', label: tr('Recently edited') },
-              { value: 'oldest', label: tr('Oldest') },
-            ],
-            input?.value || 'newest'
-          );
-          if (value === null) return;
-          if (input) {
-            input.value = value;
-            input.dispatchEvent(new Event('change', { bubbles: true }));
-          } else location.assign('/planner/?sort=' + value);
-        },
-        filter: () => filterNotes(scoped),
-        search: async () => {
-          const value = await AppUI.ask(
-            tr('Search notes'),
-            document.getElementById('search')?.value || scoped.get('q') || '',
-            {
-              title: 'Search notes',
-              maxLength: 512,
-              confirmLabel: 'Search',
-            }
-          );
-          if (value === null) return;
-          const query = new URLSearchParams(scoped);
-          query.set('q', value.trim());
-          location.assign('/planner/search/?' + query);
-        },
-      });
-      commands[4].dataset.noteView = 'search';
-      if (current === 'search')
-        commands[4].setAttribute('aria-current', 'page');
-      const details = menu(
-        'Notes views',
-        ...commands,
-        ...actions.filter((a) => a.dataset.noteView !== 'search')
+        bar
       );
-      details.id = 'notes-view-menu';
-      heading.append(details);
+      bar
+        .querySelector('[data-collection-command=filter]')
+        .toggleAttribute(
+          'data-active-filter',
+          scoped.has('folder') || scoped.has('tag') || scoped.has('scope')
+        );
+      bar
+        .querySelector('[data-collection-command=search]')
+        .toggleAttribute('data-active-filter', !!scoped.get('q'));
     }
   }
   async function filterNotes(scoped) {
@@ -290,7 +268,8 @@ const Planner = (() => {
       [
         { value: 'all', label: tr('All notes') },
         { value: 'pinned', label: tr('Pinned notes') },
-        { value: 'unfiled', label: tr('Unfiled notes') },
+        { value: 'unfiled', label: tr('Without folder') },
+        { value: 'folders', label: tr('Folders') },
         ...filters.map((f) => ({ value: f.id, label: f.name })),
         { value: 'new', label: tr('New named filter') },
         ...(filters.length
@@ -300,11 +279,13 @@ const Planner = (() => {
       scoped.get('filter') || scoped.get('scope') || 'all'
     );
     if (chosen === null) return;
+    if (chosen === 'folders') return location.assign('/planner/folders/');
     const apply = (filter) => {
       const query = new URLSearchParams(scoped);
       query.delete('tag');
       query.delete('scope');
       query.delete('filter');
+      if (chosen === 'all') query.delete('folder');
       if (filter) {
         query.set('tag', filter.tag);
         query.set('filter', filter.id);
@@ -694,7 +675,6 @@ const Planner = (() => {
     draftEditor,
     calendarPage,
     choose,
-    newRecord,
     reminderLink,
     dateNote,
     refresh,

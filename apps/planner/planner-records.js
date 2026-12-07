@@ -190,31 +190,6 @@ function createPlannerRecords({
     );
     return result;
   }
-  function newRecord(notePath = '/planner/edit/', only = null) {
-    return modal('New', (body, d) => {
-      const actions = el('div', undefined, 'planner-new-grid');
-      for (const [name, kind, view] of [
-        ['Note', 'note'],
-        ['Task', 'task', 'checklist'],
-        ['Project', 'project'],
-      ]) {
-        if (only && kind !== only) continue;
-        const b = btn(name, () => {
-          d.close();
-          if (kind === 'note') location.assign(notePath);
-          else
-            location.assign(
-              '/planner/' +
-                (kind === 'task' ? 'tasks' : 'projects') +
-                '/?new=' +
-                (view || kind)
-            );
-        });
-        actions.append(b);
-      }
-      body.append(actions);
-    });
-  }
   function mount(
     parent,
     id,
@@ -545,5 +520,5 @@ function createPlannerRecords({
     return load;
   }
 
-  return { mount, draftEditor, newRecord };
+  return { mount, draftEditor };
 }

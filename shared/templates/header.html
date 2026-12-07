@@ -20,7 +20,7 @@
 <a id="global-settings" href="/settings/" data-fa="gear" data-fa-label="Settings">Settings</a>
 {% endif %}
 {% if planner %}<button id="planner-settings" type="button" data-route="/planner/settings/" data-fa="gear" data-fa-label="Settings">Settings</button>{% endif %}
-{% if local_settings|default(false) %}{{ settings_button() }}{% endif %}
+{% if local_settings|default(false) and not planner %}{{ settings_button() }}{% endif %}
 {% if game %}<button id="game-settings" type="button" data-fa="gear" data-fa-label="Game settings">Settings</button>{% endif %}
 {{ theme_button() }}
 </div>

@@ -41,5 +41,5 @@
 {% endblock %}
 {% block content %}
 <main>{% call T.section("topline notes-heading") %}{{ T.title('Folders', id='') }}{% endcall %}{% include "apps/planner/collection-nav.inc" %}
-<div class="notes-command-strip"><button id="add-folder" type="button" data-fa="folder-plus" data-fa-label="Add folder">Add folder</button></div><div class="notes-status-line"><span id="status" role="status"></span></div><div id="folder-links"></div><div id="tag-links"></div></main>
+{% from "apps/planner/components/collection-toolbar.html" import toolbar %}{{ toolbar(notes=true, list_view=false) }}<div class="notes-status-line"><span id="status" role="status"></span></div><div id="folder-links"></div><div id="tag-links"></div></main>
 {% endblock %}

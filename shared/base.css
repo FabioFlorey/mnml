@@ -1492,7 +1492,6 @@ label.app-switch[hidden]{display:none!important}
   padding: 0;
   border: 0;
 }
-.planner-collection-scopes { display: contents; }
 .planner-collection-toolbar button {
   display: flex;
   align-items: center;
@@ -1505,7 +1504,7 @@ label.app-switch[hidden]{display:none!important}
   background: transparent;
   color: var(--site-muted);
 }
-.planner-collection-toolbar button:is([aria-current="page"], [aria-pressed="true"]) {
+.planner-collection-toolbar button[data-active-filter] {
   color: var(--selection-fg, var(--site-fg));
 }
 .planner-collection-meta > :is(.planner-meta-folder, .planner-meta-context) {

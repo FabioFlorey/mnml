@@ -6,6 +6,19 @@ approval.
 
 ## [Unreleased] — 2026-12-07
 
+- Correct the actual visible Planner secondary submenu: New folder,
+  New object, date Sort, Filter and Search. Replace the former
+  List/Pinned/Folders/New/Sort row and remove the duplicate overflow menu.
+- Direct object-specific creation; folder and pinned navigation through
+  Filter. Apply the same template to the Notes folder browser and all
+  Calendar modes. Keep calendar-only commands separate from Events.
+- Move notification diagnostics to contextual full-screen Reminders
+  Settings. Remove remaining artificial Unfiled headings and pseudo-folder
+  labels; keep explicit folder removal and filtering available.
+- Verify five visible icons, shared separator, no duplicates, 320/393 px
+  geometry, English/Italian names, independent folder creation, saved
+  filters, calendar, task/project drafts and settings navigation.
+
 - Use one rendered Planner collection toolbar for Notes (including search
   and folder scopes), Reminders, Tasks, Projects and the Events list.
   Remove the orphan reminder count strip and Notes navigation badges

@@ -171,7 +171,7 @@ async function sendDraft(d,compact=false){
 }
 function options(select,all=false,selected=""){
  select.replaceChildren();if(all){const x=el("option",tr("All folders"));x.value="*";select.append(x);}
- const empty=el("option",tr("Unfiled"));empty.value="";select.append(empty);
+ const empty=el("option",tr("No folder"));empty.value="";select.append(empty);
  for(const f of state.folders){const x=el("option",f.name);x.value=f.id;select.append(x);}
  if(selected&&selected!=="*"&&!Array.from(select.options).some(o=>o.value===selected)){const x=el("option",tr("Unavailable folder"));x.value=selected;select.append(x);}
  select.value=selected;if(select.selectedIndex<0)select.value=all?"*":"";
@@ -191,14 +191,7 @@ function collection(label,count,href){
  a.href=href;const glyph=AppIcons.svg(label.startsWith("#")?"tag":"folder");glyph.classList.add("list-identity");name.append(glyph,el("span",label));const arrow=AppIcons.svg("chevron-right");arrow.classList.add("list-chevron");const labelCount=el("span",undefined,"notes-row-count");labelCount.append(el("span",String(count)),el("small",tr(count===1?"note":"notes")));end.append(labelCount,arrow);a.append(name,end);return a;
 }
 function collections(){
- const scopedFolder=params.has("folder")||params.has("tag");
- const filters=$("note-filters");
- if(!filters)return;
- $("folder-up").hidden=!scopedFolder;
- const selected=scopedFolder?"folders":scope==="pinned"?"pinned":scope==="all"?"all":null;
- for(const a of filters.querySelectorAll("[data-note-filter]")){
-  if(a.dataset.noteFilter===selected)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
- }
+ if($("folder-up"))$("folder-up").hidden=!(params.has("folder")||params.has("tag"));
 }
 function actionMenu(label,buttons){
  const menu=AppUI.menu(label,buttons);menu.classList.add("row-menu");menu.lastChild.classList.add("row-menu-panel");return menu;
@@ -759,7 +752,7 @@ async function reminderView(){
  if(!reminderTools)reminderTools=Planner.collectionTools("Reminder views",[
   ["active","Active"],["all","All"],...Object.entries(reminderStates).map(([v,x])=>[v,x[1]]),["secret","Secret"]
  ],"active",reminderView,[["due","Scheduled time"],["recent","Most recent"],["title","Title"]],"reminder");
- const diagnostics=$("reminder-diagnostics");if(diagnostics&&!reminderTools.menu.contains(diagnostics)){AppIcons.set(diagnostics,"gear","Notification diagnostics",true);reminderTools.menu.lastChild.append(diagnostics);diagnostics.hidden=false;}
+
  const tools=reminderTools.state;
  const rows=data.reminders.filter(r=>{
   const st=reminderState(r,now);
@@ -796,7 +789,15 @@ async function reminderView(){
  status("");
  const testNotification=()=>api("reminder_test",{}).then(()=>status("TEST REQUESTED")).catch(e=>status(e.message));
  const native=window.PeaNative;
- $("reminder-diagnostics").onclick=()=>{$("reminder-diagnostics-panel").hidden=!$("reminder-diagnostics-panel").hidden;};
+ if(!$("planner-settings").dataset.reminderSettings){
+  $("planner-settings").dataset.reminderSettings="true";
+  $("planner-settings").onclick=()=>ViewSettings.open();
+  ViewSettings.register(()=>({title:tr("Reminders"),rows:()=>{
+   const panel=$("reminder-diagnostics-panel");panel.hidden=false;
+   const general=button("Planner settings",()=>location.assign(ViewSettings.destination("/planner/settings/")));
+   return [ViewSettings.group(tr("Notification diagnostics"),[ViewSettings.host(panel)]),ViewSettings.group("",[general])];
+  },after:()=>{$("reminder-diagnostics-panel").hidden=true;}}));
+ }
  function capabilities(){if(!native)return;const ready=native.notificationsReady(),exact=native.exactAlarmsReady();$("notification-permissions").hidden=ready&&exact;$("notification-status").textContent=!ready?"Notifications disabled. Enable them to receive reminders.":"Precise alarms disabled. Android may delay reminders.";$("enable-notifications").hidden=$("notification-settings").hidden=ready;$("precise-alarms").hidden=exact;if(ready&&reminderTestPending){reminderTestPending=false;testNotification();}}
  window.peaReminderCapabilities=capabilities;
  if(native){$("enable-notifications").onclick=()=>native.requestNotifications();$("notification-settings").onclick=()=>native.notificationSettings();$("precise-alarms").onclick=()=>native.requestExactAlarms();capabilities();}
@@ -808,10 +809,10 @@ async function folderView(){
  const out=$("folder-links"),tags=$("tag-links");out.replaceChildren();if(!state.folders.length)out.append(el("p",tr("No folders."),"notes-muted"));
  for(const f of state.folders){
   const row=el("div",undefined,"collection-row"),link=collection(f.name,f.count,"/planner/?folder="+encodeURIComponent(f.id));
-  const menu=actionMenu("Folder actions",[button("RENAME",async()=>{const name=await AppUI.ask("Folder name",f.name,{title:"Rename folder",maxLength:100,confirmLabel:"Save"});if(name?.trim()){await api("folder",{operation:"rename",id:f.id,name});await folderView();}}),button("DELETE",async()=>{if(await AppUI.ask("Its notes will become unfiled.",null,{title:"Delete folder",confirmLabel:"Delete"})){await api("folder",{operation:"delete",id:f.id});await folderView();}})]);
+  const menu=actionMenu("Folder actions",[button("RENAME",async()=>{const name=await AppUI.ask("Folder name",f.name,{title:"Rename folder",maxLength:100,confirmLabel:"Save"});if(name?.trim()){await api("folder",{operation:"rename",id:f.id,name});await folderView();}}),button("DELETE",async()=>{if(await AppUI.ask("Its notes will remain in Notes.",null,{title:"Delete folder",confirmLabel:"Delete"})){await api("folder",{operation:"delete",id:f.id});await folderView();}})]);
   row.append(link,menu);Planner.holdRow(row,link,menu);out.append(row);
  }
- $("add-folder").onclick=async()=>{const name=await AppUI.ask("Folder name","",{title:"New folder",maxLength:100,confirmLabel:"Save"});if(name?.trim())try{await api("folder",{operation:"add",name});await folderView();}catch(e){status(e.message);}};
+
  tags.replaceChildren();if(state.tags?.length){tags.append(el("h2",tr("Tags")));for(const t of state.tags)tags.append(collection("#"+t.name,t.count,"/planner/?tag="+encodeURIComponent(t.name)));}
  status(offline?"OFFLINE":"");
 }
@@ -821,7 +822,7 @@ function setupNotesControls(){
  pinned:["Pinned notes","Show only pinned notes."],unfiled:["Unfiled notes","Show notes that do not belong to a folder."]
  };
  for(const b of document.querySelectorAll("button[data-route]:not([data-planner-section],#planner-settings)")){
-  b.onclick=()=>{if(b.id==="new-note"){rememberList();try{sessionStorage.setItem("notes-return",location.pathname+location.search);}catch{}if(typeof Planner!=="undefined"){Planner.newRecord(b.dataset.route).catch(e=>status(e.message));return;}}location.assign(b.dataset.route);};
+  b.onclick=()=>{location.assign(b.dataset.route);};
   const d=descriptions[b.dataset.noteFilter]||(b.id==="new-reminder"?["New reminder","Create a note with a scheduled reminder."]:["New","Create a note, task or project."]);
   AppUI.explain(b,...d);
  }
@@ -836,6 +837,11 @@ function setupNotesControls(){
  if($("folder-up"))$("folder-up").onclick=()=>location.assign("/planner/folders/");
 }
 setupNotesControls();
+if($("new-note"))$("new-note").onclick=()=>{
+ rememberList();try{sessionStorage.setItem("notes-return",location.pathname+location.search);}catch{}
+ location.assign("/planner/edit/"+(params.has("folder")?"?folder="+encodeURIComponent(params.get("folder")):""));
+};
+
 if($("planner-examples"))$("planner-examples").onclick=async()=>{try{const result=await api("planner_examples",{});status(result.created.length+" "+tr("examples added"));await loadState();}catch(e){status(e.message);}};
 if($("planner-laptop-connect")){const b=$("planner-laptop-connect");b.disabled=!window.PeaNative?.laptopOpen;b.onclick=()=>window.PeaNative.laptopOpen();}
 if($("planner-laptop-settings"))$("planner-laptop-settings").onclick=()=>Planner.laptopSettings().catch(e=>status(e.message));
@@ -849,7 +855,7 @@ if($("planner-laptop-settings"))$("planner-laptop-settings").onclick=()=>Planner
   const initialSort=params.get("sort")||listPosition?.sort;if([...sort.options].some(o=>o.value===initialSort))sort.value=initialSort;
   if(params.has("tag"))document.querySelector("h1").textContent="#"+params.get("tag");
   else if(scope==="pinned")document.querySelector("h1").textContent=tr("Pinned");
-  else if(scope==="unfiled")document.querySelector("h1").textContent=tr("Unfiled");
+
   if($("search"))$("search").value=params.has("q")?params.get("q"):(listPosition?.q||"");
  }
  const freshEditor=view==="edit"&&!params.has("id");
@@ -870,7 +876,7 @@ if($("planner-laptop-settings"))$("planner-laptop-settings").onclick=()=>Planner
  const paths={list:"/planner/",search:"/planner/search/",folders:"/planner/folders/",reminders:"/planner/reminders/",edit:"/planner/",settings:"/planner/settings/"};
  for(const a of document.querySelectorAll(".notes-nav a")){a.removeAttribute("aria-current");if(a.getAttribute("href")===paths[view])a.setAttribute("aria-current","page");}
  if(view==="list"||view==="search"){
-  await loadState(initialReads?.state);if(params.has("folder")){document.querySelector("h1").textContent=state.folders.find(f=>f.id===params.get("folder"))?.name||"Folder";$("new-note").dataset.route="/planner/edit/?folder="+encodeURIComponent(params.get("folder"));}
+  await loadState(initialReads?.state);if(params.has("folder")){document.querySelector("h1").textContent=state.folders.find(f=>f.id===params.get("folder"))?.name||"Folder";}
   if($("search")){let debounce;$("search").oninput=()=>{clearTimeout(debounce);debounce=setTimeout(()=>list(true).catch(e=>status(e.message)),200);};}
   const sort=$("sort"),sortButton=$("note-sort");
   const sortLabel=()=>sortButton.setAttribute("aria-label",tr("Sort notes")+": "+tr(sort.selectedOptions[0]?.textContent||""));

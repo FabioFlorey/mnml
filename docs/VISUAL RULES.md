@@ -185,7 +185,7 @@ Reference count typography:
 
 The count represents the exact filtered result total, not just the loaded page size. Unknown or not-yet-loaded totals display an em dash rather than a false zero. Numeric badges on navigation icons may communicate their associated unread or saved counts without extra captions.
 
-Keep status and count separate. The status region is for actual progress, failures or other relevant messages, below the toolbar; when empty it occupies no space. An empty collection may show a brief contextual message such as No unread articles. Do not invent counts or use a status line to duplicate the count. Planner uses its shared five-action shortcut row without a collection counter; do not add a separate count strip. Omit an absent folder name rather than labeling a record "Unfiled"; do not repeat the current folder in every row.
+Keep status and count separate. The status region is for actual progress, failures or other relevant messages, below the toolbar; when empty it occupies no space. An empty collection may show a brief contextual message such as No unread articles. Do not invent counts or use a status line to duplicate the count. Planner uses its shared visible five-action submenu (New folder, New object, Sort, Filter, Search), with no counter or duplicate overflow. Omit absent folder names; never label a record or pseudo-folder "Unfiled". Do not repeat the current folder in every row.
 
 ## 8. Single-value views and selectable options
 
@@ -728,7 +728,7 @@ reference and pause/resume behavior. The view remains readable when the
 phone is flat, upright or in landscape.
 
 ## Current feature-specific acceptance
-Preserve Notes scoped counts and writing-first layout, RSS aligned five-column collection strips and scrollable article, and Codes three-button navigation with six-slot Cards strip. Use meaningful labels/units, contextual object holds, command-purpose holds and keyboard alternatives. Retain graphical previews and platform permission/document pickers. Selectors follow backing values after reset and reject stale choices. Modal accessible names follow actual title, including add/edit in both languages; child dismissal restores parent focus. Native home uses scalable text at 100%, 150% and 200%, narrow portrait and landscape, scroll access and 48 dp targets. Browser audits preserve established matrices; synthetic rendering does not replace physical checks.
+Preserve Notes common five-action submenu and writing-first layout, RSS aligned five-column collection strips and scrollable article, and Codes three-button navigation with six-slot Cards strip. Use meaningful labels/units, contextual object holds, command-purpose holds and keyboard alternatives. Retain graphical previews and platform permission/document pickers. Selectors follow backing values after reset and reject stale choices. Modal accessible names follow actual title, including add/edit in both languages; child dismissal restores parent focus. Native home uses scalable text at 100%, 150% and 200%, narrow portrait and landscape, scroll access and 48 dp targets. Browser audits preserve established matrices; synthetic rendering does not replace physical checks.
 
 
 ### Shared project and laptop presentation

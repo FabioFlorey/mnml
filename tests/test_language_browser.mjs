@@ -69,7 +69,7 @@ try{
     assert.equal(await ev("document.querySelector('#note-scope')"),null,"No old Notes navigation row");
     assert.equal(await ev("document.querySelectorAll('#planner-settings').length"),1,"Common settings action "+path);
     const notesScope=["/planner/","/planner/folders/","/planner/search/"].includes(path);
-    assert.equal(await ev("!!document.querySelector('#notes-view-menu')"),notesScope,"Notes-only menu "+path);
+    assert.equal(await ev("!!document.querySelector('#notes-view-menu')"),false,"No duplicate Notes menu "+path);
     assert.equal(await ev("document.querySelectorAll('.planner-section-nav [aria-current=page]').length"),path==="/planner/settings/"?0:1,"Single current section "+path);
     if(path==="/planner/settings/")assert.equal(await ev("document.querySelector('#planner-settings').getAttribute('aria-current')"),"page");
    }
@@ -78,14 +78,11 @@ try{
   }
   await go("/planner/?scope=pinned");
   await until("document.querySelectorAll('#note-list .note-row').length===1","Pinned fixture list");
-  assert.equal(await ev("document.querySelector('#notes-view-menu [aria-current=page]').dataset.noteView"),"all");
-  assert.equal(await ev("document.querySelector('#note-filters [aria-current=page]').dataset.noteFilter"),"pinned");
-  assert.equal(await ev("(()=>{const links=[...document.querySelectorAll('#note-filters :is(a,button)')];return links.length===3&&links.every((a,i)=>a.classList.contains('icon-only')&&a.querySelector('.fa-'+['list','thumbtack','folder'][i])&&a.getAttribute('aria-label')&&!a.querySelector('[data-icon-count]')&&[...a.childNodes].every(n=>n.nodeType===1||!n.textContent.trim())&&a.getBoundingClientRect().height>=44&&a.getBoundingClientRect().width>=44)})()"),true,"Notes filter icons, no badges and accessible targets");
-
-  assert.equal(await ev("(()=>{const a=[...document.querySelectorAll('.notes-toolbar a,.notes-toolbar button')];const r=a.map(x=>x.getBoundingClientRect());return a.length===5&&r.every(x=>x.height>=44&&x.width>=44&&Math.abs(x.top-r[0].top)<1)&&!!a[3].querySelector('.fa-file-circle-plus')&&!!a[4].querySelector('.fa-sort-notes')&&a.every(x=>x.classList.contains('icon-only'))})()"),true,"Five icons in one row");
+  assert.equal(await ev("document.querySelector('.planner-collection-toolbar [data-collection-command=filter]').hasAttribute('data-active-filter')"),true);
+  assert.equal(await ev("(()=>{const a=[...document.querySelectorAll('.notes-toolbar button')];const r=a.map(x=>x.getBoundingClientRect());return a.length===5&&r.every(x=>x.height>=44&&x.width>=44&&Math.abs(x.top-r[0].top)<1)&&a.every((x,i)=>x.classList.contains('icon-only')&&x.querySelector('.fa-'+['folder-plus','file-circle-plus','sort-notes','filter','magnifying-glass'][i]))})()"),true,"Five required icons in one row");
   await ev("document.querySelector('#note-sort').click()");
   await until("!!document.querySelector('.app-choice-dialog[open]')","Sort dialog");
-  assert.equal(await ev("document.querySelectorAll('.app-choice-dialog .app-choice-row').length"),3);
+  assert.equal(await ev("document.querySelectorAll('.app-choice-dialog .app-choice-row').length"),2);
   assert.equal(await ev("document.querySelector('.app-choice-row[aria-pressed=true]').textContent"),await ev("document.querySelector('#sort').selectedOptions[0].textContent"));
   await ev("document.querySelectorAll('.app-choice-row')[1].click()");
   await until("document.querySelector('#sort').value==='oldest'&&!document.querySelector('.app-choice-dialog')","Sort applied");
@@ -112,19 +109,21 @@ try{
   await go("/planner/?scope=pinned");
   await until("document.querySelectorAll('#note-list .note-row').length===1","Returned to pinned");
 
-  await ev("document.querySelector('[data-note-filter=folders]').click()");
+  await ev("document.querySelector('[data-collection-command=filter]').click()");
+  await until("!!document.querySelector('.app-choice-dialog[open]')","Filter");
+  await ev("[...document.querySelectorAll('.app-choice-row')].find(x=>x.textContent===tr('Folders')).click()");
   await until("location.pathname==='/planner/folders/'","Folders from toolbar");
   await go("/planner/?scope=unfiled");
   await until("new URLSearchParams(location.search).get('scope')==='unfiled'&&document.querySelector('#note-list')?.textContent.includes('Unfiled fixture')","Unfiled filter");
   assert.equal(await ev("document.querySelector('#note-list .note-row').textContent.includes('Pinned fixture')"),false);
   assert.equal(await ev("document.querySelector('#backup')"),null,"No backup action on list");
-  await ev("document.querySelector('#notes-view-menu summary').click()");
-  await ev("document.querySelector('#notes-view-menu [data-note-view=folders]').click()");
+  await ev("document.querySelector('[data-collection-command=filter]').click()");
+  await until("!!document.querySelector('.app-choice-dialog[open]')","Filter");
+  await ev("[...document.querySelectorAll('.app-choice-row')].find(x=>x.textContent===tr('Folders')).click()");
   await until("location.pathname==='/planner/folders/'&&!!document.querySelector('#folder-links a')","Folder link from Notes menu");
   await ev("document.querySelector('#folder-links a').click()");
   await until("new URLSearchParams(location.search).has('folder')&&!!document.querySelector('#note-list .note-row')","Folder view");
-  assert.equal(await ev("document.querySelector('#note-filters [aria-current=page]').dataset.noteFilter"),"folders");
-  assert.equal(await ev("document.querySelector('#notes-view-menu [aria-current=page]').dataset.noteView"),"folders");
+  assert.equal(await ev("document.querySelector('[data-collection-command=filter]').hasAttribute('data-active-filter')"),true);
   await go("/codes/");
   assert.equal(await ev("!!document.querySelector('.code-nav button[data-mode=\"scan\"] .fa-scan')&&!!document.querySelector('#source-camera.icon-only .fa-icon')"),true);
   await go("/nfc/");

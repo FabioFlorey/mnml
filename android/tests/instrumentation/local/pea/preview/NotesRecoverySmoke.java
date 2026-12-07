@@ -71,11 +71,6 @@ final class NotesRecoverySmoke {
       awaitLong(() -> ready(test, a, "/planner/"), "Notes list", 20000);
       js(test, a, "document.querySelector('#new-note').click();true");
       awaitLong(
-          () -> yes(test, a, "!!document.querySelector('.planner-new-grid [data-action=Note]')"),
-          "New record selector",
-          10000);
-      js(test, a, "document.querySelector('.planner-new-grid [data-action=Note]').click();true");
-      awaitLong(
           () ->
               yes(
                   test,

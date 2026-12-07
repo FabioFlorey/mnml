@@ -264,23 +264,22 @@ function createPlannerControls(api) {
     return meta;
   }
 
-  // Every collection submenu begins with the same five real commands.
-  // Stable command IDs are independent of localization and object names.
-  function collectionCommands(kind, handlers) {
-    const plural = kind + 's';
-    const commands = [
-      ['new-folder', 'New folder', 'folder-plus', 'New folder'],
-      ['new', 'New ' + kind, 'file-circle-plus', 'New'],
-      ['sort', 'Sort ' + plural, 'sort-notes', 'Sort'],
-      ['filter', 'Filter ' + plural, 'list', 'Filter'],
-      ['search', 'Search ' + plural, 'magnifying-glass', 'Search'],
-    ];
-    return commands.map(([key, label, icon, action]) => {
-      const button = btn(label, handlers[key], icon);
-      button.dataset.collectionCommand = key;
-      button.dataset.action = action;
-      return button;
-    });
+  // Bind the five real commands to the shared rendered submenu. The
+  // template owns the order and icon geometry, never a hidden duplicate menu.
+  function collectionCommands(kind, handlers, bar) {
+    const labels = {
+      'new-folder': 'New folder',
+      new: 'New ' + kind,
+      sort: 'Sort ' + kind + 's',
+      filter: 'Filter ' + kind + 's',
+      search: 'Search ' + kind + 's',
+    };
+    for (const button of bar.querySelectorAll('[data-collection-command]')) {
+      const key = button.dataset.collectionCommand;
+      btn(labels[key], handlers[key], button.dataset.fa, button);
+      button.dataset.faLabel = labels[key];
+    }
+    return bar;
   }
 
   // Section-specific controls share the same header and dialog grammar.
@@ -352,22 +351,53 @@ function createPlannerControls(api) {
       }[kind];
       if (path) location.assign('/planner/' + path + suffix);
     };
-    const sort = () => chooseValue('Sort', sorts, 'sort');
     const sortDates = () =>
       chooseValue(
-        'Sort',
+        'Sort ' + kind + 's',
         sorts.filter(([value]) => value !== 'title'),
         'sort'
       );
-    const filter = async () =>
-      chooseValue(
-        'Filter',
-        typeof filters === 'function' ? await filters() : filters,
-        'filter'
+    const filter = async () => {
+      const values = typeof filters === 'function' ? await filters() : filters;
+      const selection = await AppUI.choose(
+        tr('Filter ' + kind + 's'),
+        [
+          { value: 'scope:all', label: tr('All folders') },
+          { value: 'scope:pinned', label: tr('Pinned') },
+          { value: 'scope:root', label: tr('Without folder') },
+          { value: 'scope:folders', label: tr('Folders') },
+          ...values.map(([value, label]) => ({ value, label: tr(label) })),
+        ],
+        state.scope === 'pinned'
+          ? 'scope:pinned'
+          : state.scope === 'folder'
+            ? state.folder
+              ? 'scope:folders'
+              : 'scope:root'
+            : state.filter
       );
+      if (selection === null) return;
+      if (selection === 'scope:folders') return folderMenu();
+      if (selection === 'scope:all') {
+        state.filter = initial;
+        return chooseScope('all');
+      }
+      if (selection === 'scope:pinned') return chooseScope('pinned');
+      if (selection === 'scope:root') {
+        state.scope = 'folder';
+        state.folder = null;
+        state.folderName = '';
+        sync();
+        await refresh();
+        return;
+      }
+      state.filter = selection;
+      sync();
+      await refresh();
+    };
     const search = () =>
       formDialog(
-        'Search',
+        'Search ' + kind + 's',
         (form) => {
           const input = field(form, 'Search', 'search', state.q);
           input.maxLength = 512;
@@ -375,40 +405,28 @@ function createPlannerControls(api) {
         },
         async (q) => {
           state.q = q;
+          sync();
           await refresh();
         }
       );
-    const commands = collectionCommands(kind, {
-      'new-folder': newFolder,
-      new: create,
-      sort: sortDates,
-      filter,
-      search,
-    });
-    const n = menu(label, ...commands);
-    n.classList.add('planner-section-menu');
     const bar = document
       .getElementById('planner-collection-toolbar-template')
       .content.firstElementChild.cloneNode(true);
     const nav = document.querySelector('.planner-section-nav');
     const heading = document.querySelector('.notes-heading h1');
     const baseTitle = heading?.textContent;
-    if (!options.detached) document.querySelector('.notes-heading')?.append(n);
     const folderMenu = async () => {
       const folders = (await api('folders', { kind })).folders;
       const value = await AppUI.choose(
         tr('Folders'),
         [
-          { value: 'unfiled', label: tr('Unfiled') },
           ...folders.map((f) => ({ value: f.id, label: f.name })),
-          { value: 'new', label: tr('Add folder') },
           { value: 'move', label: tr('Move to folder') },
           { value: 'manage', label: tr('Folder actions') },
         ],
         state.folder || ''
       );
       if (value === null) return;
-      if (value === 'new') return newFolder();
       if (value === 'manage') {
         const id = await AppUI.choose(
           tr('Folders'),
@@ -438,10 +456,14 @@ function createPlannerControls(api) {
           }
         } else if (
           op === 'delete' &&
-          (await AppUI.ask(tr('Its contents will become unfiled.'), null, {
-            title: 'Delete folder',
-            confirmLabel: 'Delete',
-          }))
+          (await AppUI.ask(
+            tr('Its contents will remain in the collection.'),
+            null,
+            {
+              title: 'Delete folder',
+              confirmLabel: 'Delete',
+            }
+          ))
         ) {
           await AppUI.request('Planner', 'folder', {
             operation: 'delete',
@@ -450,7 +472,7 @@ function createPlannerControls(api) {
           });
           if (state.folder === id) {
             state.folder = null;
-            state.folderName = tr('Unfiled');
+            state.folderName = '';
           }
         }
         sync();
@@ -475,7 +497,7 @@ function createPlannerControls(api) {
         const folder = await AppUI.choose(
           tr('Folders'),
           [
-            { value: '', label: tr('Unfiled') },
+            { value: '', label: tr('Remove from folder') },
             ...folders.map((f) => ({ value: f.id, label: f.name })),
           ],
           r.folder || ''
@@ -492,59 +514,42 @@ function createPlannerControls(api) {
         return;
       }
       state.scope = 'folder';
-      state.folder = value === 'unfiled' ? null : value;
-      state.folderName =
-        value === 'unfiled'
-          ? tr('Unfiled')
-          : folders.find((f) => f.id === value)?.name || '';
+      state.folder = value;
+      state.folderName = folders.find((f) => f.id === value)?.name || '';
       sync();
       await refresh();
     };
-    const shortcuts = {
-      list: ['List', () => chooseScope('all'), 'list'],
-      pinned: ['Pinned', () => chooseScope('pinned'), 'thumbtack'],
-      folders: ['Folders', folderMenu, 'folder'],
-      new: ['New', create, 'file-circle-plus'],
-      sort: ['Sort', sort, 'sort-notes'],
-    };
-    const controls = [...bar.querySelectorAll('[data-collection-action]')].map(
-      (button) => btn(...shortcuts[button.dataset.collectionAction], button)
+    collectionCommands(
+      kind,
+      {
+        'new-folder': newFolder,
+        new: create,
+        sort: sortDates,
+        filter,
+        search,
+      },
+      bar
     );
-    const calendarScope = options.detached
-      ? controls
-          .slice(0, 3)
-          .map((button) => btn(...shortcuts[button.dataset.collectionAction]))
-      : [];
     function sync() {
       if (!options.detached && heading && baseTitle)
         heading.textContent = state.folderName
           ? baseTitle + ' / ' + state.folderName
           : baseTitle;
-      controls[2].setAttribute(
-        'aria-label',
-        state.folderName
-          ? tr('Folders') + ': ' + state.folderName
-          : tr('Folders')
-      );
-      for (const [i, b] of controls.entries()) {
-        if (i < 3)
-          b.setAttribute(
-            'aria-pressed',
-            String(state.scope === ['all', 'pinned', 'folder'][i])
-          );
-      }
-    }
-    function showToolbar(show) {
-      bar.hidden = !show;
-      for (const button of calendarScope) button.hidden = show;
-    }
-    if (options.detached) {
-      n.lastChild.append(...calendarScope);
-      showToolbar(false);
+      // Selection is indicated on its actual owning command, not on extra
+      // navigation rows. These open dialogs, so they are not toggle buttons.
+      bar
+        .querySelector('[data-collection-command=filter]')
+        .toggleAttribute(
+          'data-active-filter',
+          state.scope !== 'all' || state.filter !== initial
+        );
+      bar
+        .querySelector('[data-collection-command=search]')
+        .toggleAttribute('data-active-filter', !!state.q);
     }
     nav?.after(bar);
     sync();
-    return { state, menu: n, bar, showToolbar, chooseScope };
+    return { state, bar, chooseScope };
   }
   function stateSelector(label, values, value, change) {
     const n = segments(label, values, value, change);

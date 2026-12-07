@@ -41,13 +41,14 @@ const pick = async (label) => {
 };
 const command = async (name) => {
   await until(
-    "!!document.querySelector('.notes-heading [data-collection-command=" +
+    "!!document.querySelector('.planner-collection-toolbar [data-collection-command=" +
       name +
       "]')",
     'Collection submenu'
   );
-  await click('.notes-heading .app-action-menu summary');
-  await click('.notes-heading [data-collection-command=' + name + ']');
+  await click(
+    '.planner-collection-toolbar [data-collection-command=' + name + ']'
+  );
 };
 const fill = async (value) => {
   await until("!!document.querySelector('.app-question[open] input')", 'Input');
@@ -77,6 +78,7 @@ try {
     for (const route of [
       '/planner/',
       '/planner/?scope=pinned',
+      '/planner/folders/',
       '/planner/search/?q=fixture',
       '/planner/reminders/',
       '/planner/tasks/',
@@ -102,10 +104,18 @@ try {
       );
       assert.deepEqual(
         shape.keys,
-        ['list', 'pinned', 'folders', 'new', 'sort'],
+        ['new-folder', 'new', 'sort', 'filter', 'search'],
         route
       );
       assert.equal(shape.count, false, route + ' no ad hoc count');
+      assert.equal(
+        await ev(
+          `(()=>{const b=document.querySelector('.planner-collection-toolbar'),items=[...b.querySelectorAll('button')];return getComputedStyle(b).boxShadow!=='none'&&items.length===5&&items.every((n,i)=>n.classList.contains('icon-only')&&n.getAttribute('aria-label')&&n.querySelector('.fa-'+['folder-plus','file-circle-plus','sort-notes','filter','magnifying-glass'][i])&&n.textContent.trim()==='')&&document.querySelectorAll('[data-collection-command]').length===5})()`
+        ),
+        true,
+        route + ' visible commands and no duplicates'
+      );
+
       assert.ok(Math.abs(shape.gap) < 1, route + ' no extra gap');
       assert.ok(
         shape.buttons.every(
@@ -122,6 +132,21 @@ try {
       else reference = shape;
     }
   }
+  await go('/planner/reminders/');
+  await until(
+    "!!document.querySelector('#planner-settings[data-reminder-settings]')",
+    'Reminder settings'
+  );
+  await click('#planner-settings');
+  await until('ViewSettings.isOpen', 'Full-screen Reminder settings');
+  assert.equal(
+    await ev(
+      "document.querySelector('#view-settings-screen').contains(document.getElementById('test-notification'))"
+    ),
+    true
+  );
+  await click('#view-settings-back');
+  await until('!ViewSettings.isOpen', 'Settings closed');
   await go('/planner/');
   await until(
     "document.querySelectorAll('#note-list .note-row').length===2",
@@ -160,12 +185,12 @@ try {
   ]) {
     await go(route);
     await until(
-      "document.querySelectorAll('.notes-heading [data-collection-command]').length===5",
+      "document.querySelectorAll('.planner-collection-toolbar [data-collection-command]').length===5",
       'Five commands ' + kind
     );
     assert.deepEqual(
       await ev(
-        "[...document.querySelectorAll('.notes-heading [data-collection-command]')].map(b=>b.dataset.collectionCommand)"
+        "[...document.querySelectorAll('.planner-collection-toolbar [data-collection-command]')].map(b=>b.dataset.collectionCommand)"
       ),
       ['new-folder', 'new', 'sort', 'filter', 'search']
     );
