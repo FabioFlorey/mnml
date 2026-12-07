@@ -1,0 +1,258 @@
+.planner-section-nav{position:static!important}
+.planner-section-nav button{font:inherit;min-height:44px;min-width:0;padding:0 .1rem;overflow-wrap:anywhere;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted)}
+.planner-section-nav [aria-current=page]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
+.planner-actions button,.planner-view button{min-height:44px;padding:.3rem .5rem;background:transparent;color:var(--site-fg);overflow-wrap:anywhere}
+.planner-view{width:100%;min-width:0;max-width:100%;overflow-wrap:anywhere;font-family:"Syne Mono",monospace}
+.planner-actions{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;margin:.35rem 0}
+.planner-actions input{min-height:44px;max-width:100%;min-width:0}
+.planner-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;min-height:44px;border-bottom:1px solid var(--site-border);padding:.35rem 0;color:var(--site-fg);text-decoration:none}
+.planner-row small{color:var(--site-muted)}
+.planner-row>a,.planner-row>span,.planner-row>button{flex:1 1 12rem;text-align:start}
+.planner-row>small{flex:1 1 100%}
+.planner-item{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;padding:.25rem 0;border-bottom:1px solid var(--site-border);min-height:44px}
+.planner-item>span{flex:1 1 5rem}
+.planner-item input[type=checkbox]{width:24px;height:24px;margin:10px;accent-color:var(--site-muted)}
+.planner-item small,.planner-muted,.planner-status{color:var(--site-muted);font-size:.8rem}
+.planner-status:empty{display:none}
+.planner-board{container-type:inline-size}
+.planner-columns{display:grid;grid-template-columns:repeat(var(--planner-states,3),minmax(160px,1fr));gap:.5rem;overflow-x:auto}
+.planner-board-tabs{display:none}
+.planner-column{padding:0 .45rem;min-width:0;border-inline-start:var(--control-border)}
+.planner-timeline{overflow-x:auto;max-width:100%;overscroll-behavior-x:contain}
+.planner-grid{min-width:840px}
+.planner-grid-row{display:grid;grid-template-columns:150px repeat(30,minmax(23px,1fr));align-items:center;min-height:35px;border-bottom:1px solid var(--site-border)}
+.planner-row-name{position:sticky;left:0;z-index:1;background:var(--site-bg);padding:.3rem;overflow-wrap:anywhere}
+.planner-day{text-align:center;font-size:.7rem}
+.planner-track{grid-column:2/-1;position:relative;min-height:35px;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(100% / 30 - 1px),var(--site-border) calc(100% / 30 - 1px),var(--site-border) calc(100% / 30))}
+.planner-bar{position:absolute;top:8px;height:19px;border:1px solid var(--site-muted);text-align:center;color:var(--site-fg);overflow:hidden}
+.planner-bar.critical{background:var(--site-accent);color:var(--site-bg)}
+.planner-today{position:absolute;top:0;bottom:0;border-left:1px dashed var(--site-fg)}
+.planner-dialog{--dialog-width:850px}
+.note-block:is([data-type=task_link],[data-type=project_link]) .block-content{display:block;min-width:0;max-width:100%}
+.note-block .planner-view{border:0;padding:0}
+@container (max-width:620px){.planner-board-tabs{display:block;margin-bottom:.5rem}.planner-columns{grid-template-columns:minmax(0,1fr)}.planner-column[data-selected=false]{display:none}}
+
+/* Planner follows Notes title, shared segmented selectors and icon menu grammar. */
+.planner-view{padding:.25rem 0}
+.planner-primary{color:var(--site-muted)}
+.planner-icon,.planner-primary,.planner-view .app-action-menu>summary{min-width:44px;min-height:44px;background:transparent;border:0;padding:.3rem}
+.planner-view .app-action-menu .app-menu-panel{z-index:6;min-width:12rem;max-width:calc(100vw - 28px)}
+.planner-view .app-action-menu .app-menu-panel button{width:100%;text-align:left}
+.planner-view .app-action-menu .app-menu-panel .planner-icon{justify-content:flex-start}
+.planner-title-form{display:flex;align-items:center;gap:.3rem;margin:.5rem 0 .6rem}
+.planner-title-form input{flex:1;min-width:0;width:100%;padding:.4rem 0;border:0;border-bottom:1px solid var(--site-border);font:1.35rem "Syne Mono",monospace;background:transparent;color:var(--site-fg)}
+.planner-title-form button[hidden]{display:none}
+.planner-task-toolbar,.planner-calendar-modes{display:flex;align-items:center;gap:.25rem;justify-content:space-between}
+.planner-task-toolbar>.app-selection,.planner-calendar-modes>.app-selection{flex:1;min-width:0}
+.planner-task-toolbar .planner-progress{font-size:.8rem;color:var(--site-muted);margin:0;white-space:nowrap}
+.planner-item-entry{display:flex;align-items:center;gap:.25rem;min-width:0;margin:.35rem 0}
+.planner-item-entry input{min-width:0;flex:1;width:100%;background:transparent;border:0;border-bottom:1px solid var(--site-border);padding:.5rem .3rem;font:inherit;color:var(--site-fg)}
+.planner-item{flex-wrap:nowrap;gap:.2rem}
+.planner-item>span{min-width:0;flex:1;overflow-wrap:anywhere}
+.planner-item .app-action-menu{flex:none}
+.planner-checklist .planner-done .planner-item-title{text-decoration:line-through;color:var(--site-muted)}
+
+.planner-column h3{margin:0 0 .35rem;font-size:.83rem;color:var(--site-muted)}
+
+.planner-row svg,.planner-row a svg{width:1em;height:1em;flex:none;margin-inline-end:.4rem;vertical-align:middle}
+.planner-new-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.planner-new-grid button{min-height:76px;border:1px solid var(--site-border);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.4rem}
+.planner-new-grid button svg{width:1.25rem;height:1.25rem;color:var(--site-muted)}
+.planner-calendar-head{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:.2rem}
+.planner-month{text-align:center;font:1rem "Pixelify Sans",monospace;text-transform:capitalize}
+.planner-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:24px repeat(6,minmax(40px,1fr));gap:0;max-width:420px;width:100%;margin:.5rem auto;touch-action:pan-y}
+.planner-calendar-grid[data-mode=week]{grid-template-rows:24px minmax(40px,1fr)}
+.planner-calendar-grid small{text-align:center;align-self:center;font-size:.72rem}
+.planner-calendar-grid button{display:grid;place-items:center;min-height:44px;min-width:0;padding:0;border:0;background:transparent;font:1rem "Pixelify Sans",monospace;color:var(--site-fg)}
+.planner-calendar-grid button span{display:grid;place-items:center;width:34px;height:34px;border:1px solid transparent;border-radius:50%;color:var(--site-fg)}
+.planner-calendar-grid .muted,.planner-calendar-grid button.muted span{color:var(--site-muted)}
+.planner-calendar-grid .has-events span{border-color:var(--site-muted);background:transparent}
+.planner-calendar-grid button[aria-current=date] span{color:var(--site-accent);text-decoration:none}
+.planner-day-agenda{border-top:1px solid var(--site-border);margin-top:.25rem;padding:.5rem 0}
+.planner-day-agenda h3{font-size:.85rem;text-transform:capitalize}
+.planner-holiday-name{color:var(--site-muted);font-size:.78rem;margin:.25rem 0}
+.planner-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.planner-dialog textarea{width:100%;max-width:100%;font:inherit}
+.planner-dialog .planner-row{flex-wrap:wrap}
+.planner-dialog .planner-row .app-action-menu{flex:none}
+.planner-dialog .planner-row>span{flex:1 1 5rem}
+.planner-dialog form>.planner-primary{display:block;margin-left:auto}
+@media(max-width:360px){.planner-calendar-grid button span{width:30px;height:30px}.planner-task-toolbar .app-segments button{font-size:.75rem;padding-inline:.15rem}}
+
+.planner-title-form input{font:700 1.8rem/1.2 system-ui,sans-serif;min-height:44px;border:0;padding:.25rem 1px}
+.planner-title-form input:focus{outline:2px solid var(--site-muted);outline-offset:-1px}
+.planner-board .planner-item[draggable=true]{cursor:grab}
+.planner-task-toolbar .app-segments{max-width:22rem}
+
+/* Keep selected section glyphs and record links inside the mnml palette. */
+main>.planner-section-nav>button.icon-only[aria-current=page]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
+.planner-view .planner-row>a,.planner-view .planner-row>a:visited{color:var(--site-fg);text-decoration:none}
+.planner-view .planner-row>a:hover,.planner-view .planner-row>a:focus-visible{color:var(--site-accent)}
+
+#notes-view-menu{margin-inline-start:auto}
+#notes-view-menu .app-menu-panel button[aria-current=page]{color:var(--selection-fg,var(--site-fg))}
+#planner-settings.icon-only[aria-current=page]{color:var(--selection-fg,var(--site-fg))}
+
+.planner-view .planner-primary,.planner-title-form .planner-primary,.planner-dialog .planner-primary{color:var(--site-muted)}
+
+#planner-message:empty{display:none}
+.planner-section-menu{margin-inline-start:auto}
+.planner-context-row{position:relative;touch-action:pan-y;-webkit-touch-callout:none;user-select:none;cursor:pointer}
+.planner-context-row>.row-menu{position:static;width:0;height:0}
+.planner-context-row>.row-menu>summary[hidden]{display:none}
+.planner-context-row>.row-menu>.app-menu-panel{position:fixed;inset:auto;z-index:36;margin:0;overscroll-behavior:contain}
+.planner-context-row:has(>.row-menu[open]){z-index:35}
+.planner-row-state{display:inline-grid;place-items:center;color:var(--site-muted);vertical-align:middle;margin-inline-end:.4rem}
+.planner-row-state svg{width:1em;height:1em}
+.planner-row-state[data-status=overdue]{color:var(--site-fg)}
+.reminder-row,.planner-record-row{padding-inline-end:0}
+.planner-record-row>a{color:var(--site-fg);text-decoration:none;min-width:0;overflow-wrap:anywhere}
+.planner-record-row>small{flex:0 0 auto}
+.planner-record-row>.planner-row-state{flex:0 0 auto}
+
+.planner-calendar-grid button[aria-pressed=true] span{background:transparent;font-weight:700}
+
+.planner-collection-toolbar button[aria-pressed=true]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
+.reminder-utility-strip{display:flex;justify-content:flex-end;min-height:0}
+.reminder-utility-strip #note-count{margin-left:auto;flex-direction:row;gap:.3rem;font-size:.75rem}
+.reminder-row .reminder-schedule-action{position:absolute;right:0;top:.2rem;border:0;background:transparent;color:var(--site-muted);min-height:44px;min-width:44px}
+.reminder-row:has(.reminder-schedule-action){padding-inline-end:44px}
+
+.planner-calendar-grid button[aria-pressed=true]{background:transparent!important}
+
+/* Flat Notes-style cards; status is conveyed by position, never a colored fill. */
+.planner-column:first-child{border-inline-start:0}
+.planner-board .planner-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.15rem .25rem;padding:0;border-bottom:var(--control-border);background:transparent}
+.planner-item-content{min-width:0;flex:1}
+.planner-item-title,.planner-view button.planner-item-title{display:block;width:100%;text-align:start;font:700 .95rem/1.5 var(--content-font);border:0;background:transparent;padding:.25rem 0;color:var(--site-fg);overflow-wrap:anywhere;white-space:normal}
+.planner-item-preview{font:.85rem/1.45 var(--content-font);white-space:pre-wrap;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--site-muted);margin:.1rem 0}
+.planner-card-controls{display:flex;align-items:flex-start;gap:0}
+.planner-card-controls button,.planner-card-controls summary{color:var(--site-muted)}
+.planner-card-moves{grid-column:1/-1;display:flex;justify-content:space-between;gap:.25rem}
+.planner-view .planner-card-moves button{border:0;color:var(--site-muted);font:.8rem var(--ui-font);padding:0 .2rem}
+.planner-card-moves button:disabled{visibility:hidden}
+.planner-card-moves svg{width:1em;height:1em}
+.planner-card-editor{display:grid;gap:.4rem}
+.planner-card-editor>input{font:700 1.2rem/1.2 system-ui,sans-serif;color:var(--site-fg);background:transparent;border:0;padding:0;min-width:0;min-height:44px}
+.planner-card-editor>textarea{font:1rem/1.5 var(--content-font);background:transparent;color:var(--site-fg);border:0;padding:.35rem 0;min-height:3.75rem;max-height:40dvh;field-sizing:content;resize:vertical;white-space:pre-wrap}
+.planner-card-actions{display:flex;align-items:center;gap:.25rem}
+.planner-card-actions .app-segments{flex:1;min-width:0}
+@container(max-width:620px){.planner-column{border:0;padding:0}.planner-column>h3{display:none}}
+
+.planner-card-dates>summary{min-height:44px;display:flex;align-items:center;color:var(--site-muted)}
+.planner-card-dates>div{display:grid;gap:.35rem}
+.planner-card-dates .app-field{min-width:0}
+.planner-item-dates{display:block;color:var(--site-muted);font-size:.75rem}
+.planner-legacy-schedule{display:flex;align-items:center;gap:.4rem;color:var(--site-muted);font-size:.8rem}
+
+.planner-many-states .planner-board-tabs{display:block;margin-bottom:.5rem}
+.planner-many-states .planner-columns{grid-template-columns:minmax(0,1fr)}
+.planner-many-states .planner-column[data-selected=false]{display:none}
+.planner-many-states .planner-column{border:0;padding:0}
+.planner-board-tabs select,.planner-card-actions select{max-width:100%;min-width:0}
+
+/* Inline task previews are deliberately not miniature full task screens. */
+.note-block .planner-view.planner-compact{padding:0}
+.planner-compact-header{display:flex;align-items:center;gap:.25rem;min-width:0}
+.planner-view .planner-compact-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start;padding:0;border:0;font:700 .95rem var(--content-font)}
+.planner-compact-title[aria-expanded=false]{color:var(--site-muted)}
+.planner-compact-header .planner-progress{font-size:.75rem;white-space:nowrap;color:var(--site-muted)}
+.planner-compact-row{gap:.15rem;min-height:44px;padding:0;border:0}
+.planner-compact-row .planner-item-title{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:400;padding:0}
+.planner-compact-row.planner-done .planner-item-title{text-decoration:line-through;color:var(--site-muted)}
+.planner-compact-check{display:grid;place-items:center;flex:0 0 44px;min-height:44px}
+.planner-compact-check input[type=checkbox]{width:20px;height:20px;margin:0}
+.planner-compact-state{font-size:.72rem;color:var(--site-muted);max-width:35%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.planner-compact-row button[data-move]{flex:0 0 44px}
+.planner-view .planner-compact-more{display:block;width:100%;border:0;color:var(--site-muted);font-size:.8rem;text-align:start;padding:0}
+
+.note-block .planner-compact button{margin:0}
+.planner-compact-header .planner-icon{flex:0 0 44px}
+.planner-view .planner-compact-more{min-height:44px}
+
+
+/* Full task and expanded note: one touch-height row per item. */
+.planner-task-dense .planner-item{display:flex;align-items:center;flex-wrap:nowrap;gap:0;min-height:44px;padding:0;border-bottom:var(--control-border)}
+.planner-task-dense .planner-item-content{flex:1;min-width:0}
+.planner-task-dense :is(button,span).planner-item-title{font-weight:400;line-height:1.3;min-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0}
+.planner-task-dense .planner-card-controls,.planner-task-dense .planner-card-moves{display:flex;align-items:center;flex:none;gap:0}
+.planner-task-dense .planner-card-controls :is(button,summary).icon-only{margin:0;padding:0;min-height:44px;min-width:44px}
+.planner-task-dense .planner-card-moves svg{width:var(--app-icon);height:var(--app-icon)}
+.planner-task-dense .planner-item-entry{margin:0}
+.planner-task-dense .planner-item-entry input{min-height:44px;padding:0 .2rem}
+.planner-task-dense .planner-board-tabs{margin-bottom:0}
+.planner-task-dense .planner-columns{grid-template-columns:repeat(var(--planner-states,3),minmax(240px,1fr))}
+.planner-task-dense .planner-many-states .planner-columns{grid-template-columns:minmax(0,1fr);overflow:visible}
+.planner-task-dense .planner-done .planner-item-title{color:var(--site-muted)}
+.planner-card-editor{gap:.15rem}
+.planner-card-editor>textarea{padding:.15rem 0}
+.planner-card-editor .planner-card-dates summary{font-size:.8rem}
+.planner-view:has(>.planner-task-dense) .planner-title-form,.planner-view.planner-task-dense>.planner-title-form{margin:.1rem 0}
+.planner-task-dense .planner-card-controls .app-menu-panel{z-index:10}
+@container(max-width:620px){.planner-task-dense .planner-columns{grid-template-columns:minmax(0,1fr);overflow:visible}}
+
+#planner-content:has(> .planner-task-dense) > .planner-title-form{margin:.1rem 0}
+:is(#planner-content:has(> .planner-task-dense),.planner-task-dense)>.planner-title-form input{font-size:1.2rem;padding:0}
+
+
+.planner-task-toolbar .app-segments{flex:0 0 auto}
+.planner-task-toolbar .app-segments button{flex:0 0 44px;padding:0}
+.planner-compact-header a{min-width:0;color:var(--site-fg);text-decoration:none}
+.planner-compact-header a.planner-compact-title{display:flex;align-items:center;min-height:44px;overflow:hidden;font-weight:700;white-space:nowrap;text-overflow:ellipsis}
+.planner-compact-header .planner-icon{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;color:var(--site-muted)}
+.planner-compact-more{display:flex;align-items:center;min-height:44px;color:var(--site-muted);font-size:.8rem;text-decoration:none}
+.reminder-page-heading{display:flex;align-items:center;justify-content:space-between}
+.reminder-page-heading h1{flex:1}
+.reminder-page.reminder-dialog form{padding:0;gap:.4rem}
+.reminder-page .reminder-dialog-foot{position:static}
+.reminder-weekday:has(input:checked){border-bottom-color:transparent}
+.reminder-page button[aria-pressed=true]{border-color:transparent}
+
+.notes-heading:has(>[data-action=Back]){justify-content:flex-start;gap:.25rem}
+.notes-heading>[data-action=Back]{flex:0 0 44px}
+.notes-heading:has(>[data-action=Back]) h1{flex:1}
+.reminder-record-flags{display:flex;color:var(--site-muted);gap:.25rem}
+.reminder-record-flags svg{width:1rem;height:1rem}
+
+.planner-new-grid{grid-template-columns:repeat(3,minmax(44px,1fr));gap:0}
+.planner-new-grid button{min-height:44px;border:0;padding:0}
+.planner-new-grid button svg{width:var(--app-icon);height:var(--app-icon)}
+
+.reminder-weekday:has(input:focus-visible),.reminder-enable:has(input:focus-visible),.audio-live-toggle:has(input:focus-visible),.note-block:focus-visible,.note-column-media:focus-visible{outline-color:var(--site-muted)}
+
+/* A linked record is an ordinary note block, even when its wrapper receives
+   programmatic focus after insertion or is selected for block operations.
+   Keep the focus cue on its title instead of outlining the entire block. */
+.note-block:is([data-type=task_link],[data-type=project_link]),
+.note-block:is([data-type=task_link],[data-type=project_link]):focus,
+.note-block:is([data-type=task_link],[data-type=project_link]):focus-visible,
+.note-block:is([data-type=task_link],[data-type=project_link]).block-selected,
+.note-block:is([data-type=task_link],[data-type=project_link])>.block-content,
+.note-block:is([data-type=task_link],[data-type=project_link]) .planner-view,
+.note-block:is([data-type=task_link],[data-type=project_link]) .planner-compact-row{border:0;outline:0;box-shadow:none}
+.note-block:is([data-type=task_link],[data-type=project_link]):focus-visible .planner-compact-title{text-decoration:underline;text-decoration-color:var(--site-muted);text-underline-offset:.2em}
+.planner-calendar-grid button[data-day]:not([aria-current=date]){color:var(--site-fg)}
+.planner-calendar-grid button[data-day].muted:not([aria-current=date]){color:var(--site-muted)}
+.planner-calendar-grid button[data-day][aria-current=date]{color:var(--site-accent)}
+
+.planner-day-head{display:flex;align-items:center;justify-content:space-between;gap:.25rem}
+.planner-day-head h3{margin:0}
+
+/* One target opens the linked record; its arrow is decorative, not a second link. */
+.planner-compact-header a.planner-compact-title {
+ gap: .25rem;
+ min-width: 44px;
+}
+.planner-compact-title > span {
+ min-width: 0;
+ overflow: hidden;
+ white-space: nowrap;
+ text-overflow: ellipsis;
+}
+.planner-compact-title > svg {
+ flex: 0 0 var(--app-icon);
+ width: var(--app-icon);
+ height: var(--app-icon);
+ color: var(--site-muted);
+}
+.planner-compact-title:focus-visible { outline-offset: -2px; }

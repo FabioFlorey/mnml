@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en" translate="no" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="/shared/icons/icon-192.png">
+<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
+<script src="/shared/theme.js"></script>
+<link rel="stylesheet" href="/shared/base.css">
+<link rel="stylesheet" href="/media/media.css">
+<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script>
+<script src="/shared/ui-transfer.js" defer></script>
+<script src="/shared/ui-interaction.js" defer></script>
+<script src="/shared/ui-dialogs.js" defer></script>
+<script src="/shared/ui-controls.js" defer></script>
+<script src="/shared/ui-position.js" defer></script>
+<script src="/shared/ui.js" defer></script>
+
+<script src="/media/presets.js" defer></script>
+<script src="/media/grading.js" defer></script>
+<script src="/media/colors.js" defer></script>
+<script src="/media/source.js" defer></script>
+<script src="/media/spool.js" defer></script>
+<script src="/media/media.js" defer></script>
+<script src="/media/waveform.js" defer></script>
+<script src="/media/audio-preview.js" defer></script>
+<script src="/media/subtitles.js" defer></script>
+<script src="/media/timeline/transport.js" defer></script>
+<script src="/media/timeline/filmstrip.js" defer></script>
+<script src="/media/timeline/audio-effects.js" defer></script>
+<script src="/media/timeline/edits.js" defer></script>
+<script src="/media/timeline/importer.js" defer></script>
+<script src="/media/timeline/editor.js" defer></script>
+<script src="/media/timeline.js" defer></script>
+<script src="/media/capture.js" defer></script>
+<title data-app-name="media">Media</title>
+</head>
+<body class="studio-app">
+<svg class="media-icon-definitions" aria-hidden="true" focusable="false"><defs>
+<symbol id="media-glyph-adjustments" viewBox="0 0 24 24"><path d="M4 3v18M12 3v18M20 3v18M1 8h6M9 16h6M17 10h6" stroke-linecap="round"/></symbol>
+<symbol id="media-glyph-looks" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="5.5"/><circle cx="7.5" cy="15" r="5.5"/><circle cx="16.5" cy="15" r="5.5"/></symbol>
+<symbol id="media-glyph-mirror-h" viewBox="0 0 24 24"><path d="M12 2v20M3 5l6 7-6 7zM21 5l-6 7 6 7z"/></symbol>
+<symbol id="media-glyph-mirror-v" viewBox="0 0 24 24"><path d="M2 12h20M5 3l7 6 7-6zM5 21l7-6 7 6z"/></symbol>
+<symbol id="media-glyph-trim" viewBox="0 0 24 24"><path d="M5 4v16M19 4v16M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3"/></symbol>
+<symbol id="media-glyph-start" viewBox="0 0 24 24"><path d="M5 4v16M19 6l-9 6 9 6z"/></symbol>
+<symbol id="media-glyph-end" viewBox="0 0 24 24"><path d="M19 4v16M5 6l9 6-9 6z"/></symbol>
+</defs></svg>
+<header class="compact-header"><a class="brand" href="/" aria-label="Back to apps"><span data-app-name="media" data-app-name-style="lower">media</span><span class="cursor">_</span></a><div class="header-actions"><button id="theme" type="button" aria-label="Switch theme" data-fa="sun" data-fa-label="Switch to light theme">LIGHT</button></div></header>
+<main id="media-workspace" aria-label="Media workspace">
+<h1 id="media-view-title" class="media-view-title">Images</h1>
+<nav class="media-views media-main-nav app-nav" data-columns="5" aria-label="Media sections">
+<button type="button" data-view="images" data-fa="image" data-fa-label="Images" aria-current="page">Images</button>
+<button type="button" data-view="video" data-fa="video" data-fa-label="Videos">Videos</button>
+<button type="button" data-view="audio" data-fa="file-audio" data-fa-label="Audio">Audio</button>
+<button type="button" data-view="links" data-fa="link" data-fa-label="Links">Links</button>
+<button type="button" data-view="settings" data-fa="gear" data-fa-label="Settings">Settings</button>
+</nav>
+<section class="media-panel" id="images" aria-labelledby="images-title">
+<h2 id="images-title" class="media-sr">Images</h2>
+<div class="media-stage image-stage">
+<div class="studio-sources"><button id="open-image" class="media-import" type="button" data-fa="file-import" data-fa-label="Open image file">File</button><button id="direct-image" class="media-import" type="button" data-fa="image" data-fa-label="Take photo">Take photo</button></div><input id="image-capture-file" type="file" accept="image/*" capture="environment" hidden>
+<canvas id="crop-preview" tabindex="0" aria-label="Image editing preview" hidden></canvas>
+</div>
+<div id="image-tools" hidden>
+<nav class="media-views image-views photo-views" aria-label="Image tools">
+<button id="tool-crop" type="button" aria-label="Crop"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2v16h16M2 6h16v16"/></svg></button>
+<button id="tool-rotate" type="button" data-fa="rotate-right" data-fa-label="Rotate">Rotate</button>
+<button id="tool-adjust" type="button" aria-label="Adjustments"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-adjustments"/></svg></button>
+<button id="tool-filters" type="button" aria-label="Filters"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><use href="#media-glyph-looks"/></svg></button>
+</nav>
+<div id="crop-options" class="image-options">
+<div class="media-option-body">
+<div class="zoom-row"><button id="zoom-pan" type="button" data-fa="expand" data-fa-label="Pan zoomed image" aria-pressed="false">Pan</button><input id="zoom-level" type="range" min="1" max="8" step="0.05" value="1" aria-label="Preview zoom"><output id="zoom-value">1×</output><button id="zoom-reset" type="button" data-fa="compress" data-fa-label="Reset zoom">Fit</button></div>
+<div id="custom-ratio" class="custom-row" hidden><label>W <input id="ratio-w" type="number" min="1" max="10000" placeholder="Free" inputmode="numeric"></label><label>H <input id="ratio-h" type="number" min="1" max="10000" placeholder="Free" inputmode="numeric"></label><button id="ratio-set" type="button" data-fa="check" data-fa-label="Set ratio">Set ratio</button></div>
+</div>
+<div class="studio-crop-row"><button id="ratio-open" type="button" aria-haspopup="dialog" aria-label="Crop aspect ratio"><span id="ratio-label">Free</span><span aria-hidden="true">⌄</span></button><button id="crop-apply" type="button" data-fa="check" data-fa-label="Apply crop">Apply crop</button></div>
+</div>
+<div id="rotate-options" class="image-options" hidden>
+<div class="media-option-body">
+<div class="transform-row">
+<button id="rotate-left" type="button" data-fa="rotate-left" data-fa-label="Rotate left 90°">Rotate left 90°</button>
+<button id="rotate-right" type="button" data-fa="rotate-right" data-fa-label="Rotate right 90°">Rotate right 90°</button>
+<button id="mirror-h" type="button" aria-label="Mirror horizontal"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-mirror-h"/></svg></button>
+<button id="mirror-v" type="button" aria-label="Mirror vertical"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-mirror-v"/></svg></button>
+</div>
+<div class="custom-row"><label>Angle <input id="rotate-angle" type="number" min="-360" max="360" step="0.1" value="0" inputmode="decimal">°</label><button id="rotate-apply" type="button" data-fa="check" data-fa-label="Apply angle">Apply angle</button></div>
+</div>
+</div>
+<div id="adjust-options" class="image-options" hidden>
+<div class="media-option-body">
+<div id="adjust-list" class="adjust-strip" role="group" aria-label="Individual image adjustments"></div>
+<div class="color-slider"><label id="adjust-label" for="adjust-value">Brightness</label><input id="adjust-value" type="range" min="-100" max="100" step="1" value="0"><output id="adjust-number" for="adjust-value">0</output></div>
+</div>
+<div class="media-tools crop-actions"><button id="adjust-apply" type="button" data-fa="check" data-fa-label="Apply adjustments">Apply</button></div>
+</div>
+<div id="filters-options" class="image-options" hidden>
+<div class="media-option-body">
+<div id="filter-categories" class="adjust-strip filter-categories" role="group" aria-label="Filter categories"></div>
+<div id="filter-list" class="filter-strip" role="group" aria-label="Photo filters"></div>
+<p id="filter-empty" class="media-status" hidden>No favorites yet.</p>
+
+</div>
+<div class="media-tools crop-actions filter-controls">
+<div class="color-slider"><label for="filter-strength">Strength</label><input id="filter-strength" type="range" min="0" max="100" step="1" value="100"><output id="filter-number" for="filter-strength">100%</output></div>
+<button id="filter-favorite" type="button" aria-label="Add favorite" aria-pressed="false">☆</button><button id="filter-apply" type="button" data-fa="check" data-fa-label="Apply filter">Apply</button>
+</div>
+</div>
+</div>
+<input id="image-file" type="file" accept="image/*,.dng,.cr2,.cr3,.crw,.nef,.nrw,.arw,.srf,.sr2,.raf,.rw2,.orf,.pef,.raw,.rwl,.3fr,.fff,.iiq,.mos,.mrw,.erf,.dcr,.kdc,.x3f" hidden>
+<img id="image-preview" alt="Image being edited" hidden>
+<p id="image-status" class="media-status" role="status" hidden></p>
+</section>
+<section class="media-panel" id="video" aria-labelledby="video-title" hidden>
+<h2 id="video-title" class="media-sr">Video</h2>
+<div class="media-stage">
+<div class="studio-sources"><button id="open-video" class="media-import" type="button" data-fa="file-import" data-fa-label="Open video file">File</button><button id="direct-video" class="media-import" type="button" data-fa="video" data-fa-label="Record video">Record video</button></div><input id="video-capture-file" type="file" accept="video/*" capture="environment" hidden>
+<video id="video-preview" playsinline preload="auto" hidden></video>
+<canvas id="video-grade-preview" aria-label="Graded video preview" hidden></canvas>
+<div id="video-sub-overlay" class="subtitle-overlay" hidden><span></span></div>
+<button id="video-fit" class="video-fit" type="button" data-fa="compress" data-fa-label="Fit entire video" aria-pressed="false" hidden>Fit entire video</button>
+</div>
+
+<div id="video-editor" hidden>
+<nav class="media-views image-views video-views" aria-label="video tools">
+<button id="video-trim-tab" type="button" aria-label="Trim"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-trim"/></svg></button>
+<button id="video-effect-tab" type="button" data-fa="rotate-right" data-fa-label="Rotate and mirror">Rotate and mirror</button>
+<button id="video-adjust-tab" type="button" aria-label="Adjustments"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-adjustments"/></svg></button>
+<button id="video-filters-tab" type="button" aria-label="Filters"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><use href="#media-glyph-looks"/></svg></button>
+<button id="video-subtitles-tab" type="button" aria-label="Subtitles"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M5 11h6m2 0h6M5 15h4m2 0h8" stroke-linecap="round"/></svg></button>
+</nav>
+<div id="video-grade-playback" class="video-grade-playback app-playback" hidden>
+<button id="video-grade-play" type="button" data-fa="play" data-fa-label="Play preview">Play</button><button id="video-grade-stop" type="button" data-fa="stop" data-fa-label="Stop preview">Stop</button><input id="video-grade-seek" type="range" min="0" max="0" step="0.01" value="0" aria-label="Preview position"><output id="video-grade-time">0.0 / 0.0 s</output>
+</div>
+<div id="video-trim-options" class="image-options">
+<div class="media-option-body">
+<div class="filmstrip-wrap">
+<div id="video-filmstrip" class="filmstrip" tabindex="0" role="group" aria-label="Video timeline; arrow keys scrub">
+<div id="video-film-frames" class="film-frames" aria-hidden="true"></div>
+<div id="video-film-selection" class="film-selection" aria-hidden="true"></div>
+<button id="video-film-start" class="film-handle film-start" type="button" role="slider" aria-label="Selection start" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></button>
+<button id="video-film-end" class="film-handle film-end" type="button" role="slider" aria-label="Selection end" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></button>
+<span id="video-film-position" class="film-position" aria-hidden="true"></span>
+</div>
+</div>
+<div class="film-interval">
+<label>Start <input id="video-start" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="video-start-here" type="button" aria-label="Set start to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-start"/></svg></button>
+<label>End <input id="video-end" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="video-end-here" type="button" aria-label="Set end to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-end"/></svg></button>
+</div>
+<output id="video-trim-length" class="film-length">Selection: 0:00.000</output>
+</div>
+<div class="media-tools trim-actions"><button id="video-trim-reset" type="button" data-fa="rotate-left" data-fa-label="Reset selection">Reset selection</button><button id="video-trim-apply" type="button" data-fa="check" data-fa-label="Apply trim">Apply trim</button></div>
+</div>
+<div id="video-effect-options" class="image-options" hidden>
+<div class="media-option-body">
+<div class="transform-row"><button id="video-left" type="button" data-fa="rotate-left" data-fa-label="Rotate left 90°">Rotate left 90°</button><button id="video-right" type="button" data-fa="rotate-right" data-fa-label="Rotate right 90°">Rotate right 90°</button><button id="video-flip-h" type="button" aria-label="Mirror horizontal"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-mirror-h"/></svg></button><button id="video-flip-v" type="button" aria-label="Mirror vertical"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-mirror-v"/></svg></button></div>
+<div class="custom-row"><label>Angle <input id="video-angle" type="number" min="-360" max="360" step="0.1" value="0" inputmode="decimal">°</label><button id="video-angle-apply" type="button" data-fa="check" data-fa-label="Apply angle">Apply angle</button></div>
+</div>
+</div>
+<div id="video-adjust-options" class="image-options" hidden>
+<div class="media-option-body">
+<div id="video-adjust-list" class="adjust-strip" role="group" aria-label="Individual image adjustments"></div>
+<div class="color-slider"><label id="video-adjust-label" for="video-adjust-value">Brightness</label><input id="video-adjust-value" type="range" min="-100" max="100" step="1" value="0"><output id="video-adjust-number" for="video-adjust-value">0</output></div>
+</div>
+<div class="media-tools crop-actions"><button id="video-adjust-apply" type="button" data-fa="check" data-fa-label="Apply adjustments">Apply</button></div>
+</div>
+<div id="video-filters-options" class="image-options" hidden>
+<div class="media-option-body">
+<div id="video-filter-categories" class="adjust-strip filter-categories" role="group" aria-label="Filter categories"></div>
+<div id="video-filter-list" class="filter-strip" role="group" aria-label="Photo filters"></div>
+<p id="video-filter-empty" class="media-status" hidden>No favorites yet.</p>
+
+</div>
+<div class="media-tools crop-actions filter-controls">
+<div class="color-slider"><label for="video-filter-strength">Strength</label><input id="video-filter-strength" type="range" min="0" max="100" step="1" value="100"><output id="video-filter-number" for="video-filter-strength">100%</output></div>
+<button id="video-filter-favorite" type="button" aria-label="Add favorite" aria-pressed="false">☆</button><button id="video-filter-apply" type="button" data-fa="check" data-fa-label="Apply filter">Apply</button>
+</div>
+</div>
+<div id="video-subtitles-options" class="image-options" hidden>
+<div class="media-option-body">
+<div class="subtitle-toolbar"><button id="video-sub-auto" type="button" data-fa="microphone" data-fa-label="Generate subtitles automatically">Auto</button><output id="video-sub-count" aria-live="polite">0 subtitles</output></div>
+<div id="video-sub-edit" hidden>
+<div class="film-interval"><label>Start <input id="video-sub-start" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="video-sub-start-here" type="button" aria-label="Set subtitle start to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-start"/></svg></button><label>End <input id="video-sub-end" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="video-sub-end-here" type="button" aria-label="Set subtitle end to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-end"/></svg></button></div>
+<label for="video-sub-text" class="media-field-label">Subtitle text</label><textarea id="video-sub-text" rows="2" maxlength="500" placeholder="Subtitle text…" aria-label="Subtitle text"></textarea>
+<div class="subtitle-toolbar"><button id="video-sub-delete" type="button" data-fa="trash-can" data-fa-label="Delete cue">Delete cue</button></div>
+<div id="video-sub-list" class="subtitle-list" role="group" aria-label="Subtitle cues"></div>
+</div>
+<p id="video-sub-status" class="media-status" role="status"></p>
+</div>
+</div>
+</div>
+<input id="video-file" type="file" accept="video/*" hidden>
+<p id="video-status" class="media-status" role="status" hidden></p>
+</section>
+<section class="media-panel" id="audio" aria-labelledby="audio-title" hidden>
+<h2 id="audio-title" class="media-sr">Audio</h2>
+<div class="media-stage">
+<div class="studio-sources"><button id="open-audio" class="media-import" type="button" data-fa="file-import" data-fa-label="Open audio file">File</button><button id="direct-audio" class="media-import" type="button" data-fa="microphone" data-fa-label="Record audio">Record audio</button></div>
+<audio id="audio-preview" preload="metadata" hidden></audio>
+<div id="audio-wave" class="audio-wave" hidden>
+<div class="filmstrip-wrap"><div id="audio-wave-track" class="filmstrip wave-track" tabindex="0" role="group" aria-label="Audio waveform timeline; arrow keys scrub">
+<canvas id="audio-wave-canvas" width="960" height="160" aria-hidden="true"></canvas>
+<div id="audio-censor-regions" class="censor-regions" aria-hidden="true"></div>
+<div id="audio-censor-draft" class="censor-region draft" hidden></div>
+<div id="audio-wave-selection" class="film-selection" aria-hidden="true"></div>
+<button id="audio-wave-start" class="film-handle film-start" type="button" role="slider" aria-label="Selection start" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></button>
+<button id="audio-wave-end" class="film-handle film-end" type="button" role="slider" aria-label="Selection end" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></button>
+<span id="audio-wave-position" class="film-position" aria-hidden="true"></span>
+</div></div>
+<p id="audio-wave-status" class="media-status" role="status"></p>
+<div class="film-scrub audio-scrub"><button id="audio-wave-play" type="button" data-fa="play" data-fa-label="Play audio">Play</button><button id="audio-wave-stop" type="button" data-fa="stop" data-fa-label="Stop audio">Stop</button></div>
+<div class="wave-times"><output id="audio-wave-time">0:00.000 / 0:00.000</output><output id="audio-wave-length">Selection: 0:00.000</output></div>
+</div>
+</div>
+<div id="audio-editor" hidden>
+<nav class="media-views image-views audio-views" aria-label="audio tools">
+<button id="audio-trim-tab" type="button" aria-label="Trim"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-trim"/></svg></button>
+<button id="audio-sound-tab" type="button" aria-label="Audio effects"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10v4M7 6v12M12 2v20M17 6v12M21 10v4" stroke-linecap="round"/></svg></button>
+<button id="audio-censor-tab" type="button" aria-label="Censor selected audio"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></svg></button>
+</nav>
+<div id="audio-trim-options" class="image-options">
+<div class="media-option-body">
+<div class="film-interval audio-interval">
+<label>Start <input id="audio-start" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-start-here" type="button" aria-label="Set start to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-start"/></svg></button>
+<label>End <input id="audio-end" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-end-here" type="button" aria-label="Set end to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-end"/></svg></button>
+</div>
+</div>
+<div class="media-tools trim-actions"><button id="audio-trim-reset" type="button" data-fa="rotate-left" data-fa-label="Reset selection">Reset selection</button><button id="audio-trim-apply" type="button" data-fa="check" data-fa-label="Apply trim">Apply trim</button></div>
+</div>
+<div id="audio-sound-options" class="image-options" hidden>
+<div class="media-option-body">
+<div id="audio-sound-list" class="adjust-strip" role="group" aria-label="Audio effects"></div>
+<div class="color-slider"><label id="audio-sound-label" for="audio-sound-value">Pitch</label><input id="audio-sound-value" type="range" min="-12" max="12" step=".5" value="0"><output id="audio-sound-number">0 st</output></div>
+<p id="audio-sound-description" class="media-status"></p>
+</div>
+<div class="media-tools crop-actions"><button id="audio-sound-apply" type="button" data-fa="check" data-fa-label="Apply audio effect">Apply</button></div>
+</div>
+<div id="audio-censor-options" class="image-options" hidden>
+<div class="media-option-body">
+<p id="audio-censor-hint" class="media-status">Drag across the waveform to highlight intervals.</p>
+<div id="audio-censor-list" class="adjust-strip" role="group" aria-label="Censor type"><button id="audio-censor-beep" type="button" aria-pressed="true" data-fa="bell" data-fa-label="Beep interval">Beep</button><button id="audio-censor-mute" type="button" aria-pressed="false" data-fa="stop" data-fa-label="Mute interval">Mute</button></div>
+<div id="audio-censor-fields" class="film-interval audio-interval" hidden>
+<label>Start <input id="audio-censor-start" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-censor-start-here" type="button" aria-label="Set start to playback position"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-start"/></svg></button>
+<label>End <input id="audio-censor-end" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-censor-end-here" type="button" aria-label="Set end to playback position"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-end"/></svg></button>
+</div>
+</div>
+<div class="media-tools trim-actions"><button id="audio-censor-delete" type="button" data-fa="trash-can" data-fa-label="Remove selected interval">Remove</button><button id="audio-censor-apply" type="button" data-fa="check" data-fa-label="Apply censorship">Apply</button></div>
+</div></div>
+<input id="audio-file" type="file" accept="audio/*,video/*,.mkv,.avi,.mov,.mp4,.webm,.m4v,.3gp,.mpeg,.mpg,.ts" hidden>
+<p id="audio-status" class="media-status" role="status" hidden></p>
+</section>
+<section class="media-panel" id="links" aria-label="Import media from URL" hidden>
+<form id="media-link-form" class="media-link-form">
+<label class="app-field media-link-field" for="media-link-url">Media URL
+<input id="media-link-url" type="text" inputmode="url" pattern="[Hh][Tt][Tt][Pp][Ss]?://\S+" value="https://" required maxlength="2048" aria-label="Media URL" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="media-link-hint media-link-status">
+</label>
+<div class="media-link-actions">
+<button id="media-link-import" type="submit" data-fa="file-import" data-fa-label="Import media from URL">Import</button>
+<button id="media-link-cancel" type="button" data-fa="xmark" data-fa-label="Cancel import" hidden>Cancel</button>
+</div>
+</form>
+<p id="media-link-hint" class="app-status">Media file, YouTube or HLS (VOD).</p>
+<p id="media-link-status" class="app-status" role="status"></p>
+</section>
+<div id="settings" class="media-panel media-settings-panel" aria-label="Media settings" hidden>
+<nav id="media-settings-nav" class="media-settings-nav" aria-label="Settings sections"><button type="button" data-settings-section="preview" data-fa="inspect" data-fa-label="Preview" aria-pressed="true">Preview</button><button type="button" data-settings-section="recording" data-fa="file-import" data-fa-label="Import and recording" aria-pressed="false">Import and recording</button><button type="button" data-settings-section="waveform" data-fa="waveform" data-fa-label="Waveform" aria-pressed="false">Waveform</button></nav>
+<section class="settings-group" data-settings-panel="preview"><h2>Preview</h2>
+<div class="settings-row"><span>Preview quality</span> <span class="studio-setting-selector" data-setting="media-preview-quality" role="group"></span><select id="media-preview-quality" hidden><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="detail">Detail</option></select></div>
+<div class="settings-row"><span>Default video framing</span> <span class="studio-setting-selector" data-setting="media-video-fit" role="group"></span><select id="media-video-fit" hidden><option value="cover">Fill</option><option value="contain">Fit</option></select></div>
+</section><section class="settings-group" data-settings-panel="recording" hidden><h2>Import and recording</h2><div class="settings-row media-limit-row"><span>Import size limit (MiB) </span><input id="media-import-limit" type="number" inputmode="numeric" min="1" max="128" step="1" required></div>
+<div class="settings-row media-limit-row"><span>Audio recording limit (s) </span><input id="media-audio-limit" type="number" inputmode="numeric" min="1" max="86400" step="1" required></div>
+<div class="settings-row media-limit-row"><span>In-app video recording limit (s) </span><input id="media-video-limit" type="number" inputmode="numeric" min="1" max="86400" step="1" required></div>
+<div class="settings-row media-limit-row"><span>Audio recording size (MiB)</span><input id="media-audio-size" type="number" min="1" max="16" step="1" inputmode="numeric" required></div>
+<div class="settings-row media-limit-row"><span>Video recording size (MiB)</span><input id="media-video-size" type="number" min="1" max="32" step="1" inputmode="numeric" required></div>
+</section><section class="settings-group" data-settings-panel="waveform" hidden><h2>Waveform</h2><div class="settings-row media-limit-row"><span>Waveform duration (s)</span><input id="media-wave-seconds" type="number" min="1" max="600" step="1" inputmode="numeric" required></div>
+<div class="settings-row media-limit-row"><span>Waveform size (MiB)</span><input id="media-wave-size" type="number" min="1" max="32" step="1" inputmode="numeric" required></div>
+<label class="settings-row">Waveform analysis <input id="media-waveform" type="checkbox" checked></label>
+</section><p id="media-settings-status" class="app-status" role="status" hidden></p>
+</div>
+</main>
+<footer class="media-actions" id="image-actions" aria-label="Image actions" hidden>
+<button id="replace-image" type="button" data-fa="file-import" data-fa-label="Replace image">Replace image</button>
+<button id="image-undo" type="button" data-fa="rotate-left" data-fa-label="Undo">Undo</button>
+<button id="image-redo" type="button" data-fa="rotate-right" data-fa-label="Redo">Redo</button>
+<button id="crop-save" type="button" data-fa="download" data-fa-label="Save PNG">Save PNG</button>
+<button id="close-image" type="button" data-fa="xmark" data-fa-label="Close image">Close image</button>
+</footer>
+<footer id="video-tools" class="media-actions" hidden>
+<button id="replace-video" type="button" data-fa="file-import" data-fa-label="Replace video">Replace video</button>
+<button id="video-extract-audio" type="button" data-fa="file-audio" data-fa-label="Extract audio">Extract audio</button>
+<button id="video-undo" type="button" data-fa="rotate-left" data-fa-label="Undo">Undo</button>
+<button id="video-redo" type="button" data-fa="rotate-right" data-fa-label="Redo">Redo</button>
+<button id="video-save" type="button" data-fa="download" data-fa-label="Save video">Save video</button>
+<button id="close-video" type="button" data-fa="xmark" data-fa-label="Close video">Close video</button>
+</footer>
+<footer id="audio-tools" class="media-actions" hidden>
+<button id="replace-audio" type="button" data-fa="file-import" data-fa-label="Replace audio">Replace audio</button>
+<button id="audio-undo" type="button" data-fa="rotate-left" data-fa-label="Undo">Undo</button>
+<button id="audio-redo" type="button" data-fa="rotate-right" data-fa-label="Redo">Redo</button>
+<button id="audio-save" type="button" data-fa="download" data-fa-label="Save audio">Save audio</button>
+<button id="close-audio" type="button" data-fa="xmark" data-fa-label="Close audio">Close audio</button>
+</footer>
+
+<dialog id="ratio-dialog" aria-label="Crop aspect ratio"><div class="app-dialog-head"><h2>Crop aspect ratio</h2><button id="ratio-close" type="button" data-fa="xmark" data-fa-label="Close ratios">Close</button></div><div class="ratio-row visual-gallery" role="group" aria-label="Aspect ratio">
+<button type="button" data-ratio="1/1">1:1</button><button type="button" data-ratio="16/9">16:9</button><button type="button" data-ratio="9/16">9:16</button><button type="button" data-ratio="3/4">3:4</button><button type="button" data-ratio="4/3">4:3</button><button type="button" data-ratio="4/5">4:5</button><button type="button" data-ratio="3/2">3:2</button><button type="button" data-ratio="free">Free</button><button type="button" id="ratio-custom">Custom</button>
+</div>
+</dialog>
+<dialog id="media-source-dialog" aria-label="Choose media source"><div class="app-dialog-head"><h2>Choose media source</h2><button id="media-source-cancel" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
+<div class="media-tools source-options"><button id="media-source-file" type="button" class="source-option" data-fa="file-import" data-fa-label="Choose existing file">File</button><button id="capture-image" class="source-option" hidden type="button" aria-label="Take photo"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4v15H3z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="capture-video" class="source-option" hidden type="button" data-fa="video" data-fa-label="Record video">Record video</button><button id="capture-audio" class="source-option" hidden type="button" data-fa="microphone" data-fa-label="Record audio">Record audio</button></div>
+</dialog>
+<dialog id="media-video-choice" aria-label="Import video"><div class="app-dialog-head"><h2>Import video</h2><button id="media-choice-cancel" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
+<p id="media-choice-title" class="media-status"></p>
+<div class="media-views choice-modes"><button id="media-choice-video" type="button" data-fa="video" data-fa-label="Import video" aria-pressed="true">Video</button><button id="media-choice-audio" type="button" data-fa="file-audio" data-fa-label="Import audio only" aria-pressed="false">Audio</button></div>
+<div class="choice-fields"><label>Start<input id="media-choice-start" type="text" value="0:00.000" placeholder="0:00.000" autocomplete="off" spellcheck="false" maxlength="24" aria-label="Start time in minutes and seconds"></label><label>End<input id="media-choice-end" type="text" placeholder="m:ss.sss" autocomplete="off" spellcheck="false" maxlength="24" aria-label="End time in minutes and seconds"></label></div>
+<p id="media-choice-status" class="media-status" role="status"></p>
+<div class="media-tools"><button id="media-choice-confirm" type="button" data-fa="check" data-fa-label="Import selected interval">Import</button></div>
+</dialog>
+<dialog id="camera-capture-dialog" aria-label="Camera"><div class="app-dialog-head"><h2>Camera</h2><button id="camera-capture-cancel" type="button" data-fa="xmark" data-fa-label="Close camera">Close</button></div>
+<video id="camera-capture-preview" autoplay muted playsinline></video>
+<output id="camera-capture-time" hidden>0:00</output>
+<p id="camera-capture-status" class="media-status" role="status"></p>
+<div class="media-tools"><button id="camera-capture-action" type="button" data-fa="video" data-fa-label="Capture">Capture</button></div>
+</dialog>
+<dialog id="audio-record-dialog" aria-label="Record audio"><div class="app-dialog-head"><h2>Record audio</h2><button id="audio-record-cancel" type="button" data-fa="xmark" data-fa-label="Discard recording">Cancel</button></div>
+<output id="audio-record-time">0:00</output>
+<p id="audio-record-status" class="media-status" role="status"></p>
+<div class="media-tools"><button id="audio-record-stop" type="button" data-fa="stop" data-fa-label="Stop recording">Stop</button></div>
+</dialog>
+</body>
+</html>

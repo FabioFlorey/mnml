@@ -1,0 +1,1308 @@
+@font-face {
+  font-family: 'Syne Mono';
+  src: url(/shared/fonts/syne-mono-400.ttf) format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Press Start 2P';
+  src: url(/shared/fonts/press-start-2p-400.ttf) format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  src: url(/shared/fonts/pixelify-sans-400.ttf) format('truetype');
+  font-display: swap;
+}
+/* BEGIN GENERATED PALETTES */
+:root{--site-bg:#f5f5f5;--site-fg:#2d2224;--site-border:#ddd;--site-muted:#666;--site-accent:#0a67c3;color-scheme:light}
+[data-theme=dark]{--site-bg:#111;--site-fg:#f5f5f5;--site-border:#2a2a2a;--site-muted:#999;--site-accent:#ff5ca8;color-scheme:dark}
+[data-theme=monochrome]{--site-bg:#000;--site-fg:#fff;--site-border:#444;--site-muted:#aaa;--site-accent:#fff;color-scheme:dark}
+/* END GENERATED PALETTES */
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+html {
+  background: var(--site-bg);
+  color: var(--site-fg);
+  scrollbar-gutter: stable;
+  scroll-padding-top: 4rem;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--site-bg);
+  color: var(--site-fg);
+  font:
+    1rem/1.5 'Syne Mono',
+    monospace;
+}
+html[data-wallpaper] body {
+  isolation: isolate;
+}
+html[data-wallpaper] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--pea-wallpaper) center/cover no-repeat;
+  opacity: var(--pea-wallpaper-opacity, 0.15);
+}
+header #global-settings {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--site-muted);
+  text-decoration: none;
+}
+header #global-settings:hover,
+header #global-settings:focus-visible {
+  color: var(--site-accent);
+}
+header,
+footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.2rem max(1rem, env(safe-area-inset-right));
+  border-bottom: 1px solid var(--site-border);
+  background: var(--site-bg);
+  font:
+    1rem 'Pixelify Sans',
+    monospace;
+}
+header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding-top: max(0.2rem, env(safe-area-inset-top));
+}
+footer {
+  margin-top: auto;
+  border: 0;
+  color: var(--site-muted);
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  font-size: 0.75rem;
+}
+.brand {
+  color: var(--site-fg);
+  text-decoration: none;
+}
+.brand::before {
+  content: '> ';
+  color: var(--site-accent);
+}
+.cursor {
+  animation: blink 1s step-end infinite;
+}
+@keyframes blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  51%,
+  100% {
+    opacity: 0;
+  }
+}
+main {
+  width: min(100% - 2rem, 48rem);
+  margin-inline: auto;
+  padding-block: 1.25rem 2rem;
+  flex: 1;
+}
+h1,
+h2 {
+  font-family: 'Press Start 2P', monospace;
+  font-weight: 400;
+  line-height: 1.5;
+}
+h1 {
+  font-size: clamp(0.95rem, 4.3vw, 1.55rem);
+  margin: 0;
+}
+h2 {
+  font-size: 0.69rem;
+  margin: 0;
+}
+.topline,
+.subline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.topline {
+  margin-bottom: 0.4rem;
+}
+.subline {
+  font-size: 0.76rem;
+  color: var(--site-muted);
+}
+button {
+  background: transparent;
+  color: var(--site-fg);
+  border: 0;
+  border-radius: 0;
+  min-height: 44px;
+  padding: 0.3rem 0.6rem;
+  font:
+    0.85rem 'Pixelify Sans',
+    monospace;
+  cursor: pointer;
+}
+button:hover,
+a:hover {
+  color: var(--site-fg);
+}
+button:focus-visible,
+a:focus-visible,
+.app-action-menu > summary:focus-visible {
+  outline: 2px solid var(--site-muted);
+  outline-offset: 3px;
+}
+section {
+  padding: 1rem 0;
+}
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.55rem;
+}
+.section-title > span {
+  font:
+    0.85rem 'Pixelify Sans',
+    monospace;
+  color: var(--site-muted);
+}
+.section-title .end {
+  margin-left: auto;
+  text-align: right;
+  color: var(--site-accent);
+  font-size: 0.8rem;
+}
+::selection {
+  background: var(--site-accent);
+  color: var(--site-bg);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.subheading {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--site-border);
+}
+.subheading h3 {
+  margin: 0;
+  font:
+    0.85rem 'Pixelify Sans',
+    monospace;
+  color: var(--site-muted);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.app-index {
+  margin-top: 1rem;
+  border-top: 1px solid var(--site-border);
+}
+.app-index a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54px;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--site-border);
+  text-decoration: none;
+  color: var(--site-fg);
+}
+.app-index a:hover,
+.app-index a:focus-visible,
+.app-index a span:last-child {
+  color: var(--site-accent);
+}
+
+/* Shared, locally bundled Font Awesome SVG controls. */
+.fa-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+  vertical-align: -0.125em;
+  pointer-events: none;
+  overflow: visible;
+}
+.icon-only,
+.icon-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+}
+.icon-only > .fa-icon,
+.icon-label > .fa-icon {
+  width: 17px;
+  height: 17px;
+}
+button.icon-only,
+a.notes-button.icon-only,
+summary.icon-only {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.25rem;
+}
+.icon-label {
+  gap: 0.45em;
+}
+.app-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.app-index .app-name {
+  color: var(--site-fg);
+}
+.app-index .app-name .icon-only {
+  color: var(--site-muted);
+}
+
+/* Quiet header controls: icon only, no surrounding box. */
+header #theme {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--site-muted);
+}
+header #theme:hover,
+header #theme:focus-visible {
+  color: var(--site-accent);
+}
+
+/* Keep the document within the viewport while preserving vertical scroll. */
+html {
+  scrollbar-gutter: auto;
+  overflow-x: clip;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-padding-bottom: env(safe-area-inset-bottom);
+}
+body {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+body > header {
+  flex-shrink: 0;
+  min-width: 0;
+}
+main {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+img,
+video,
+audio,
+canvas,
+iframe,
+select,
+input,
+textarea {
+  max-width: 100%;
+}
+dialog {
+  overscroll-behavior: contain;
+}
+html::-webkit-scrollbar {
+  display: none;
+}
+
+/* Same compact app header throughout the launcher and all apps. */
+body > header,
+body > header.compact-header {
+  min-height: 44px;
+  gap: 0.35rem;
+  padding: max(0.05rem, env(safe-area-inset-top))
+    max(0.65rem, env(safe-area-inset-right)) 0.05rem
+    max(0.65rem, env(safe-area-inset-left));
+}
+body > header .actions,
+body > header .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+body > header .brand {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  font:
+    1rem 'Pixelify Sans',
+    monospace;
+}
+body > header .brand::before {
+  white-space: pre;
+}
+body > header #theme {
+  height: 44px;
+  min-height: 44px;
+  width: 44px;
+  padding: 0;
+}
+
+/* Shared application layout and controls. */
+:root {
+  --app-gutter: 1rem;
+  --app-header-height: calc(
+    45px + max(0.05rem, env(safe-area-inset-top)) + 0.05rem
+  );
+  --app-target: 44px;
+  --app-icon: 17px;
+  --app-source-icon: 32px;
+}
+main {
+  width: min(100% - 2 * var(--app-gutter), 48rem);
+  padding-top: 0.5rem;
+}
+@media (max-width: 350px) {
+  :root {
+    --app-gutter: 0.375rem;
+  }
+}
+main > .app-nav {
+  display: grid;
+  grid-template-columns: repeat(var(--nav-columns, 5), minmax(0, 1fr));
+  gap: 0;
+  border: 0;
+  margin: 0;
+  background: var(--site-bg);
+  position: sticky;
+  top: var(--app-header-height);
+  z-index: 5;
+}
+main > .app-nav > a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--app-target);
+  padding: 0;
+  text-decoration: none;
+  color: var(--site-muted);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  gap: 0;
+  font:
+    0.85rem 'Pixelify Sans',
+    monospace;
+}
+main > .app-nav > a[aria-current='page'] {
+  color: var(--site-accent);
+}
+.app-nav [data-icon-count] {
+  position: absolute;
+  bottom: 1px;
+  left: 2px;
+  right: 2px;
+  text-align: center;
+  line-height: 1;
+  font:
+    0.65rem 'Pixelify Sans',
+    monospace;
+  color: var(--site-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.app-nav [data-icon-count]:empty {
+  display: none;
+}
+html:has(main > .app-nav) {
+  scroll-padding-top: calc(var(--app-header-height) + 52px);
+}
+.topline {
+  margin: 0.35rem 0 0.4rem;
+  min-height: 1.6rem;
+}
+.topline h1 {
+  font-size: clamp(0.85rem, 3.8vw, 1.25rem);
+}
+.topline > [role='status'] {
+  min-width: 0;
+  max-width: 50%;
+  font:
+    0.8rem 'Pixelify Sans',
+    monospace;
+  color: var(--site-muted);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.action-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+}
+.action-group :is(button, a, summary).icon-only {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--app-target);
+  min-height: var(--app-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--site-muted);
+}
+.action-group :is(button, a, summary).icon-only:not(:disabled):hover,
+.action-group :is(button, a, summary).icon-only:focus-visible,
+.action-group [aria-pressed='true'] {
+  color: var(--site-accent);
+}
+label.settings-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 8rem);
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 52px;
+  padding: 0.25rem 0;
+  margin: 0;
+  font:
+    0.85rem/1.35 'Syne Mono',
+    monospace;
+  color: var(--site-fg);
+}
+label.settings-row :is(input:not([type='checkbox']), select) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: var(--app-target);
+  padding: 0.35rem 0.5rem;
+  font: inherit;
+  color: var(--site-fg);
+  background: var(--site-bg);
+  border: 1px solid var(--site-border);
+  border-radius: 0;
+  font-variant-numeric: tabular-nums;
+}
+label.settings-row input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  margin: 0 0.5rem 0 0;
+  justify-self: end;
+  accent-color: var(--site-accent);
+}
+.settings-group {
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--site-border);
+}
+.settings-group h2 {
+  margin: 0 0 0.35rem;
+}
+dialog {
+  width: min(94vw, var(--dialog-width, 420px));
+  max-height: 90dvh;
+  overflow: auto;
+  background: var(--site-bg);
+  color: var(--site-fg);
+  border: 1px solid var(--site-border);
+  border-radius: 0;
+  padding: var(--dialog-padding, 0.8rem);
+  font:
+    0.85rem/1.4 'Syne Mono',
+    monospace;
+}
+dialog::backdrop {
+  background: #0009;
+}
+:is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--site-muted);
+  outline-offset: 1px;
+}
+.app-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.app-dialog-head .app-question-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0.6rem 0;
+}
+.app-question-actions {
+  justify-content: flex-end;
+  margin-bottom: 0;
+}
+
+.app-status {
+  margin: 0.35rem 0;
+  font:
+    0.8rem 'Pixelify Sans',
+    monospace;
+  color: var(--site-muted);
+  overflow-wrap: anywhere;
+}
+
+.app-nav[data-columns='6'] {
+  --nav-columns: 6;
+}
+.app-nav[data-columns='7'] {
+  --nav-columns: 7;
+}
+
+/* Icon-only actions share quiet chrome; tool-specific selection remains visible. */
+button.icon-only:not(.media-import),
+a.icon-only,
+summary.icon-only {
+  border: 0;
+  background: transparent;
+  color: var(--site-muted);
+}
+button.icon-only:not(:disabled):hover,
+a.icon-only:hover,
+summary.icon-only:hover,
+button.icon-only:focus-visible,
+a.icon-only:focus-visible,
+summary.icon-only:focus-visible,
+.icon-only[aria-pressed='true'],
+.icon-only[aria-current='page'] {
+  color: var(--site-accent);
+}
+
+/* Shared notification, list, field and interaction primitives. */
+:root {
+  --ui-font: 'Pixelify Sans', monospace;
+  --content-font: 'Syne Mono', monospace;
+  --row-padding: 0.6rem;
+  --control-border: 1px solid var(--site-border);
+}
+.app-status-obscured {
+  visibility: hidden !important;
+}
+.app-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.3rem 0.6rem;
+  background: var(--site-bg);
+  color: var(--site-fg);
+  border: var(--control-border);
+  font: 0.85rem/1.4 var(--ui-font);
+  overflow-wrap: anywhere;
+  z-index: 40;
+}
+body > .app-notice {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(58px + env(safe-area-inset-bottom));
+  width: min(calc(100% - 2 * var(--app-gutter)), 48rem);
+  max-height: 35dvh;
+  overflow: auto;
+}
+dialog > .app-notice {
+  position: sticky;
+  bottom: 0;
+  margin: 0.5rem 0 0;
+}
+.app-notice button {
+  flex: 0 0 44px;
+}
+.app-list-row {
+  position: relative;
+  padding: var(--row-padding) 0;
+  border: 0;
+  border-bottom: var(--control-border);
+  overflow-wrap: anywhere;
+}
+.app-list-row:first-child {
+  border-top: var(--control-border);
+}
+.app-list-title {
+  font: 700 0.95rem/1.5 var(--content-font);
+  color: var(--site-fg);
+  text-decoration: none;
+}
+.app-list-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--site-muted);
+  font: 0.8rem/1.4 var(--ui-font);
+  min-width: 0;
+}
+.app-field {
+  display: block;
+  margin: 0.6rem 0;
+  color: var(--site-muted);
+  font: 0.82rem/1.4 var(--content-font);
+}
+.app-field :is(input:not([type='checkbox']), select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: 0.25rem;
+  padding: 0.55rem;
+  border: var(--control-border);
+  background: var(--site-bg);
+  color: var(--site-fg);
+  border-radius: 0;
+  font: inherit;
+}
+.app-menu {
+  background: var(--site-bg);
+  border: var(--control-border);
+  padding: 0.25rem;
+}
+.app-menu button,
+.app-menu a {
+  min-height: 44px;
+  font: 0.85rem/1.4 var(--ui-font);
+  text-align: left;
+  text-decoration: none;
+}
+.app-playback {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  min-width: 0;
+  font: 0.8rem/1.4 var(--ui-font);
+}
+.app-playback input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  accent-color: var(--site-accent);
+  margin: 0;
+}
+.app-playback output,
+.app-playback .audio-playback-time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+a.header-back.icon-only {
+  min-width: 44px;
+  justify-content: center;
+}
+
+.app-action-menu {
+  position: relative;
+  flex-shrink: 0;
+}
+.app-action-menu > summary {
+  list-style: none;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.app-action-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.app-menu-panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 30;
+  width: max-content;
+  min-width: 11rem;
+  max-width: calc(100vw - 2 * var(--app-gutter));
+  max-height: 45dvh;
+  overflow: auto;
+}
+.app-menu-panel button {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.45rem;
+  background: transparent;
+  border: 0;
+  color: var(--site-fg);
+  padding: 0.4rem 0.65rem;
+  white-space: normal;
+}
+.app-menu-panel button[aria-pressed='true'],
+.app-menu-panel button:hover {
+  color: var(--site-accent);
+}
+
+.visual-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+.visual-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.3rem;
+  min-height: 104px;
+  font: 0.76rem/1.2 var(--ui-font);
+  color: var(--site-fg);
+  overflow-wrap: anywhere;
+}
+.visual-card[aria-pressed='true'] {
+  border-color: var(--site-accent);
+  color: var(--site-accent);
+}
+.visual-card canvas {
+  display: block;
+  width: 100%;
+  height: 78px;
+  object-fit: contain;
+}
+@media (max-width: 350px) {
+  .visual-gallery {
+    gap: 0.25rem;
+  }
+  .visual-card {
+    padding: 0.2rem;
+    font-size: 0.7rem;
+  }
+}
+
+/* Primary navigation is icon-only. Numeric state counts are badges,
+   not captions, and must not reserve a second line. */
+main > .app-nav > a > .fa-icon {
+  flex: none;
+}
+.app-nav [data-icon-count] {
+  inset: 2px 3px auto auto;
+  max-width: 45%;
+  font-size: 0.62rem;
+  line-height: 1;
+}
+.backup-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+.backup-actions > button {
+  min-width: 0;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 0.35rem;
+  color: var(--site-fg);
+  text-align: center;
+  justify-content: center;
+}
+.backup-actions .fa-icon {
+  flex: none;
+}
+
+/* App identity, not the repeated navigation arrow, carries emphasis. */
+.app-index > a > .app-name .icon-only {
+  color: var(--site-fg);
+}
+.app-index > a > span:last-child:not(.app-name) {
+  color: var(--site-muted);
+}
+.app-index > a:is(:hover, :focus-visible) > .app-name .icon-only {
+  color: var(--site-accent);
+}
+
+/* One icon scale and borderless action chrome; selection strips retain
+   visible state labels. */
+:is(button, a, summary):is(.icon-only, .icon-label) > .fa-icon {
+  width: var(--app-icon);
+  height: var(--app-icon);
+}
+:is(button, summary).icon-label:not(.visual-card):not(.mesh-choice) {
+  border: 0;
+  background: transparent;
+}
+
+/* List icons use the same visual roles in every app. Content stays prominent;
+   actions and chevrons are quiet, never enclosed in a button box. */
+.app-index .app-name .fa-icon,
+.list-identity {
+  width: var(--app-icon);
+  height: var(--app-icon);
+  flex: 0 0 var(--app-icon);
+  color: var(--site-fg);
+}
+.list-chevron {
+  width: var(--app-icon);
+  height: var(--app-icon);
+  flex: 0 0 var(--app-icon);
+  color: var(--site-muted);
+}
+:is(button, a, summary) > .fa-icon {
+  width: var(--app-icon);
+  height: var(--app-icon);
+}
+:is(button, a, summary).icon-only {
+  background: transparent;
+}
+
+/* Common controls: ordinary actions are quiet. Preview cards retain their
+   graphical frame; compact selectors use foreground contrast and weight. */
+.visual-card,
+.projection-card {
+  border: 1px solid var(--site-border);
+}
+.visual-card[aria-pressed='true'],
+.projection-card[aria-pressed='true'] {
+  border-color: var(--site-accent);
+}
+button.icon-only[aria-pressed='true'],
+button.icon-only[aria-current='page'] {
+  color: var(--site-accent);
+}
+.app-select-backing {
+  display: none !important;
+}
+.app-selection {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+.app-selection-button {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.3rem 0;
+  text-align: left;
+  color: var(--site-fg);
+  font: 0.85rem/1.35 var(--ui-font);
+  border: 0;
+  border-bottom: 1px solid var(--site-border);
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.app-selection-button::after {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: none;
+  border-right: 1px solid var(--site-muted);
+  border-bottom: 1px solid var(--site-muted);
+  transform: rotate(45deg);
+  margin-right: 0.3rem;
+}
+.app-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  align-items: stretch;
+}
+.app-segments button {
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.25rem 0.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--site-muted);
+  font: 0.85rem/1.35 var(--ui-font);
+}
+.app-segments button[aria-pressed='true'] {
+  color: var(--site-fg);
+  font-weight: 700;
+}
+label.settings-row.app-segment-setting {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.app-choice-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 62dvh;
+  overflow: auto;
+}
+.app-choice-list .app-choice-row {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--site-border);
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.app-choice-list .app-choice-row[aria-pressed='true'] {
+  color: var(--site-fg);
+  font-weight: 700;
+}
+.app-choice-list .app-choice-checked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.app-choice-checked .fa-icon {
+  flex-shrink: 0;
+  color: var(--site-muted);
+}
+.app-choice-list .app-choice-checked[aria-pressed='true'] {
+  color: var(--site-fg);
+}
+.app-choice-empty {
+  color: var(--site-muted);
+}
+.app-calendar-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.app-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  align-items: center;
+}
+.app-calendar-grid span {
+  color: var(--site-muted);
+  font: 0.8rem var(--ui-font);
+}
+.app-calendar-grid button[data-day] {
+  padding: 0;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--site-fg);
+}
+.app-calendar-grid button[data-day]:not([aria-current='date']) {
+  color: var(--site-fg);
+}
+.app-calendar-grid button[data-day].muted:not([aria-current='date']) {
+  color: var(--site-muted);
+}
+.app-calendar-grid button[data-day][aria-pressed='true'] {
+  font-weight: 700;
+  box-shadow: none;
+}
+.app-calendar-grid button[data-day][aria-current='date'] {
+  color: var(--site-accent);
+}
+.app-calendar-grid button[data-day]:focus-visible {
+  outline-color: var(--site-muted);
+}
+/* Theme all editable fields, including dynamically constructed dialogs. */
+:is(
+  input:not(
+    [type='checkbox'],
+    [type='radio'],
+    [type='range'],
+    [type='file'],
+    [type='hidden'],
+    [type='button'],
+    [type='submit']
+  ),
+  textarea
+) {
+  appearance: none;
+  border-radius: 0;
+  background: var(--site-bg);
+  color: var(--site-fg);
+  font-family: var(--content-font);
+  border: 1px solid var(--site-border);
+}
+
+/* Keep the icon's source text from flashing for a frame before SVG setup. */
+[data-fa]:not(.icon-only):not(.icon-label) {
+  visibility: hidden;
+}
+
+.app-explain {
+  -webkit-touch-callout: none;
+  user-select: none;
+  touch-action: pan-y;
+}
+#app-icon-help p {
+  margin: 0.6rem 0;
+  overflow-wrap: anywhere;
+}
+.app-bounded {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  min-width: 0;
+}
+.app-bounded button {
+  min-height: 44px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--site-muted);
+}
+.app-bounded .app-bounded-value {
+  font: 1rem/1.2 var(--ui-font);
+  color: var(--site-accent);
+  min-height: 52px;
+  overflow-wrap: anywhere;
+}
+.app-bounded-custom label {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+}
+.app-bounded-custom input {
+  min-height: 44px;
+  width: 100%;
+}
+.app-calendar-dialog {
+  width: min(440px, calc(100vw - 8px));
+  max-width: calc(100vw - 8px);
+  padding-inline: 3px;
+}
+.app-calendar-dialog .app-calendar-grid {
+  gap: 0;
+}
+@media (min-width: 320px) and (max-width: 360px) {
+  .app-calendar-dialog {
+    width: calc(100vw - 4px);
+    max-width: calc(100vw - 4px);
+    padding-inline: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-bounded * {
+    transition: none;
+  }
+}
+
+/* URL editors keep a single complete functional border inside the field.
+   External focus outlines can be clipped by nested scrolling panels. */
+input.app-url-field {
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+input.app-url-field:focus {
+  border-color: var(--site-accent);
+  outline: 1px solid var(--site-accent);
+  outline-offset: -1px;
+}
+
+/* Shared command and selection contract. Borders are reserved for input
+   boundaries, actual visual previews and content that needs separation.
+   Selected icons carry the accent; text choices use weight and contrast. */
+.app-segments button[aria-pressed='true'].icon-only {
+  color: var(--site-accent);
+}
+.app-status:empty,
+.planner-status:empty {
+  display: none;
+}
+.project-model {
+  min-width: 0;
+}
+.project-model-node {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.project-model-row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-height: 44px;
+  min-width: 0;
+}
+.project-model-row > .app-selection,
+.project-model-row > .project-model-kind {
+  flex: 1;
+  min-width: 0;
+}
+.project-model-row > .project-model-kind {
+  text-align: left;
+  color: var(--site-fg);
+  overflow-wrap: anywhere;
+}
+.project-model-children {
+  margin-left: 0.65rem;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--site-border);
+}
+.project-model-row .icon-only {
+  flex: 0 0 44px;
+}
+.project-model-branch {
+  margin: 0 0 0.25rem;
+}
+.project-model-fields {
+  display: grid;
+  gap: 0;
+}
+.project-model .app-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(3.5rem, 5.25rem);
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  min-height: 44px;
+}
+.project-model .app-field:has(select) {
+  grid-template-columns: minmax(0, 1fr) minmax(4.5rem, 8rem);
+}
+.project-model .app-field input:not([type='checkbox']) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--site-border);
+  text-align: right;
+  background: transparent;
+}
+.project-model .app-field .app-selection-button {
+  justify-content: flex-end;
+  text-align: right;
+}
+.project-model .project-model-advanced {
+  margin: 0.1rem 0;
+}
+.project-model-advanced summary,
+.project-forecast-details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--site-muted);
+}
+.project-forecast {
+  margin: 0.25rem 0 0.5rem;
+  padding: 0;
+}
+.project-forecast dl {
+  margin: 0;
+  display: grid;
+  gap: 0;
+}
+.project-forecast dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 28px;
+}
+.project-forecast dt {
+  color: var(--site-muted);
+  font-size: 0.8rem;
+}
+.project-forecast dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.project-forecast-details {
+  margin: 0.25rem 0;
+}
+.project-forecast-details p {
+  margin: 0.25rem 0;
+  font-size: 0.8rem;
+  color: var(--site-muted);
+}
+.project-dependency-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 44px;
+}
+.project-dependency-row span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.project-edit-section > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--site-muted);
+  cursor: pointer;
+}
+.project-model-row {
+  flex-wrap: wrap;
+}
+:is(button, a, summary):is([aria-pressed='true'], [aria-current='page']):not(
+    .icon-only
+  ):not(.visual-card):not(.projection-card) {
+  font-weight: 700;
+}
+.project-model-children .project-model-children .project-model-children {
+  margin-left: 0;
+  padding-left: 0.2rem;
+}
+
+:is(button, a, summary) {
+  --selection-fg: var(--site-fg);
+}
+:is(button, a, summary).icon-only {
+  --selection-fg: var(--site-accent);
+}
+
+/* Menu row separators: owner-approved, independent of selection.
+   An inset 1px rule keeps the existing 44px geometry and scroll layout. */
+:is(
+  .app-nav,
+  .settings-nav,
+  .media-views,
+  .media-settings-nav,
+  .rss-category-actions,
+  .rss-list-toolbar,
+  .rss-settings-nav,
+  .rss-reader-tools,
+  .card-tools,
+  .planner-collection-toolbar,
+  .notes-toolbar,
+  .notes-sort-strip,
+  .notes-command-strip,
+  .morse-tabs,
+  .distance-modes,
+  .toolkit-modes,
+  .sensor-view-switch,
+  .magnetic-modes,
+  .mesh-nav,
+  #device-network-nav
+) {
+  box-shadow: inset 0 -1px 0 var(--site-border);
+}
+
+/* Contextual menu entries share the same neutral separator. */
+:is(.app-menu-panel, .row-menu-panel, .notes-nav)
+  > :is(button, a):not([hidden]):has(~ :is(button, a):not([hidden])) {
+  box-shadow: inset 0 -1px 0 var(--site-border);
+}

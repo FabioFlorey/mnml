@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111"><title data-app-name="tetris">Tetris</title>
+<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
+<script src="/shared/theme.js"></script>
+<link rel="stylesheet" href="/shared/base.css"><link rel="stylesheet" href="/games/tetris.css">
+<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script><script src="/shared/ui-transfer.js" defer></script>
+<script src="/shared/ui-interaction.js" defer></script>
+<script src="/shared/ui-dialogs.js" defer></script>
+<script src="/shared/ui-controls.js" defer></script>
+<script src="/shared/ui-position.js" defer></script>
+<script src="/shared/ui.js" defer></script><script src="/games/tetris-engine.js" defer></script><script src="/games/projections.js" defer></script><script src="/games/tetris.js" defer></script>
+</head>
+<body>
+<header class="compact-header"><a class="brand" href="/games/" aria-label="Back to games"><span data-app-name="tetris" data-app-name-style="lower">tetris</span><span class="cursor">_</span></a><div class="header-actions"><button id="game-settings" type="button" data-fa="gear" data-fa-label="Game settings">Settings</button><button id="theme" type="button" data-fa="sun" data-fa-label="Switch to light theme">Light</button></div></header>
+<main id="tetris-game">
+<div class="topline"><div id="projection-carousel" role="group" aria-label="Projection"><button id="projection-prev" type="button" data-fa="chevron-left" data-fa-label="Previous projection">Previous</button><button id="projection-open" type="button" aria-label="Choose projection"><span id="projection-label">Classic</span><span id="projection-count"></span></button><button id="projection-next" type="button" data-fa="chevron-right" data-fa-label="Next projection">Next</button></div><div class="tetris-actions"><button id="tetris-pause" type="button" data-fa="pause" data-fa-label="Pause" disabled>Pause</button><button id="tetris-restart" type="button" data-fa="arrows-rotate" data-fa-label="Restart" disabled>Restart</button></div></div>
+<div class="tetris-layout">
+<aside class="tetris-stats" aria-label="Game statistics"><div>Score<strong id="tetris-score">0</strong></div><div>Best<strong id="tetris-best">0</strong></div><div>Lines<strong id="tetris-lines">0</strong></div><div>Level<strong id="tetris-level">1</strong></div><div>Next<canvas id="tetris-next" width="96" height="96" role="img" aria-label="Next piece"></canvas></div><div>Hold<canvas id="tetris-hold" width="96" height="96" role="img" aria-label="Held piece"></canvas></div></aside>
+<div class="tetris-board-wrap"><canvas id="tetris-board" width="300" height="600" role="img" aria-label="Tetris playfield"></canvas><div id="tetris-overlay"><h2 id="tetris-state">Ready</h2><button id="tetris-start" type="button" data-fa="play" data-fa-label="Start game">Start</button></div></div>
+</div>
+</main>
+<dialog id="game-settings-dialog" aria-label="Game settings"><form id="game-settings-form">
+<div class="app-dialog-head"><h2>Game settings</h2></div>
+<label class="settings-row">Speed<select id="game-speed" data-app-control="segments"><option value="0.5">Slow</option><option value="1">Normal</option><option value="1.5">Fast</option></select></label>
+<label class="settings-row">Sensitivity<select id="game-sensitivity" data-app-control="segments"><option value="0.75">High</option><option value="1">Normal</option><option value="1.35">Low</option></select></label>
+<label class="settings-row">Ghost piece<input id="game-ghost" type="checkbox" checked></label>
+<label class="settings-row">Grid<input id="game-grid" type="checkbox" checked></label>
+<label class="settings-row" id="game-tilt-row" hidden>3D camera tilt<input id="game-tilt" type="checkbox" checked></label>
+<p id="game-settings-status" class="app-status" role="status"></p>
+<div class="action-group"><button type="submit" data-fa="check" data-fa-label="Apply">Apply</button><button id="game-settings-cancel" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div></form></dialog>
+<dialog id="projection-dialog" aria-label="Choose projection"><div class="app-dialog-head"><h2>Projection</h2><button id="projection-close" type="button" data-fa="xmark" data-fa-label="Close">Close</button></div><p class="app-status">All views: 10 × 40, wrapping sides. Switching views preserves the game.</p><div id="projection-gallery"></div></dialog>
+</body></html>

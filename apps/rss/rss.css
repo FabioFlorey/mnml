@@ -1,0 +1,390 @@
+#rss-status{font:.8rem "Pixelify Sans",monospace;color:var(--site-muted);text-align:right;overflow-wrap:anywhere}
+.rss-actions,.rss-filter{display:flex;gap:.4rem;flex-wrap:wrap;margin:.75rem 0}
+.rss-filter{border-block:1px solid var(--site-border);padding:.45rem 0}
+button[aria-pressed=true],.rss-selected{color:var(--selection-fg,var(--site-fg));border-color:transparent}
+#feed-form{margin:0;padding:0}
+#feed-form label{display:block;color:var(--site-muted);font-size:.8rem;margin:.6rem 0}
+#feed-form input{display:block;width:100%;padding:.65rem;background:var(--site-bg);color:var(--site-fg);border:1px solid var(--site-border);border-radius:0;font:inherit;font-size:.88rem}
+#rss-tree{margin:.6rem 0}
+#rss-tree button{border:0;background:none;min-height:44px;text-align:left;padding:.35rem .3rem;font:.9rem "Pixelify Sans",monospace;width:100%;display:flex;justify-content:space-between}
+#rss-tree button.rss-selected{color:var(--site-accent);font-weight:bold}
+#rss-tree details{border-top:1px dotted var(--site-border);padding-left:.6rem}
+#rss-tree summary{font:.85rem "Syne Mono",monospace;cursor:pointer;padding:.6rem 0;color:var(--site-muted)}
+.rss-feed-row{border-bottom:1px dotted var(--site-border);padding:.55rem 0;overflow-wrap:anywhere}
+.rss-feed-row p{font-size:.76rem;color:var(--site-muted);margin:.2rem 0}
+.rss-feed-row .rss-actions{margin:.3rem 0}
+#rss-selection{font:.85rem "Pixelify Sans",monospace;color:var(--site-muted);margin:.65rem 0}
+.rss-item{padding:var(--row-padding) 0;border-bottom:var(--control-border)}
+.rss-item a{color:var(--site-fg);text-decoration:none;font-size:.95rem;overflow-wrap:anywhere}
+.rss-item a:hover{color:var(--site-accent)}
+.rss-item.read a{color:var(--site-muted)}
+.rss-item:not(.read) .rss-article-title{color:var(--site-accent)}
+.rss-meta{display:flex;justify-content:space-between;gap:.5rem;align-items:center;color:var(--site-muted);font:.78rem "Pixelify Sans",monospace}
+.rss-meta button{min-height:44px;padding:.2rem .4rem}
+.rss-item p{font-size:.8rem;margin:.45rem 0 0;color:var(--site-muted);overflow-wrap:anywhere}
+#more{margin-top:1rem}#articles>p{color:var(--site-muted);font-size:.85rem}
+
+.rss-auto{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:.5rem 0;color:var(--site-muted);font-size:.8rem}.rss-auto select,#discovered-feeds{background:var(--site-bg);color:var(--site-fg);border:1px solid var(--site-border);border-radius:0;padding:.5rem;font:inherit;min-height:44px}#discovered-feeds{display:block;width:100%;margin:.3rem 0}
+
+
+
+.rss-group{border-top:1px solid var(--site-border);margin:.55rem 0}.rss-group>summary{display:flex;justify-content:space-between;align-items:center;gap:.5rem;min-height:44px;cursor:pointer;color:var(--site-fg);font:1rem "Pixelify Sans",monospace;list-style:none}.rss-group>summary::-webkit-details-marker{display:none}.rss-group>summary>span:first-child::before{content:"+ ";color:var(--site-accent)}.rss-group[open]>summary>span:first-child::before{content:"− "}.rss-category>summary{font-size:1.15rem}.rss-count{color:var(--site-muted);font-size:.85rem}.rss-subcategory{margin-left:.65rem;padding-left:.6rem;border-left:1px solid var(--site-border)}.rss-article-body{display:grid;grid-template-columns:1fr;gap:.65rem}.rss-article-body.has-image{grid-template-columns:minmax(80px,31%) minmax(0,1fr)}.rss-article-body img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;align-self:start;background:var(--site-border)}.rss-article-text{min-width:0}.rss-article-title{font-weight:bold}.rss-meta{margin-top:.3rem}.rss-empty{font:.8rem "Syne Mono",monospace;color:var(--site-muted);margin:.4rem 0 .7rem}
+
+
+.rss-field{display:block;margin:.6rem 0;color:var(--site-muted);font-size:.8rem}
+.rss-field input{display:block;width:100%;margin-top:.25rem;padding:.6rem;border:1px solid var(--site-border);border-radius:0;background:var(--site-bg);color:var(--site-fg);font:inherit;min-height:44px}
+.rss-setting{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.55rem 0;font-size:.85rem}
+.rss-setting select{background:var(--site-bg);color:var(--site-fg);border:1px solid var(--site-border);padding:.5rem;font:inherit;min-height:44px;border-radius:0}
+.rss-settings-group h3,.rss-settings-group h4{font:1rem "Pixelify Sans",monospace;color:var(--site-accent);margin:.7rem 0}
+.rss-settings-group h4,.rss-indent{margin-left:.8rem}.rss-item-controls{display:flex;gap:.3rem;flex-shrink:0}
+.rss-video-label{display:block;color:var(--site-accent);font:.75rem "Pixelify Sans",monospace;margin-bottom:.25rem}
+.rss-article-body img.video-thumbnail{aspect-ratio:16/9}
+.rss-detail-title{font:1.25rem/1.4 "Syne Mono",monospace;font-weight:bold;margin:.7rem 0}
+.rss-detail-image{width:100%;height:auto;max-height:420px;object-fit:contain}
+.rss-detail-content{font-size:.95rem;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;margin:1rem 0}
+.rss-original{display:block;padding:.7rem 0;color:var(--site-accent);font:.9rem "Pixelify Sans",monospace}
+
+
+
+
+.rss-category-link{display:flex;justify-content:space-between;align-items:center;min-height:44px;color:var(--site-fg);text-decoration:none;border-bottom:1px solid var(--site-border);gap:.5rem}
+.rss-category-link.sub{padding-left:1rem;font-size:.85rem;color:var(--site-muted)}
+.rss-category-link span:first-child{overflow-wrap:anywhere}.rss-category-link span:last-child{color:var(--site-accent);font-family:"Pixelify Sans",monospace}
+.rss-list-options{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin:.7rem 0;font:.85rem "Pixelify Sans",monospace}
+.rss-list-options select{background:var(--site-bg);color:var(--site-fg);border:1px solid var(--site-border);border-radius:0;padding:.4rem;font:inherit;min-height:44px}
+.rss-item{touch-action:pan-y}.rss-item.highlighted{border-left:3px solid var(--site-accent);padding-left:.6rem}
+
+.rss-source{display:flex;align-items:center;gap:.3rem;min-width:0;overflow-wrap:anywhere}
+.rss-favicon{width:16px;height:16px;object-fit:contain;flex-shrink:0}
+[data-rss-layout=expanded] .rss-article-body.has-image{grid-template-columns:1fr}
+[data-rss-layout=expanded] .rss-article-body img{aspect-ratio:16/9;max-height:330px}
+.rss-detail-nav{display:flex;justify-content:space-between;gap:.6rem;border-top:1px solid var(--site-border);margin-top:.8rem;padding:.5rem 0}
+.rss-detail-nav a{font:.85rem "Pixelify Sans",monospace;color:var(--site-accent);text-decoration:none;padding:.6rem 0}
+.rss-detail-nav a:last-child{margin-left:auto}
+.rss-feed-health{font-size:.78rem;color:var(--site-muted)}.rss-feed-health.failed{color:var(--site-accent)}
+
+/* Direct, monochrome share actions on article cards and detail pages. */
+.rss-share-actions{display:inline-flex;align-items:center;gap:1px;flex-shrink:0}
+.rss-share-actions .rss-icon-action{display:inline-grid;place-items:center;width:44px;min-width:44px;min-height:44px;padding:0;border:0;background:transparent;color:var(--site-muted)}
+.rss-share-actions .rss-icon-action:hover,.rss-share-actions .rss-icon-action:focus-visible{color:var(--site-accent)}
+.rss-share-actions .rss-icon-action:disabled{opacity:.5}
+.rss-icon-action svg{pointer-events:none;display:block}
+.rss-item-controls{align-items:center;gap:.15rem;flex-wrap:wrap;justify-content:flex-end}
+.rss-meta{flex-wrap:wrap;gap:.15rem .4rem}
+.rss-source{flex:1 1 90px}.rss-item-controls{max-width:100%}
+#article-detail .rss-share-actions{margin-left:auto}
+@media(max-width:350px){.rss-item-controls{flex-basis:100%;justify-content:flex-end}}
+
+.rss-item-controls button.icon-only{width:44px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--site-muted);padding:0}
+.rss-item-controls button[aria-pressed=true],.rss-item-controls button:hover{color:var(--selection-fg,var(--site-fg))}
+
+/* Category actions follow the compact, borderless navigation style. */
+.rss-category-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:.35rem 0}
+.rss-category-actions button,.rss-category-actions a{display:inline-flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:0;border:0;background:transparent;color:var(--site-muted)}
+
+.rss-category-actions button[aria-pressed=true],.rss-category-actions button:not(:disabled):hover,.rss-category-actions button:focus-visible,.rss-category-actions a:hover,.rss-category-actions a:focus-visible{color:var(--selection-fg,var(--site-fg))}
+
+.rss-setting,.rss-auto,.rss-list-options{min-width:0;flex-wrap:wrap}
+.rss-setting select,.rss-auto select,.rss-list-options select{min-width:0;max-width:100%}
+.rss-detail-nav a{min-width:0;overflow-wrap:anywhere}
+.rss-group>summary>span{min-width:0;overflow-wrap:anywhere}
+
+body[data-rss-view=reader] .rss-category-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
+.rss-category-actions a{text-decoration:none}
+
+.rss-item-controls .app-menu-panel button{min-width:0;width:100%;text-align:left}
+.rss-item-controls .app-menu-panel .rss-icon-action{display:flex;justify-content:flex-start;gap:.45rem;padding:.4rem .65rem}
+
+/* Tap a folder to open it; hold for its actions. */
+.rss-category-row{display:flex;align-items:stretch;min-height:44px;border-bottom:1px solid var(--site-border);gap:.25rem}
+.rss-category-row.sub{padding-left:1rem}
+.rss-category-row .rss-folder-name{flex:1;min-width:0;display:flex;align-items:center;gap:.55rem;text-align:left;overflow-wrap:anywhere;white-space:normal;background:transparent;color:var(--site-fg);border:0;padding:.3rem 0;font:inherit}
+.rss-category-row.sub .rss-folder-name{font-size:.85rem;color:var(--site-muted)}
+.rss-folder-name>.fa-icon{width:var(--app-icon);height:var(--app-icon);flex:none;color:var(--site-fg)}
+.rss-folder-name span{min-width:0;overflow-wrap:anywhere}
+.rss-folder-open{display:flex;align-items:center;justify-content:flex-end;min-width:48px;min-height:44px;gap:.35rem;color:var(--site-accent);text-decoration:none;font-family:"Pixelify Sans",monospace}
+.rss-folder-name:hover,.rss-folder-name:focus-visible,.rss-folder-open:focus-visible{color:var(--site-accent)}
+.rss-folder-dialog h2{min-width:0;overflow-wrap:anywhere}
+.rss-folder-options{display:grid;gap:.2rem}
+.rss-folder-options :is(button,a){display:flex;align-items:center;justify-content:flex-start;gap:.6rem;min-height:44px;padding:.45rem .6rem;border:0;background:transparent;color:var(--site-fg);text-decoration:none;text-align:left;font:inherit}
+.rss-folder-options :is(button,a):hover,.rss-folder-options :is(button,a):focus-visible{color:var(--site-accent)}
+.rss-folder-options button:disabled{opacity:.4}
+.rss-manage-folder{border:0;padding:0}
+body[data-rss-view=category] .rss-category-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+.rss-translation-actions{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;margin:.35rem 0}
+.rss-translation-actions .rss-empty{margin:0}
+.rss-translation-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:48px;color:var(--site-accent);font:.85rem "Pixelify Sans",monospace;text-decoration:none}
+
+/* One navigable library: folders and feeds share the same compact rows. */
+#manage-path{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;font:.85rem "Pixelify Sans",monospace;overflow-wrap:anywhere}
+#manage-path a{color:var(--site-muted)}
+#manage-path span{min-width:0;overflow-wrap:anywhere}
+#manage-path .rss-library-options{margin-left:auto}
+#library-actions{margin:.4rem 0}
+.rss-library-row{display:flex;align-items:center;gap:.35rem;border-bottom:1px dotted var(--site-border);min-height:44px}
+.rss-library-row:last-child{border-bottom:0}
+.rss-library-open{display:flex;align-items:center;gap:.55rem;flex:1;min-width:0;min-height:44px;text-align:left;background:transparent;border:0;color:var(--site-fg);text-decoration:none;padding:.25rem 0;font:inherit;white-space:normal;overflow-wrap:anywhere}
+.rss-library-open span{min-width:0;flex:1;overflow-wrap:anywhere}
+.rss-library-open small{color:var(--site-muted);font:.8rem "Pixelify Sans",monospace}
+.rss-library-open>.fa-icon{width:var(--app-icon);height:var(--app-icon);flex:none;color:var(--site-fg)}
+.rss-library-open:hover,.rss-library-open:focus-visible{color:var(--site-accent)}
+.rss-library-options{flex:none;border:0;background:transparent;color:var(--site-muted);min-width:44px;min-height:44px;padding:0}
+#feed-dialog h2,#feed-dialog p{overflow-wrap:anywhere}
+#feed-destination{display:block;width:100%;margin-top:.25rem;background:var(--site-bg);color:var(--site-fg);border:1px solid var(--site-border);padding:.5rem;font:inherit;min-height:44px}
+#feed-status:empty{display:none}
+
+/* Tap navigates; holding opens the folder menu, without selection highlights. */
+.rss-hold-folder{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:pan-y}
+.rss-category-row .rss-folder-name{text-decoration:none}
+.rss-folder-name>.rss-folder-open{margin-left:auto;flex:none}
+body[data-rss-view=category] .rss-category-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
+.rss-category-actions #unread{gap:.3rem;flex-wrap:wrap;font:.75rem "Pixelify Sans",monospace}
+.rss-translation-actions .rss-original{padding:0}
+
+/* Keep identity and data, remove repeated chrome. */
+.rss-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.rss-status-line{min-height:0;justify-content:flex-end;margin:0}
+.rss-status-line:has(#rss-status:empty){display:none}
+.rss-list-options #rss-status{margin-left:auto}
+.rss-sort{min-width:0;max-width:100%}
+.rss-folder-heading{display:flex;align-items:center;gap:.45rem;min-width:0}
+.rss-folder-heading h1{overflow-wrap:anywhere;min-width:0}
+#folder-up{min-width:44px;min-height:44px;flex-shrink:0;text-decoration:none}
+#category-links:empty{display:none}
+.rss-category-actions #unread[aria-pressed=true]{color:var(--site-accent);box-shadow:none}
+.rss-category-actions #unread[aria-pressed=false]{color:var(--site-fg)}
+.rss-video-label .fa-icon{width:15px;height:15px}
+.rss-section-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.rss-section-head h2{margin:0}
+#rule-dialog #rule-status:empty{display:none}
+#rule-dialog #rss-alert-status{overflow-wrap:anywhere}
+
+body[data-rss-view=reader] .rss-category-actions,body[data-rss-view=category] .rss-category-actions{display:flex;justify-content:space-between;align-items:center}
+.rss-category-actions button{flex:1}
+.rss-subscriptions-dialog h2{overflow-wrap:anywhere;min-width:0}
+#article-detail{touch-action:pan-y}
+.rss-detail-nav a{min-width:44px;min-height:44px;justify-content:center}
+.rss-detail-nav a[aria-label="Next article"]{margin-left:auto}
+.rss-detail-nav a[aria-label="Previous article"]{margin-left:0}
+
+#data-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+#data-toolbar button{width:100%;min-height:44px}
+
+#previous-articles{display:block;width:100%;margin-bottom:.35rem}
+
+.rss-rule-scopes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0 0 .25rem}
+.rss-rule-scopes button{border:0;border-bottom:2px solid transparent;color:var(--site-muted);padding:.3rem;min-height:44px}
+.rss-rule-scopes button[aria-pressed=true]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
+.rss-rule-target{font:.85rem "Pixelify Sans",monospace;color:var(--site-muted);margin:.8rem 0 .15rem;overflow-wrap:anywhere}
+.rss-rule-row .rss-rule-open{flex:1;display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:0;background:transparent;min-width:0;gap:.2rem;overflow-wrap:anywhere;padding:.35rem 0}
+.rss-rule-open small{color:var(--site-muted);font:.75rem "Syne Mono",monospace}
+#rule-form .rss-setting{display:flex;align-items:center;justify-content:space-between;gap:.45rem}
+.rss-choice{display:flex;align-items:center;justify-content:space-between;gap:.4rem;min-width:0;max-width:76%;min-height:44px;color:var(--site-fg);text-align:left;overflow-wrap:anywhere}
+.rss-choice .fa-icon{flex-shrink:0;color:var(--site-muted)}
+
+.rss-folder-menu>summary,.rss-feed-more{border:0;background:transparent;color:var(--site-muted);min-width:44px;min-height:44px;padding:0}
+.rss-folder-menu>summary:hover,.rss-folder-menu>summary:focus-visible,.rss-feed-more:hover{color:var(--site-fg)}
+.rss-folder-menu .app-menu-panel{background:var(--site-bg);border:1px solid var(--site-border)}
+.rss-folder-heading #category-menu{flex:none}
+.rss-folder-heading{flex:1}
+.rss-folder-heading h1{flex:1}
+.rss-category-row .rss-folder-open{min-width:0}
+.rss-library-row .rss-feed-more{flex:none}
+
+.rss-item{position:relative;touch-action:pan-y}
+.rss-item[data-swiping=true]{overflow:hidden}
+.rss-item:has(.app-action-menu[open]){z-index:35;overflow:visible}
+.rss-swipe-surface{position:relative;z-index:1;background:var(--site-bg)}
+.rss-item[data-swiping=true] .rss-swipe-surface{will-change:transform}
+.rss-item-controls .app-menu-panel{position:fixed;inset:auto;z-index:36;margin:0;overscroll-behavior:contain}
+.rss-swipe-action{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-start;padding:0 .5rem;font:.8rem var(--ui-font);color:var(--site-bg);background:var(--site-accent)}
+.rss-swipe-action.right{justify-content:flex-end}
+.rss-swipe-undo{position:fixed;z-index:30;bottom:max(.5rem,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(calc(100% - 2rem),30rem);display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.3rem .6rem;background:var(--site-bg);border:1px solid var(--site-accent);color:var(--site-fg)}
+
+.rss-folder-open .fa-icon{width:var(--app-icon);height:var(--app-icon);color:var(--site-muted)}
+
+/* Folder options are revealed by a hold, never by a second visible trigger.
+   A zero-width anchor keeps the context menu at the end of its row. */
+.rss-folder-menu>summary[hidden]{display:none}
+.rss-folder-menu{width:0;min-width:0;align-self:stretch}
+.rss-category-row:has(.rss-folder-menu){gap:0}
+
+.rss-choice{border:0;border-bottom:1px solid var(--site-border);background:transparent}
+#hide-shorts{border:0;background:transparent}
+
+.rss-detail-content p{margin:.75rem 0;white-space:pre-wrap}
+.rss-inline-image,.rss-player{margin:1rem 0;max-width:100%;min-width:0}
+.rss-inline-image img,.rss-player video{display:block;width:100%;max-height:65dvh;object-fit:contain}
+.rss-inline-image figcaption,.rss-player figcaption{font:.8rem/1.35 "Syne Mono",monospace;color:var(--site-muted);overflow-wrap:anywhere;margin:.35rem 0}
+.rss-player-controls{display:flex;align-items:center;gap:.3rem;border-bottom:1px solid var(--site-border);min-height:44px}
+.rss-player-controls button{flex:none;min-width:44px;min-height:44px;border:0;background:transparent}
+.rss-player-controls input[type=range]{flex:1;min-width:0;width:100%;min-height:44px;accent-color:var(--site-accent)}
+.rss-player-time,.rss-player-status{font:.75rem "Syne Mono",monospace;color:var(--site-muted);white-space:normal}
+.rss-external-media{display:flex;gap:.6rem;align-items:center;min-height:44px;border-bottom:1px solid var(--site-border)}
+.rss-external-media svg{width:var(--app-icon);height:var(--app-icon)}
+
+.rss-item-controls .app-action-menu>summary[hidden]{display:none}
+.rss-item-controls{flex:0 0 0;min-width:0;width:0}
+.rss-item-controls .app-action-menu{width:0}
+.rss-item .rss-meta{gap:0}
+.rss-hold-article{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.rss-item-controls .app-menu-panel{background:var(--site-bg)}
+
+/* A visible, consistent section title precedes the shared icon menu. */
+.rss-view-heading{min-height:44px;margin:0;align-items:center}
+.rss-view-heading h1{min-width:0;overflow-wrap:anywhere}
+/* Stack the menu rows with no ornamental rules or inter-row gutters.
+   The 44px touch targets, not extra margins, determine the row height. */
+main>.rss-view-heading+.rss-views{margin:0;border:0}
+body[data-rss-view=reader] .rss-category-actions,body[data-rss-view=category] .rss-category-actions{
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0;
+}
+.rss-category-actions #new-folder[hidden]{display:none!important}
+.rss-category-actions:has(#new-folder[hidden]) #add{grid-column:5}
+.rss-category-actions .rss-disabled-help{min-width:0;width:100%}
+.rss-category-actions button{width:100%;min-width:0}
+
+
+/* Sensors-style long-press help, without permanent info labels. */
+.rss-views [aria-haspopup=dialog],.rss-category-actions [aria-haspopup=dialog]{
+ -webkit-touch-callout:none;user-select:none;touch-action:pan-y;
+}
+#rss-icon-help h2{min-width:0;overflow-wrap:anywhere}
+#rss-help-body{margin:.65rem 0;overflow-wrap:anywhere}
+.rss-disabled-help{flex:1;display:flex;min-width:0;min-height:44px}
+.rss-disabled-help button{width:100%}
+.rss-disabled-help>button:disabled{pointer-events:none}
+.rss-disabled-help:focus-visible{outline:1px solid var(--site-accent);outline-offset:2px}
+
+/* Navigation is a command strip, not a row of previewable WebView links. */
+main>.rss-views>button[data-route]{
+ position:relative;display:flex;align-items:center;justify-content:center;
+ min-width:0;min-height:var(--app-target);padding:0;gap:0;
+ color:var(--site-muted);border:0;border-bottom:2px solid transparent;
+ background:transparent;font:.85rem "Pixelify Sans",monospace;
+}
+main>.rss-views>button[data-route][aria-current=page]{
+ color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
+main>.rss-views>button[data-route]:is(:hover,:focus-visible){color:var(--site-accent)}
+main>.rss-views>button[data-route]>.fa-icon{flex:none}
+
+/* One compact row: sort controls, optional scoped search, and exact count. */
+.rss-list-toolbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;margin:0;border:0}
+.rss-list-toolbar #rss-count{grid-column:5}
+.rss-list-toolbar button{min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted);-webkit-touch-callout:none;user-select:none;touch-action:pan-y}
+.rss-list-toolbar button:is([aria-pressed=true],[aria-expanded=true]){color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
+.rss-list-toolbar button:is(:hover,:focus-visible){color:var(--site-accent)}
+#articles>.rss-empty{margin:.25rem 0 .5rem}
+#rss-count{min-width:0;text-align:center;color:var(--site-muted);font:clamp(.65rem,2.7vw,.85rem) "Pixelify Sans",monospace;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.rss-folder-search{margin:.35rem 0}
+.rss-folder-search .rss-field{margin:0}
+.rss-folder-search input{width:100%;min-width:0}
+
+/* Label the count without adding another toolbar or changing its height. */
+#rss-count{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;line-height:1.15}
+#rss-count-value{color:var(--site-fg);font-size:clamp(.85rem,3.2vw,1.05rem);max-width:100%;overflow-wrap:anywhere}
+#rss-count-label{font-size:.65rem;white-space:nowrap}
+
+/* Common collection layout: preserve five-column alignment across views. */
+.rss-explain{-webkit-touch-callout:none;user-select:none;touch-action:pan-y}
+#folder-up{border:0;padding:0;background:transparent;color:var(--site-muted)}
+#folder-up:hover,#folder-up:focus-visible{color:var(--site-accent)}
+.rss-row-count{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;line-height:1.15;gap:1px}
+.rss-row-count small{font:.65rem "Pixelify Sans",monospace;color:var(--site-muted);white-space:nowrap}
+.rss-article-actions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0}
+.rss-article-actions:has(>:nth-child(6)){grid-template-columns:repeat(6,minmax(0,1fr))}
+.rss-article-actions button,.rss-detail-nav button{display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted)}
+.rss-article-actions button[aria-pressed=true]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
+.rss-article-actions button:is(:hover,:focus-visible),.rss-detail-nav button:is(:hover,:focus-visible){color:var(--site-accent)}
+.rss-detail-nav button[data-direction=next]{margin-left:auto}
+.rss-article-actions>.rss-disabled-help{width:100%}
+.rss-player-controls>.rss-disabled-help{flex:0 0 44px}
+.rss-translation-actions{margin:0 0 .35rem;gap:.45rem}
+.rss-detail-nav{border-top:0;padding:0;margin:.35rem 0}
+
+/* Dedicated global search stays visible, below the contiguous icon strips. */
+body[data-rss-view=search] .rss-field{margin:.35rem 0}
+body[data-rss-view=settings] .app-segments button:not([aria-pressed=true]){border-bottom-color:transparent}
+.rss-rule-row{display:flex;align-items:center;gap:.45rem}
+.rss-rule-row>.icon-only{flex:none}
+
+/* Settings is a compact control panel, not one long administration form. */
+.rss-settings-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0}
+.rss-settings-nav button{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted)}
+.rss-settings-nav button[aria-pressed=true]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
+.rss-settings-nav button:is(:hover,:focus-visible){color:var(--site-accent)}
+.rss-settings-heading{display:flex;align-items:center;justify-content:space-between;gap:.45rem;min-height:44px;margin:0}
+.rss-settings-heading h2{color:var(--site-accent)}
+#rss-pref-feedback{font:.75rem "Pixelify Sans",monospace;color:var(--site-muted);text-align:right}
+.rss-settings-panel{padding:0;margin:0;border:0}
+.rss-pref-number{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;gap:.25rem;min-height:64px}
+.rss-pref-number h3,.rss-layout-picker h3{margin:0;font:.85rem/1.35 "Syne Mono",monospace;overflow-wrap:anywhere}
+.rss-pref-selector{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;min-width:0}
+.rss-pref-selector button{min-width:0;min-height:44px;padding:0;border:0;background:transparent}
+.rss-pref-selector button[data-step]{display:grid;place-items:center;color:var(--site-muted)}
+.rss-pref-selector button[data-step]:disabled{opacity:.22}
+.rss-pref-selector .rss-pref-value{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;color:var(--site-accent);line-height:1.15;min-height:60px}
+.rss-pref-amount{font:clamp(.85rem,3.8vw,1.2rem) "Pixelify Sans",monospace;font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere}
+.rss-pref-unit{font:.65rem "Syne Mono",monospace;color:var(--site-muted);max-width:100%;overflow-wrap:anywhere}
+.rss-pref-toggle{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:.65rem;min-height:48px;cursor:pointer;font:.85rem/1.35 "Syne Mono",monospace}
+.rss-pref-toggle input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;pointer-events:none}
+.rss-pref-toggle .rss-switch{width:36px;height:20px;justify-self:center;position:relative;border:1px solid var(--site-muted);background:transparent}
+.rss-pref-toggle .rss-switch::after{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;background:var(--site-muted);transition:transform .12s}
+.rss-pref-toggle input:checked+.rss-switch{border-color:var(--site-accent)}
+.rss-pref-toggle input:checked+.rss-switch::after{transform:translateX(16px);background:var(--site-accent)}
+.rss-pref-toggle:has(input:focus-visible){outline:2px solid var(--site-accent);outline-offset:2px}
+.rss-pref-toggle:has(input:checked)>span:first-child{color:var(--site-fg)}
+.rss-inactive-pref{color:var(--site-muted)}
+#android-rss-schedule{margin:.25rem 0 .4rem;font-size:.73rem}
+.rss-layout-picker{margin:0 0 .4rem}
+#rss-layout-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;margin:.5rem 0}
+.rss-layout-option{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;min-width:0;padding:.4rem;border:1px solid var(--site-border);background:transparent;color:var(--site-muted);gap:.4rem;text-align:left}
+.rss-layout-option[aria-pressed=true]{border-color:var(--site-accent);color:var(--site-accent)}
+.rss-layout-preview{display:block;min-width:0;min-height:112px;padding:0;color:var(--site-muted);font:.68rem/1.3 "Syne Mono",monospace}
+.rss-layout-preview .rss-article-body.has-image{grid-template-columns:minmax(28px,31%) minmax(0,1fr);gap:.3rem}
+.rss-layout-preview[data-rss-layout=expanded] .rss-article-body.has-image{grid-template-columns:1fr}
+.rss-layout-image{display:grid;place-items:center;aspect-ratio:3/2;min-width:0;max-height:62px;border:1px solid var(--site-border)}
+.rss-layout-preview[data-rss-layout=expanded] .rss-layout-image{aspect-ratio:16/9}
+.rss-layout-image svg{width:var(--app-icon);height:var(--app-icon)}
+.rss-layout-sample-title,.rss-layout-sample-summary,.rss-layout-sample-meta{display:block;overflow-wrap:anywhere}
+.rss-layout-sample-title{font-weight:bold;color:var(--site-fg)}
+.rss-layout-sample-summary,.rss-layout-sample-meta{font-size:.62rem}
+.rss-layout-sample-meta{margin-top:.25rem}
+.rss-layout-name{text-align:center;font:.85rem "Pixelify Sans",monospace}
+.rss-rule-count{color:var(--site-muted);font:.8rem "Pixelify Sans",monospace}
+.rss-settings-panel .rss-section-head{min-height:44px}
+.rss-settings-panel .rss-rule-row{padding:.2rem 0}
+.rss-settings-panel .rss-rule-open{min-height:44px}
+.rss-rule-menu{align-self:stretch}
+.rss-data-group{padding:0;margin:0 0 .8rem;border:0}
+.rss-data-group h2{font:.82rem "Pixelify Sans",monospace;margin:0 0 .35rem}
+.rss-data-group .backup-actions button{border:0;background:transparent;color:var(--site-fg);text-align:center}
+.rss-data-group .backup-actions button:is(:hover,:focus-visible){color:var(--site-accent)}
+@media(max-width:350px){.rss-pref-number{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}}
+
+#generated-articles{margin:0;padding:0 0 0 1.3rem;max-height:34dvh;overflow:auto;font-size:.85rem}
+#generated-articles li{padding:.3rem 0;overflow-wrap:anywhere}
+.rss-source-actions:has(> button:not([hidden])){display:flex;justify-content:flex-end}
+.rss-source-actions:not(:has(>button:not([hidden]))){display:none}
+
+/* Reader commands share the app header. The article itself supplies the h1. */
+[data-rss-view=article]>header{position:sticky;top:0;z-index:20;gap:0;flex-wrap:wrap;background:var(--site-bg)}
+[data-rss-view=article]>header>button{width:44px;height:44px;padding:0;border:0;background:none;color:var(--site-muted)}
+#reader-actions{display:flex;align-items:center}
+#reader-actions .app-menu-panel{width:min(19rem,calc(100vw - 2rem));max-height:min(70dvh,calc(100dvh - 100px));overscroll-behavior:contain}
+#reader-actions :is(.rss-reader-tools,.rss-views){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(44px,1fr);gap:0;margin:0}
+#reader-actions .rss-views{grid-template-columns:repeat(5,minmax(44px,1fr))}
+#reader-actions button{position:relative;justify-content:center;padding:0}
+#reader-actions [aria-current=page]{color:var(--site-accent)}
+#reader-actions .rss-translation-actions{display:grid;gap:0;margin:0}
+#reader-actions .rss-translation-actions a{justify-content:flex-start;padding:0 .5rem;font:inherit}
+#article-detail .rss-detail-title{margin:0 0 .35rem;overflow-wrap:anywhere}
+#article-detail>.rss-empty{margin:.25rem 0}
+@media (min-width:600px) and (max-height:520px) and (orientation:landscape){
+ body[data-rss-view=category]>main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+ body[data-rss-view=category]>main>*{grid-column:1/-1;min-width:0}
+ body[data-rss-view=category]>main>:is(.rss-view-heading,.rss-category-actions){grid-column:1}
+ body[data-rss-view=category]>main>:is(.rss-views,.rss-list-toolbar){grid-column:2;position:static;align-self:end}
+ #category-title{font-size:1rem;line-height:1.3}
+}

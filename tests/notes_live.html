@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live voice note regression</title>
+<link rel="stylesheet" href="../shared/base.css"><link rel="stylesheet" href="../apps/planner/notes.css">
+<pre id="result">RUNNING</pre>
+<script src="../shared/i18n.js"></script><script src="../shared/icons.js"></script><script src="../shared/ui-transfer.js"></script>
+<script src="../shared/ui-interaction.js"></script>
+<script src="../shared/ui-dialogs.js"></script>
+<script src="../shared/ui-controls.js"></script>
+<script src="../shared/ui-position.js"></script>
+<script src="../shared/ui.js"></script><script src="../apps/planner/recording-store.js"></script><script src="../apps/planner/audio.js"></script>
+<script>
+(async()=>{
+ const out=document.getElementById("result"),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ const ok=(v,m)=>{if(!v)throw Error(m);};
+ const until=async(fn,m)=>{for(let i=0;i<100;i++){if(fn())return;await sleep(20);}throw Error(m);};
+ const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
+ let recorder,worklet,requests=0,saved=[],calls=[],startGate,pushGate,finishGate,allowConfirm=true,offset=0;
+ const actualNow=performance.now.bind(performance);Object.defineProperty(performance,"now",{value:()=>actualNow()+offset});
+ localStorage.setItem("notes-record-seconds","1200");
+ window.PeaNative={};window.confirm=()=>{throw Error("Native confirm regression");};
+ Object.defineProperty(navigator,"mediaDevices",{value:{getUserMedia:async()=>{requests++;return {getTracks:()=>[{stop(){}}]};}}});
+ window.MediaRecorder=class{
+  static isTypeSupported(){return true;}
+  constructor(){recorder=this;this.state="inactive";}
+  start(){this.state="recording";}
+  stop(){this.state="inactive";this.ondataavailable({data:new Blob(["synthetic audio"],{type:"audio/webm"})});this.onstop();}
+ };
+ window.AudioContext=class{
+  constructor(){this.sampleRate=16000;this.state="running";this.audioWorklet={addModule:async()=>{}};this.destination={};}
+  createMediaStreamSource(){return {connect(){},disconnect(){}};}async resume(){}async close(){this.state="closed";}
+ };
+ window.AudioWorkletNode=class{
+  constructor(){worklet=this;this.port={onmessage:null,close(){},postMessage:()=>queueMicrotask(()=>this.port.onmessage?.({data:"finished"}))};}
+  connect(){}disconnect(){}send(){this.port.onmessage({data:new ArrayBuffer(64000)});}
+ };
+ const reply=x=>new Response(JSON.stringify(x),{headers:{"Content-Type":"application/json"}});
+ window.fetch=async(url,opt)=>{
+  const action=url.split("_").at(-1);calls.push(action);
+  const gate={start:startGate,push:pushGate,finish:finishGate}[action];
+  if(gate)await Promise.race([gate.promise,new Promise((_,reject)=>opt.signal?.addEventListener("abort",()=>reject(Error("cancelled")),{once:true}))]);
+  return reply(action==="push"?{text:" repeat"}:action==="finish"?{text:" final"}:{ok:true});
+ };
+ const dialog=()=>document.querySelector(".audio-dialog");
+ const button=name=>dialog().querySelector('[aria-label="'+name+'"]');
+ const transcript=()=>dialog().querySelector("textarea");
+ async function open(){
+  NotesAudio.open(async(blob,duration,text)=>saved.push({size:blob.size,text}));
+  dialog().querySelector('input[type="checkbox"]').checked=true;
+  button("Record").click();await until(()=>recorder?.state==="recording"&&worklet,"recording/worklet startup");
+ }
+ function layout(){
+  const d=dialog(),box=d.getBoundingClientRect(),controls=d.querySelector(".audio-controls");
+  ok(d.scrollWidth<=d.clientWidth+1,"dialog horizontal overflow");
+  ok(box.left>=0&&box.right<=innerWidth+1,"dialog outside viewport");
+  for(const b of controls.children)ok(b.getBoundingClientRect().width>=44,"touch target too small");
+ }
+ try{
+  startGate=defer();await open();layout();ok(requests===1,"explicit microphone");
+  button("Stop recording").click();
+  ok(!dialog().querySelector(".audio-playback").hidden&&!button("Save recording").disabled,"preview/save blocked by startup");
+  button("Save recording").click();await until(()=>document.querySelector(".app-question[open]"),"partial save confirmation");document.querySelector(".app-question [aria-label=Cancel]").click();await sleep(60);ok(dialog().open&&saved.length===0,"declined partial save");
+  button("Save recording").click();await until(()=>document.querySelector(".app-question[open]"),"partial save confirmation");document.querySelector(".app-question button[type=submit]").click();await until(()=>!dialog(),"partial save");ok(saved.length===1&&calls.includes("cancel"),"cancel slow startup");
+  startGate.resolve();startGate=null;recorder=worklet=null;
+
+  finishGate=defer();await open();worklet.send();worklet.send();
+  await until(()=>transcript().value==="repeat repeat","repeated words preserved");
+  button("Stop recording").click();ok(!button("Save recording").disabled,"save blocked by finalization");
+  await until(()=>calls.includes("finish"),"finish request");ok(transcript().readOnly,"edit during finalization");
+  finishGate.resolve();finishGate=null;await until(()=>!transcript().readOnly,"transcript not editable after finish");
+  ok(transcript().value==="repeat repeat final","final text missing");layout();
+  transcript().value="x".repeat(40000);button("Save recording").click();
+  await until(()=>!dialog(),"save full text");ok(saved[1].text.length===40000,"transcript truncated");
+  recorder=worklet=null;
+
+  pushGate=defer();await open();for(let i=0;i<16;i++)worklet.send();
+  await until(()=>dialog().querySelector(".audio-transcript-status").textContent.includes("fell behind"),"backpressure");
+  ok(recorder.state==="recording","backpressure stopped recording");
+  offset=660000;await sleep(250);ok(recorder.state==="recording","live limit stopped ordinary recording");
+  button("Stop recording").click();button("Save recording").click();
+  await until(()=>!dialog(),"save after backpressure");pushGate.resolve();
+  ok(saved.length===3&&saved.every(x=>x.size>0),"recording lost");
+  out.textContent="PASS: startup, independent preview/save, repeat words, final tail, long text, backpressure, recording limit and layout";
+ }catch(e){out.textContent="FAIL: "+e.stack;}
+})();
+</script>

@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Permanent audio deletion browser regression</title>
+<pre id="result">RUNNING</pre>
+<script src="../apps/planner/recording-store.js"></script><script src="../apps/planner/offline.js"></script>
+<script>
+(async()=>{
+ const out=document.getElementById("result");
+ const eq=(label,a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(label+": "+JSON.stringify(a)+" != "+JSON.stringify(b));};
+ const id=crypto.randomUUID(),aid=crypto.randomUUID(),other=crypto.randomUUID(),image=crypto.randomUUID();
+ const text={type:"text",runs:[{text:"Transcript",marks:[]}]};
+ const audio=asset=>({type:"audio",asset,duration:200,label:"Synthetic"});
+ const img={type:"image",asset:image,alt:"Picture",size:"full"};
+ const data=[{id:aid,mime:"audio/webm",data:"synthetic-deleted"},{id:other,mime:"audio/webm",data:"synthetic-kept"},{id:image,mime:"image/png",data:"synthetic-image"}];
+ const note={id,revision:2,blocks:[audio(aid),text,audio(other),img],assets:data};
+ const clean={...note,blocks:[text,audio(other),img],assets:data.slice(1)};
+ const draft={key:"draft",savedAt:1,payload:note},stale={...draft,key:"stale",payload:{...note,revision:1}};
+ try{
+  await NotesLocal.put("cache","note:"+id,note);
+  await NotesLocal.put("cache","list:sample",{notes:[{id,preview:"Synthetic"}]});
+  await NotesLocal.put("drafts",draft.key,draft);
+  await NotesLocal.put("drafts",stale.key,stale);
+  await NotesLocal.remember({id,asset:aid},true);
+  eq("pending marker",await NotesLocal.markers(),[{id,asset:aid,pending:true}]);
+  eq("cache cleaned",await NotesLocal.get("cache","note:"+id),clean);
+  eq("list invalidated",await NotesLocal.get("cache","list:sample"),undefined);
+  eq("draft cleaned",(await NotesLocal.get("drafts","draft")).payload,clean);
+  // Simulate a late cache response and an already queued local write.
+  await Promise.all([NotesLocal.put("cache","note:"+id,note),NotesLocal.put("drafts","late",{...draft,key:"late"})]);
+  eq("late cache response scrubbed",await NotesLocal.get("cache","note:"+id),clean);
+  eq("late draft write scrubbed",(await NotesLocal.get("drafts","late")).payload,clean);
+  await NotesLocal.remember({id,asset:aid},false,{previous:2,revision:3});
+  eq("acknowledged marker",await NotesLocal.markers(),[{id,asset:aid,pending:false}]);
+  eq("current draft rebased",(await NotesLocal.get("drafts","draft")).payload,{...clean,revision:3});
+  eq("stale revision unchanged",(await NotesLocal.get("drafts","stale")).payload,{...clean,revision:1});
+  await NotesLocal.clear("cache");
+  eq("marker survives cache clear",await NotesLocal.markers(),[{id,asset:aid,pending:false}]);
+  await NotesLocal.put("cache","note:"+id,note);
+  eq("old offline cache cannot resurrect",await NotesLocal.get("cache","note:"+id),clean);
+  await NotesLocal.forgetNotes([id]);
+  await Promise.all([NotesLocal.put("cache","note:"+id,note),NotesLocal.put("drafts","late",{...draft,key:"late"}),NotesLocal.put("cache","list:late",{notes:[{id}]})]);
+  eq("deleted note cache not recreated",await NotesLocal.get("cache","note:"+id),undefined);
+  eq("deleted note draft not recreated",await NotesLocal.get("drafts","late"),undefined);
+  eq("deleted note list not recreated",await NotesLocal.get("cache","list:late"),undefined);
+  await NotesLocal.clear("cache");
+  eq("note deletion marker survives cache clear",await NotesLocal.noteMarkers(),[id]);
+  await NotesLocal.allowRestoredNotes([id]);
+  await NotesLocal.put("cache","note:"+id,note);
+  eq("explicit restore permits text and other attachments only",await NotesLocal.get("cache","note:"+id),clean);
+  out.textContent="PASS: durable offline intent, note and audio deletion, stale writes, revision rebase, explicit restore, other recordings and transcript preserved";
+ }catch(e){out.textContent="FAIL: "+e.stack;}
+})();
+</script>

@@ -1,0 +1,69 @@
+// Shared synthetic audit fixture: private database/profile, CDP and exact Android launcher rendering.
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {spawn} from "node:child_process";
+import assert from "node:assert/strict";
+export async function auditFixture(nativeSource,output=process.argv[2]){
+const dir=await fs.mkdtemp(path.join(os.tmpdir(),"pea-appearance-"));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const server=spawn(process.env.PEA_TEST_PYTHON||"python3",["-u","-c",`import pathlib,sys,server
+from apps.planner import backend as notes
+from apps.rss import backend as rss
+root=pathlib.Path(sys.argv[1])
+notes.DB=root/'notes.sqlite3';rss.DB=root/'rss.sqlite3'
+import uuid
+notes.action("folder",{"operation":"add","name":"Folder"})
+folder=notes.state()["folders"][0]["id"]
+n=notes.action("save",{"id":str(uuid.uuid4()),"revision":0,"title":"Pinned fixture","folder":folder,"blocks":[{"type":"text","runs":[{"text":"Save","marks":[]}]}]})
+notes.action("pin",{"id":n["id"],"pinned":True})
+notes.action("save",{"id":str(uuid.uuid4()),"revision":0,"title":"Unfiled fixture","blocks":[{"type":"text","runs":[{"text":"Close","marks":[]}]}]})
+
+import time
+from apps.device import backend as monitor
+monitor.snapshot=lambda:{"timestamp":"2026-11-29T12:00:00+00:00","battery":{"percentage":65,"status":"DISCHARGING"},"memory":{"total":8000000000,"available":4000000000},"storage":{"total":100000000000,"used":40000000000,"free":60000000000},"system":{"model":"Audit device","cpuCount":8},"network":{"transport":"Wi-Fi"}}
+notes.action("point_folder_create",{"name":"Audit points"})
+notes.action("point_create",{"name":"Audit destination","folder":"","latitude":40.0,"longitude":14.0,"accuracy":3,"captured":int(time.time()*1000)})
+rss.action("preferences",{"foreground":0,"background":0,"images":0})
+rss.save_feed({"url":"https://example.invalid/feed","title":"Settings","category":"Folder"})
+with rss.db() as c:c.execute("INSERT INTO items(feed_id,guid,title,url,summary,published,added) SELECT id,'example','Save','https://example.invalid/article','Close',1,1 FROM feeds")
+launcher=root/"android-launcher.html"
+launcher.write_text(server.routes.render_launcher((server.ROOT/"apps"/"launcher"/"index.html").read_text(encoding="utf-8"),android=True),encoding="utf-8")
+server.PUBLIC["/android-launcher/"]=launcher
+for route,file in (("/laptop-fixture/","laptop.html"),("/laptop.css","laptop.css"),("/laptop.js","laptop.js"),("/planner.css","planner.css"),("/notes.css","notes.css"),("/blocks.js","blocks.js"),("/history.js","history.js"),("/media.js","media.js"),("/reminder-editor.js","reminder-editor.js"),("/planner-controls.js","planner-controls.js"),("/planner-editors.js","planner-editors.js"),("/planner-task-view.js","planner-task-view.js"),("/planner-project-view.js","planner-project-view.js"),("/planner-records.js","planner-records.js"),("/planner-calendar.js","planner-calendar.js"),("/planner.js","planner.js"),("/laptop-notes.js","laptop-notes.js")):
+ server.PUBLIC[route]=server.ROOT/"apps"/"planner"/file
+server.PUBLIC["/planner-fields.js"]=server.ROOT/"shared"/"planner-fields.js"
+for path,name in [("/nfc/","index.html"),("/nfc/nfc.js","nfc.js"),("/nfc/nfc.css","nfc.css")]:
+ server.PUBLIC[path]=server.ROOT/"android"/"assets"/"nfc"/name
+http=server.ThreadingHTTPServer(('127.0.0.1',0),server.Handler)
+server.HOSTS={f'127.0.0.1:{http.server_port}'}
+print(http.server_port,flush=True)
+http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.env,PYTHONDONTWRITEBYTECODE:"1"}});
+let browser,ws,closed=false;
+const close=async()=>{
+ if(closed)return;closed=true;ws?.close();browser?.kill();server.kill();await sleep(250);await fs.rm(dir,{recursive:true,force:true});
+};
+try{
+ const port=await Promise.race([new Promise((resolve,reject)=>{server.stdout.once("data",data=>resolve(Number(data.toString().trim())));server.once("error",reject);server.once("exit",()=>reject(Error("Test server exited")));}),sleep(8000).then(()=>{throw Error("Server startup timeout");})]);
+ const origin="http://127.0.0.1:"+port;
+ browser=spawn(process.env.CHROMIUM||"chromium",["--headless","--disable-gpu","--remote-debugging-port=0","--user-data-dir="+dir+"/profile","about:blank"],{stdio:"ignore"});
+ let debug;
+ for(let i=0;i<100;i++){try{debug=(await fs.readFile(dir+"/profile/DevToolsActivePort","utf8")).split("\n")[0];break;}catch{await sleep(100);}}
+ assert.ok(debug,"Browser did not start");
+ const pages=await(await fetch("http://127.0.0.1:"+debug+"/json/list")).json();
+ ws=new WebSocket(pages.find(x=>x.type==="page").webSocketDebuggerUrl);
+ await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+ let seq=0;const pending=new Map(),errors=[],outside=[];
+ ws.onmessage=e=>{const x=JSON.parse(e.data);if(pending.has(x.id)){pending.get(x.id)(x);pending.delete(x.id);}else if(x.method==="Runtime.exceptionThrown")errors.push(x.params.exceptionDetails.exception?.description||x.params.exceptionDetails.text);else if(x.method==="Network.requestWillBeSent"&&/^https?:/.test(x.params.request.url)&&!x.params.request.url.startsWith(origin+"/"))outside.push(x.params.request.url);};
+ const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error("CDP timeout "+method));},20000);pending.set(id,x=>{clearTimeout(timer);if(x.error)reject(Error(x.error.message));else resolve(x.result);});ws.send(JSON.stringify({id,method,params}));});
+ const ev=async expression=>{const r=await send("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
+ await send("Runtime.enable");await send("Network.enable");await send("Page.enable");
+ await send("Emulation.setDeviceMetricsOverride",{width:393,height:873,deviceScaleFactor:1,mobile:true});
+ const until=async(expression,message)=>{for(let i=0;i<150;i++){if(await ev(expression))return;await sleep(40);}throw Error(message);};
+ const go=async path=>{await send("Page.navigate",{url:origin+path});await until("typeof PeaLanguage!=='undefined'&&document.readyState==='complete'","Load "+path);await sleep(100);};
+
+ if(!output)throw Error("Provide an audit output directory");await fs.mkdir(output,{recursive:true});
+ await send("Page.addScriptToEvaluateOnNewDocument",{source:nativeSource});
+ return {send,ev,until,go,origin,output,sleep,errors,outside,close};
+}catch(error){await close();throw error;}
+}

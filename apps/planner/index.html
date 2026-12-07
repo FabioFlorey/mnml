@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="/shared/icons/icon-192.png">
+<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
+<script src="/shared/theme.js"></script>
+<link rel="stylesheet" href="/shared/base.css">
+<link rel="stylesheet" href="/planner/notes.css"><link rel="stylesheet" href="/planner/planner.css">
+<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script>
+<script src="/shared/ui-transfer.js" defer></script>
+<script src="/shared/ui-interaction.js" defer></script>
+<script src="/shared/ui-dialogs.js" defer></script>
+<script src="/shared/ui-controls.js" defer></script>
+<script src="/shared/ui-position.js" defer></script>
+<script src="/shared/ui.js" defer></script>
+
+<script src="/planner/recording-store.js" defer></script><script src="/planner/offline.js" defer></script>
+<script src="/shared/planner-fields.js" defer></script><script src="/planner/planner-controls.js" defer></script>
+<script src="/planner/planner-editors.js" defer></script>
+<script src="/planner/planner-task-view.js" defer></script>
+<script src="/planner/planner-project-view.js" defer></script>
+<script src="/planner/planner-records.js" defer></script>
+<script src="/planner/planner-calendar.js" defer></script>
+<script src="/planner/planner.js" defer></script><script src="/planner/notes.js" defer></script>
+<title data-app-name="planner">Planner</title>
+</head><body data-view="list">
+<!-- mnml:collection-header.inc --><main><div class="topline notes-heading"><button id="folder-up" type="button" hidden data-fa="arrow-left" data-fa-label="Parent folder">Back</button><h1>Notes</h1></div><!-- mnml:collection-nav.inc -->
+
+<div class="list-controls notes-toolbar"><div id="note-filters" class="notes-filters" role="group" aria-label="Note filters"><button type="button" data-route="/planner/" data-note-filter="all" data-fa="list" data-fa-label="All notes" aria-label="All notes"><span id="scope-all" data-icon-count aria-hidden="true"></span></button><button type="button" data-route="/planner/?scope=pinned" data-note-filter="pinned" data-fa="thumbtack" data-fa-label="Pinned notes" aria-label="Pinned notes"><span id="scope-pinned" data-icon-count aria-hidden="true"></span></button><button type="button" data-route="/planner/folders/" data-note-filter="folders" data-fa="folder" data-fa-label="Folders" aria-label="Folders"><span id="scope-folders" data-icon-count aria-hidden="true"></span></button></div><button type="button" id="new-note" class="notes-button primary-action" data-route="/planner/edit/" data-fa="file-circle-plus" data-fa-label="New"></button><button id="note-sort" type="button" data-fa="sort-notes" data-fa-label="Sort notes" aria-label="Sort notes" aria-haspopup="dialog"></button><select hidden id="sort" aria-label="Sort notes"><option value="newest">Recently edited</option><option value="oldest">Oldest</option><option value="title">Title</option></select></div><div class="notes-sort-strip" hidden role="group" aria-label="Sort notes"><button type="button" data-note-sort="newest" data-fa="sort-notes" data-fa-label="Recently edited"></button><button type="button" data-note-sort="oldest" data-fa="sort-notes-ascending" data-fa-label="Oldest"></button><button type="button" data-note-sort="title" data-fa="heading" data-fa-label="Title"></button><output id="note-count" aria-live="polite"><span>—</span><small>notes</small></output></div><div class="notes-status-line"><span id="status" role="status"></span></div><div id="note-list" data-initializing></div><button id="more" type="button" hidden data-fa="chevron-down" data-fa-label="More notes">MORE</button></main></body></html>

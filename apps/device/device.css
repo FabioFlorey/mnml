@@ -1,0 +1,805 @@
+#state{font:.82rem "Pixelify Sans",monospace;color:var(--site-muted);text-align:right}#state[data-live=true]{color:var(--site-accent)}
+
+.overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--site-border)}.overview>div{min-width:0;padding:.85rem .55rem .7rem;text-decoration:none;color:var(--site-fg);border-right:1px solid var(--site-border)}.overview>div:first-child{padding-left:0}.overview>div:last-child{border:0;padding-right:0}.overview span{display:block;color:var(--site-muted);font:.76rem "Pixelify Sans",monospace;white-space:nowrap}.overview strong{display:block;font:clamp(1.2rem,6vw,2.2rem)/1.4 "Pixelify Sans",monospace;color:var(--site-fg);white-space:nowrap}
+progress{display:block;width:100%;height:5px;appearance:none;border:0;border-radius:0;background:var(--site-border);accent-color:var(--site-accent);margin:.35rem 0}progress::-webkit-progress-bar{background:var(--site-border)}progress::-webkit-progress-value{background:var(--site-accent)}progress::-moz-progress-bar{background:var(--site-accent)}
+dl{margin:0;font-size:.82rem}dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:.5rem;padding:.34rem 0;border-bottom:1px dotted var(--site-border)}dl>div:last-child{border-bottom:0}dt{color:var(--site-muted)}dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.cluster{margin:.6rem 0 .8rem}.cluster div,.signal>div{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;font-size:.82rem}.cluster div span:first-child,.signal span{color:var(--site-muted)}.cluster div span:last-child{color:var(--site-fg)}.signal{margin-bottom:.7rem}.signal strong{font:1.5rem "Pixelify Sans",monospace;color:var(--site-fg)}#install{margin-top:1rem}
+.ping-target{display:flex;justify-content:space-between;gap:.5rem;color:var(--site-muted);font:.85rem "Pixelify Sans",monospace}.ping-live{font:2rem "Pixelify Sans",monospace;color:var(--site-fg);margin:.3rem 0}#ping-chart{width:100%;height:auto;display:block;margin:.25rem 0 .65rem}.ping-grid{stroke:var(--site-border);stroke-width:1}.ping-bar{fill:var(--site-accent)}.ping-loss{stroke:var(--site-muted);stroke-width:1;fill:none}
+.ping-axis{fill:var(--site-muted);font:9px "Syne Mono",monospace}.subline{margin:.3rem 0 .7rem}.signal>div{justify-content:space-between;align-items:center}.signal strong{font:1.15rem "Pixelify Sans",monospace}.signal{margin-bottom:.55rem}#ping-state:empty{display:none}
+.history-chart{display:block;width:100%;height:auto;margin:.65rem 0}.history-line{stroke:var(--site-accent);stroke-width:1.5;fill:none}.history-dot{fill:var(--site-accent)}.series-1.history-line{stroke:#668fce}.series-1.history-dot{fill:#668fce}.series-2.history-line{stroke:#a19158}.series-2.history-dot{fill:#a19158}.history-overflow{stroke:var(--site-accent);fill:none;stroke-width:1.5}.history-legend{display:flex;gap:.7rem;flex-wrap:wrap;font:.72rem "Pixelify Sans",monospace;color:var(--site-muted)}.legend::before{content:"■ ";color:var(--site-accent)}.legend.series-1::before{color:#668fce}.legend.series-2::before{color:#a19158}.cluster div{padding:.15rem 0}
+
+
+[data-theme=monochrome] .history-line.series-1{stroke-dasharray:6 3}[data-theme=monochrome] .history-line.series-2{stroke-dasharray:2 3}
+[data-theme=monochrome] .series-1.history-line{stroke:#bcbcbc}[data-theme=monochrome] .series-1.history-dot,[data-theme=monochrome] .legend.series-1::before{fill:#bcbcbc;color:#bcbcbc}
+[data-theme=monochrome] .series-2.history-line{stroke:#888}[data-theme=monochrome] .series-2.history-dot,[data-theme=monochrome] .legend.series-2::before{fill:#888;color:#888}
+.cluster div span,.signal>div span,.signal strong,.ping-target span{min-width:0;overflow-wrap:anywhere}
+.overview strong{white-space:normal;overflow-wrap:anywhere}
+
+#device-model{min-width:0;overflow-wrap:anywhere}
+#state{flex-shrink:0}
+
+[aria-haspopup=dialog]{-webkit-touch-callout:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:pan-y;cursor:help}
+[aria-haspopup=dialog]:focus-visible{outline:1px solid var(--site-accent);outline-offset:2px}
+#monitor-help h2{min-width:0;overflow-wrap:anywhere}
+#help-value{color:var(--site-accent);overflow-wrap:anywhere}
+#help-value:empty{display:none}
+#help-body p{margin:.65rem 0;overflow-wrap:anywhere}
+#help-body strong{color:var(--site-fg)}
+.sensor-status{display:flex;align-items:center;justify-content:space-between;gap:.5rem;color:var(--site-muted);font:.8rem "Pixelify Sans",monospace}
+#sensor-details dt{overflow-wrap:anywhere}
+#sensor-details dd small{display:block;color:var(--site-muted);font-size:.72rem}
+.sensor-meta{color:var(--site-muted);font-size:.76rem}
+
+/* Focused section navigation; the strip itself scrolls at narrow widths. */
+main>.app-nav[data-columns="7"]{grid-template-columns:repeat(7,minmax(44px,1fr));overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+main>.app-nav[data-columns="7"]::-webkit-scrollbar{display:none}
+main>.app-nav[data-columns="7"] a{min-width:44px}
+main>section{padding-top:.65rem}
+#overview{padding-top:0}
+#overview-details{margin-top:.65rem}
+#overview-tiles>div{cursor:pointer}
+.sensor-group{border-bottom:1px solid var(--site-border)}
+.sensor-group:last-child{border-bottom:0}
+.sensor-group summary{display:flex;align-items:center;gap:.45rem;min-height:44px;cursor:pointer;list-style:none;font:.85rem "Pixelify Sans",monospace;color:var(--site-fg)}
+.sensor-group summary::-webkit-details-marker{display:none}
+.sensor-group summary::before{content:"+";width:1em;color:var(--site-accent)}
+.sensor-group[open] summary::before{content:"−"}
+.sensor-group summary small{margin-left:auto;color:var(--site-muted)}
+.sensor-group dl>div{min-height:44px;align-items:center;padding:.5rem 0;cursor:pointer}
+.sensor-group dd>span{font-size:.85rem;color:var(--site-fg)}
+.sensor-group dd small{margin-top:.15rem}
+#sensor-inspector{--dialog-width:520px}
+#sensor-title{flex:1;min-width:0;overflow-wrap:anywhere}
+.sensor-headline{font:1.55rem/1.35 "Pixelify Sans",monospace;color:var(--site-accent);overflow-wrap:anywhere}
+#sensor-device{margin:.25rem 0 .65rem}
+#sensor-chart{display:block;width:100%;height:auto;margin:.35rem 0}
+#sensor-scale{font:.75rem "Syne Mono",monospace;color:var(--site-muted)}
+#sensor-specs{margin-top:.75rem}
+#sensor-description{color:var(--site-muted);font-size:.8rem;margin:.75rem 0 0;overflow-wrap:anywhere}
+.series-3.history-line{stroke:var(--site-fg);stroke-dasharray:3 2}
+.series-3.history-dot,.legend.series-3::before{fill:var(--site-fg);color:var(--site-fg)}
+
+#instrument-list{margin-top:0;border-top:0}
+#instrument-list button{display:flex;align-items:center;text-align:left;width:100%;border:0;border-bottom:1px solid var(--site-border);gap:.6rem;min-height:54px;padding:.7rem 0}
+#instrument-list button>span{display:flex;flex-direction:column;gap:.22rem;flex:1;min-width:0}
+#instrument-list strong{font:.95rem "Pixelify Sans",monospace;color:var(--site-fg)}
+#instrument-list small{font:.73rem "Syne Mono",monospace;color:var(--site-muted);overflow-wrap:anywhere}
+#instrument-list .instrument-icon,#instrument-list button>.fa-icon:first-child{width:var(--app-icon);height:var(--app-icon);color:var(--site-fg);flex-shrink:0}
+#instrument-list button>.fa-chevron-right{width:var(--app-icon);height:var(--app-icon);color:var(--site-muted)}
+#instrument-title{flex:1;min-width:0;overflow-wrap:anywhere}
+#instrument-view .section-title{gap:.3rem}
+#instrument-view .section-title button{flex-shrink:0}
+#instrument-status{min-height:1.2em;margin:.2rem 0}
+#instrument-headline{text-align:center;font-size:2rem;margin:.5rem 0}
+#instrument-headline:empty{display:none}
+#instrument-graphic{display:block;width:100%;height:auto;max-height:230px;margin:.25rem auto}
+.instrument-line,.instrument-accent{fill:none;stroke:var(--site-muted);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.instrument-accent{stroke:var(--site-accent);stroke-width:2.6}
+.instrument-text{fill:var(--site-muted);font:10px "Syne Mono",monospace}
+.instrument-text.accent{fill:var(--site-accent)}
+#instrument-secondary:not(:empty){border-top:1px solid var(--site-border);margin-top:.55rem;padding-top:.45rem}
+#instrument-calibrate{display:block;margin:.4rem 0 .4rem auto}
+
+#instrument-graphic{max-height:min(330px,46vh)}
+.instrument-case,.instrument-rear,.compass-needle{fill:none;stroke:var(--site-fg);stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round}
+.instrument-rear{stroke:var(--site-muted);stroke-dasharray:3 4;opacity:.65}
+.compass-needle{stroke:var(--site-accent);stroke-width:2.2}
+.compass-letter{font:13px "Pixelify Sans",monospace;fill:var(--site-fg)}
+.compass-letter.accent{fill:var(--site-accent);font-weight:bold}
+.instrument-trace{border-top:1px dotted var(--site-border);padding:.5rem 0 0;margin-top:.7rem;min-width:0}
+.instrument-trace h3{margin:0;color:var(--site-muted);font:.8rem "Pixelify Sans",monospace}
+.instrument-trace .history-chart{margin:.25rem 0}
+
+main>.app-nav[data-columns="2"]{--nav-columns:2;grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* Instrument-first view: the object owns the stage, telemetry follows it. */
+#instrument-view>.section-title{margin-bottom:.2rem}
+#instrument-view>.section-title button{border:0;background:transparent;color:var(--site-fg)}
+#instrument-headline{font-size:clamp(1.75rem,7vw,2.65rem);line-height:1.15;color:var(--site-fg);margin:.35rem 0 .1rem;font-variant-numeric:tabular-nums}
+#instrument-graphic{max-height:min(350px,48dvh);margin:.1rem auto .3rem}
+#instrument-status{text-align:center;min-height:1.2em;margin:.2rem 0 .65rem}
+#instrument-view[data-reading-state=live] #instrument-status{color:var(--site-fg)}
+#instrument-view[data-reading-state=paused] #instrument-status{border-block:1px solid var(--site-border);padding:.35rem;color:var(--site-fg)}
+#instrument-view[data-reading-state=paused] :is(#instrument-graphic,#instrument-graphs-primary,#instrument-headline){opacity:.58}
+#instrument-view[data-reading-state=waiting] #instrument-headline{color:var(--site-muted)}
+#instrument-graphic .instrument-case{stroke-width:1.6}
+#instrument-graphic .instrument-rear{opacity:.55;stroke-width:1}
+.compass-index{fill:var(--site-fg);stroke:var(--site-fg);stroke-width:1.1;stroke-linejoin:round}
+.compass-north-tip{fill:var(--site-accent);stroke:var(--site-accent);stroke-width:1.2}
+.compass-letter{font-size:15px}
+.level-bubble{fill:none;stroke:var(--site-accent);stroke-width:2.5}
+.orientation-screen{fill:none;stroke:var(--site-fg);stroke-width:1.3}
+.orientation-screen-hidden{fill:none;stroke:var(--site-muted);stroke-width:1;stroke-dasharray:3 4;opacity:.55}
+.orientation-top{stroke:var(--site-accent);stroke-width:3;stroke-linecap:round}
+#instrument-graphs-primary:empty{display:none}
+#instrument-graphs-primary .instrument-trace{border:0;margin:0;padding:0}
+#instrument-graphs-primary .history-chart{max-height:180px}
+#instrument-view[data-tool=vibration] #instrument-graphs-primary{margin-bottom:.65rem}
+@media(max-height:500px) and (orientation:landscape){#instrument-graphic{max-height:54dvh}}
+
+.measurement-details{margin:.65rem 0;border-top:1px solid var(--site-border)}
+.measurement-details>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;color:var(--site-fg);font:.9rem "Pixelify Sans",monospace;cursor:pointer;list-style:none}
+.measurement-details>summary::-webkit-details-marker{display:none}
+.measurement-details>summary::after{content:"+";color:var(--site-muted)}
+.measurement-details[open]>summary::after{content:"−"}
+#instrument-primary-label{text-align:center;margin:.15rem 0 .45rem}
+#instrument-primary-label:empty{display:none}
+#sensor-device{text-align:center}
+#sensor-headline{text-align:center}
+#sensor-diagnostics #sensor-specs{border-top:1px solid var(--site-border);padding-top:.45rem}
+
+.measurement-zero{stroke:var(--site-muted);stroke-width:1;stroke-dasharray:3 3;opacity:.85}
+#sensor-baseline{margin:.15rem 0;text-align:center}
+#sensor-baseline:empty{display:none}
+#sensor-zero{min-width:44px;min-height:44px;border:0;color:var(--site-fg)}
+#instrument-view[data-tool=altitude] #instrument-graphs-primary{margin:.5rem 0 .65rem}
+#instrument-view[data-tool=altitude] #instrument-graphs-primary .history-chart{max-height:210px}
+
+#level-compare-actions{justify-content:center;flex-wrap:wrap}
+#level-compare-actions button{min-height:44px;color:var(--site-fg);background:transparent}
+#level-compare[aria-pressed=true]{border-bottom-color:transparent}
+#level-placement{text-align:center;margin:.2rem 0}
+
+.measurement-view{width:100%;text-align:center;min-height:65dvh}
+.measurement-view .section-title{text-align:left}
+.measurement-view .section-title h2{flex:1}
+.measurement-view .measurement-result{font-size:clamp(2rem,8vw,3rem)}
+.pulse-placement{display:block;width:min(55vw,180px);max-height:25dvh;margin:1rem auto;color:var(--site-fg)}
+.measurement-view .app-dialog-head{text-align:left}
+.measurement-view .action-group{justify-content:center;flex-wrap:wrap}
+.measurement-view .measurement-details{text-align:left}
+.measurement-result{font:2rem/1.2 "Pixelify Sans",monospace;color:var(--site-fg);overflow-wrap:anywhere;margin:.6rem 0}
+.measurement-view progress{width:100%;height:.55rem;accent-color:var(--site-accent)}
+.measurement-chart{max-height:210px;width:100%;margin:.3rem 0}
+.measurement-fit{stroke:var(--site-accent);stroke-width:2}
+.measurement-marker{stroke:var(--site-accent);stroke-width:.7;stroke-dasharray:2 3}
+.measurement-view>button{width:100%;min-height:44px;margin:.2rem 0}
+.measurement-view .sensor-meta{overflow-wrap:anywhere}
+
+#dipole-view .section-title h2{flex:1}
+#dipole-camera{display:block;width:min(100%,320px);max-height:30dvh;object-fit:contain;margin:.4rem auto;image-rendering:pixelated}
+#dipole-map{display:block;width:min(100%,380px);max-height:38dvh;margin:0 auto}
+.dipole-grid{stroke:var(--site-muted);stroke-width:.4;opacity:.5}
+.dipole-marker-box{stroke:var(--site-fg);stroke-width:.8;stroke-dasharray:3 2;fill:none}
+.dipole-observation{fill:var(--site-muted)}
+.dipole-target,.dipole-axis{stroke:var(--site-accent);stroke-width:2;fill:none}
+.dipole-north{fill:var(--site-accent)}
+.dipole-setup,.dipole-controls{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.dipole-setup input{width:5ch;text-align:center}
+.dipole-setup button,.dipole-controls button{min-height:44px}
+#dipole-status{text-align:center;margin:.4rem 0}
+#dipole-result{text-align:center}
+
+#magnetic-hint{margin:.5rem 0;text-align:center}
+.dipole-calibration{margin:.4rem 0}
+
+.magnetic-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-bottom:1px solid var(--site-border);margin:.5rem 0 .75rem}
+.magnetic-modes button{min-width:0;min-height:44px;background:transparent;border:0;border-radius:0;color:var(--site-fg);font-size:.85rem;padding:.25rem .1rem;overflow-wrap:anywhere;border-bottom:2px solid transparent}
+.magnetic-modes button[aria-pressed=true]{border-bottom-color:transparent;color:var(--selection-fg,var(--site-fg))}
+.magnetic-fill{fill:none;stroke:var(--site-accent);stroke-width:1.7;stroke-linejoin:round}
+
+#heart-view .section-title h2{flex:1}
+.heart-capture{text-align:center}
+.heart-placement{width:min(48vw,180px);max-height:24dvh;color:var(--site-fg);display:block;margin:.5rem auto}
+#heart-placement p{max-width:30rem;margin:.5rem auto}
+#heart-progress{width:min(100%,360px);accent-color:var(--site-accent)}
+.heart-duration{display:flex;align-items:center;justify-content:center;gap:.65rem;margin:.7rem 0}
+#heart-plot{display:block;width:100%;max-width:520px;margin:.5rem auto}
+#heart-result details{text-align:left}
+#heart-source,#heart-export{margin:.5rem auto;min-height:44px}
+
+.heart-artifact{fill:var(--site-muted);opacity:.12}
+
+.heart-audio{display:block;width:min(100%,360px);margin:.6rem auto}
+
+/* Communicator: RSS-style directory, quiet controls and linear reading view. */
+#communicator-view{min-width:0}
+.mesh-heading{display:flex;align-items:center;gap:.45rem;min-height:44px;margin:0 0 .35rem}
+.mesh-heading h2{flex:1;min-width:0;overflow-wrap:anywhere}
+.mesh-note{font:.8rem/1.5 var(--content-font);color:var(--site-muted);margin:.45rem 0 .65rem;overflow-wrap:anywhere}
+#mesh-status{margin:0 0 .35rem;text-align:right}
+#mesh-status:empty{display:none}
+#mesh-setup{border-top:var(--control-border);padding:.5rem 0}
+#mesh-setup .action-group{justify-content:flex-end}
+.mesh-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:var(--control-border);margin:.25rem 0 .5rem}
+.mesh-nav button{min-width:0;min-height:60px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:5px 1px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted)}
+.mesh-nav button[aria-pressed=true],.mesh-nav button:hover,.mesh-nav button:focus-visible{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
+.mesh-directory-bar,.mesh-conversation-bar{display:flex;align-items:center;gap:.4rem;min-height:44px}
+.mesh-directory-bar h3,#mesh-invitations h3{margin:0;font:1rem var(--ui-font);color:var(--site-fg)}
+.mesh-directory-bar .action-group,.mesh-conversation-bar .action-group{margin:0 0 0 auto;flex:none;gap:0}
+#mesh-chat-name{font:.75rem var(--ui-font);color:var(--site-muted);min-width:0;overflow-wrap:anywhere}
+.mesh-room-row{display:flex;align-items:center;gap:.6rem;min-height:52px;width:100%;padding:.4rem 0;border:0;border-bottom:var(--control-border);background:transparent;color:var(--site-fg);text-align:left;font:inherit;white-space:normal;overflow-wrap:anywhere}
+.mesh-room-row>.fa-icon{flex:none;color:var(--site-muted)}
+.mesh-room-row>.fa-chevron-right{color:var(--site-accent)}
+.mesh-room-row>span{display:grid;gap:.1rem;flex:1;min-width:0}
+.mesh-room-row small{font:.78rem var(--ui-font);color:var(--site-muted)}
+.mesh-room-row:hover,.mesh-room-row:focus-visible{color:var(--site-accent)}
+.mesh-room-count{font:.8rem var(--ui-font);color:var(--site-accent);flex:none}
+#mesh-invitations{margin-top:1rem;border-top:var(--control-border);padding-top:.6rem}
+#mesh-invite-list article{padding:var(--row-padding) 0;border-bottom:var(--control-border);overflow-wrap:anywhere}
+#mesh-invite-list article p{margin:0;font:.85rem var(--content-font)}
+#mesh-invite-list .action-group{justify-content:flex-end;margin:.2rem 0 0}
+.mesh-conversation-bar .mesh-note{flex:1;margin:.2rem 0}
+#mesh-conversation{min-width:0;border-top:var(--control-border);display:flex;flex-direction:column;height:max(14rem,calc(100dvh - var(--app-header-height) - 7.5rem))}
+#mesh-messages{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+#mesh-messages:empty{flex:0}
+.mesh-message{padding:var(--row-padding) 0;border-bottom:var(--control-border);overflow-wrap:anywhere}
+.mesh-message-meta{display:flex;justify-content:space-between;align-items:baseline;gap:.4rem;color:var(--site-muted);font:.78rem var(--ui-font)}
+.mesh-message.own .mesh-message-meta>span{color:var(--site-accent)}
+.mesh-message p{white-space:pre-wrap;margin:.3rem 0 0;font:.95rem/1.5 var(--content-font)}
+#mesh-message-empty{flex:1;padding:.75rem 0}
+#mesh-compose{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:.35rem;align-items:center;flex:none;background:var(--site-bg);padding:.5rem 0;border-top:var(--control-border)}
+#mesh-text{min-width:0;width:100%;min-height:44px;max-height:30dvh;resize:vertical;font:inherit;background:var(--site-bg);color:var(--site-fg);border:var(--control-border);border-radius:0;padding:.5rem}
+#mesh-privacy{margin-top:.7rem}
+.mesh-fingerprint{display:block;font:.85rem var(--content-font);overflow-wrap:anywhere;white-space:pre-wrap;border-block:var(--control-border);padding:.45rem 0;margin:.35rem 0}
+.mesh-dialog-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.mesh-dialog-actions button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+#mesh-group-contacts label{display:flex;align-items:center;gap:.6rem;min-height:44px;border-bottom:var(--control-border);overflow-wrap:anywhere}
+#mesh-group-contacts input{flex:none;width:22px;height:22px;accent-color:var(--site-accent)}
+
+/* Tetris projection selector and mnml chat layout. */
+#mesh-filter{display:flex;align-items:center;min-width:0;flex:1}
+#mesh-filter>button{border:0;padding:0;min-width:44px;color:var(--site-muted)}
+#mesh-filter-open{flex:1;display:flex;flex-direction:column;align-items:center;gap:0;justify-content:center;line-height:1.15}
+#mesh-filter-label{font:.86rem/1.2 "Pixelify Sans",monospace;color:var(--site-accent)}
+#mesh-filter-count{font:.65rem "Syne Mono",monospace;color:var(--site-muted)}
+.mesh-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
+.mesh-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.45rem;min-width:0;min-height:76px;padding:.35rem;font:.8rem/1.2 var(--ui-font);white-space:normal;overflow-wrap:anywhere}
+.mesh-choice[aria-pressed=true]{border-color:var(--site-accent);color:var(--site-accent)}
+.mesh-choice .fa-icon{width:24px;height:24px}
+.mesh-dialog-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mesh-room-row{min-height:64px}
+.mesh-room-row>.mesh-avatar{display:grid;place-items:center;flex:0 0 42px;height:42px;border:var(--control-border);color:var(--site-accent)}
+.mesh-room-row>.mesh-room-label{display:grid;flex:1;min-width:0;gap:.2rem}
+.mesh-room-label small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.mesh-room-row>.mesh-room-right{display:flex;flex:0 0 auto;align-items:flex-end;flex-direction:column;gap:.2rem}
+.mesh-room-count:not([hidden]){background:var(--site-accent);color:var(--site-bg);min-width:1.3rem;text-align:center;padding:.1rem .25rem}
+.mesh-conversation-bar{min-height:0}
+.mesh-conversation-bar:has(button:not([hidden])){min-height:36px}
+#mesh-messages{display:flex;flex-direction:column;gap:.4rem;padding:.4rem 0}
+.mesh-message{align-self:flex-start;max-width:85%;padding:.4rem .55rem;border:0;background:color-mix(in srgb,var(--site-fg) 6%,var(--site-bg));min-width:0}
+.mesh-message.own{align-self:flex-end;background:color-mix(in srgb,var(--site-accent) 12%,var(--site-bg));border-right:2px solid var(--site-accent)}
+.mesh-message-meta{justify-content:flex-end;gap:.5rem;font-size:.7rem}
+.mesh-message-meta>span{margin-right:auto}
+.mesh-message p{margin:.15rem 0 0}
+#mesh-message-empty{text-align:center}
+
+
+#communicator-view.mesh-fullscreen{position:fixed;z-index:20;inset:auto 0 auto;top:var(--mesh-top,0px);height:var(--mesh-height,100dvh);background:var(--site-bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) max(.6rem,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(.6rem,env(safe-area-inset-left));overflow:hidden}
+.mesh-fullscreen .mesh-heading{flex:none;margin:0;border-bottom:var(--control-border);min-height:44px}
+.mesh-fullscreen #mesh-stop{font:.72rem var(--ui-font);padding:0 .25rem}
+.mesh-fullscreen #mesh-status{font-size:.72rem;margin:0;flex:none}
+.mesh-fullscreen #mesh-status:not(:empty){padding:.1rem 0}
+.mesh-fullscreen #mesh-chat{min-height:0;flex:1;display:flex;flex-direction:column}
+.mesh-fullscreen #mesh-conversation{position:relative;min-height:0;flex:1;height:auto;border:0}
+.mesh-fullscreen #mesh-messages{position:relative;min-height:0;flex:1;overflow:auto;overflow-anchor:none;gap:.45rem}
+.mesh-fullscreen #mesh-messages:empty{flex:0}
+.mesh-fullscreen #mesh-compose{flex:none;padding:.25rem 0}
+.mesh-fullscreen #mesh-text{resize:none;max-height:24dvh}
+.mesh-message{width:max-content;max-width:85%;padding:.28rem .48rem}
+.mesh-message.continuation{margin-top:-.28rem}
+.mesh-message-meta{font-size:.65rem;gap:.45rem}
+.mesh-message p{margin:0;line-height:1.35}
+#mesh-new-messages{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);z-index:2;background:var(--site-bg);border-color:var(--site-accent);color:var(--site-accent);white-space:nowrap}
+
+#mesh-compose{grid-template-columns:44px minmax(0,1fr) 44px}
+.mesh-message{touch-action:pan-y}
+.mesh-message:focus-visible{outline:var(--control-border)}
+.mesh-media{display:block;max-width:100%;max-height:40dvh;object-fit:contain}
+audio.mesh-media{width:min(230px,65vw);height:44px}
+.mesh-quote{min-height:0;border:0;border-left:2px solid var(--site-accent);padding:.25rem .4rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;color:var(--site-muted);font-size:.76rem}
+#mesh-reply,#mesh-attachment{display:flex;align-items:center;gap:.4rem;border-top:var(--control-border);padding:.25rem 0}
+#mesh-reply-preview,#mesh-attachment-preview{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mesh-attachment-preview .mesh-media{max-height:16dvh}
+
+#communicator-view :is(button.icon-only,button.icon-label):not(.mesh-choice){border:0;background:transparent;color:var(--site-muted)}
+#communicator-view :is(button.icon-only,button.icon-label):not(:disabled):is(:hover,:focus-visible,[aria-pressed=true]){color:var(--selection-fg,var(--site-fg))}
+#communicator-view .mesh-choice{border:0;background:transparent;color:var(--site-muted)}
+#communicator-view .mesh-choice[aria-pressed=true]{color:var(--site-accent);box-shadow:inset 0 -2px var(--site-accent)}
+#communicator-view .mesh-choice .fa-icon,#communicator-menu .app-name>.fa-icon{width:var(--app-icon);height:var(--app-icon)}
+#communicator-view .mesh-avatar{border:0;color:var(--site-fg)}
+#communicator-view .mesh-avatar .fa-icon{width:var(--app-icon);height:var(--app-icon)}
+#communicator-view #mesh-stop{width:44px;min-width:44px;padding:0}
+
+#communicator-view .mesh-heading{gap:.2rem}
+#communicator-view .mesh-heading h2{font-size:.64rem}
+#instrument-list button:hover>:is(.instrument-icon,.fa-icon:first-child),#instrument-list button:focus-visible>:is(.instrument-icon,.fa-icon:first-child){color:var(--site-accent)}
+
+#instrument-list button>span>small:empty{display:none}
+#instrument-list button>.fa-chevron-right{color:var(--site-muted)}
+#mesh-filter>button:not(#mesh-filter-open){min-width:var(--app-target)}
+
+#mesh-voice{display:flex;align-items:center;justify-content:flex-end;gap:.35rem;flex:none;border-top:var(--control-border)}
+#mesh-voice-time{margin-right:auto;font:.85rem var(--ui-font);color:var(--site-accent);font-variant-numeric:tabular-nums}
+
+#communicator-view .mesh-choice{flex-direction:row;gap:.45rem;min-height:44px}
+#mesh-attach,#mesh-send{min-width:44px;min-height:44px}
+
+/* Compass establishes the graphic stage and data hierarchy. */
+#instrument-graphic .instrument-case,#instrument-graphic .instrument-rear,#instrument-graphic .instrument-line,#instrument-graphic .instrument-accent{vector-effect:non-scaling-stroke}
+#instrument-graphic .instrument-line{stroke-width:1}
+#instrument-graphic .instrument-accent{stroke-width:2}
+#instrument-graphic{max-height:min(350px,48dvh)}
+#instrument-view .toolkit-modes button,#instrument-view .magnetic-modes button{font-size:clamp(.65rem,2.4vw,.85rem);overflow-wrap:normal;hyphens:auto}
+#instrument-view[data-tool=environment] .toolkit-modes button{font-size:clamp(.57rem,2.2vw,.78rem)}
+#instrument-graphs-primary:not(:empty) .instrument-trace{border:1px solid var(--site-border);padding:.45rem .4rem;border-radius:0}
+.measurement-chart,#heart-plot{border-block:1px solid var(--site-border);padding:.25rem 0}
+.measurement-view .toolkit-modes{margin:.25rem 0 .65rem}
+.measurement-view .sensor-meta{max-width:38ch;margin:.4rem auto}
+.measurement-view .action-group button.icon-only{border:0;background:transparent}
+#heart-modes .toolkit-modes{margin:.25rem 0 .65rem}
+
+#instrument-status:empty{display:none}
+#instrument-graphic[data-placement=standing] .instrument-accent{stroke-width:2.5}
+
+.measurement-toolbar{margin:0;gap:0;flex-shrink:0}
+.measurement-toolbar button{min-width:44px;min-height:44px}
+.heart-options{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0}
+.heart-options button{min-height:44px;min-width:44px;border:0;border-bottom:1px solid var(--site-border);background:transparent;padding:.35rem .7rem}
+.heart-options button[aria-pressed=true]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
+#heart-duration[hidden],#heart-source[hidden]{display:none}
+
+/* Fine technical wireframe; fixed CSS-pixel strokes, no structural fills. */
+:is(#instrument-graphic,#dipole-map,.heart-placement,.pulse-placement) :is(.instrument-case,.orientation-screen,.compass-index,.compass-north-tip,.level-glass,.level-witness){stroke-width:.8;vector-effect:non-scaling-stroke}
+:is(#instrument-graphic,#dipole-map,.heart-placement,.pulse-placement) :is(.instrument-case,.orientation-screen,.level-glass,.level-witness){stroke:var(--site-fg);stroke-opacity:.8;fill:none}
+#instrument-graphic :is(.instrument-line,.level-beam-inner,.level-glass-inner){fill:none;stroke:var(--site-fg);stroke-width:.6;stroke-opacity:.5;vector-effect:non-scaling-stroke}
+:is(#instrument-graphic,#dipole-map,.heart-placement,.pulse-placement) :is(.instrument-rear,.orientation-screen-hidden){stroke:var(--site-fg);stroke-width:.55;stroke-dasharray:2.5 3.5;stroke-opacity:.28;opacity:1;vector-effect:non-scaling-stroke;fill:none}
+#instrument-graphic :is(.instrument-accent,.compass-needle,.level-bubble,.orientation-top,.magnetic-fill){stroke:var(--site-accent);stroke-width:1.05;stroke-opacity:1;vector-effect:non-scaling-stroke}
+#instrument-graphic[data-placement=standing] .instrument-accent{stroke-width:1.05}
+#instrument-graphic .level-bubble{fill:none}
+#dipole-map :is(.dipole-target,.dipole-axis){stroke-width:1.05;vector-effect:non-scaling-stroke}
+#dipole-map .dipole-marker-box{stroke-width:.6;vector-effect:non-scaling-stroke}
+:is(.heart-placement,.pulse-placement) [stroke-width]{stroke-width:.8;vector-effect:non-scaling-stroke}
+
+/* Morse follows the same flat, underlined selection and compact
+   reading controls as the other tools. No native form styling. */
+#morse-view .section-title{margin:0 0 .4rem;min-height:44px}
+#morse-view .section-title button{border:0;background:transparent;color:var(--site-muted)}
+#morse-view .section-title button:not(:disabled):hover{color:var(--site-accent)}
+#morse-view .section-title button.end{margin-left:auto}
+.morse-selectors{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.morse-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-bottom:1px solid var(--site-border);gap:0;margin:0 0 .75rem;min-width:0}
+.morse-tabs button{min-width:0;min-height:44px;padding:.25rem .1rem;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted);font:.85rem "Pixelify Sans",monospace}
+.morse-tabs button[aria-pressed=true]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
+#morse-carriers{margin-top:-.25rem}
+.morse-editor{border-bottom:1px solid var(--site-border);display:flex;flex-direction:column;gap:.25rem}
+#morse-view textarea{appearance:none;display:block;width:100%;resize:none;min-height:5rem;font:1rem/1.5 "Syne Mono",monospace;color:var(--site-fg);background:transparent;border:0;border-radius:0;padding:.4rem 0;box-shadow:none}
+#morse-view textarea:focus{outline:none}
+.morse-editor:focus-within{border-bottom-color:var(--site-accent)}
+#morse-count{align-self:flex-end;font:.75rem "Pixelify Sans",monospace;color:var(--site-muted);padding-bottom:.25rem}
+#morse-code{font:.9rem/1.6 "Syne Mono",monospace;color:var(--site-accent);overflow-wrap:anywhere;white-space:pre-wrap;margin:.65rem 0;letter-spacing:.08em}
+#morse-output{white-space:pre-wrap;overflow-wrap:anywhere;min-height:4rem;font:1.15rem/1.6 "Syne Mono",monospace;border-bottom:1px solid var(--site-border);padding:.6rem 0;max-height:40dvh;overflow:auto}
+#morse-output:empty::before{content:"—";color:var(--site-muted)}
+#morse-trace{margin:.65rem 0 0}
+#morse-signal{display:block;width:100%;height:auto;max-height:112px;color:var(--site-muted)}
+#morse-signal .morse-grid{color:var(--site-border)}
+#morse-signal.signal #morse-wave{stroke:var(--site-accent)}
+#morse-progress{height:2px;background:var(--site-border);margin:.35rem 0}
+#morse-progress span{display:block;height:100%;width:0;background:var(--site-accent)}
+.morse-status-row{display:flex;align-items:center;gap:.45rem;min-height:1.5rem;color:var(--site-muted);font:.8rem "Pixelify Sans",monospace}
+#morse-frequency,#morse-duration{margin-left:auto;font-variant-numeric:tabular-nums}
+#morse-frequency:not([hidden])+#morse-duration{margin-left:0}
+
+#level-reference,#level-clear{border:0;background:transparent}
+
+#instruments-section:has(#instrument-menu:not([hidden])){padding-top:0}
+
+#instrument-graphic[data-motion-geometry] .instrument-accent{stroke-width:1.05;fill:none;stroke-opacity:1;vector-effect:non-scaling-stroke}
+#instrument-graphic[data-motion-geometry=vibration] [data-vibration-trace]{stroke-width:.8;stroke-opacity:.9}
+
+#dipole-map .dipole-grid{stroke:var(--site-fg);stroke-width:.55;stroke-opacity:.36;opacity:1;vector-effect:non-scaling-stroke}
+#dipole-map .dipole-marker-box{stroke:var(--site-accent);fill:none;stroke-width:.9}
+
+#instrument-graphic[data-field-view=handheld] [data-field-grid]{stroke-opacity:.38;stroke-width:.7}
+#instrument-graphic[data-field-view=handheld] [data-field-grid].instrument-rear{stroke-opacity:.17;stroke-width:.55}
+#instrument-graphic[data-field-view=handheld] [data-field-axis]{stroke-opacity:.65}
+#instrument-graphic[data-field-view=handheld] [data-field-phone] .instrument-case{stroke-opacity:1;stroke-width:1}
+#instrument-graphic[data-field-view=handheld] [data-field-vector],#instrument-graphic[data-field-view=handheld] [data-field-tip]{stroke-width:1.7;stroke-opacity:1}
+#instrument-graphic .field-depth-dot{fill:var(--site-accent);stroke:none}
+
+#instrument-graphic[data-field-view=handheld] [data-field-pole]{fill:var(--site-fg);paint-order:stroke;stroke:var(--site-bg);stroke-width:2px;stroke-linejoin:round}
+
+/* Depth is redundant with dash and draw order; do not rely on hue alone.
+   Keep the active palette, including monochrome and custom themes. */
+#instrument-graphic[data-field-view=handheld] [data-field-arrow-depth=behind] .instrument-accent{stroke:color-mix(in srgb,var(--site-accent) 60%,var(--site-bg));stroke-dasharray:3 2;stroke-opacity:1}
+#instrument-graphic[data-field-view=handheld] [data-field-arrow-depth=behind] [data-field-tip]{stroke-dasharray:none}
+#instrument-graphic[data-field-view=handheld] [data-field-arrow-depth=behind] .field-depth-dot{fill:color-mix(in srgb,var(--site-accent) 60%,var(--site-bg))}
+
+#instrument-graphic[data-field-view=handheld] [data-field-axial-ring]{stroke-width:1.7}
+#instrument-graphic[data-field-view=handheld] [data-field-phone] .instrument-line{stroke-width:.7;stroke-opacity:.9}
+
+/* Level: one stable numerical readout, fixed geometry, compact controls. */
+#instrument-view[data-tool=level] #instrument-headline{
+ display:block;min-height:1.15em;white-space:nowrap;overflow-wrap:normal;
+ font-size:clamp(2rem,10vw,3rem);margin:.65rem 0 .2rem;
+ font-variant-numeric:tabular-nums;
+}
+#instrument-view[data-tool=level] #instrument-headline:empty::before{content:"—";color:var(--site-muted)}
+#instrument-view[data-tool=level] #instrument-primary-label{display:none}
+#instrument-view[data-tool=level] #instrument-status{min-height:1.25em;margin:.2rem 0 .45rem}
+#instrument-view[data-tool=level] #instrument-status:empty{visibility:hidden}
+#level-compare-actions{gap:.65rem;margin:.25rem 0;flex-wrap:nowrap}
+#level-compare-actions button{width:44px;height:44px;min-width:44px;min-height:44px;border:0;padding:0}
+#level-compare-actions button:disabled{opacity:.3}
+#level-placement{margin:.65rem 0;text-align:left}
+#instrument-graphic[data-level-graphic=absolute] .level-bubble{fill:color-mix(in srgb,var(--site-accent) 15%,transparent)}
+#instrument-graphic[data-level-graphic=compare]{max-height:min(190px,42dvh);margin:.2rem auto}
+.compare-track{fill:color-mix(in srgb,var(--site-fg) 4%,transparent);stroke:var(--site-border);stroke-width:1}
+.compare-target{fill:color-mix(in srgb,var(--site-fg) 9%,transparent);stroke:none}
+.compare-zero{stroke:var(--site-fg);stroke-width:1.1;stroke-opacity:.75}
+.compare-tick{stroke:var(--site-muted);stroke-width:.8}
+.compare-displacement{stroke:var(--site-accent);stroke-opacity:.55;stroke-width:2;stroke-linecap:round}
+.compare-bubble{fill:var(--site-bg);stroke:var(--site-accent);stroke-width:2.4}
+.compare-bubble[data-aligned=true]{fill:color-mix(in srgb,var(--site-accent) 25%,var(--site-bg))}
+
+/* Tools: shared collection hierarchy and focused single-result workspace.
+   Scope the layout to Tools; Device retains its own collection styles. */
+.tools-app main{padding-top:0}
+#tools-view-title{display:flex;align-items:center;min-height:44px;font-size:clamp(.85rem,3.8vw,1.25rem)}
+.tools-app:has(#instrument-nav[hidden]) #tools-view-title{display:none}
+.tools-app #instrument-nav{position:static;border:0;margin:0;gap:0}
+#instrument-nav button{min-width:44px;min-height:44px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted);padding:0}
+#instrument-nav button[aria-current=page]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
+.tools-app #sensor-details{margin:0}
+.tools-app .sensor-status{min-height:44px;display:flex;align-items:center;justify-content:space-between}
+.tools-app .sensor-group{border:0}
+.tools-app #instrument-list button{min-height:44px;padding:.4rem 0}
+.tools-app #instrument-list button:last-child{border-bottom:0}
+.tools-app:has(:is(#instrument-view,#heart-view,#dipole-view,#morse-view,.measurement-view):not([hidden])){height:100dvh;min-height:0}
+.tools-app:has(:is(#instrument-view,#heart-view,#dipole-view,#morse-view,.measurement-view):not([hidden])) main{display:flex;flex-direction:column;flex:1 1 0;min-height:0;padding:0 0 max(.45rem,env(safe-area-inset-bottom))}
+.tools-app:has(:is(#instrument-view,#heart-view,#dipole-view,#morse-view,.measurement-view):not([hidden])) #instruments-section{display:flex;flex:1 1 0;flex-direction:column;min-height:0;padding:0;margin:0;border:0}
+.tools-app :is(#instrument-view,#heart-view,#dipole-view,#morse-view,.measurement-view):not([hidden]){display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;width:100%;margin:0;padding:0}
+.tools-app :is(#instrument-view,#heart-view,#dipole-view,#morse-view,.measurement-view)>.section-title{min-height:44px;flex-shrink:0;margin:0;gap:0}
+.tools-app :is(#instrument-view,#heart-view,#dipole-view,#morse-view,.measurement-view)>.section-title h2{flex:1;min-width:0;overflow-wrap:anywhere}
+.tools-app :is(.section-title,.tool-commands,.measurement-toolbar) button{min-height:44px;min-width:44px;border:0;background:transparent;margin:0}
+.tools-app #toolkit-modes,.tools-app #heart-modes{flex-shrink:0}
+.tools-app .tool-carousel{display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px!important;align-items:center;flex-shrink:0;margin:0!important;border:0;gap:0;touch-action:pan-y;user-select:none;min-height:44px}
+.tools-app .tool-carousel[hidden]{display:none!important}
+.tools-app .tool-carousel>button{min-height:44px;min-width:44px;border:0;background:transparent;padding:0;color:var(--site-muted)}
+.tools-app .tool-mode-open{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;gap:1px}
+.tools-app .tool-mode-open span{font:.86rem/1.2 "Pixelify Sans",monospace;color:var(--site-accent);overflow-wrap:anywhere}
+.tools-app .tool-mode-open small{font:.65rem "Syne Mono",monospace;color:var(--site-muted)}
+.tool-mode-dialog{--dialog-width:32rem}
+.tool-mode-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+.tools-app .tool-mode-choices button{min-width:0;min-height:44px;border:1px solid var(--site-border);background:transparent;padding:.45rem;white-space:normal;overflow-wrap:anywhere}
+.tools-app .tool-mode-choices button[aria-pressed=true]{border-color:transparent;color:var(--selection-fg,var(--site-fg))}
+.tools-app .tool-stage{flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:stretch;overflow:auto;gap:.2rem}
+.tools-app .tool-stage>svg:not([hidden]),.tools-app #dipole-camera:not([hidden]){display:block;width:100%;height:100%;flex:1 1 0;min-height:0;max-height:none;max-width:none;margin:0;border:0;padding:0;object-fit:contain}
+.tools-app #instrument-graphic[data-level-graphic=compare]{max-height:none;margin:0}
+.tools-app #instrument-graphs-primary:not(:empty){display:flex;flex:1 1 0;flex-direction:column;min-height:0;gap:.15rem;overflow:hidden;margin:0}
+.tools-app #instrument-graphs-primary .instrument-trace{display:flex;flex:1 1 0;flex-direction:column;min-height:0;border:0;padding:0;margin:0}
+.tools-app #instrument-graphs-primary .history-chart{height:100%;max-height:none;min-height:0;flex:1 1 0;margin:0}
+.tools-app .tool-stage .history-legend{flex-shrink:0;margin:0;font-size:.7rem}
+.tools-app .tool-footer{flex-shrink:0;min-width:0;max-height:65%;overflow:auto}
+.tools-app .tool-commands,.tools-app .measurement-toolbar,.tools-app .measurement-view .tool-footer>.action-group{display:flex;align-items:center;justify-content:center;gap:0;margin:0;flex-wrap:wrap}
+.tools-app :is(.tool-commands,.measurement-toolbar,.tool-footer>.action-group):not(:has(button:not([hidden])),:has(output)){display:none}
+.tools-app .tool-commands button{min-width:44px;min-height:44px;padding:.15rem .4rem}
+.tools-app #level-compare-actions{margin:0;gap:0}
+.tools-app .tool-result{text-align:center;min-height:56px;display:flex;flex-direction:column;justify-content:center;gap:0}
+.tools-app :is(#instrument-headline,#heart-headline,.measurement-result,#sensor-headline){display:block;font:clamp(1.35rem,6.6vw,2.1rem)/1.2 "Pixelify Sans",monospace;color:var(--site-accent);margin:0;min-height:1.2em;overflow-wrap:anywhere;white-space:normal;font-variant-numeric:tabular-nums}
+.tools-app #instrument-headline:empty::before,.tools-app #sensor-headline:empty::before{content:"—";color:var(--site-muted)}
+.tools-app :is(#instrument-primary-label,#instrument-status,#magnetic-hint,#heart-status,#sensor-device,.tool-result .sensor-meta){margin:0;text-align:center;min-height:0;line-height:1.35;font-size:.75rem}
+.tools-app #instrument-view[data-reading-state=paused] #instrument-status{border:0;padding:0}
+.tools-app #instrument-view[data-tool=level] #instrument-headline{font:clamp(1.35rem,6.6vw,2.1rem)/1.2 "Pixelify Sans",monospace;margin:0;white-space:normal}
+.tools-app #instrument-view[data-tool=level] #instrument-status{margin:0;min-height:0}
+.tools-app #instrument-view[data-tool=level] #instrument-status:empty{display:none}
+.tools-app .tool-footer .measurement-details{border:0;margin:0;max-height:30dvh;overflow:auto;min-width:0}
+.tools-app .tool-footer .measurement-details>summary{min-height:44px}
+.tools-app .tool-footer .measurement-details:not([open]){overflow:hidden}
+.tools-app #instrument-calibrate{margin:0}
+.tools-app .heart-capture{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.tools-app #heart-placement,.tools-app #heart-result{display:flex;flex:1 1 0;min-height:0;flex-direction:column;justify-content:center;overflow:auto}
+.tools-app #heart-placement svg,.tools-app #heart-plot,.tools-app .pulse-placement{flex:1 1 0;min-height:0;max-height:none;max-width:none;width:100%;height:100%;margin:0;border:0;padding:0}
+.tools-app #heart-placement p,.tools-app .measurement-view .tool-stage .sensor-meta{flex-shrink:0;margin:.15rem auto;font-size:.8rem;max-width:48ch}
+.tools-app #heart-export{margin:0}
+.tools-app #heart-progress{margin:auto;height:5px}
+.tools-app .heart-duration{margin:0;min-height:44px;flex-wrap:wrap}
+.tools-app .heart-options button{border-bottom:2px solid transparent}
+.tools-app .heart-options button[aria-pressed=true]{border-bottom-color:transparent}
+.tools-app .measurement-view .tool-footer>.action-group:empty{display:none}
+.tools-app .measurement-view .tool-stage>.measurement-chart{flex:1 1 0;height:100%;max-height:none;margin:0;border:0;padding:0}
+.tools-app .measurement-view .tool-footer .sensor-meta{margin:0}
+.tools-app .measurement-view .tool-stage .heart-audio{flex-shrink:0;margin:0 auto}
+.tools-app #sensor-inspector{position:fixed;inset:0;margin:0;width:100%;height:100dvh;max-width:none;max-height:none;padding:max(.45rem,env(safe-area-inset-top)) max(var(--app-gutter),env(safe-area-inset-right)) max(.45rem,env(safe-area-inset-bottom)) max(var(--app-gutter),env(safe-area-inset-left));border:0;background:var(--site-bg)}
+.tools-app #sensor-inspector[open]{display:flex;flex-direction:column;overflow:hidden}
+.tools-app #sensor-inspector>.app-dialog-head{flex-shrink:0;margin:0}
+.tools-app #sensor-inspector>.tool-stage,.tools-app #sensor-inspector>.tool-footer{width:min(100%,48rem);margin-inline:auto}
+.tools-app #sensor-scope{display:flex;flex-direction:column;flex:1 1 0;min-height:0;justify-content:center}
+.tools-app #sensor-chart{height:100%;min-height:0;flex:1 1 0;margin:0}
+.tools-app #sensor-scope>.section-title{flex-shrink:0;margin:0;min-height:44px}
+.tools-app #sensor-scope .sensor-meta{margin:0}
+.tools-app #morse-view .morse-selectors{gap:0;flex-shrink:0}
+.tools-app #morse-view .morse-tabs{border:0;margin:0;flex-shrink:0}
+.tools-app #morse-view :is(#morse-receiver,#morse-sender){flex:1 1 0;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.tools-app #morse-view .morse-editor{flex:1 1 0;min-height:0}
+.tools-app #morse-view textarea{flex:1 1 0;min-height:44px}
+.tools-app #morse-view #morse-output{flex:1 1 0;max-height:none;min-height:0}
+.tools-app #morse-view .morse-status-row{flex-shrink:0}
+.tools-app .mesh-fullscreen .mesh-heading{border:0}
+.tools-app #instrument-graphic[data-field-view=handheld] [data-field-phone] .instrument-case{stroke-width:.8;stroke-opacity:.8}
+.tools-app #instrument-graphic[data-field-view=handheld] :is([data-field-vector],[data-field-tip],[data-field-axial-ring]){stroke-width:1.05}
+.tools-app #instrument-graphic[data-field-view=handheld] [data-field-grid]{stroke-width:.6;stroke-opacity:.5}
+.tools-app #instrument-graphic[data-field-view=handheld] [data-field-grid].instrument-rear{stroke-width:.55;stroke-opacity:.28}
+.tools-app #instrument-graphic[data-field-view=handheld] [data-field-phone] .instrument-line{stroke-width:.6;stroke-opacity:.5}
+@media(max-height:520px) and (orientation:landscape){
+ .tools-app .tool-footer{max-height:60%;display:grid;grid-template-columns:minmax(44px,auto) minmax(0,1fr);align-items:center;gap:0 .4rem}
+ .tools-app .tool-footer>.measurement-details,.tools-app .tool-footer>.sensor-meta,.tools-app .tool-footer>#dipole-result{grid-column:1/-1}
+ .tools-app .tool-footer .tool-result{min-height:36px}
+ .tools-app .tool-footer .measurement-details>summary{min-height:44px}
+ .tools-app .tool-stage:has(#instrument-graphic:not([hidden])):has(#instrument-graphs-primary:not(:empty)){flex-direction:row}
+ .tools-app .tool-stage:has(#instrument-graphic:not([hidden])):has(#instrument-graphs-primary:not(:empty))>svg{width:50%;height:100%}
+ .tools-app #heart-placement{flex-direction:row;align-items:center}
+ .tools-app #heart-placement p{max-width:48%;margin:0}
+ .tools-app #heart-placement svg{width:50%;height:100%}
+ .tools-app #heart-placement .heart-placement{margin:0}
+}
+
+.tools-app #instrument-view[data-tool=level] #instrument-headline{white-space:nowrap}
+/* A disabled command has a separate help target. Enabled buttons retain
+   their normal keyboard and pointer interaction. */
+.tools-app .tool-help-target{display:inline-grid;place-items:center;min-height:44px;min-width:44px}
+.tools-app .tool-help-target:has(>button[hidden]){display:none!important}
+.tools-app .tool-help-target:has(>button:disabled)>button{pointer-events:none}
+.tools-app .tool-help-target:focus-visible{outline:2px solid var(--site-accent);outline-offset:-2px}
+.tools-app #sensor-inspector:has(#sensor-scope[hidden]):has(#sensor-touch-pad[hidden])>.tool-stage{display:none}
+.tools-app #sensor-inspector:has(#sensor-scope[hidden]):has(#sensor-touch-pad[hidden])>.tool-footer{flex:1 1 0;max-height:none;display:flex;flex-direction:column}
+.tools-app #sensor-inspector:has(#sensor-scope[hidden]):has(#sensor-touch-pad[hidden]) .tool-result{flex:1 1 0}
+.tools-app .measurement-count{font:.75rem var(--ui-font);color:var(--site-muted);min-height:30px;text-align:right}
+.tools-app .mesh-directory-bar #mesh-room-total{margin-left:auto;white-space:nowrap;font:.7rem var(--ui-font)}
+.tools-app .mesh-directory-bar .action-group{margin:0}
+.tools-app #mesh-setup{border:0}
+.tools-app #mesh-filter{touch-action:pan-y}
+.tools-app .mesh-directory-bar{gap:.25rem}
+.tools-app .tool-commands:has(#morse-start){flex-shrink:0}
+.tools-app .measurement-toolbar button{min-width:44px;padding:.1rem .35rem}
+.tools-app .tool-result{min-height:72px}
+.tools-app #instrument-status:not(:empty){max-height:3.2em;overflow:auto}
+@media(max-height:520px) and (orientation:landscape){
+ .tools-app .tool-footer{grid-template-columns:minmax(44px,auto) minmax(0,1fr) minmax(70px,auto)}
+ .tools-app .tool-footer>.measurement-details:not([open]){grid-column:auto}
+ .tools-app .tool-footer>.measurement-details[open]{grid-column:1/-1}
+ .tools-app .tool-result{min-height:52px}
+ .tools-app .measurement-view .tool-footer>.measurement-toolbar{grid-column:1}
+ .tools-app .measurement-view .tool-footer>.tool-result{grid-column:2}
+ .tools-app .measurement-view .tool-stage{gap:0}
+ .tools-app .measurement-view .tool-stage .sensor-meta{max-width:65ch}
+ .tools-app .measurement-view .tool-footer .measurement-details{max-height:26dvh}
+}
+
+.tools-app #communicator-menu .app-index{margin:0;border:0}
+.tools-app #communicator-menu .app-index button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:.4rem 0;border:0;border-bottom:1px solid var(--site-border);background:transparent}
+.tools-app #communicator-menu .app-index button:last-child{border-bottom:0}
+.tools-app #instrument-view[data-primary-trace=true] #instrument-graphs-primary:empty{display:flex;flex:1 1 0;min-height:0}
+@media(max-height:520px) and (orientation:landscape){
+ .tools-app #instrument-view[data-primary-trace=true] .tool-stage:has(#instrument-graphic:not([hidden])){flex-direction:row}
+ .tools-app #instrument-view[data-primary-trace=true] .tool-stage:has(#instrument-graphic:not([hidden]))>svg{width:50%;height:100%}
+}
+
+.tools-app #mesh-link-state{font:.75rem/1.35 var(--ui-font);color:var(--site-muted);margin:0 0 .25rem;text-align:right}
+.tools-app .mesh-fullscreen #mesh-link-state{flex:none;margin:0;font-size:.7rem}
+.tools-app #mesh-pair-panel .mesh-dialog-actions button{min-height:44px;font:.8rem/1.25 var(--ui-font)}
+
+/* Device: diagnostic collections and focused live-reading workspaces.
+   Scope all additions to Device; Tools uses the same legacy stylesheet. */
+.device-app main{padding-top:0}
+.device-app .device-title-row{display:flex;align-items:center;justify-content:space-between;gap:.45rem;min-height:44px}
+.device-app .device-title-row h1{font-size:clamp(.85rem,3.8vw,1.25rem);min-width:0;overflow-wrap:anywhere}
+.device-app #state{font:.75rem/1.2 "Pixelify Sans",monospace;max-width:45%;overflow-wrap:anywhere}
+.device-app .quicknav{position:static;border:0;margin:0;gap:0;grid-template-columns:repeat(7,minmax(44px,1fr));flex-shrink:0}
+.device-app .quicknav button{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted)}
+.device-app .quicknav button[aria-current=page]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
+.device-app .quicknav button svg,.device-app .device-commands button svg{width:var(--app-icon);height:var(--app-icon)}
+.device-app main>section{padding:.35rem 0 0;margin:0;border:0;min-width:0}
+.device-app .device-identity{padding:.4rem 0}
+.device-app .device-identity h2{font:.95rem/1.4 "Pixelify Sans",monospace}
+.device-app #device-summary{font:.75rem/1.4 "Syne Mono",monospace;color:var(--site-muted);margin:.1rem 0}
+.device-app #device-summary:empty{display:none}
+.device-app #overview-tiles{border:0;gap:.65rem}
+.device-app #overview-tiles>div{border:0;padding:.35rem 0;min-height:68px}
+.device-app #overview-tiles span{white-space:normal;overflow-wrap:anywhere;font:.73rem/1.25 "Pixelify Sans",monospace}
+.device-app #overview-tiles strong{color:var(--site-fg);font:clamp(1.15rem,6vw,2.1rem)/1.3 "Pixelify Sans",monospace}
+.device-app #overview-details{margin:.35rem 0 0}
+.device-app :is(.device-workspace,#network-section):not([hidden]){display:flex;flex-direction:column;min-height:0;min-width:0}
+.device-app:is([data-panel=battery-section],[data-panel=memory-section],[data-panel=storage-section],[data-panel=cpu-section],[data-panel=network-section][data-network=latency]){height:100dvh;min-height:0;overflow:hidden}
+.device-app:is([data-panel=battery-section],[data-panel=memory-section],[data-panel=storage-section],[data-panel=cpu-section],[data-panel=network-section][data-network=latency]) main{display:flex;flex-direction:column;flex:1 1 0;min-height:0;padding:0 0 max(.45rem,env(safe-area-inset-bottom))}
+.device-app .device-workspace:not([hidden]),.device-app[data-network=latency] #network-section:not([hidden]){flex:1 1 0;padding:0}
+.device-app .device-stage{display:flex;flex-direction:column;justify-content:center;align-items:stretch;flex:1 1 0;min-height:0;min-width:0;overflow:hidden}
+.device-app .device-stage>svg{display:block;width:100%;height:100%;flex:1 1 0;min-height:0;max-height:none;max-width:none;padding:0;margin:0;border:0}
+.device-app .device-outline{fill:none;stroke:var(--site-fg);stroke-width:1.2}
+.device-app .device-fill{fill:var(--site-accent)}
+.device-app .device-available{fill:none;stroke:var(--site-muted);stroke-width:.7;stroke-dasharray:3 2}
+.device-app .device-reserved{fill:var(--site-muted);fill-opacity:.5;stroke:var(--site-fg);stroke-width:.7}
+.device-app .device-graphic-label{fill:var(--site-muted);font:20px "Pixelify Sans",monospace}
+.device-app .device-capacity-legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;flex:none;margin:.25rem 0;text-align:center;font:.72rem/1.3 "Syne Mono",monospace;color:var(--site-muted)}
+.device-app .device-capacity-legend>span{display:flex;flex-direction:column;gap:.12rem;overflow-wrap:anywhere}
+.device-app .device-capacity-legend>span>span::before{content:"";display:inline-block;width:.65em;height:.65em;margin-right:.3em;border:1px solid currentColor}
+.device-app .capacity-used>span::before{background:var(--site-accent);border-color:var(--site-accent)!important}
+.device-app .capacity-reserved>span::before{background:var(--site-muted)}
+.device-app .capacity-available>span::before{border-style:dashed!important}
+.device-app .device-capacity-legend strong{font-weight:400;color:var(--site-fg)}
+.device-app .device-footer{flex:none;display:flex;flex-direction:column;justify-content:center;align-items:stretch;max-height:58%;min-width:0;overflow:auto}
+.device-app .device-commands{display:flex;justify-content:center;align-items:center;gap:0;flex:none}
+.device-app .device-commands button{display:grid;place-items:center;border:0;background:transparent;min-width:44px;min-height:44px;padding:0;color:var(--site-muted)}
+.device-app .device-commands button[aria-pressed=true]{color:var(--selection-fg,var(--site-fg))}
+.device-app .device-result{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:88px;text-align:center;color:var(--site-muted);font:.75rem/1.35 "Syne Mono",monospace;overflow-wrap:anywhere}
+.device-app .device-value{display:block;font:clamp(1.4rem,6vw,2.1rem)/1.35 "Pixelify Sans",monospace;color:var(--site-fg);font-variant-numeric:tabular-nums}
+.device-app .device-result>span:empty{display:none}
+.device-app .device-result-label{color:var(--site-fg);font:.8rem/1.3 "Pixelify Sans",monospace}
+.device-app #cpu-clusters{max-height:30dvh;overflow:auto;align-items:stretch;justify-content:flex-start;min-height:54px}
+.device-app #cpu-clusters .cluster{margin:0;padding:.1rem .15rem;min-height:24px}
+.device-app #cpu-clusters .cluster div{gap:.65rem;padding:0;align-items:center}
+.device-app #cpu-clusters .cluster div span:last-child{color:var(--site-fg)}
+.device-app #cpu-legend{justify-content:center;flex:none;gap:.45rem;margin:0;font-size:.7rem;max-height:2.8em;overflow:auto}
+.device-app .history-chart .ping-axis{font:10px "Syne Mono",monospace}
+.device-app #device-network-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;flex:none;margin:0}
+.device-app #device-network-nav button{min-width:0;min-height:44px;border:0;border-bottom:2px solid transparent;padding:.1rem;background:transparent;color:var(--site-muted);white-space:normal;overflow-wrap:anywhere}
+.device-app #device-network-nav button[aria-pressed=true]{border-bottom-color:transparent;color:var(--selection-fg,var(--site-fg))}
+.device-app #network-info{padding-top:.35rem}
+.device-app .device-network-summary{padding:.35rem 0 .45rem}
+.device-app #transport{font:1.15rem/1.3 "Pixelify Sans",monospace;color:var(--site-fg)}
+.device-app .device-network-summary .signal{margin:0}
+.device-app #ping-monitor .device-result{min-height:105px}
+.device-app #ping-target{font-size:.68rem}
+.device-app .device-details-dialog{--dialog-width:32rem;overflow:auto}
+.device-app .device-details-dialog .app-dialog-head{position:sticky;top:0;background:var(--site-bg);z-index:1}
+.device-app #system-section>div+div{margin-top:.7rem}
+.device-app #system-section h2{color:var(--site-muted);font:.8rem/1.3 "Pixelify Sans",monospace;margin:.35rem 0}
+@media(max-height:520px) and (orientation:landscape){
+ .device-app .device-footer{flex-direction:row;align-items:center;justify-content:center;gap:.6rem;max-height:48%}
+ .device-app .device-result{min-height:52px;flex:1 1 0}
+ .device-app #ping-monitor .device-result{min-height:65px}
+ .device-app #cpu-clusters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.15rem .65rem;max-height:26dvh}
+ .device-app #cpu-clusters .cluster:last-child:nth-child(odd){grid-column:1/-1}
+ .device-app .device-capacity-legend{margin:0}
+}
+
+/* Raw sensor inspector: one stage, one command strip and one readout.
+   The viewport-sized SVG coordinate system keeps text and lines at
+   consistent pixel sizes regardless of aspect ratio. */
+.tools-app #sensor-inspector>.app-dialog-head button{min-width:44px;min-height:44px;border:0;background:transparent}
+.tools-app #sensor-scope>.section-title{min-height:28px}
+.tools-app #sensor-chart .ping-axis{font:10px "Syne Mono",monospace}
+.tools-app #sensor-baseline:empty{display:none}
+.tools-app #sensor-scope #sensor-legend{min-height:1.3em;flex-shrink:0;justify-content:center}
+.tools-app #sensor-inspector .tool-footer .tool-result{min-height:94px}
+.tools-app #sensor-rate{font:.72rem/1.35 "Syne Mono",monospace;color:var(--site-muted);margin:0;text-align:center;min-height:1.35em}
+.tools-app #sensor-rate[hidden]{display:none}
+.tools-app #sensor-inspector .tool-commands{min-height:44px}
+.tools-app #sensor-inspector .tool-footer>.tool-commands{flex-shrink:0}
+.tools-app .sensor-group dd .sensor-kind{font:.68rem/1.3 "Syne Mono",monospace;color:var(--site-muted);margin:.1rem 0 0}
+.tools-app .sensor-group dl>div{gap:.65rem}
+.tools-app .sensor-group dt{min-width:0;overflow-wrap:anywhere}
+.tools-app .sensor-group dd{min-width:0;overflow-wrap:anywhere}
+.tools-app #sensor-inspector:has(#sensor-scope[hidden]):has(#sensor-touch-pad[hidden]) .tool-result{order:0}
+.tools-app #sensor-inspector:has(#sensor-scope[hidden]):has(#sensor-touch-pad[hidden]) .tool-commands{order:1}
+.tools-app #sensor-inspector:has(#sensor-scope[hidden]):has(#sensor-touch-pad[hidden]) #sensor-diagnostics{order:2}
+@media(max-height:520px) and (orientation:landscape){
+ .tools-app #sensor-inspector:not(:has(#sensor-scope[hidden])) .tool-footer{grid-template-columns:minmax(44px,auto) minmax(0,1fr) minmax(70px,auto)}
+ .tools-app #sensor-inspector .tool-footer .tool-result{min-height:68px}
+}
+
+/* The shell is transparent; only measured charge receives a liquid fill. */
+#battery-graphic :is(.battery-wire,.battery-rear,.battery-surface){vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+#battery-graphic .battery-wire{fill:none;stroke:var(--site-fg);stroke-width:.8;stroke-opacity:.8}
+#battery-graphic .battery-rear{fill:none;stroke:var(--site-fg);stroke-width:.55;stroke-opacity:.28;stroke-dasharray:2.5 3.5}
+#battery-graphic .battery-liquid,#battery-graphic .battery-surface{stroke:none}
+#battery-graphic .battery-meniscus,#battery-graphic .battery-meniscus-rear{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#battery-graphic .battery-meniscus{stroke:color-mix(in srgb,var(--site-accent) 70%,var(--site-fg));stroke-width:1.15;stroke-opacity:.9}
+#battery-graphic .battery-meniscus-rear{stroke:var(--site-accent);stroke-width:.7;stroke-opacity:.55}
+#battery-graphic .battery-droplet,#battery-graphic .battery-ligament{stroke:none}
+#battery-graphic .battery-droplet-glint{fill:none;stroke:var(--site-fg);stroke-width:.65;stroke-opacity:.34;stroke-linecap:round;vector-effect:non-scaling-stroke}
+
+/* Subtle gas inclusions and fading surface rings; no glow or pulse. */
+#battery-graphic .battery-bubble{stroke:color-mix(in srgb,var(--site-accent) 32%,var(--site-fg));stroke-opacity:.92;stroke-width:.75;vector-effect:non-scaling-stroke}
+#battery-graphic .battery-bubble-ripple{fill:none;stroke:color-mix(in srgb,var(--site-accent) 55%,var(--site-fg));stroke-width:.55;vector-effect:non-scaling-stroke}
+
+.tools-app .distance-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex-shrink:0}
+.tools-app .distance-modes button{min-width:44px;min-height:44px;border:0;border-bottom:2px solid transparent;background:transparent}
+.tools-app .distance-modes button[aria-pressed=true]{border-bottom-color:transparent;color:var(--selection-fg,var(--site-fg))}
+.tools-app #distance-close-path[aria-pressed=true]{color:var(--selection-fg,var(--site-fg))}
+.tools-app .distance-area{fill:var(--site-accent);fill-opacity:.12;stroke:none}
+.tools-app #distance-current{width:100%;min-height:44px}
+.tools-app .distance-saved-point{display:flex;flex-direction:column;align-items:flex-start;width:100%;min-height:44px;background:transparent;border:0;padding:.4rem 0;text-align:left;overflow-wrap:anywhere}
+.tools-app .distance-saved-point small,.tools-app .distance-point-row small{color:var(--site-muted)}
+.tools-app .distance-point-row{display:flex;align-items:center;justify-content:space-between;gap:.25rem;padding:.25rem 0}
+.tools-app .distance-point-row>div:first-child{min-width:0;overflow-wrap:anywhere}
+.tools-app .distance-point-row strong,.tools-app .distance-point-row small{display:block}
+.tools-app .distance-point-actions{display:flex;flex-shrink:0}
+.tools-app :is(.distance-point-actions,#distance-add-dialog .app-dialog-head,#distance-points-dialog .app-dialog-head) button{min-width:44px;min-height:44px;border:0;background:transparent}
+
+.tools-app #position-precision[aria-pressed=true]{color:var(--selection-fg,var(--site-fg))}
+
+
+/* Navigation is a measured field, not a rendered physical enclosure. */
+#instrument-graphic[data-navigation-view] .instrument-text{paint-order:stroke;stroke:var(--site-bg);stroke-width:2.5px;stroke-linejoin:round}
+#instrument-graphic .survey-grid{fill:var(--site-fg);fill-opacity:.16;stroke:none}
+#instrument-graphic .survey-uncertainty{fill:none;stroke:var(--site-fg);stroke-width:.7;stroke-opacity:.55;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+#instrument-graphic .survey-uncertainty.current{stroke:var(--site-accent);stroke-opacity:.85}
+#instrument-graphic .survey-point,#instrument-graphic .sky-satellite{fill:var(--site-bg);stroke:var(--site-fg);stroke-width:1;vector-effect:non-scaling-stroke}
+#instrument-graphic :is(.survey-point.current,.sky-satellite.used,.precision-center){fill:var(--site-accent);stroke:var(--site-accent)}
+#instrument-graphic .precision-radius{fill:color-mix(in srgb,var(--site-accent) 9%,transparent);stroke-width:1.35}
+
+
+/* Elevation is a single vertical measurement, not a circular meter. */
+#instrument-graphic[data-elevation-view] .instrument-text{font-size:10px;paint-order:stroke;stroke:var(--site-bg);stroke-width:2px;stroke-linejoin:round}
+#instrument-graphic[data-elevation-view] [data-elevation-current]{fill:color-mix(in srgb,var(--site-accent) 7%,transparent);stroke-width:1.35}
+#instrument-graphic[data-elevation-view] [data-elevation-displacement]{stroke-width:1.35}
+#instrument-graphic[data-elevation-view] .elevation-indicator{fill:var(--site-accent);stroke:none}
+
+/* Sensor-domain folders: reference records never impersonate live streams. */
+.tools-app .sensor-group summary small{font:.72rem/1.35 "Syne Mono",monospace;text-align:right}
+.tools-app .sensor-reference-list:empty{display:none}
+.tools-app .sensor-reference-heading{font:.72rem/1.5 "Syne Mono",monospace;color:var(--site-muted);padding:.5rem 0 .25rem}
+.tools-app .sensor-reference-row{display:flex;align-items:center;justify-content:space-between;gap:.65rem;width:100%;min-height:44px;text-align:left;border:0;background:transparent;color:var(--site-fg);padding:.4rem 0;font:inherit}
+.tools-app .sensor-reference-row span{min-width:0;overflow-wrap:anywhere}
+.tools-app .sensor-reference-row small{flex:0 0 auto;color:var(--site-muted);font:.68rem/1.3 "Syne Mono",monospace}
+
+#sensor-touch-pad:not([hidden]){display:grid;place-items:center;min-height:180px;flex:1;touch-action:none;user-select:none;color:var(--site-muted);border:1px solid currentColor}
+
+/* Equal-scale spatial vector; the three projections retain sign and axis. */
+.sensor-view-switch:not([hidden]){display:grid;grid-template-columns:1fr 1fr;flex-shrink:0;gap:0}
+.sensor-view-switch button{min-height:44px;background:transparent;border:0;border-bottom:2px solid transparent;color:var(--site-fg);font:inherit}
+.sensor-view-switch button[aria-pressed=true]{border-bottom-color:var(--site-accent)}
+#sensor-chart :is(.vector-limit,.vector-grid,.vector-axis,.vector-negative,.vector-projection,.vector-component,.vector-result,.vector-arrow){fill:none;stroke:var(--site-fg);stroke-width:1;vector-effect:non-scaling-stroke}
+#sensor-chart .vector-limit{stroke-opacity:.55}
+#sensor-chart .vector-grid{stroke-opacity:.17;stroke-dasharray:3 3}
+#sensor-chart .vector-axis{stroke-opacity:.8}
+#sensor-chart .vector-negative{stroke-opacity:.4;stroke-dasharray:3 3}
+#sensor-chart .vector-projection{stroke-opacity:.42;stroke-dasharray:2 3}
+#sensor-chart .vector-component{stroke-width:2}
+#sensor-chart :is(.vector-result,.vector-arrow){stroke:var(--site-accent);stroke-width:2}
+#sensor-chart .vector-arrow,#sensor-chart .vector-end{fill:var(--site-accent)}
+#sensor-chart :is(.vector-tick,.vector-origin){fill:var(--site-fg)}
+#sensor-chart .vector-component.series-1{stroke-dasharray:6 2}
+#sensor-chart .vector-component.series-2{stroke-dasharray:2 2}
+#sensor-chart .history-line.series-3{stroke:var(--site-accent);stroke-width:1.8}
+#sensor-chart .history-dot.series-3{fill:var(--site-accent)}
+#sensor-legend .series-3{color:var(--site-accent)}
+#sensor-chart[data-vector-scale]~#sensor-legend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;gap:.2rem;font-size:.73rem}
+
+#sensor-chart .vector-length-track{stroke:var(--site-fg);stroke-opacity:.35;stroke-width:1;vector-effect:non-scaling-stroke}
+#sensor-chart .vector-length{stroke:var(--site-accent);stroke-width:3;vector-effect:non-scaling-stroke}
+#sensor-chart[data-vector-scale] .ping-axis{font-size:10px}
+#sensor-chart .history-line.series-0{stroke:var(--site-fg)}
+#sensor-chart .history-dot.series-0{fill:var(--site-fg)}
+#sensor-chart .history-line.series-1{stroke-dasharray:6 2}
+#sensor-chart .history-line.series-2{stroke-dasharray:2 2}
+#sensor-legend .series-0::before{color:var(--site-fg)}
+#sensor-legend .series-3::before{color:var(--site-accent)}
+#sensor-chart .vector-component.series-1{stroke:#668fce}
+#sensor-chart .vector-component.series-2{stroke:#a19158}
+[data-theme=monochrome] #sensor-chart .vector-component.series-1{stroke:#bcbcbc}
+[data-theme=monochrome] #sensor-chart .vector-component.series-2{stroke:#888}
+#sensor-output-test{min-height:44px}
+
+/* Quantity-specific primary diagrams; no simulated sensor output. */
+#sensor-chart :is(.physical-line,.physical-muted,.physical-track,.physical-fill,.physical-accent,.physical-contact){fill:none;stroke:var(--site-fg);stroke-width:1;vector-effect:non-scaling-stroke}
+#sensor-chart .physical-muted{stroke-opacity:.35;stroke-dasharray:3 3}
+#sensor-chart .physical-track{stroke-opacity:.45;stroke-width:3}
+#sensor-chart .physical-fill{stroke:var(--site-accent);stroke-width:5}
+#sensor-chart .physical-accent{stroke:var(--site-accent);stroke-width:1.6}
+#sensor-chart .physical-solid{fill:var(--site-accent);fill-opacity:.82;stroke:none}
+#sensor-chart .physical-contact{stroke:var(--site-accent);fill:var(--site-accent);fill-opacity:.09}
+#sensor-chart[data-physical-kind=contact]{touch-action:none;user-select:none}
+#sensor-chart[data-physical-kind=face] image{pointer-events:none}
+#sensor-chart :is(.instrument-case,.orientation-screen,.instrument-line){fill:none;stroke:var(--site-fg);stroke-width:1;vector-effect:non-scaling-stroke}
+#sensor-chart :is(.instrument-rear,.orientation-screen-hidden){fill:none;stroke:var(--site-fg);stroke-width:.7;stroke-opacity:.35;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+
+/* Native landmark overlay uses the same coordinate transform as the image. */
+#sensor-chart .face-overlay-line{fill:none;stroke:#f8f8f8;stroke-width:1.6;vector-effect:non-scaling-stroke}
+#sensor-chart .face-overlay-point{fill:#fff;stroke:#111;stroke-width:1;vector-effect:non-scaling-stroke}
+#sensor-chart .face-overlay-label{font:10px "Syne Mono",monospace;fill:#fff;stroke:#111;stroke-width:2.5;stroke-linejoin:round;paint-order:stroke fill}
+
+/* Physical channel identity: hue encodes a known spectral channel, not intensity. */
+.sensor-view-switch.spatial-views:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+#sensor-chart .optical-red,#sensor-legend .optical-red{--optical-color:#e35e62}
+#sensor-chart .optical-green1,#sensor-legend .optical-green1{--optical-color:#39ab69}
+#sensor-chart .optical-green2,#sensor-legend .optical-green2{--optical-color:#80bf59}
+#sensor-chart .optical-blue,#sensor-legend .optical-blue{--optical-color:#5798ed}
+#sensor-chart .optical-unknown,#sensor-legend .optical-unknown{--optical-color:var(--site-fg)}
+#sensor-chart :is(.physical-solid,.history-dot):is(.optical-red,.optical-green1,.optical-green2,.optical-blue,.optical-unknown){fill:var(--optical-color)}
+#sensor-chart .history-line:is(.optical-red,.optical-green1,.optical-green2,.optical-blue,.optical-unknown){stroke:var(--optical-color)}
+#sensor-legend .legend:is(.optical-red,.optical-green1,.optical-green2,.optical-blue,.optical-unknown)::before{color:var(--optical-color)}
+[data-theme=monochrome] #sensor-chart :is(.optical-red,.optical-green1,.optical-green2,.optical-blue),
+[data-theme=monochrome] #sensor-legend :is(.optical-red,.optical-green1,.optical-green2,.optical-blue){--optical-color:var(--site-fg)}
+#sensor-chart .history-line.optical-green2{stroke-dasharray:4 3}

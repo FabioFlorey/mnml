@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111"><title data-app-name="nfc">NFC</title>
+<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
+<script src="/shared/theme.js"></script>
+<link rel="stylesheet" href="/shared/base.css"><link rel="stylesheet" href="/nfc/nfc.css">
+<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script><script src="/shared/ui-transfer.js" defer></script>
+<script src="/shared/ui-interaction.js" defer></script>
+<script src="/shared/ui-dialogs.js" defer></script>
+<script src="/shared/ui-controls.js" defer></script>
+<script src="/shared/ui-position.js" defer></script>
+<script src="/shared/ui.js" defer></script><script src="/nfc/nfc.js" defer></script>
+</head>
+<body class="nfc-app"><header class="compact-header"><a class="brand" href="/" aria-label="Back to apps"><span data-app-name="nfc" data-app-name-style="lower">nfc</span><span class="cursor">_</span></a><div class="header-actions"><button id="theme" type="button" data-fa="sun" data-fa-label="Switch to light theme">Light</button></div></header>
+<main id="nfc-workspace">
+<h1 id="nfc-view-title">Read</h1>
+<nav class="app-nav nfc-nav" aria-label="NFC tools"><button type="button" data-view="read" data-fa="nfc" data-fa-label="Read" aria-current="page">Read</button><button type="button" data-view="write" data-fa="pen" data-fa-label="Write">Write</button><button type="button" data-view="emulate" data-fa="file-pen" data-fa-label="Emulate">Emulate</button><button type="button" data-view="library" data-fa="folder" data-fa-label="Library">Library</button></nav>
+<section id="read"><div class="nfc-read-content"><div class="nfc-scan-bar"><button id="read-start" type="button" class="nfc-read-stage" data-fa="nfc" data-fa-label="Scan NFC tag or card">Scan NFC</button><div class="nfc-scan-status"><p class="app-status" id="read-status" role="status">Tap scan, then hold the tag still. Normal scanning includes accessible memory on supported chips.</p><button id="read-stop" type="button" data-fa="stop" data-fa-label="Stop reading" hidden disabled>Stop</button></div></div><div id="read-result" hidden><label class="app-field" id="scan-history-field">Scanned tags<select id="scan-history"></select></label><div class="action-group nfc-command-row" id="read-actions"><button id="read-copy" type="button" data-fa="copy" data-fa-label="Copy result" disabled>Copy</button><button id="read-save" type="button" data-fa="save" data-fa-label="Save scanned tag" disabled>Save</button><button id="read-edit" type="button" data-fa="pen" data-fa-label="Use NDEF in editor" disabled>Edit</button><button id="read-export" type="button" data-fa="file-export" data-fa-label="Export tag data" disabled>Export</button><button id="read-clear" type="button" data-fa="trash-can" data-fa-label="Clear result" disabled>Clear</button></div><div id="read-records"></div><details id="tag-details"><summary>Tag details</summary><textarea id="tag-info" rows="12" readonly autocomplete="off" spellcheck="false" aria-label="Tag information"></textarea></details></div>
+<label class="nfc-option"><input id="continuous" type="checkbox">Continuous scanning</label><label class="nfc-option"><input id="identify-only" type="checkbox">Identify chip only (non-NDEF / RFID)</label>
+<details id="scan-help" class="nfc-scan-help"><summary>Tag not detected?</summary><p>Try chip identification mode and hold the bracelet flat against the phone’s NFC antenna for a few seconds. Remove thick or metallic cases. The phone reads 13.56 MHz NFC, not 125 kHz RFID.</p></details>
+</div>
+</section>
+<section id="compose" hidden><div class="action-group nfc-command-row" id="compose-actions"><button id="new-message" type="button" data-fa="file-circle-plus" data-fa-label="New message">New</button><button id="import-message" type="button" data-fa="file-import" data-fa-label="Import NDEF file">Import</button><button id="save-message" type="button" data-fa="save" data-fa-label="Save message">Save</button><button id="export-message" type="button" data-fa="file-export" data-fa-label="Export NDEF file">Export</button></div><input type="file" id="ndef-file" accept=".ndef,application/octet-stream" hidden><div class="nfc-compose-content"><div id="compose-records"></div><p class="app-status" id="message-size" aria-live="polite"></p><div class="nfc-draft"><label class="app-field nfc-format"><span class="nfc-sr-only">Format</span><select id="ndef-format" aria-label="Format"><option value="text">Text</option><option value="url">Website URL</option><option value="email">Email address</option><option value="phone">Telephone</option><option value="sms">SMS</option><option value="geo">Location coordinates</option><option value="contact">Contact (vCard)</option><option value="poster">Smart Poster</option></select></label><label class="app-field nfc-value"><span class="nfc-sr-only" id="ndef-label">Text</span><textarea id="ndef-text" rows="6" autocomplete="off" spellcheck="false" maxlength="16384"></textarea></label><label class="app-field" id="ndef-title-field" hidden>Title<input id="ndef-title" type="text" maxlength="160" autocomplete="off"></label>
+<div class="action-group"><button id="add-record" type="button" data-fa="plus" data-fa-label="Add record">Add record</button><button id="cancel-record" type="button" data-fa="xmark" data-fa-label="Cancel record edit" hidden>Cancel edit</button></div></div><div id="write-options" hidden>
+<label class="nfc-option"><input id="replace-existing" type="checkbox">Replace existing message</label>
+<label class="nfc-option"><input id="format-tag" type="checkbox">Format unformatted tag</label>
+</div>
+</div><div class="action-group nfc-command-row" id="compose-operation"><button id="compose-start" type="button" data-fa="play" data-fa-label="Start emulation">Start</button><button id="compose-stop" type="button" data-fa="stop" data-fa-label="Stop" hidden disabled>Stop</button></div>
+<p class="app-status" id="compose-status" role="status"></p><p class="app-status" id="emulate-description">Type 4 NDEF · Read-only</p></section>
+<section id="library" hidden><p id="library-status" class="app-status" role="status"></p><div id="saved-tags"></div></section></main></body></html>

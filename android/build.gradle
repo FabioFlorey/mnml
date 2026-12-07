@@ -1,0 +1,145 @@
+plugins {
+    id 'com.android.application' version '8.11.1'
+    id 'com.chaquo.python' version '17.2.0'
+}
+
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.8.0'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.8.0'
+    implementation 'androidx.media3:media3-exoplayer-dash:1.8.0'
+    implementation 'androidx.media3:media3-datasource-okhttp:1.8.0'
+    implementation 'androidx.media3:media3-ui:1.8.0'
+
+    implementation 'org.bouncycastle:bcpg-jdk18on:1.87'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
+    implementation 'org.bouncycastle:bcutil-jdk18on:1.87'
+}
+
+def configurations = new groovy.json.JsonSlurper().parse(file('variants.json'))
+def legacyFlags = ['mnmlVerification':'verification', 'mnmlProfileShell':'profile',
+                   'mnmlRuntimePilot':'runtime-pilot', 'mnmlRuntimeRetire':'runtime-retire',
+                   'mnmlOptimize':'optimized']
+def flags = legacyFlags.findAll { key, value ->
+    def supplied = providers.gradleProperty(key).orNull
+    if (supplied != null && !(supplied in ['true','false'])) throw new GradleException("Invalid "+key+": "+supplied)
+    supplied == 'true'
+}
+def explicitVariant = providers.gradleProperty('mnmlVariant').orNull
+if (explicitVariant != null && flags) throw new GradleException('Select mnmlVariant or legacy variant flags, not both')
+if (flags.containsKey('mnmlRuntimeRetire')) {
+    if (!flags.containsKey('mnmlRuntimePilot')) throw new GradleException('Runtime retirement requires isolated runtime pilot')
+    flags.remove('mnmlRuntimePilot')
+}
+if (flags.size() > 1) throw new GradleException('Select one isolated variant')
+def variantName = explicitVariant ?: (flags ? flags.values().first() : 'production')
+def variant = configurations[variantName]
+if (variant == null) throw new GradleException('Unknown mnmlVariant: '+variantName)
+def profileShell = variant.profile
+def verification = variant.verification
+def runtimePilot = variant.pilot
+def runtimeRetire = variant.retire
+def optimizeExperiment = variant.optimize
+if (runtimePilot && !file('native-libs/arm64-v8a/libpea_guard.so').isFile()) throw new GradleException('Build native worker guard first: android/build-native.sh guard')
+
+// The wrapper creates the staged tree. Direct Gradle builds must verify it
+// before consuming generated Java, resources, manifests or Python sources.
+def verifyStagedInputs = tasks.register('verifyStagedInputs', Exec) {
+    workingDir projectDir.parentFile
+    commandLine 'python3', 'android/stage.py', '--check', '--variant', variantName
+}
+tasks.configureEach {
+    if (name == 'preBuild' || name ==~ /merge.*PythonSources/ ||
+        name ==~ /generate.*PythonProxies/ || name ==~ /process.*MainManifest/ ||
+        name ==~ /merge.*Resources/ || name ==~ /package.*Resources/ ||
+        name ==~ /merge.*Assets/) {
+        dependsOn verifyStagedInputs
+    }
+}
+
+android {
+    namespace 'local.pea.preview'
+    compileSdk 36
+    buildFeatures { buildConfig true }
+    buildToolsVersion "36.0.0"
+    defaultConfig {
+        // Keep historical isolated verification/experiment package identities.
+        applicationId (variantName == 'production' ? 'app.mnml' : 'local.pea.preview')
+        minSdk 29
+        targetSdk 36
+        buildConfigField 'boolean', 'VERIFICATION', verification.toString()
+        buildConfigField 'boolean', 'RUNTIME_PILOT', runtimePilot.toString()
+        buildConfigField 'boolean', 'RUNTIME_RETIRE', runtimeRetire.toString()
+        buildConfigField 'int', 'RUNTIME_PORT', variant.port.toString()
+        versionCode 110
+        versionName '1.0.0'
+        testInstrumentationRunner 'local.pea.preview.StreamSmokeInstrumentation'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    sourceSets {
+        androidTest { java.srcDirs = ['tests/instrumentation']; assets.srcDirs += ['build/generated/media-stress-fixtures'] }
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src', 'build/generated/pea/java']
+            res.srcDirs = ['res', 'build/generated/pea/res']
+            jniLibs.srcDirs = ['native-libs']
+            if (variant.manifest) manifest.srcFile 'build/generated/pea/manifests/'+variant.manifest+'.xml'
+            if (profileShell) {
+                java.srcDirs += ['profile/java']
+                assets.srcDirs += ['build/generated/pea/profile-assets']
+            }
+        }
+    }
+    packaging {
+        resources {
+            excludes += ['META-INF/versions/**/OSGI-INF/MANIFEST.MF', 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA']
+            pickFirsts += ['META-INF/LICENSE.md']
+        }
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += ["**/libpea_*.so"]
+            if (!runtimePilot) excludes += ['**/libpea_guard.so']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    signingConfigs {
+        preview {
+            storeFile file(System.getProperty('user.home') + '/.local/share/pea-android-signing/preview.jks')
+            storePassword 'android'
+            keyAlias 'pea-preview'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.preview
+            debuggable false
+            if (variant.suffix) applicationIdSuffix variant.suffix
+            if (optimizeExperiment) {
+                minifyEnabled true
+                shrinkResources true
+                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-mnml.pro'
+            }
+        }
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = '3.13'
+        buildPython(System.getenv('PEA_BUILD_PYTHON') ?: System.getProperty('user.home') + '/.local/share/pea-android-sdk/python313/bin/python3.13')
+        pip {
+            install 'Pillow==11.0.0'
+            install 'build/wheels/chaquopy_freetype-2.14.1-py3-none-android_29_arm64_v8a.whl'
+            install 'regex==2024.9.11'
+            install 'yt-dlp==2026.11.23'
+            install 'yt-dlp-ejs==0.8.0'
+        }
+        extractPackages 'apps', 'shared', 'models', 'yt_dlp_ejs'
+    }
+    sourceSets {
+        main { srcDirs = ['build/generated/pea/python'] }
+    }
+}

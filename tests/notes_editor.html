@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Notes editor browser regression tests</title>
+<style>.block-text{white-space:pre-wrap;min-height:1em} [hidden]{display:none!important}</style>
+<div id="blocks"></div><div id="selection-tools" hidden></div><button id="add-block">Add</button>
+<pre id="result">RUNNING</pre>
+<script src="../shared/i18n.js"></script><script src="../shared/icons.js"></script>
+<script src="../shared/ui-transfer.js"></script>
+<script src="../shared/ui-interaction.js"></script>
+<script src="../shared/ui-dialogs.js"></script>
+<script src="../shared/ui-controls.js"></script>
+<script src="../shared/ui-position.js"></script>
+<script src="../shared/ui.js"></script><script src="../apps/planner/blocks.js"></script>
+<script>
+"use strict";
+(async()=>{
+ const output=document.getElementById("result"),root=document.getElementById("blocks");
+ const text=(value="")=>({type:"text",runs:value?[{text:value,marks:[]}]:[]});
+ const runs=(...items)=>items.map(([text,marks])=>({text,marks}));
+ const fail=(label,actual,expected)=>{throw Error(label+" got "+JSON.stringify(actual)+" expected "+JSON.stringify(expected));};
+ const eq=(label,actual,expected)=>{if(JSON.stringify(actual)!==JSON.stringify(expected))fail(label,actual,expected);};
+ const blockText=(i=0)=>root.children[i].querySelector("[contenteditable]");
+ const value=(i=0)=>NoteBlocks.blocks()[i].runs.map(r=>r.text).join("");
+ const place=(n,offset)=>{n.focus();const sel=getSelection(),r=document.createRange(),w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode()){if(offset<=t.length){r.setStart(t,offset);r.collapse(true);sel.removeAllRanges();sel.addRange(r);return;}offset-=t.length;}r.selectNodeContents(n);r.collapse(false);sel.removeAllRanges();sel.addRange(r);};
+ const key=(n,k,shift=false)=>{const event=new KeyboardEvent("keydown",{key:k,shiftKey:shift,cancelable:true,bubbles:true});const handled=!n.dispatchEvent(event);if(!handled&&k==="Backspace")document.execCommand("delete");return handled;};
+ const before=(n,inputType)=>!n.dispatchEvent(new InputEvent("beforeinput",{inputType,cancelable:true,bubbles:true}));
+ let changes=0;
+ NoteBlocks.init(root,{update:()=>changes++});
+ try{
+  NoteBlocks.load([text("alpha")]);let n=blockText();place(n,5);
+  eq("Enter handled",key(n,"Enter"),true);eq("new block",root.children.length,2);eq("first block retained",value(),"alpha");
+  n=blockText(1);eq("new caret",document.activeElement===n,true);document.execCommand("insertText",false,"beta");
+  eq("continuous text",value(1),"beta");key(n,"Enter");eq("third block",root.children.length,3);
+  n=blockText(2);key(n,"Backspace");eq("empty block removed",root.children.length,2);
+  n=blockText(1);place(n,0);key(n,"Backspace");eq("blocks merged",value(),"alphabeta");
+  NoteBlocks.load([text("alpha")]);n=blockText();place(n,5);key(n,"Enter",true);eq("Shift Enter",value(),"alpha\n");
+  key(n,"Backspace");eq("backspace newline",value(),"alpha");
+  place(n,2);key(n,"Enter");eq("middle split first",value(),"al");eq("middle split second",value(1),"pha");
+  n=blockText(1);document.execCommand("insertText",false,"X");eq("caret after split",value(1),"Xpha");
+  NoteBlocks.load([text(),text("next")]);n=blockText();place(n,0);key(n,"Backspace");eq("leading empty removed",NoteBlocks.blocks(),[text("next")]);
+  NoteBlocks.load([text("first"),text("second")]);place(blockText(),5);blockText().dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));document.getElementById("add-block").click();eq("six quick choices",document.querySelectorAll(".notes-insert-grid button").length,6);document.querySelector(".notes-insert-grid button[aria-label=Text]").click();await new Promise(r=>setTimeout(r,80));
+  eq("explicit new block",NoteBlocks.blocks(),[text("first"),text(),text("second")]);eq("explicit new caret",document.activeElement===blockText(1),true);
+  for(const [prefix,type] of [["# ","h1"],["- ","bullet"],["[] ","task"],["1. ","number"],["> ","quote"]]){
+   NoteBlocks.load([text()]);n=blockText();place(n,0);document.execCommand("insertText",false,prefix);
+   eq("markdown "+prefix,NoteBlocks.blocks()[0].type,type);
+   eq("shortcut consumed",NoteBlocks.blocks()[0].runs,[]);
+  }
+  NoteBlocks.load([{type:"bullet",runs:[]}]);n=blockText();place(n,0);key(n,"Enter");eq("empty list exits",NoteBlocks.blocks(),[text()]);
+  NoteBlocks.load([text("one\n\ntwo\n")]);n=blockText();n.dispatchEvent(new Event("input",{bubbles:true}));eq("persisted newlines roundtrip",value(),"one\n\ntwo\n");
+  NoteBlocks.load([text("first"),text("second")]);n=blockText(1);place(n,0);eq("merge handled",before(n,"deleteContentBackward"),true);eq("merge blocks",root.children.length,1);eq("merge content",value(),"firstsecond");document.execCommand("insertText",false,"|");eq("caret at join",value(),"first|second");
+  NoteBlocks.load([{type:"text",runs:runs(["bold",["bold"]])},{type:"text",runs:runs(["italic",["italic"]])}]);n=blockText(1);place(n,0);key(n,"Backspace");eq("merge formatting",NoteBlocks.blocks()[0].runs,runs(["bold",["bold"]],["italic",["italic"]]));
+  NoteBlocks.load([{type:"bullet",runs:runs(["alpha",["bold"]],["beta",["italic"]])}]);n=blockText();place(n,5);key(n,"Enter");eq("list split",NoteBlocks.blocks(),[{type:"bullet",runs:runs(["alpha",["bold"]])},{type:"bullet",runs:runs(["beta",["italic"]])}]);
+  n=blockText(1);place(n,0);key(n,"Backspace");eq("list merge",root.children.length,1);eq("list merge content",value(),"alphabeta");
+  NoteBlocks.load([{type:"h1",runs:runs(["Title",[]])}]);n=blockText();place(n,5);key(n,"Enter");eq("heading creates text",NoteBlocks.blocks()[1],text());
+  NoteBlocks.load([text("one")]);n=blockText();place(n,3);eq("Android beforeinput",before(n,"insertParagraph"),true);eq("Android first",value(),"one");eq("Android new block",root.children.length,2);document.execCommand("insertText",false,"two");eq("Android typing",value(1),"two");
+  NoteBlocks.load([text()]);n=blockText();n.innerHTML="<div>one</div><div><br></div><div><b>two</b></div><div><br></div>";n.dispatchEvent(new Event("input",{bubbles:true}));eq("browser multiline markup",value(),"one\n\ntwo\n");
+  NoteBlocks.load([{type:"code",text:"abc"}]);n=blockText();place(n,3);before(n,"insertParagraph");eq("code newline",NoteBlocks.blocks()[0].text,"abc\n");
+  NoteBlocks.load([{type:"divider"},text("safe")]);n=blockText(1);place(n,0);eq("structured block protected",before(n,"deleteContentBackward"),true);eq("divider retained",NoteBlocks.blocks()[0].type,"divider");
+  const code=t=>({type:"code",text:t}),toggle=(title="",content="")=>({type:"toggle",runs:text(title).runs,content});
+  const body=()=>root.querySelector(".toggle-body"),arrow=()=>root.querySelector(".toggle-arrow");
+  NoteBlocks.load([text("before"),code("")]);n=blockText(1);place(n,0);eq("empty code removal",before(n,"deleteContentBackward"),true);eq("code removed",NoteBlocks.blocks(),[text("before")]);document.execCommand("insertText",false,"!");eq("caret returns to previous text",value(),"before!");
+  NoteBlocks.load([code("")]);n=blockText();place(n,0);key(n,"Backspace");eq("sole code becomes text",NoteBlocks.blocks(),[text()]);
+  NoteBlocks.load([text("before"),code("x")]);n=blockText(1);place(n,1);key(n,"Backspace");eq("code contents deleted",NoteBlocks.blocks()[1],code(""));key(n,"Backspace");eq("second Backspace removes code",NoteBlocks.blocks(),[text("before")]);
+  NoteBlocks.load([code(""),text("after")]);n=blockText(1);place(n,0);key(n,"Backspace");eq("remove preceding empty code",NoteBlocks.blocks(),[text("after")]);
+  NoteBlocks.load([text("before"),toggle()]);n=blockText(1);place(n,0);eq("remove empty toggle via IME",before(n,"deleteContentBackward"),true);eq("empty toggle removed",NoteBlocks.blocks(),[text("before")]);
+  NoteBlocks.load([toggle("","hidden text")]);n=blockText();place(n,0);eq("hidden content protects toggle",before(n,"deleteContentBackward"),false);eq("hidden content retained",NoteBlocks.blocks(),[toggle("","hidden text")]);
+  NoteBlocks.load([toggle("Title","Body")]);n=blockText();eq("initial collapsed",body().hidden,true);n.click();eq("editing heading does not expand",body().hidden,true);
+  place(n,5);key(n,"Enter");eq("Enter opens toggle",body().hidden,false);eq("focus body",document.activeElement===body(),true);
+  place(body(),4);before(body(),"insertParagraph");document.execCommand("insertText",false,"More");eq("multiline body",NoteBlocks.blocks()[0].content,"Body\nMore");
+  place(body(),0);key(body(),"Backspace");eq("body boundary returns heading",document.activeElement===n,true);eq("body preserved",NoteBlocks.blocks()[0].content,"Body\nMore");
+  arrow().click();eq("collapse button",body().hidden,true);eq("aria collapsed",arrow().getAttribute("aria-expanded"),"false");arrow().click();eq("reopen",body().hidden,false);eq("aria expanded",arrow().getAttribute("aria-expanded"),"true");
+  NoteBlocks.load([toggle()]);arrow().click();place(body(),0);key(body(),"Backspace");eq("empty toggle body deletes sole block",NoteBlocks.blocks(),[text()]);
+  NoteBlocks.load([text("/toggle")]);n=blockText();n.dispatchEvent(new Event("input",{bubbles:true}));[...root.querySelectorAll(".block-menu button")].find(b=>b.getAttribute("aria-label")==="Toggle").click();eq("new toggle starts expanded",body().hidden,false);
+  NoteBlocks.load([{type:"table",rows:[[""]]}]);n=blockText();place(n,0);eq("table cell cannot delete table",before(n,"deleteContentBackward"),false);eq("table retained",NoteBlocks.blocks()[0].type,"table");
+  output.textContent="PASS: multiline, caret, block merge, formatting, IME, lists, headings, code, toggle, empty-block removal and structured-block protection; "+changes+" updates";
+ }catch(e){output.textContent="FAIL: "+e.message;}
+})();
+</script>

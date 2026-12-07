@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../shared/base.css"><link rel="stylesheet" href="../apps/planner/notes.css">
+<main><div id="blocks"></div><div id="selection-tools" hidden></div><button id="add-block">Add</button><button id="find-replace">Find</button></main>
+<pre id="result">RUNNING</pre>
+<script src="../shared/i18n.js"></script><script src="../shared/icons.js"></script><script src="../shared/ui-transfer.js"></script>
+<script src="../shared/ui-interaction.js"></script>
+<script src="../shared/ui-dialogs.js"></script>
+<script src="../shared/ui-controls.js"></script>
+<script src="../shared/ui-position.js"></script>
+<script src="../shared/ui.js"></script><script src="../apps/planner/blocks.js"></script>
+<script>
+(async()=>{
+ const root=document.getElementById("blocks"),out=document.getElementById("result");
+ const text=(t,type="text",extra={})=>({type,runs:t?[{text:t,marks:[]}]:[],...extra});
+ const near=(label,a,b)=>{if(Math.abs(a-b)>1)throw Error(label+": "+a+" != "+b);};
+ const ok=(v,label)=>{if(!v)throw Error(label);};
+ const height=n=>n.getBoundingClientRect().height,lh=n=>parseFloat(getComputedStyle(n).lineHeight);
+ const row=i=>root.children[i],field=i=>row(i).querySelector(".block-text");
+ const caret=(i)=>{const n=field(i);n.focus();getSelection().selectAllChildren(n);getSelection().collapseToEnd();};
+ const tick=()=>new Promise(r=>setTimeout(r,60));
+ const metrics=[];
+ NoteBlocks.init(root,{update(){}});
+ try{
+  for(const theme of ["light","dark","monochrome"])for(const size of ["small","normal","large","xlarge"]){
+   document.documentElement.dataset.theme=theme;document.documentElement.dataset.noteFont=size;
+   NoteBlocks.load([text("First"),text("Second"),text("","text",{color:"grey"}),text("Pink","text",{color:"pink"}),text("Transcript","transcript"),text("Bullet","bullet"),text("Task","task",{checked:false}),text("Heading","h2"),text("A\nB"),text("A\n"),text("x ".repeat(120))]);
+   for(let i=0;i<8;i++){
+    near(theme+" "+size+" row "+i,height(row(i)),lh(field(i)));
+    near("no internal vertical padding",height(field(i)),lh(field(i)));
+    if(i>0)near("no artificial gap",row(i).getBoundingClientRect().top,row(i-1).getBoundingClientRect().bottom);
+   }
+   for(const node of [row(7),row(7).querySelector(".block-content"),field(7)]){const css=getComputedStyle(node);ok(["Top","Right","Bottom","Left"].every(side=>css["border"+side+"Width"]==="0px"),"Heading has no decorative borders");}
+   near("explicit internal newline",height(row(8)),2*lh(field(8)));
+   near("explicit trailing newline",height(row(9)),2*lh(field(9)));
+   ok(height(row(10))>lh(field(10)),"Wrapped text expands");
+   ok(!root.querySelector(".block-handle"),"No grips in document");
+   near("canvas begins at row edge",field(0).getBoundingClientRect().left,row(0).getBoundingClientRect().left);
+   near("full-width text",field(0).getBoundingClientRect().width,row(0).getBoundingClientRect().width);
+   if(theme==="dark")metrics.push(size+": "+height(row(0))+"px");
+   NoteBlocks.load([text("One")]);caret(0);
+   field(0).dispatchEvent(new InputEvent("beforeinput",{inputType:"insertParagraph",bubbles:true,cancelable:true}));
+   await tick();
+   ok(NoteBlocks.blocks().length===2,"Enter adds exactly one block");
+   ok(NoteBlocks.blocks()[0].runs[0].text==="One"&&NoteBlocks.blocks()[1].runs.length===0,"No stored extra newline");
+   near("new empty row",height(row(1)),lh(field(1)));
+   document.execCommand("insertText",false,"Two");await tick();
+   near("typing does not add a line",height(row(1)),lh(field(1)));
+   near("consecutive text baseline spacing",row(1).getBoundingClientRect().top-row(0).getBoundingClientRect().top,lh(field(0)));
+   ok(document.activeElement===field(1),"New block retains caret");
+   ok(document.querySelector(".notes-toolbar-grip").getBoundingClientRect().width>=44,"Toolbar grip horizontal target");
+   ok([...document.querySelectorAll("#selection-tools button:not([hidden])")].every(b=>height(b)>=44),"Toolbar remains 44px");
+  }
+  out.textContent="PASS: 12 theme/font combinations; one line per paragraph, empty and colored blocks, wrapped text, explicit line breaks, caret, full-size toolbar; "+metrics.join(", ");
+ }catch(e){out.textContent="FAIL: "+e.message;}
+})();
+</script>

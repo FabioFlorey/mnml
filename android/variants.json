@@ -1,0 +1,62 @@
+{
+  "production": {
+    "suffix": "",
+    "port": 18764,
+    "manifest": "",
+    "profile": false,
+    "verification": false,
+    "pilot": false,
+    "retire": false,
+    "optimize": false
+  },
+  "verification": {
+    "suffix": ".verification",
+    "port": 18765,
+    "manifest": "verification",
+    "profile": false,
+    "verification": true,
+    "pilot": false,
+    "retire": false,
+    "optimize": false
+  },
+  "profile": {
+    "suffix": ".profile",
+    "port": 18767,
+    "manifest": "profile",
+    "profile": true,
+    "verification": false,
+    "pilot": false,
+    "retire": false,
+    "optimize": false
+  },
+  "runtime-pilot": {
+    "suffix": ".runtimepilot",
+    "port": 18765,
+    "manifest": "runtime-pilot",
+    "profile": false,
+    "verification": false,
+    "pilot": true,
+    "retire": false,
+    "optimize": false
+  },
+  "runtime-retire": {
+    "suffix": ".runtimepilot",
+    "port": 18765,
+    "manifest": "runtime-pilot",
+    "profile": false,
+    "verification": false,
+    "pilot": true,
+    "retire": true,
+    "optimize": false
+  },
+  "optimized": {
+    "suffix": ".optimized",
+    "port": 18766,
+    "manifest": "",
+    "profile": false,
+    "verification": false,
+    "pilot": false,
+    "retire": false,
+    "optimize": true
+  }
+}

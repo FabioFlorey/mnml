@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
+<script src="/shared/theme.js"></script>
+<link rel="stylesheet" href="/shared/base.css">
+<link rel="stylesheet" href="/rss/rss.css">
+<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script>
+<script src="/shared/ui-transfer.js" defer></script>
+<script src="/shared/ui-interaction.js" defer></script>
+<script src="/shared/ui-dialogs.js" defer></script>
+<script src="/shared/ui-controls.js" defer></script>
+<script src="/shared/ui-position.js" defer></script>
+<script src="/shared/ui.js" defer></script>
+
+<script src="/rss/ui/state.js" defer></script>
+<script src="/rss/ui/help.js" defer></script>
+<script src="/rss/ui/article-cards.js" defer></script>
+<script src="/rss/ui/reader.js" defer></script>
+<script src="/rss/ui/article.js" defer></script>
+<script src="/rss/ui/subscriptions.js" defer></script>
+<script src="/rss/ui/settings.js" defer></script>
+<script src="/rss/ui/feed-editor.js" defer></script>
+<script src="/rss/ui/feed-bindings.js" defer></script>
+<script src="/rss/ui/settings-bindings.js" defer></script>
+<script src="/rss/rss.js" defer></script>
+<title data-app-name="rss" data-app-section="Categories">RSS · Categories</title>
+</head>
+<body data-rss-view="reader">
+<!-- mnml:collection-header.inc -->
+<main><div class="topline rss-view-heading"><h1>Categories</h1></div>
+<!-- mnml:collection-nav.inc -->
+<div class="rss-actions rss-category-actions" role="group" aria-label="Category actions"><button id="unread" aria-pressed="true" data-fa="envelope" data-fa-label="Unread only">UNREAD</button><button id="refresh-feeds" data-fa="arrows-rotate" data-fa-label="Refresh feeds">↻ REFRESH</button><button id="mark-all" data-fa="check-double" data-fa-label="Mark all read">MARK READ</button><button id="new-folder" type="button" data-fa="folder-plus" data-fa-label="New folder">Folder</button><button id="add" type="button" data-fa="plus" data-fa-label="Add feed">Feed</button></div>
+<div class="topline rss-status-line"><span id="rss-status" role="status"></span></div>
+<div id="articles"></div>
+<!-- mnml:feed-dialog.inc -->
+</main>
+</body>
+</html>

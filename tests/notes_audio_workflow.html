@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Notes audio deletion editor workflow</title>
+<pre id="result">RUNNING</pre>
+<script src="../apps/planner/recording-store.js"></script><script src="../apps/planner/offline.js"></script>
+<script>
+(async()=>{
+ const out=document.getElementById("result"),pause=ms=>new Promise(r=>setTimeout(r,ms));
+ const eq=(label,a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(label+": "+JSON.stringify(a)+" != "+JSON.stringify(b));};
+ async function until(fn){for(let i=0;i<100;i++){if(await fn())return;await pause(50);}throw Error("Timed out waiting for editor");}
+ const id=crypto.randomUUID(),aid=crypto.randomUUID(),other=crypto.randomUUID(),remote=crypto.randomUUID();
+ const text=t=>({type:"text",runs:[{text:t,marks:[]}]});
+ const audio=asset=>({type:"audio",asset,label:"Synthetic",duration:200});
+ const asset=id=>({id,mime:"audio/webm",data:"AA=="});
+ let server={id,title:"Synthetic note",revision:1,folder:null,tags:[],pinned:0,blocks:[text("Transcript"),audio(aid),audio(other),audio(remote)],assets:[asset(aid),asset(other),asset(remote)]};
+ let available=true;const deleted=[];
+ const response=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{"Content-Type":"application/json"}});
+ const nativeFetch=window.fetch.bind(window);
+ window.fetch=async(url,opts={})=>{
+  if(typeof url!=="string"||!url.startsWith("/api/planner/"))return nativeFetch(url,opts);
+  if(!available)throw TypeError("Synthetic offline");
+  const action=url.split("/").at(-1),d=opts.body?JSON.parse(opts.body):{};
+  switch(action){
+   case "state":return response({folders:[],tags:[],active:1,pinned:0,unfiled:1});
+   case "deleted_audio":return response({deleted});
+   case "get":return response(server);
+   case "relations":return response({children:[],parents:[],backlinks:[]});
+   case "templates":return response({templates:[]});
+   case "delete_audio":{
+    const previous=server.revision;
+    if(!deleted.some(x=>x.asset===d.asset)){
+     deleted.push(d);server={...NotesLocal.clean(server,new Set([d.asset])),revision:previous+1};
+    }
+    return response({...d,previous,revision:server.revision});
+   }
+   case "save":
+    if(d.revision!==server.revision)return response({error:"Note changed in another view"},400);
+    if(d.blocks.some(b=>deleted.some(x=>x.asset===b.asset)))throw Error("Resurrection attempted");
+    server={...server,...d,revision:server.revision+1};return response(server);
+   default:return response({error:"Unexpected API "+action},400);
+  }
+ };
+ function script(src){return new Promise((resolve,reject)=>{const x=document.createElement("script");x.src=src;x.onload=resolve;x.onerror=reject;document.head.append(x);});}
+ try{
+  const html=await (await nativeFetch("../apps/planner/edit.html")).text();
+  const doc=new DOMParser().parseFromString(html,"text/html");
+  document.body.dataset.view="edit";document.body.append(...doc.body.children);
+  history.replaceState(null,"","?id="+id);
+  for(const path of ["../shared/i18n.js","../shared/icons.js","../shared/ui-transfer.js","../shared/ui-interaction.js","../shared/ui-dialogs.js","../shared/ui-controls.js","../shared/ui-position.js","../shared/ui.js","../apps/planner/media.js","../apps/planner/reminder-editor.js","../apps/planner/audio.js","../apps/planner/blocks.js","../apps/planner/notes.js"])await script(path);
+  await until(()=>document.getElementById("status").textContent==="Saved");
+  const root=document.getElementById("blocks"),rows=()=>[...root.querySelectorAll(".note-block")],ids=()=>rows().filter(r=>r.block.type==="audio").map(r=>r.block.asset);
+  eq("initial audio",ids(),[aid,other,remote]);
+  available=false;
+  const edit=root.querySelector("[contenteditable]");edit.textContent="Edited transcript";edit.dispatchEvent(new Event("input",{bubbles:true}));
+  const player=rows().find(r=>r.block.asset===aid).querySelector("audio");
+  window.confirm=()=>true;rows().find(r=>r.block.asset===aid).querySelector(".audio-delete").click();
+  await until(()=>document.getElementById("status").textContent.includes("Deletion pending"));
+  eq("offline UI",ids(),[other,remote]);eq("player released",player.hasAttribute("src"),false);
+  eq("pending durable",(await NotesLocal.markers()).find(x=>x.asset===aid)?.pending,true);
+  document.getElementById("undo").click();eq("undo cannot resurrect",ids(),[other,remote]);
+  document.getElementById("redo").click();eq("redo cannot resurrect",ids(),[other,remote]);
+  eq("text remains",root.querySelector("[contenteditable]").textContent,"Edited transcript");
+  available=true;window.dispatchEvent(new Event("online"));
+  await until(async()=>deleted.some(x=>x.asset===aid)&&server.blocks[0].runs[0].text==="Edited transcript"&&!(await NotesLocal.markers()).find(x=>x.asset===aid)?.pending);
+  eq("server audio preserved",server.blocks.filter(b=>b.type==="audio").map(b=>b.asset),[other,remote]);
+  eq("server audio BLOB removed",server.assets.map(a=>a.id),[other,remote]);
+  const channel=new BroadcastChannel("notes-deletion");
+  const previous=server.revision;deleted.push({id,asset:remote});server={...NotesLocal.clean(server,new Set([remote])),revision:previous+1};
+  channel.postMessage({audio:{id,asset:remote},ack:{previous,revision:server.revision}});
+  await until(()=>!ids().includes(remote));channel.close();
+  eq("other editor deletion",ids(),[other]);
+  document.getElementById("undo").click();eq("cross-editor undo cannot resurrect",ids(),[other]);
+  out.textContent="PASS: offline editor deletion, player release, Undo/Redo, queued reconnection, saved transcript, other audio, cross-editor broadcast";
+ }catch(e){out.textContent="FAIL: "+e.stack;}
+})();
+</script>
