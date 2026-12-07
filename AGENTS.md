@@ -12,3 +12,9 @@
 - Update CHANGELOG.md on every pass; follow
   [RELEASE_GATES.md](docs/RELEASE_GATES.md) for verification and local APK upgrades.
   Use isolated synthetic test data; never alter personal data for tests.
+- Keep the host filesystem clean. Never create disposable workspaces directly
+  under /data or inside unrelated projects. Use scoped temporary directories
+  with cleanup on success and failure. Retain only necessary, explicitly
+  identified evidence or rollback material in one designated private archive;
+  do not leave scattered copies, test databases, build indexes or logs.
+  Never delete existing owner data or active workspaces as cleanup.

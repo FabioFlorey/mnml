@@ -6,6 +6,12 @@ approval.
 
 ## [Unreleased] — 2026-12-07
 
+- Establish host workspace hygiene: use scoped temporary directories with
+  cleanup on completion, and consolidate retained evidence/rollback material
+  rather than creating scratch directories under /data. Retire 21 inactive
+  local review workspaces into one reversible private archive. No application
+  code or user storage changed.
+
 - Establish the mandatory multilingual code documentation standard,
   repository agent instructions and release gate. Require real contracts
   for new/changed functions, methods, constructors and reusable components.
