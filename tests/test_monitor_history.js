@@ -67,7 +67,7 @@ vm.runInContext(fs.readFileSync("shared/instrument-geometry.js","utf8"),instrume
 vm.runInContext(fs.readFileSync("apps/tools/altimeter.js","utf8"),instrumentContext);
 vm.runInContext(fs.readFileSync("apps/tools/sensor-catalog.js","utf8"),instrumentContext);
 instrumentContext.scrollY=0;
-const toolsScripts = [...fs.readFileSync("apps/tools/index.html", "utf8")
+const toolsScripts = [...require("./render-view.cjs")("apps/tools/index.html")
  .matchAll(/<script src="\/tools\/([^"]+)" defer><\/script>/g)]
  .map(match=>match[1]);
 const firstToolsScript = toolsScripts.indexOf("sensor-types.js");

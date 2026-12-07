@@ -1,1 +1,0 @@
-<header><a class="brand" href="/" aria-label="Back to apps"><span data-app-name="rss" data-app-name-style="lower">rss</span><span class="cursor">_</span></a><div class="actions"><button id="theme" type="button" aria-label="Switch theme" data-fa="sun" data-fa-label="Switch to light theme">LIGHT</button></div></header>

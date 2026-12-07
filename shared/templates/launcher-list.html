@@ -1,0 +1,7 @@
+<nav class="app-index" aria-label="Applications">
+{% for route, label, italian, icon in launcher_routes %}
+{% if android or route != "/nfc/" %}
+<a href="{{ route }}"><span class="app-name"><span data-fa="{{ icon }}" aria-hidden="true" data-fa-label=""></span><span data-app-name="{{ route|trim('/') }}">{{ label }}</span></span><span{% if not android %} aria-hidden="true"{% endif %} data-fa="arrow-right" data-fa-label="Open app">{% if not android %}→{% endif %}</span></a>
+{% endif %}
+{% endfor %}
+</nav>

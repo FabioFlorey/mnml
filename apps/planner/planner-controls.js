@@ -466,6 +466,12 @@ function createPlannerControls(api) {
     return n;
   }
   function field(form, name, type, value) {
+    if (type === 'checkbox') {
+      const { row, input } = AppUI.switchField(name, { classes: 'app-field' });
+      input.value = value ?? '';
+      form.append(row);
+      return input;
+    }
     const l = el('label', tr(name), 'app-field'),
       n = el('input');
     n.type = type;

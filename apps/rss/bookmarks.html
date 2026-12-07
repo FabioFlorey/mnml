@@ -1,42 +1,42 @@
-<!doctype html>
-<html lang="en" data-theme="dark">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111111">
-<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
-<script src="/shared/theme.js"></script>
-<link rel="stylesheet" href="/shared/base.css">
+{% extends "shared/templates/base.html" %}
+{% import "shared/templates/header.html" as H with context %}
+{% import "shared/templates/heading.html" as T %}
+{% import "shared/templates/switch.html" as S %}
+{% block head %}
 <link rel="stylesheet" href="/rss/rss.css">
-<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script>
-<script src="/shared/ui-transfer.js" defer></script>
-<script src="/shared/ui-interaction.js" defer></script>
-<script src="/shared/ui-dialogs.js" defer></script>
-<script src="/shared/ui-controls.js" defer></script>
-<script src="/shared/ui-position.js" defer></script>
-<script src="/shared/ui.js" defer></script>
 
-<script src="/rss/ui/state.js" defer></script>
-<script src="/rss/ui/help.js" defer></script>
-<script src="/rss/ui/article-cards.js" defer></script>
-<script src="/rss/ui/reader.js" defer></script>
-<script src="/rss/ui/article.js" defer></script>
-<script src="/rss/ui/subscriptions.js" defer></script>
-<script src="/rss/ui/settings.js" defer></script>
-<script src="/rss/ui/feed-editor.js" defer></script>
-<script src="/rss/ui/feed-bindings.js" defer></script>
-<script src="/rss/ui/settings-bindings.js" defer></script>
-<script src="/rss/rss.js" defer></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 <title data-app-name="rss" data-app-section="Bookmarks">RSS · Bookmarks</title>
-</head>
-<body data-rss-view="bookmarks">
-<!-- mnml:collection-header.inc -->
-<main><div class="topline rss-view-heading app-section-heading"><h1>Bookmarks</h1></div>
-<!-- mnml:collection-nav.inc -->
+{% endblock %}
+{% block scripts %}
+{% set youtube = false %}
+{% include "apps/rss/components/scripts.html" %}
+{% endblock %}
+{% block body_attributes %} data-rss-view="bookmarks"{% endblock %}
+{% block header %}
+{{ H.app_header("rss", compact=false) }}
+{% endblock %}
+{% block content %}
+<main>{% call T.section("topline rss-view-heading") %}{{ T.title('Bookmarks', id='') }}{% endcall %}
+{% include "apps/rss/collection-nav.inc" %}
 
 <div class="rss-list-toolbar" role="group" aria-label="Sort articles" data-columns="5"><button id="sort-newest" type="button" data-sort="newest" aria-pressed="true" data-fa="sort-notes" data-fa-label="Newest">Newest</button><button id="sort-oldest" type="button" data-sort="oldest" aria-pressed="false" data-fa="sort-notes-ascending" data-fa-label="Oldest">Oldest</button><button id="sort-source" type="button" data-sort="source" aria-pressed="false" data-fa="rss" data-fa-label="Source">Source</button><output id="rss-count" aria-live="polite" aria-label="Article count"><span id="rss-count-value">—</span><span id="rss-count-label">articles</span></output></div><div class="topline rss-status-line"><span id="rss-status" role="status"></span></div><button id="previous-articles" type="button" hidden data-fa="chevron-up" data-fa-label="Previous batch of articles">Previous</button><div id="articles"></div><button id="more" hidden data-fa="chevron-down" data-fa-label="More articles">MORE</button>
 </main>
-</body>
-</html>
+{% endblock %}

@@ -1,0 +1,92 @@
+# Decision → component
+
+*Canonical component registry and design decision record.*
+
+A decision describes what the user is trying to do. A component implements
+that interaction once, with consistent geometry, accessibility and state
+ownership. The application supplies meaning and data, not a local clone of
+the control. This is a living contract: revise the decision here, update
+the shared implementation, and test all consumers. Do not copy component
+markup, CSS or behavior into another app.
+
+## Approved and implemented
+
+| Decision / intent | Component | Canonical implementation | State / contract |
+| --- | --- | --- | --- |
+| Display an application view | App layout | [base.html](../shared/templates/base.html), [views.py](../shared/views.py) | Common document, fonts, palette, stylesheet and UI scripts; app-specific blocks supply content. |
+| Identify app and return to parent | App header | [header.html](../shared/templates/header.html), [base.css](../shared/base.css), [appearance_contract.py](../shared/appearance_contract.py) | Same header geometry, 44 px targets, 17 px icons. Native launcher consumes generated LayoutContract. Editor/laptop use shell for specialized commands. |
+| Identify current view | Section heading | [heading.html](../shared/templates/heading.html) | One heading scale and row origin; use `section` for contextual actions, `single` for title only. |
+| Turn an independent binary preference or mode on/off | Switch | [switch.html](../shared/templates/switch.html), [AppUI.switchField](../shared/ui-controls.js), [base.css](../shared/base.css) | A native checkbox with role=switch is authoritative. Entire label is a 44 px target; shared decorative track; keyboard, checked, disabled, native change, focus, reduced motion. |
+| Navigate between persistent application sections | Route navigation | [navigation.html](../shared/templates/navigation.html), [base.css](../shared/base.css) | Route identity, one active section, icon labels; optional real counters. RSS and Planner share this macro. |
+| Identify and dismiss an overlay | Dialog header | [dialog.html](../shared/templates/dialog.html), [ui-dialogs.js](../shared/ui-dialogs.js) | Title and close action; native dialog admission and focus return. |
+
+### Binary decision example
+
+Static template:
+
+```jinja
+{% import "shared/templates/switch.html" as S %}
+{{ S.switch("pref-images", "Remote images and icons", checked=false) }}
+```
+
+Dynamically created control:
+
+```js
+const {row, input} = AppUI.switchField("Live transcription", {
+  checked: false
+});
+input.onchange = () => setLiveTranscription(input.checked);
+form.append(row);
+```
+
+The same `input.checked` is the state; the shared CSS draws the track.
+Do not add a separate Boolean or emulate a click on a div. A checklist item
+or weekday selection is not an independent persistent on/off setting:
+keep ordinary checkbox/multi-selection semantics. A destructive or
+irreversible yes/no decision uses explicit confirmation, not a switch.
+
+## Existing shared components — decision review queue
+
+These implementations already exist. Their exact use rules remain open
+for discussion; the entries below are the starting point, not new approval
+of every visual choice.
+
+| Decision / intent | Existing shared implementation | Proposed rule for review |
+| --- | --- | --- |
+| One choice from a small set | [AppUI.chooseField](../shared/ui-controls.js), [AppUI.choose](../shared/ui-dialogs.js) | Segmented control or compact choice dialog, with native select backing. |
+| One choice from many alternatives | [AppUI.choose](../shared/ui-dialogs.js) | Searchable choice where needed; no duplicate selected value. |
+| Bounded number/duration | [AppUI.bounded](../shared/ui-controls.js) | Previous/current/next, exact validated entry, contextual unit. |
+| Select date | [AppUI.calendar](../shared/ui-controls.js) | Calendar; one source date field. |
+| Execute an immediate action | [AppUI.actionButton](../shared/ui.js), [AppIcons](../shared/icons.js) | Icon with accessible name; text when needed for clarity. |
+| Several actions on one object | [AppUI.menu](../shared/ui-interaction.js) | Contextual menu; hold position, keyboard access, neutral row separator. |
+| Confirm or discard irreversible action | [AppUI.ask / discard](../shared/ui-dialogs.js) | Explicit action and cancellation; no hidden or automatic consent. |
+| Understand unfamiliar control | [AppUI.explain](../shared/ui-interaction.js) | Hold / keyboard contextual help; safety-critical limitations remain visible. |
+| Show live status or measurement | [AppUI.status](../shared/ui.js), [reading.js](../shared/reading.js) | Actual bounded live data; no duplicate text or implied history. |
+| Visualize spatial measurement | [instrument-geometry.js](../shared/instrument-geometry.js), [3D wireframe](3D%20WIREFRAME.md) | Shared physical geometry, theme colors, explicit limitations. |
+| Transfer a file | [ui-transfer.js](../shared/ui-transfer.js) | One bounded native/browser transfer workflow; explicit user action. |
+| Render a collection or record | [RSS and Planner components](../apps/rss/components/), [Planner views](../apps/planner/components/) | Decide collection row, card, hierarchy, count, sorting, empty/error state together before further migration. |
+
+## Add or revise a component
+
+1. Identify the decision (state, action, navigation, input, display or confirmation).
+2. Search this registry. Extend the existing component before introducing
+   another. If no component fits, record the proposed decision and discuss it.
+3. Put shared static markup in `shared/templates/<component>.html`, shared
+   dynamic construction in the appropriate `shared/ui-*.js` module, and
+   shared appearance in `shared/base.css`. Use existing tokens; do not
+   define competing app-level heights, icon sizes, tracks or palettes.
+4. App-specific composite views belong in `apps/<app>/components/`, and
+   carry meaningful domain names. Keep DOM IDs and event contracts stable.
+5. Register new public JS/CSS assets in `shared/routes.py`, not template
+   files. Browser and Android use the same rendered markup; laptop assets
+   remain explicitly allowlisted. Native-only UI must consume generated
+   layout/theme tokens where possible.
+6. Add a structural and behavioral regression, including narrow viewport,
+   themes, keyboard/focus, disabled state, and lifecycle as relevant.
+   Update this registry and CHANGELOG.md in the same commit.
+
+See [Visual rules](VISUAL%20RULES.md) for sizing and appearance;
+[Architecture](ARCHITECTURE.md) for runtime ownership; and
+[Release gates](RELEASE_GATES.md) for verification. A template does not by
+itself guarantee correct geometry: shared style tokens and tests enforce
+the contract. Physical native parity remains an owner acceptance check.

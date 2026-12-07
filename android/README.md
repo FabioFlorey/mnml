@@ -34,7 +34,7 @@ native/model/wheel inputs and the APK inventory. It is not proof of a
 bit-reproducible build or a full transitive dependency lock.
 
 The wrapper is the supported production build entry. Direct Gradle tasks
-consume an explicitly staged tree: run `python3 android/stage.py` after
+consume an explicitly staged tree (install the root `requirements.txt` in the host Python environment before staging): run `python3 android/stage.py` after
 editing inputs (use `--variant profile` for the profiling shell). Build tasks reject
 missing, stale or mismatched stage evidence before consuming generated
 sources. The stage record includes actual input and generated-file digests;

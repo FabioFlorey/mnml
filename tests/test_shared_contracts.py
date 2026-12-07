@@ -19,6 +19,60 @@ class SharedContracts(unittest.TestCase):
         self.assertIn("--layout-section-top:0px", appearance_contract.layout_css_source())
         self.assertIn("0xff"+appearance_contract.PALETTES["dark"]["accent"],appearance_contract.java_source())
 
+    def test_component_contract(self):
+        from collections import Counter
+        from shared.views import PREFIX, render_view
+
+        class Layout(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.ids = []
+                self.headers = 0
+                self.parent = []
+                self.switch_count = 0
+                self.switch_tracks = 0
+
+            def handle_starttag(self, tag, attrs):
+                a = dict(attrs)
+                if "id" in a:
+                    self.ids.append(a["id"])
+                if tag == "header":
+                    self.headers += 1
+                if tag == "input" and a.get("type") == "checkbox":
+                    assert a.get("role") == "switch", a
+                    self.switch_count += 1
+                if tag == "span" and "app-switch-track" in a.get("class", "").split():
+                    assert a.get("aria-hidden") == "true", a
+                    self.switch_tracks += 1
+
+        views = {name for name in routes.WEB.values() if name.endswith(".html")}
+        views.update(("android/assets/nfc/index.html", "apps/planner/laptop.html"))
+        total_switches = 0
+        for name in sorted(views):
+            with self.subTest(view=name):
+                source = ROOT / name
+                self.assertTrue(source.read_text().startswith(PREFIX))
+                self.assertNotIn("<header", source.read_text())
+                html = render_view(source).decode()
+                self.assertNotIn("{%", html)
+                self.assertNotIn("{{", html)
+                self.assertNotIn("<!-- mnml:", html)
+                self.assertEqual(html.count('data-component="app-header"'), 1)
+                self.assertEqual(html.count('href="/shared/base.css"'), 1)
+                self.assertEqual(html.count('src="/shared/ui.js"'), 1)
+                parser = Layout()
+                parser.feed(html)
+                self.assertGreaterEqual(parser.headers, 1)
+                self.assertTrue(all(n == 1 for n in Counter(parser.ids).values()))
+                self.assertEqual(parser.switch_count, parser.switch_tracks)
+                total_switches += parser.switch_count
+                if name.endswith("laptop.html"):
+                    self.assertIn("data-ephemeral", html)
+                    self.assertNotIn("/shared/theme.js", html)
+        self.assertGreaterEqual(total_switches, 15)
+        self.assertFalse(any("/templates/" in url or "/components/" in url
+                             for url in routes.WEB))
+
     def test_split_script_contract(self):
         class Scripts(HTMLParser):
             def __init__(self):
@@ -32,7 +86,8 @@ class SharedContracts(unittest.TestCase):
 
         def scripts(file):
             parser = Scripts()
-            parser.feed((ROOT / file).read_text())
+            from shared.views import render_view
+            parser.feed(render_view(ROOT / file).decode())
             return parser.urls
 
         shared = [
@@ -227,9 +282,10 @@ class SharedContracts(unittest.TestCase):
             def handle_endtag(self,tag):self.tokens.append(("/"+tag,))
             def handle_data(self,data):
                 if data.strip():self.tokens.append(("text",data.strip()))
-        template=(ROOT/"apps/launcher/index.html").read_text()
-        android=routes.render_launcher(template,android=True)
-        browser=routes.render_launcher(template)
+        from shared.views import render_view
+        template=ROOT/"apps/launcher/index.html"
+        android=render_view(template,android=True).decode()
+        browser=render_view(template).decode()
         self.assertIn('href="/nfc/"',android)
         self.assertNotIn('href="/nfc/"',browser)
         self.assertNotIn('id="install-button"',android)

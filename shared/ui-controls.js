@@ -577,5 +577,20 @@ function createUiControls(
     return { refresh, box };
   }
 
-  return { chooseField, calendar, bounded };
+  // The runtime twin of templates/switch.html: retain the real input,
+  // native change events, validation, focus, and disabled/checked state.
+  function switchField(text, { id = '', checked = false, classes = '' } = {}) {
+    const row = element('label', undefined, ('app-switch ' + classes).trim());
+    const input = element('input');
+    input.type = 'checkbox';
+    input.setAttribute('role', 'switch');
+    if (id) input.id = id;
+    input.checked = !!checked;
+    const track = element('span', undefined, 'app-switch-track');
+    track.setAttribute('aria-hidden', 'true');
+    row.append(element('span', tr(text)), input, track);
+    return { row, input };
+  }
+
+  return { chooseField, calendar, bounded, switchField };
 }

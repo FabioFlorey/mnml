@@ -1,0 +1,9 @@
+{% macro title(text, id="", classes="") -%}
+<h1{% if id %} id="{{ id }}"{% endif %}{% if classes %} class="{{ classes }}"{% endif %}>{{ text }}</h1>
+{%- endmacro %}
+{% macro section(classes="") -%}
+<div class="app-section-heading{% if classes %} {{ classes }}{% endif %}">{{ caller() }}</div>
+{%- endmacro %}
+{% macro single(text, id="", classes="") -%}
+{{ title(text, id, ("app-section-heading " ~ classes)|trim) }}
+{%- endmacro %}

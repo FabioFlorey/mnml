@@ -1,33 +1,46 @@
-<!doctype html>
-<html lang="en" data-theme="dark">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111111">
+{% extends "shared/templates/base.html" %}
+{% import "shared/templates/header.html" as H with context %}
+{% import "shared/templates/heading.html" as T %}
+{% import "shared/templates/switch.html" as S %}
+{% block head %}
 <link rel="icon" href="/shared/icons/icon-192.png">
-<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
-<script src="/shared/theme.js"></script>
-<link rel="stylesheet" href="/shared/base.css">
-<link rel="stylesheet" href="/planner/notes.css"><link rel="stylesheet" href="/planner/planner.css">
-<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script>
-<script src="/shared/ui-transfer.js" defer></script>
-<script src="/shared/ui-interaction.js" defer></script>
-<script src="/shared/ui-dialogs.js" defer></script>
-<script src="/shared/ui-controls.js" defer></script>
-<script src="/shared/ui-position.js" defer></script>
-<script src="/shared/ui.js" defer></script>
 
-<script src="/planner/recording-store.js" defer></script><script src="/planner/offline.js" defer></script>
-<script src="/shared/planner-fields.js" defer></script><script src="/planner/reminder-editor.js" defer></script><script src="/planner/planner-controls.js" defer></script>
-<script src="/planner/planner-editors.js" defer></script>
-<script src="/planner/planner-task-view.js" defer></script>
-<script src="/planner/planner-project-view.js" defer></script>
-<script src="/planner/planner-records.js" defer></script>
-<script src="/planner/planner-calendar.js" defer></script>
-<script src="/planner/planner.js" defer></script><script src="/planner/notes.js" defer></script>
+
+
+
+
+<link rel="stylesheet" href="/planner/notes.css"><link rel="stylesheet" href="/planner/planner.css">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 <title data-app-name="planner">Planner</title>
-</head><body data-view="reminders">
-<!-- mnml:collection-header.inc --><main><div class="topline notes-heading app-section-heading"><h1>Reminders</h1></div><!-- mnml:collection-nav.inc -->
-<div class="notes-command-strip reminder-utility-strip"><button id="reminder-diagnostics" type="button" data-fa="gear" data-fa-label="Notification diagnostics">Notification diagnostics</button><output id="note-count" aria-live="polite"><span>—</span><small>reminders</small></output></div><div class="notes-status-line"><span id="status" role="status"></span></div><div id="reminder-diagnostics-panel" hidden><button id="test-notification" type="button" data-fa="bell" data-fa-label="Test notification" data-fa-text>Test notification</button></div><div id="notification-permissions" class="settings-group" hidden><p id="notification-status" class="app-status"></p><div class="action-group"><button id="enable-notifications" type="button">Enable notifications</button><button id="notification-settings" type="button">Notification settings</button><button id="precise-alarms" type="button">Precise alarms</button></div></div><div id="reminder-list"></div></main></body></html>
+{% endblock %}
+{% block scripts %}
+<script src="/planner/recording-store.js" defer></script>
+<script src="/planner/offline.js" defer></script>
+<script src="/shared/planner-fields.js" defer></script>
+<script src="/planner/reminder-editor.js" defer></script>
+{% include "apps/planner/components/scripts.html" %}
+<script src="/planner/notes.js" defer></script>
+{% endblock %}
+{% block body_attributes %} data-view="reminders"{% endblock %}
+{% block header %}
+{{ H.app_header("planner", compact=true, planner=true) }}
+{% endblock %}
+{% block content %}
+<main>{% call T.section("topline notes-heading") %}{{ T.title('Reminders', id='') }}{% endcall %}{% include "apps/planner/collection-nav.inc" %}
+<div class="notes-command-strip reminder-utility-strip"><button id="reminder-diagnostics" type="button" data-fa="gear" data-fa-label="Notification diagnostics">Notification diagnostics</button><output id="note-count" aria-live="polite"><span>—</span><small>reminders</small></output></div><div class="notes-status-line"><span id="status" role="status"></span></div><div id="reminder-diagnostics-panel" hidden><button id="test-notification" type="button" data-fa="bell" data-fa-label="Test notification" data-fa-text>Test notification</button></div><div id="notification-permissions" class="settings-group" hidden><p id="notification-status" class="app-status"></p><div class="action-group"><button id="enable-notifications" type="button">Enable notifications</button><button id="notification-settings" type="button">Notification settings</button><button id="precise-alarms" type="button">Precise alarms</button></div></div><div id="reminder-list"></div></main>
+{% endblock %}

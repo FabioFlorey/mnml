@@ -1,0 +1,13 @@
+<section class="media-panel" id="links" aria-label="Import media from URL" hidden>
+<form id="media-link-form" class="media-link-form">
+<label class="app-field media-link-field" for="media-link-url">Media URL
+<input id="media-link-url" type="text" inputmode="url" pattern="[Hh][Tt][Tt][Pp][Ss]?://\S+" value="https://" required maxlength="2048" aria-label="Media URL" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="media-link-hint media-link-status">
+</label>
+<div class="media-link-actions">
+<button id="media-link-import" type="submit" data-fa="file-import" data-fa-label="Import media from URL">Import</button>
+<button id="media-link-cancel" type="button" data-fa="xmark" data-fa-label="Cancel import" hidden>Cancel</button>
+</div>
+</form>
+<p id="media-link-hint" class="app-status">Media file, YouTube or HLS (VOD).</p>
+<p id="media-link-status" class="app-status" role="status"></p>
+</section>

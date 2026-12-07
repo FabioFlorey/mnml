@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"{% if ephemeral|default(false) %} data-ephemeral{% else %} data-theme="dark"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1{% if not ephemeral|default(false) %},viewport-fit=cover{% endif %}">
+{% if not ephemeral|default(false) %}
+<meta name="theme-color" content="#111111">
+{% for font in ["syne-mono", "pixelify-sans", "press-start-2p"] %}
+<link rel="preload" href="/shared/fonts/{{ font }}-400.ttf" as="font" type="font/ttf" crossorigin>
+{% endfor %}
+<script src="/shared/theme.js"></script>
+{% endif %}
+<link rel="stylesheet" href="/shared/base.css">
+{% block head %}{% endblock %}
+{% include "shared/templates/ui-scripts.html" %}
+{% block scripts %}{% endblock %}
+</head>
+<body{% block body_attributes %}{% endblock %}>
+{% block header %}{% endblock %}
+{% block content %}{% endblock %}
+</body>
+</html>

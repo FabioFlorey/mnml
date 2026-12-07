@@ -28,7 +28,8 @@ rss.action("preferences",{"foreground":0,"background":0,"images":0})
 rss.save_feed({"url":"https://example.invalid/feed","title":"Settings","category":"Folder"})
 with rss.db() as c:c.execute("INSERT INTO items(feed_id,guid,title,url,summary,published,added) SELECT id,'example','Save','https://example.invalid/article','Close',1,1 FROM feeds")
 launcher=root/"android-launcher.html"
-launcher.write_text(server.routes.render_launcher((server.ROOT/"apps"/"launcher"/"index.html").read_text(encoding="utf-8"),android=True),encoding="utf-8")
+from shared.views import render_view
+launcher.write_bytes(render_view(server.ROOT/"apps"/"launcher"/"index.html",android=True))
 server.PUBLIC["/android-launcher/"]=launcher
 for route,file in (("/laptop-fixture/","laptop.html"),("/laptop.css","laptop.css"),("/laptop.js","laptop.js"),("/planner.css","planner.css"),("/notes.css","notes.css"),("/blocks.js","blocks.js"),("/history.js","history.js"),("/media.js","media.js"),("/reminder-editor.js","reminder-editor.js"),("/planner-controls.js","planner-controls.js"),("/planner-editors.js","planner-editors.js"),("/planner-task-view.js","planner-task-view.js"),("/planner-project-view.js","planner-project-view.js"),("/planner-records.js","planner-records.js"),("/planner-calendar.js","planner-calendar.js"),("/planner.js","planner.js"),("/laptop-notes.js","laptop-notes.js")):
  server.PUBLIC[route]=server.ROOT/"apps"/"planner"/file

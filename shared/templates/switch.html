@@ -1,0 +1,4 @@
+{# Native checkbox is the state and interaction owner. The track is decorative. #}
+{% macro switch(id, text, checked=false, classes="", row_id="", hidden=false) -%}
+<label class="app-switch{% if classes %} {{ classes }}{% endif %}"{% if row_id %} id="{{ row_id }}"{% endif %}{% if hidden %} hidden{% endif %}><span>{{ text }}</span><input id="{{ id }}" type="checkbox" role="switch"{% if checked %} checked{% endif %}><span class="app-switch-track" aria-hidden="true"></span></label>
+{%- endmacro %}

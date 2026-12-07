@@ -7,6 +7,7 @@ The browser version serves seven apps (NFC uses native Android facilities).
 
 ## Run and build
 
+Install the pinned host template dependencies with `python3 -m pip install -r requirements.txt` (use a virtual environment where required).
 The browser development server is `python3 server.py` at
 `http://127.0.0.1:8000`. It uses local databases under `data/`; use a
 disposable checkout for tests. The Android package uses its own private storage.
@@ -38,6 +39,7 @@ Staged runtime and Android instrumentation checks are separate release gates.
 
 - [Architecture](docs/ARCHITECTURE.md): ownership, boundaries and lifecycle.
 - [Behavior](docs/BEHAVIOR.md): current product contracts.
+- [Components and decision rules](docs/COMPONENTS.md): the reusable UI catalog and semantic selection rules.
 - [Visual rules](docs/VISUAL%20RULES.md) and [3D wireframe](docs/3D%20WIREFRAME.md):
   shared design requirements. Historical reviews are evidence, not current requirements.
 - [Release gates](docs/RELEASE_GATES.md): remaining verification requirements.

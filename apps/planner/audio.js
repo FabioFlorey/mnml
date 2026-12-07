@@ -236,8 +236,8 @@ const NotesAudio=(()=>{
   dialog.setAttribute("aria-label","Record voice note");
   const status=el("p","Ready to record","audio-status"),timer=el("div","0:00","audio-timer"),preview=playback("Recording preview"),player=preview.player;
   status.setAttribute("role","status");preview.box.hidden=true;
-  const liveToggle=el("input"),liveLabel=el("label",undefined,"audio-live-toggle"),transcript=el("textarea",undefined,"audio-live-transcript"),liveStatus=el("small","","audio-transcript-status");
-  liveToggle.type="checkbox";AppUI.explain(liveToggle,"Live transcription","Transcribe speech locally while recording.");liveLabel.append(el("span",tr("Live transcription")),liveToggle,el("span",undefined,"notes-switch"));liveLabel.hidden=!window.PeaNative||!window.AudioContext||!window.AudioWorkletNode;
+  const {input:liveToggle,row:liveLabel}=AppUI.switchField("Live transcription",{classes:"audio-live-toggle"}),transcript=el("textarea",undefined,"audio-live-transcript"),liveStatus=el("small","","audio-transcript-status");
+  AppUI.explain(liveToggle,"Live transcription","Transcribe speech locally while recording.");liveLabel.hidden=!window.PeaNative||!window.AudioContext||!window.AudioWorkletNode;
   transcript.hidden=true;transcript.readOnly=true;transcript.placeholder=tr("Listening…");transcript.setAttribute("aria-label","Live transcript");liveStatus.hidden=true;liveStatus.setAttribute("role","status");
   const cancelLive=button("",()=>endLive(true));AppIcons.set(cancelLive,"stop","Stop transcription");cancelLive.hidden=true;
   let stream=null,recorder=null,spool=null,chunks=[],bytes=0,blob=null,url=null,started=0,duration=0,interval=null,requesting=false,saving=false,closed=false,failed=false,interrupted=false;

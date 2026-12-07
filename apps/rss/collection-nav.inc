@@ -1,1 +1,8 @@
-<nav class="rss-views app-nav" data-columns="5" aria-label="RSS views"><button type="button" data-route="/rss/" id="nav-reader" data-fa="rss" data-fa-label="Categories">Categories<span data-icon-count id="nav-unread"></span></button><button type="button" data-route="/rss/search/" data-fa="magnifying-glass" data-fa-label="Search">Search</button><button type="button" data-route="/rss/bookmarks/" data-fa="bookmark" data-fa-label="Bookmarks">Bookmarks<span data-icon-count id="nav-saved"></span></button><button type="button" data-route="/rss/history/" data-fa="clock-rotate-left" data-fa-label="History">History</button><button type="button" data-route="/rss/settings/" data-fa="gear" data-fa-label="Settings">Settings</button></nav>
+{% from "shared/templates/navigation.html" import route_nav %}
+{{ route_nav("RSS views", "rss-views", [
+  {"route": "/rss/", "icon": "rss", "label": "Categories", "id": "nav-reader", "count": "nav-unread"},
+  {"route": "/rss/search/", "icon": "magnifying-glass", "label": "Search"},
+  {"route": "/rss/bookmarks/", "icon": "bookmark", "label": "Bookmarks", "count": "nav-saved"},
+  {"route": "/rss/history/", "icon": "clock-rotate-left", "label": "History"},
+  {"route": "/rss/settings/", "icon": "gear", "label": "Settings"}
+]) }}

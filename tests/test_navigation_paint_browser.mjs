@@ -64,6 +64,25 @@ try{
   }
  }
  console.log("PASS: launcher and seven app heading rows share geometry at three widths");
+ await send("Emulation.setDeviceMetricsOverride",{width:393,height:740,deviceScaleFactor:1,mobile:true});
+ await send("Page.navigate",{url:origin+"/rss/settings/"});
+ for(let i=0;i<100;i++){if(await ev("document.readyState==='complete'&&typeof AppUI!=='undefined'"))break;await sleep(40);}
+ const switches=await ev(`(()=>{const original=document.querySelector(".app-switch");
+  const {row,input}=AppUI.switchField("Synthetic binary choice",{id:"fixture-switch",checked:true});
+  document.querySelector("main").prepend(row);
+  const dimensions=r=>{const t=r.querySelector(".app-switch-track"),b=t.getBoundingClientRect();return [Math.round(b.width),Math.round(b.height),r.getBoundingClientRect().height>=44]};
+  const track=original.querySelector(".app-switch-track"),style=getComputedStyle(track);
+  return {static:dimensions(original),dynamic:dimensions(row),role:input.getAttribute("role"),label:input.labels[0].textContent.trim(),trackHidden:track.getAttribute("aria-hidden")};
+ })()`);
+ assert.deepEqual(switches.static,switches.dynamic);
+ assert.equal(switches.role,"switch");assert.equal(switches.label,"Synthetic binary choice");
+ assert.equal(switches.trackHidden,"true");
+ await ev("document.querySelector('#fixture-switch').focus()");
+ await send("Input.dispatchKeyEvent",{type:"keyDown",key:" ",code:"Space",windowsVirtualKeyCode:32});
+ await send("Input.dispatchKeyEvent",{type:"keyUp",key:" ",code:"Space",windowsVirtualKeyCode:32});
+ assert.equal(await ev("document.querySelector('#fixture-switch').checked"),false);
+ assert.equal(await ev("(()=>{const n=document.querySelector('#fixture-switch');n.disabled=true;n.click();return n.checked})()"),false);
+ console.log("PASS: shared static/dynamic switch dimensions, accessibility, keyboard activation and disabled state");
 }finally{
  ws?.close();browser?.kill();server.kill();await sleep(250);await fs.rm(dir,{recursive:true,force:true});
 }

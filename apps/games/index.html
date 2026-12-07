@@ -1,21 +1,17 @@
-<!doctype html>
-<html lang="en" data-theme="dark">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111111"><title data-app-name="games">Games</title>
-<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
-<script src="/shared/theme.js"></script>
-<link rel="stylesheet" href="/shared/base.css">
-<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script><script src="/shared/ui-transfer.js" defer></script>
-<script src="/shared/ui-interaction.js" defer></script>
-<script src="/shared/ui-dialogs.js" defer></script>
-<script src="/shared/ui-controls.js" defer></script>
-<script src="/shared/ui-position.js" defer></script>
-<script src="/shared/ui.js" defer></script>
-</head>
-<body>
-<header class="compact-header"><a class="brand" href="/" aria-label="Back to apps"><span data-app-name="games" data-app-name-style="lower">games</span><span class="cursor">_</span></a><div class="header-actions"><button id="theme" type="button" data-fa="sun" data-fa-label="Switch to light theme">Light</button></div></header>
-<main><div class="topline app-section-heading"><h1>Games</h1></div><nav class="app-index" id="game-library" aria-label="Games"><a href="/games/chance/"><span class="app-name"><span class="icon-only" aria-hidden="true"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><g fill="currentColor" stroke="none"><circle cx="7.5" cy="7.5" r="1.4"/><circle cx="16.5" cy="7.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="7.5" cy="16.5" r="1.4"/><circle cx="16.5" cy="16.5" r="1.4"/></g></svg></span>Chance</span><span data-fa="arrow-right" data-fa-label="Play"></span></a><a href="/games/tetris/"><span class="app-name"><span data-fa="gamepad" aria-hidden="true" data-fa-label=""></span>Tetris</span><span data-fa="arrow-right" data-fa-label="Play"></span></a></nav></main>
-</body></html>
+{% extends "shared/templates/base.html" %}
+{% import "shared/templates/header.html" as H with context %}
+{% import "shared/templates/heading.html" as T %}
+{% import "shared/templates/switch.html" as S %}
+{% block head %}
+<title data-app-name="games">Games</title>
+{% endblock %}
+{% block scripts %}
+
+{% endblock %}
+{% block body_attributes %}{% endblock %}
+{% block header %}
+{{ H.app_header("games", back="/", back_label="Back to apps", compact=true) }}
+{% endblock %}
+{% block content %}
+<main>{% call T.section("topline") %}{{ T.title('Games', id='') }}{% endcall %}<nav class="app-index" id="game-library" aria-label="Games"><a href="/games/chance/"><span class="app-name"><span class="icon-only" aria-hidden="true"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><g fill="currentColor" stroke="none"><circle cx="7.5" cy="7.5" r="1.4"/><circle cx="16.5" cy="7.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="7.5" cy="16.5" r="1.4"/><circle cx="16.5" cy="16.5" r="1.4"/></g></svg></span>Chance</span><span data-fa="arrow-right" data-fa-label="Play"></span></a><a href="/games/tetris/"><span class="app-name"><span data-fa="gamepad" aria-hidden="true" data-fa-label=""></span>Tetris</span><span data-fa="arrow-right" data-fa-label="Play"></span></a></nav></main>
+{% endblock %}

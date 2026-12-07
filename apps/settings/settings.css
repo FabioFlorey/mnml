@@ -23,7 +23,7 @@
 /* Sectioned general control panel. Named sections remain clear without
    ambiguous symbols, including at the narrowest supported widths. */
 #general-settings{padding-top:0}
-.settings-view-title{min-height:44px;display:flex;align-items:center;margin:0}
+
 .settings-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
 .settings-nav button,.theme-options button{min-width:0;min-height:44px;border:0;border-bottom:2px solid transparent;background:transparent;padding:.25rem;font:.8rem/1.2 var(--ui-font);overflow-wrap:anywhere}
 .settings-nav button[aria-pressed=true],.theme-options button[aria-pressed=true]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent;box-shadow:none}

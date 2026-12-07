@@ -1,6 +1,6 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
-const root=path.join(__dirname,"../apps/media"),html=fs.readFileSync(path.join(root,"index.html"),"utf8");
+const root=path.join(__dirname,"../apps/media"),html=require("./render-view.cjs")("apps/media/index.html");
 class Element {
  constructor(){this.listeners={};this.children=[];this.style={};this.value="";this.textContent="";this.hidden=false;this.disabled=false;}
  addEventListener(name,fn){this.listeners[name]=fn;}

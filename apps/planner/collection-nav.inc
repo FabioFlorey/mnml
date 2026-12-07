@@ -1,1 +1,8 @@
-<nav class="app-nav planner-section-nav" data-columns="5" aria-label="Planner sections"><button type="button" data-planner-section="notes" data-route="/planner/" data-fa="file-lines" data-fa-label="Notes">Notes</button><button type="button" data-planner-section="reminders" data-route="/planner/reminders/" data-fa="bell" data-fa-label="Reminders">Reminders</button><button type="button" data-planner-section="calendar" data-route="/planner/calendar/" data-fa="calendar-days" data-fa-label="Calendar">Calendar</button><button type="button" data-planner-section="tasks" data-route="/planner/tasks/" data-fa="square-check" data-fa-label="Tasks">Tasks</button><button type="button" data-planner-section="projects" data-route="/planner/projects/" data-fa="layer-group" data-fa-label="Projects">Projects</button></nav>
+{% from "shared/templates/navigation.html" import route_nav %}
+{{ route_nav("Planner sections", "planner-section-nav", [
+  {"route": "/planner/", "icon": "file-lines", "label": "Notes", "section": "notes"},
+  {"route": "/planner/reminders/", "icon": "bell", "label": "Reminders", "section": "reminders"},
+  {"route": "/planner/calendar/", "icon": "calendar-days", "label": "Calendar", "section": "calendar"},
+  {"route": "/planner/tasks/", "icon": "square-check", "label": "Tasks", "section": "tasks"},
+  {"route": "/planner/projects/", "icon": "layer-group", "label": "Projects", "section": "projects"}
+]) }}

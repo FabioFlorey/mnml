@@ -1,18 +1,30 @@
-<!doctype html>
-<html lang="en" data-theme="dark"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111111"><link rel="icon" href="/shared/icons/icon-192.png">
-<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
-<script src="/shared/theme.js"></script>
-<link rel="stylesheet" href="/shared/base.css"><link rel="stylesheet" href="/points/points.css">
-<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script><script src="/shared/ui-transfer.js" defer></script>
-<script src="/shared/ui-interaction.js" defer></script>
-<script src="/shared/ui-dialogs.js" defer></script>
-<script src="/shared/ui-controls.js" defer></script>
-<script src="/shared/ui-position.js" defer></script>
-<script src="/shared/ui.js" defer></script><script src="/shared/instrument-geometry.js" defer></script><script src="/points/points.js" defer></script><title data-app-name="points">Points</title></head>
-<body><header><a class="brand" href="/tools/" aria-label="All instruments"><span data-app-name="tools" data-app-name-style="lower">tools</span><span class="cursor">_</span></a><div class="actions"><button id="theme" type="button" data-fa="sun" data-fa-label="Switch to light theme">Theme</button></div></header>
+{% extends "shared/templates/base.html" %}
+{% import "shared/templates/header.html" as H with context %}
+{% import "shared/templates/heading.html" as T %}
+{% import "shared/templates/switch.html" as S %}
+{% block head %}
+<link rel="icon" href="/shared/icons/icon-192.png">
+
+
+
+
+<link rel="stylesheet" href="/points/points.css">
+
+
+
+
+
+<title data-app-name="points">Points</title>
+{% endblock %}
+{% block scripts %}
+<script src="/shared/instrument-geometry.js" defer></script>
+<script src="/points/points.js" defer></script>
+{% endblock %}
+{% block body_attributes %}{% endblock %}
+{% block header %}
+{{ H.app_header("tools", back="/tools/", back_label="All instruments", compact=false) }}
+{% endblock %}
+{% block content %}
 <main><div class="section-title"><button id="point-back" type="button" data-fa="arrow-left" data-fa-label="Back">Back</button><h2 id="point-folder">Points</h2></div>
-<nav class="magnetic-modes toolkit-modes point-navigation" aria-label="Navigation"><button type="button" data-route="/tools/?view=compass">Compass</button><button type="button" data-route="/tools/?view=gps">GPS</button><button type="button" data-route="/tools/?view=distance">Distance</button><button type="button" aria-current="page">Points</button></nav><div class="point-command-strip"><button id="point-new-folder" type="button" data-fa="folder-plus" data-fa-label="New folder">New folder</button><button id="point-save" type="button" data-fa="location-dot" data-fa-label="Save here">Save here</button><span id="point-count" role="status"></span></div><div id="point-list"></div></main></body></html>
+<nav class="magnetic-modes toolkit-modes point-navigation" aria-label="Navigation"><button type="button" data-route="/tools/?view=compass">Compass</button><button type="button" data-route="/tools/?view=gps">GPS</button><button type="button" data-route="/tools/?view=distance">Distance</button><button type="button" aria-current="page">Points</button></nav><div class="point-command-strip"><button id="point-new-folder" type="button" data-fa="folder-plus" data-fa-label="New folder">New folder</button><button id="point-save" type="button" data-fa="location-dot" data-fa-label="Save here">Save here</button><span id="point-count" role="status"></span></div><div id="point-list"></div></main>
+{% endblock %}

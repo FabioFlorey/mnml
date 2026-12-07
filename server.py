@@ -34,16 +34,9 @@ from shared import routes
 PUBLIC = routes.public(ROOT)
 
 def rendered_html(file):
-    text=routes.render_launcher(file.read_text(encoding="utf-8"))
-    def include(match):
-        name=match[1]
-        if name=="reading-help.inc" and file.parent.name in ("device","tools"):
-            source=ROOT/"shared"/name
-        elif file.parent.name in ("rss","planner") and name in ("collection-header.inc","collection-nav.inc","feed-dialog.inc"):
-            source=file.parent/name
-        else:raise ValueError("Unknown UI fragment")
-        return source.read_text(encoding="utf-8").rstrip("\n")
-    return re.sub(r"<!-- mnml:([a-z-]+\.inc) -->",include,text).encode("utf-8")
+    from shared.views import render_view
+
+    return render_view(file, android="/nfc/" in PUBLIC, root=ROOT)
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,body,kind="text/plain; charset=utf-8",cache="no-store",filename=None):

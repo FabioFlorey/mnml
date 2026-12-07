@@ -1,38 +1,40 @@
-<!doctype html>
-<html lang="en" data-theme="dark">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111111">
-<!-- mnml:launcher-pwa-head -->
-<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
-<script src="/shared/theme.js"></script>
-<link rel="stylesheet" href="/shared/base.css">
-<link rel="stylesheet" href="/launcher.css">
-<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script>
-<!-- mnml:launcher-pwa-script -->
-<script src="/shared/ui-transfer.js" defer></script>
-<script src="/shared/ui-interaction.js" defer></script>
-<script src="/shared/ui-dialogs.js" defer></script>
-<script src="/shared/ui-controls.js" defer></script>
-<script src="/shared/ui-position.js" defer></script>
-<script src="/shared/ui.js" defer></script>
+{% extends "shared/templates/base.html" %}
+{% import "shared/templates/header.html" as H with context %}
+{% import "shared/templates/heading.html" as T %}
+{% import "shared/templates/switch.html" as S %}
+{% block head %}
+{% if not android %}<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/shared/icons/icon-192.png">{% endif %}
 
-<title><!-- mnml:launcher-title --></title>
-</head>
-<body>
-<header><a class="brand" href="/">mnml<span class="cursor">_</span></a><div class="actions"><!-- mnml:launcher-install --><a id="global-settings" href="/settings/" data-fa="gear" data-fa-label="Settings">Settings</a><!-- mnml:launcher-theme --></div></header>
+
+
+
+
+<link rel="stylesheet" href="/launcher.css">
+
+
+
+
+
+
+
+
+
+<title>mnml</title>
+{% endblock %}
+{% block scripts %}
+{% if not android %}<script src="/launcher.js" defer></script>{% endif %}
+{% endblock %}
+{% block body_attributes %}{% endblock %}
+{% block header %}
+{{ H.app_header("launcher", compact=false, launcher=true) }}
+{% endblock %}
+{% block content %}
 <main>
-<!-- mnml:launcher-install-help -->
+{% if not android %}<p id="install-help" role="status" hidden></p>{% endif %}
 <div id="launcher">
-<div class="app-section-heading"><h1>Apps</h1></div>
-<nav class="app-index" aria-label="Applications">
-<!-- mnml:launcher-links -->
-</nav>
+{% call T.section("") %}{{ T.title('Apps', id='') }}{% endcall %}
+{% include "shared/templates/launcher-list.html" %}
 </div>
 
 </main>
-</body>
-</html>
+{% endblock %}

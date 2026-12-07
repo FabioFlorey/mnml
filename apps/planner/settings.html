@@ -1,38 +1,51 @@
-<!doctype html>
-<html lang="en" data-theme="dark">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111111">
+{% extends "shared/templates/base.html" %}
+{% import "shared/templates/header.html" as H with context %}
+{% import "shared/templates/heading.html" as T %}
+{% import "shared/templates/switch.html" as S %}
+{% block head %}
 <link rel="icon" href="/shared/icons/icon-192.png">
-<link rel="preload" href="/shared/fonts/syne-mono-400.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/shared/fonts/pixelify-sans-400.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/shared/fonts/press-start-2p-400.ttf" as="font" type="font/ttf" crossorigin>
-<script src="/shared/theme.js"></script>
-<link rel="stylesheet" href="/shared/base.css">
-<link rel="stylesheet" href="/planner/notes.css"><link rel="stylesheet" href="/planner/planner.css">
-<script src="/shared/i18n.js" defer></script><script src="/shared/icons.js" defer></script>
-<script src="/shared/backup.js" defer></script>
-<script src="/shared/ui-transfer.js" defer></script>
-<script src="/shared/ui-interaction.js" defer></script>
-<script src="/shared/ui-dialogs.js" defer></script>
-<script src="/shared/ui-controls.js" defer></script>
-<script src="/shared/ui-position.js" defer></script>
-<script src="/shared/ui.js" defer></script>
 
-<script src="/planner/recording-store.js" defer></script><script src="/planner/offline.js" defer></script>
-<script src="/shared/planner-fields.js" defer></script><script src="/planner/planner-controls.js" defer></script>
-<script src="/planner/planner-editors.js" defer></script>
-<script src="/planner/planner-task-view.js" defer></script>
-<script src="/planner/planner-project-view.js" defer></script>
-<script src="/planner/planner-records.js" defer></script>
-<script src="/planner/planner-calendar.js" defer></script>
-<script src="/planner/planner.js" defer></script><script src="/planner/notes.js" defer></script>
+
+
+
+
+<link rel="stylesheet" href="/planner/notes.css"><link rel="stylesheet" href="/planner/planner.css">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 <title data-app-name="planner">Planner</title>
-</head><body data-view="settings">
-<!-- mnml:collection-header.inc --><main><div class="topline notes-heading app-section-heading"><h1>Settings</h1></div><!-- mnml:collection-nav.inc -->
+{% endblock %}
+{% block scripts %}
+<script src="/shared/backup.js" defer></script>
+<script src="/planner/recording-store.js" defer></script>
+<script src="/planner/offline.js" defer></script>
+<script src="/shared/planner-fields.js" defer></script>
+{% include "apps/planner/components/scripts.html" %}
+<script src="/planner/notes.js" defer></script>
+{% endblock %}
+{% block body_attributes %} data-view="settings"{% endblock %}
+{% block header %}
+{{ H.app_header("planner", compact=true, planner=true) }}
+{% endblock %}
+{% block content %}
+<main>{% call T.section("topline notes-heading") %}{{ T.title('Settings', id='') }}{% endcall %}{% include "apps/planner/collection-nav.inc" %}
 
 <div class="notes-status-line"><span id="status" role="status"></span></div><section class="settings-group"><h2>Editor</h2><label class="settings-row">Text size<select id="font-size" data-app-control="segments"><option value="small">Small</option><option value="normal">Normal</option><option value="large">Large</option><option value="xlarge">Extra large</option></select></label><div id="notes-font-preview" aria-hidden="true">Sample note text</div>
 </section><section class="settings-group" id="recording-settings"><h2>Recording</h2><label class="settings-row">Recording duration (s)<input id="notes-record-seconds" type="number" min="1" max="86400" step="1" inputmode="numeric" required></label>
 <label class="settings-row">Recording size (MiB)<input id="notes-record-mib" type="number" min="1" max="8" step="1" inputmode="numeric" required></label>
-</section><section id="manage-data" class="settings-group"><h2>Backup and restore</h2><p class="notes-muted">Includes Planner, Points and saved measurements.</p><div class="backup-actions"><button id="backup" type="button" data-fa="file-arrow-down" data-fa-label="Export backup">Export backup</button><button id="restore-backup" type="button" data-fa="file-arrow-up" data-fa-label="Restore backup">Restore backup</button><input id="restore-file" type="file" accept=".json,application/json" hidden></div><p id="data-status" class="app-status" role="status" hidden></p></section><section><h2>Laptop access</h2><p>Pair a browser over trusted HTTPS using a fingerprint on this phone.</p><button id="planner-laptop-connect" type="button" data-fa="mobile-screen" data-fa-label="Connect laptop">Connect laptop</button><button id="planner-laptop-settings" type="button" data-fa="clock" data-fa-label="Session duration">Session duration</button></section><section class="settings-group"><button id="planner-examples" type="button" data-fa="file-circle-plus" data-fa-label="Add examples">Add examples</button></section></main></body></html>
+</section><section id="manage-data" class="settings-group"><h2>Backup and restore</h2><p class="notes-muted">Includes Planner, Points and saved measurements.</p><div class="backup-actions"><button id="backup" type="button" data-fa="file-arrow-down" data-fa-label="Export backup">Export backup</button><button id="restore-backup" type="button" data-fa="file-arrow-up" data-fa-label="Restore backup">Restore backup</button><input id="restore-file" type="file" accept=".json,application/json" hidden></div><p id="data-status" class="app-status" role="status" hidden></p></section><section><h2>Laptop access</h2><p>Pair a browser over trusted HTTPS using a fingerprint on this phone.</p><button id="planner-laptop-connect" type="button" data-fa="mobile-screen" data-fa-label="Connect laptop">Connect laptop</button><button id="planner-laptop-settings" type="button" data-fa="clock" data-fa-label="Session duration">Session duration</button></section><section class="settings-group"><button id="planner-examples" type="button" data-fa="file-circle-plus" data-fa-label="Add examples">Add examples</button></section></main>
+{% endblock %}

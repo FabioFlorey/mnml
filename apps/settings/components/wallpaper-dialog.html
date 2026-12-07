@@ -1,0 +1,10 @@
+<dialog id="wallpaper-dialog" aria-label="Wallpaper"><div class="app-dialog-head"><h2>Wallpaper</h2><button id="wallpaper-apply" type="button" data-fa="check" data-fa-label="Apply wallpaper">Apply</button><button id="wallpaper-cancel" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
+<div id="wallpaper-preview" hidden><img id="wallpaper-image" alt="Wallpaper preview"><span class="wallpaper-preview-label">mnml</span></div>
+<div class="action-group"><button id="wallpaper-pick" type="button" data-fa="file-import" data-fa-label="Choose image">Choose image</button><button id="wallpaper-remove" type="button" data-fa="trash-can" data-fa-label="Remove wallpaper" hidden>Remove</button></div>
+<input id="wallpaper-file" type="file" accept="image/*" hidden>
+<div id="wallpaper-options" hidden>
+<label class="appearance-range"><span>Visibility <output id="wallpaper-percent">15%</output></span><input id="wallpaper-opacity" type="range" min="5" max="30" step="1" value="15"></label>
+<div class="topline"><h2>Show on <output id="wallpaper-count"></output></h2><button id="wallpaper-all" type="button" aria-pressed="false">Select all</button></div>
+<div id="wallpaper-apps" role="group" aria-label="Show wallpaper on"></div>
+</div>
+<p id="wallpaper-status" class="app-status" role="status"></p></dialog>

@@ -223,28 +223,3 @@ def offline_aliases():
                 if path.endswith("/"):result[legacy.rstrip("/")]=path
     result.update({k:v for k,v in LEGACY_ASSETS.items() if v in WEB})
     return result
-
-def launcher_links(android=False):
-    from html import escape
-    links=[]
-    for route,label,_,icon in LAUNCHER:
-        if not android and route in ANDROID_ONLY:continue
-        unchanged=""
-        arrow='<span data-fa="arrow-right" data-fa-label="Open app"></span>' if android else '<span aria-hidden="true" data-fa="arrow-right" data-fa-label="Open app">→</span>'
-        links.append(f'<a href="{route}"><span class="app-name"{unchanged}><span data-fa="{icon}" aria-hidden="true" data-fa-label=""></span><span data-app-name="{route.strip(chr(47))}">{escape(label)}</span></span>{arrow}</a>')
-    return "\n".join(links)
-
-def render_launcher(text, android=False):
-    # Shared launcher skeleton, with explicit PWA-only installation controls.
-    slots={
-        "pwa-head": '' if android else '<link rel="manifest" href="/manifest.webmanifest">\n<link rel="icon" href="/shared/icons/icon-192.png">',
-        "pwa-script": '' if android else '<script src="/launcher.js" defer></script>',
-        "title": "mnml",
-        "install": '' if android else '<span id="install"><button id="install-button" type="button" aria-label="Install app" data-fa="download" data-fa-label="Install app">Install app</button></span>',
-        "theme": '<button id="theme" type="button" data-fa="sun" data-fa-label="Switch to light theme">Light</button>' if android else '<button id="theme" aria-label="Switch theme" type="button" data-fa="sun" data-fa-label="Switch to light theme">LIGHT</button>',
-        "install-help": '' if android else '<p id="install-help" role="status" hidden></p>',
-        "links": launcher_links(android=android),
-    }
-    for key,value in slots.items():
-        text=text.replace("<!-- mnml:launcher-"+key+" -->",value)
-    return text

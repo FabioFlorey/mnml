@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const root = path.join(__dirname, "..");
-const html = fs.readFileSync(path.join(root,"apps/launcher/index.html"),"utf8");
+const html = require("./render-view.cjs")("apps/launcher/index.html");
 const files = [...html.matchAll(/<script[^>]*src="(\/shared\/ui(?:-[^"]+)?\.js)"[^>]*><\/script>/g)]
   .map(match=>match[1]);
 if(files.length!==6 || files.at(-1)!=="/shared/ui.js")throw Error("AppUI load order");

@@ -62,7 +62,7 @@ body[data-view=edit] .title-field input:focus{outline:0}
 /* Compact app chrome and contextual actions. */
 
 body[data-view=edit] main{padding-top:.25rem}
-.compact-header{min-height:44px;padding:.05rem max(.65rem,env(safe-area-inset-right));gap:.35rem}
+
 .header-actions{display:flex;align-items:center;gap:2px;margin-left:auto}
 .header-back{font:1rem "Pixelify Sans",monospace;color:var(--site-fg);text-decoration:none;min-height:44px;display:flex;align-items:center;gap:.3rem}
 .header-actions>button,.nav-menu>summary,.row-menu>summary{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0 .3rem;border:0;background:transparent;font:1.2rem/1 system-ui,sans-serif;cursor:pointer;color:var(--site-muted);list-style:none}
@@ -142,7 +142,7 @@ body.notes-focus .block-footer{opacity:.6}
 .audio-live-transcript{display:block;width:100%;min-height:6rem;max-height:30dvh;resize:vertical;font:inherit;line-height:1.4;padding:.5rem;background:var(--site-bg);color:var(--site-fg);border:1px solid var(--site-border)}
 .audio-dialog [hidden]{display:none!important}
 
-.compact-header{padding-left:max(.65rem,env(safe-area-inset-left))}
+
 body[data-view] main{padding-bottom:max(1rem,env(safe-area-inset-bottom))}
 .block-content table{overflow-wrap:anywhere}
 .block-content pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -266,7 +266,7 @@ body.notes-accessory-visible main{padding-bottom:calc(58px + env(safe-area-inset
 .note-block[data-type=task]>.block-content>input[type=checkbox]{align-self:center;margin-block:0}
 
 /* Categories collection pattern; document editor remains independent. */
-.notes-heading{min-height:44px;margin:0;align-items:center;justify-content:flex-start;gap:.45rem}
+.notes-heading{justify-content:flex-start;gap:.45rem}
 .notes-heading button{border:0;background:transparent;min-width:44px;min-height:44px}
 main>.notes-toolbar,.notes-sort-strip,.notes-command-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0;padding:0;border:0}
 main>.notes-toolbar>.notes-filters{display:contents}
@@ -307,14 +307,10 @@ body[data-view=settings] .settings-row:has(.app-bounded){grid-template-columns:m
 .reminder-time-row input[type=time]{font-variant-numeric:tabular-nums;color-scheme:inherit}
 .reminder-weekdays{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:0}
 .reminder-weekday{position:relative;min-width:44px;min-height:44px;justify-content:center;cursor:pointer;border-bottom:2px solid transparent}
-.reminder-weekday input,.reminder-enable input,.audio-live-toggle input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.reminder-weekday input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .reminder-weekday:has(input:checked){color:var(--site-accent);border-bottom-color:transparent}
-.reminder-weekday:has(input:focus-visible),.reminder-enable:has(input:focus-visible),.audio-live-toggle:has(input:focus-visible){outline:2px solid var(--site-muted)}
-.reminder-enable,.audio-live-toggle{position:relative;display:flex;justify-content:space-between;align-items:center;min-height:44px;cursor:pointer}
-.notes-switch{width:36px;height:20px;position:relative;border:1px solid var(--site-muted);background:transparent;flex:none;pointer-events:none}
-.notes-switch::after{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;background:var(--site-muted);transition:transform .12s}
-input:checked+.notes-switch{border-color:var(--site-accent)}
-input:checked+.notes-switch::after{transform:translateX(16px);background:var(--site-accent)}
+.reminder-weekday:has(input:focus-visible){outline:2px solid var(--site-muted)}
+
 #selection-tools button[aria-pressed=true]{color:var(--selection-fg,var(--site-fg));box-shadow:none}
 #selection-tools button[aria-pressed=mixed]{color:var(--site-accent);box-shadow:none}
 .block-menu button[aria-pressed=true]:not(.block-color){color:var(--selection-fg,var(--site-fg));box-shadow:none}
@@ -328,7 +324,6 @@ input:checked+.notes-switch::after{transform:translateX(16px);background:var(--s
 .image-size-preview[data-size=medium] span{width:65%}
 .audio-dialog .audio-timer{font:2rem/1.5 "Pixelify Sans",monospace;color:var(--site-accent);font-variant-numeric:tabular-nums}
 .audio-dialog .audio-controls{margin:.25rem 0}
-@media(prefers-reduced-motion:reduce){.notes-switch::after{transition:none}}
 
 main>.notes-toolbar>.notes-filters>button{padding:0;min-height:44px;min-width:44px}
 .notes-sort-strip #new-note{margin:0;padding:0;border:0;background:transparent}

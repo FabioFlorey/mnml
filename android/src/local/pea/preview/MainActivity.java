@@ -2323,119 +2323,93 @@ public final class MainActivity extends Activity {
           });
     }
 
+    private final MeasurementBridge measurement =
+        new MeasurementBridge(
+            MainActivity.this,
+            new MeasurementBridge.Host() {
+              public boolean admitted() {
+                return Bridge.this.admitted();
+              }
+
+              public void dispatch(Runnable task) {
+                Bridge.this.dispatch(task);
+              }
+
+              public boolean onPage(String path) {
+                return MainActivity.this.onPage(path);
+              }
+
+              public boolean resumed() {
+                return MainActivity.this.resumed;
+              }
+
+              public String path() {
+                return currentPath;
+              }
+
+              public void stopHeart() {
+                MainActivity.this.stopHeart();
+              }
+
+              public void heartAwake(boolean awake) {
+                MainActivity.this.heartAwake = awake;
+                if (awake)
+                  getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else if (notesAwake == 0 && !morseAwake)
+                  getWindow()
+                      .clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+              }
+
+              public MonitorSensors sensors() {
+                return monitorSensors;
+              }
+
+              public MonitorInstruments instruments() {
+                return monitorInstruments;
+              }
+
+              public MeasurementCamera camera() {
+                return measurementCamera;
+              }
+
+              public WebView web() {
+                return MainActivity.this.web;
+              }
+            });
+
     @JavascriptInterface
     public boolean opticalAllowed() {
-      return admitted() && "/tools/".equals(currentPath) && measurementCamera.allowed();
+      return measurement.opticalAllowed();
     }
 
     @JavascriptInterface
     public void requestOpticalPermission() {
-      dispatch(
-          () -> {
-            if (resumed && onPage("/tools/") && !measurementCamera.allowed())
-              requestPermissions(new String[] {Manifest.permission.CAMERA}, 23);
-          });
+      measurement.requestOpticalPermission();
     }
 
     @JavascriptInterface
     public void setOpticalSession(String kind, int token) {
-      dispatch(
-          () -> {
-            if (!"/tools/".equals(currentPath)) return;
-            measurementCamera.stop();
-            monitorSensors.stop();
-            monitorInstruments.stop();
-            stopHeart();
-            if (!resumed || !onPage("/tools/") || !("pulse".equals(kind) || "dipole".equals(kind)))
-              return;
-            MeasurementCamera.Callback update =
-                data -> {
-                  if (!resumed || !onPage("/tools/")) {
-                    measurementCamera.stop();
-                    return;
-                  }
-                  web.evaluateJavascript(
-                      ("dipole".equals(kind)
-                              ? "window.peaDipoleUpdate&&window.peaDipoleUpdate("
-                              : "window.peaOpticalUpdate&&window.peaOpticalUpdate(")
-                          + token
-                          + ","
-                          + data
-                          + ")",
-                      null);
-                };
-            if ("dipole".equals(kind)) measurementCamera.startMagnetic(update);
-            else measurementCamera.start(update);
-          });
+      measurement.setOpticalSession(kind, token);
     }
 
     @JavascriptInterface
     public boolean acousticAllowed() {
-      return admitted() && "/tools/".equals(currentPath) && monitorInstruments.allowed("sound");
+      return measurement.acousticAllowed();
     }
 
     @JavascriptInterface
     public void requestAcousticPermission() {
-      dispatch(
-          () -> {
-            if (resumed && onPage("/tools/") && !monitorInstruments.allowed("sound"))
-              requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, 22);
-          });
+      measurement.requestAcousticPermission();
     }
 
     @JavascriptInterface
     public void setAcousticSession(String kind, int token) {
-      dispatch(
-          () -> {
-            if (!"/tools/".equals(currentPath)) return;
-            measurementCamera.stop();
-            monitorSensors.stop();
-            monitorInstruments.stop();
-            stopHeart();
-            if (!resumed
-                || !onPage("/tools/")
-                || !("room".equals(kind)
-                    || "voice".equals(kind)
-                    || "pitch".equals(kind)
-                    || "pcg".equals(kind))) return;
-            if ("pcg".equals(kind)) {
-              heartAwake = true;
-              getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            }
-            monitorInstruments.start(
-                kind,
-                data -> {
-                  if (!resumed || !onPage("/tools/")) {
-                    monitorInstruments.stop();
-                    return;
-                  }
-                  if ("pcg".equals(kind)
-                      && (data.optBoolean("done")
-                          || "Permission required".equals(data.optString("state"))
-                          || "Microphone unavailable".equals(data.optString("state"))
-                          || "Microphone interrupted".equals(data.optString("state")))) {
-                    heartAwake = false;
-                    if (notesAwake == 0)
-                      getWindow()
-                          .clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                  }
-                  web.evaluateJavascript(
-                      "window.peaAcousticUpdate&&window.peaAcousticUpdate("
-                          + token
-                          + ","
-                          + data
-                          + ")",
-                      null);
-                });
-          });
+      measurement.setAcousticSession(kind, token);
     }
 
     @JavascriptInterface
     public void finishAcousticSession() {
-      dispatch(
-          () -> {
-            if (resumed && onPage("/tools/")) monitorInstruments.finishAcoustic();
-          });
+      measurement.finishAcousticSession();
     }
 
     @JavascriptInterface

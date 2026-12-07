@@ -1,0 +1,23 @@
+{# Shared geometry; specialized editor/laptop content still uses the shell. #}
+{% macro shell(compact=true) -%}
+<header data-component="app-header"{% if compact %} class="compact-header"{% endif %}>{{ caller() }}</header>
+{%- endmacro %}
+
+{% macro theme_button() -%}
+<button id="theme" type="button" aria-label="Switch theme" data-fa="sun" data-fa-label="Switch to light theme">Light</button>
+{%- endmacro %}
+
+{% macro app_header(app, back="/", back_label="Back to apps", compact=true, planner=false, game=false, launcher=false) -%}
+{% call shell(compact) %}
+<a class="brand" href="{{ back }}"{% if not launcher %} aria-label="{{ back_label }}"{% endif %}>{% if launcher %}mnml{% else %}<span data-app-name="{{ app }}" data-app-name-style="lower">{{ app }}</span>{% endif %}<span class="cursor">_</span></a>
+<div class="{% if compact %}header-actions{% else %}actions{% endif %}">
+{% if launcher %}
+{% if not android %}<span id="install"><button id="install-button" type="button" aria-label="Install app" data-fa="download" data-fa-label="Install app">Install app</button></span>{% endif %}
+<a id="global-settings" href="/settings/" data-fa="gear" data-fa-label="Settings">Settings</a>
+{% endif %}
+{% if planner %}<button id="planner-settings" type="button" data-route="/planner/settings/" data-fa="gear" data-fa-label="Settings">Settings</button>{% endif %}
+{% if game %}<button id="game-settings" type="button" data-fa="gear" data-fa-label="Game settings">Settings</button>{% endif %}
+{{ theme_button() }}
+</div>
+{% endcall %}
+{%- endmacro %}

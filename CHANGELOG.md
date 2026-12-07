@@ -4,7 +4,42 @@ All subsequent implementation passes must update this file. The published
 v1.0.0 baseline is immutable; unreleased changes do not imply release
 approval.
 
-## [Unreleased] — 2026-12-07
+## [1.0.1] — 2026-12-07
+
+Android version code 111. Production remains embedded; isolated runtime
+retirement stays opt-in pending physical paired-device acceptance.
+
+### Component architecture
+- All 27 route/view documents inherit a common Jinja layout; browser HTTP,
+  laptop HTTPS and APK staging share a strict, autoescaping renderer.
+  Android serves pre-rendered HTML without importing Jinja at runtime.
+- Centralize header, heading, collection navigation, dialog heading and
+  binary switch markup. Remove duplicate app-specific heading dimensions.
+- Introduce one accessible switch contract for all 15 static binary
+  preferences and modes, plus dynamic Planner switches. Preserve ordinary
+  checkboxes for checklists and multi-selection.
+- Split large views into named app components and share RSS/Planner script
+  bundles; remove the obsolete comment-based header includes.
+- Document decisions and their implementations in
+  [docs/COMPONENTS.md](docs/COMPONENTS.md). Separate approved rules from
+  existing components awaiting design review.
+- Extract optical/acoustic measurement admission into MeasurementBridge;
+  preserve Activity lifecycle and shared keep-awake ownership.
+- Bump the offline shell cache generation and pin host template dependencies.
+
+### v1.0.1 verification
+- Host Python: 177 tests (175 passed, 2 optional skips); standalone Java:
+  23/23; JavaScript: 16/16. Targeted browser regressions pass for layout
+  and switch behavior, paired-laptop UI, Planner, RSS folders and media,
+  Codes, Media density and Tools/Monitor. Full device acceptance not run.
+- Production build, lint, signature, ZIP/ELF alignment, native API-29
+  preflight and staged runtime smoke passed. APK SHA-256:
+  `7e29adc3acd59ba9951a36f32935a6aed97382e1493786b0dfb6fe1666a69f76`.
+- Phone disconnected; no installation or physical acceptance. Production
+  retirement remains disabled. This release is the owner-approved
+  upgrade, not a claim that outstanding hardware gates passed.
+
+### Changes accumulated since v1.0.0
 
 ### Shared layout and Cards
 - Generate browser and native launcher layout dimensions from one appearance
@@ -45,7 +80,7 @@ approval.
   boundaries, and retain the external link fallback.
 - Explicit Play remains the required behavior.
 
-### Verification and release status
+### Prior iteration verification
 - Host Python: 176 tests, two optional skips; Java: 23 fixtures; JS: 16
   suites. Staged runtime smoke includes laptop listener/shutdown retirement
   admission. Browser: heading parity at three widths and 30 palette/page
@@ -54,8 +89,8 @@ approval.
 - Physical phone disconnected for this pass. Keep the production variant
   embedded and the retirement pilot opt-in; actual paired-device acceptance
   and native look-and-feel testing remain mandatory before promotion.
-- Rebuild production and pilot candidates locally; publish source changes
-  without replacing the existing v1.0.0 release or tag.
+- Prior production and pilot candidates rebuilt locally and their source
+  changes published. The original v1.0.0 release and tag remain unchanged.
 
 ## [1.0.0] — 2026-12-07
 

@@ -6,7 +6,7 @@ assert.ok(!fs.existsSync("apps/instrument-library"));
 for(const file of ["apps/launcher/index.html"]){
  const html=read(file);
  assert.ok(!html.includes("/instrument-library/"));
- assert.ok(html.includes("<!-- mnml:launcher-"));
+ assert.ok(html.includes("shared/templates/launcher-list.html"));
 }
 for(const file of ["server.py","sw.js","shared/theme.js","apps/settings/settings.js","android/src/local/pea/preview/MainActivity.java","android/src/local/pea/preview/NativeLauncher.java"])
  assert.ok(!read(file).includes("instrument-library"),file);
@@ -18,7 +18,8 @@ import server, threading, urllib.request, urllib.error
 from shared import routes
 assert [r[0] for r in routes.LAUNCHER]==["/planner/","/rss/","/media/","/codes/","/nfc/","/tools/","/device/","/games/"]
 assert "/nfc/" not in routes.pages() and "/nfc/" in routes.pages(android=True)
-assert 'href="/tools/"' in routes.launcher_links() and 'href="/tools/"' in routes.launcher_links(android=True)
+from shared.views import render_view
+assert b'href="/tools/"' in render_view("apps/launcher/index.html") and b'href="/tools/"' in render_view("apps/launcher/index.html",android=True)
 http=server.ThreadingHTTPServer(('127.0.0.1',0),server.Handler)
 server.HOSTS={f'127.0.0.1:{http.server_port}'}
 threading.Thread(target=http.serve_forever,daemon=True).start()

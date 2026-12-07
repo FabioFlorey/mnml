@@ -1,0 +1,3 @@
+{% macro head(title, close_id, title_id="", close_label="Close", close_text="Close") -%}
+<div class="app-dialog-head"><h2{% if title_id %} id="{{ title_id }}"{% endif %}>{{ title }}</h2><button id="{{ close_id }}" type="button" data-fa="xmark" data-fa-label="{{ close_label }}">{{ close_text }}</button></div>
+{%- endmacro %}

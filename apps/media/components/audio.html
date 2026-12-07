@@ -1,0 +1,57 @@
+<section class="media-panel" id="audio" aria-labelledby="audio-title" hidden>
+<h2 id="audio-title" class="media-sr">Audio</h2>
+<div class="media-stage">
+<div class="studio-sources"><button id="open-audio" class="media-import" type="button" data-fa="file-import" data-fa-label="Open audio file">File</button><button id="direct-audio" class="media-import" type="button" data-fa="microphone" data-fa-label="Record audio">Record audio</button></div>
+<audio id="audio-preview" preload="metadata" hidden></audio>
+<div id="audio-wave" class="audio-wave" hidden>
+<div class="filmstrip-wrap"><div id="audio-wave-track" class="filmstrip wave-track" tabindex="0" role="group" aria-label="Audio waveform timeline; arrow keys scrub">
+<canvas id="audio-wave-canvas" width="960" height="160" aria-hidden="true"></canvas>
+<div id="audio-censor-regions" class="censor-regions" aria-hidden="true"></div>
+<div id="audio-censor-draft" class="censor-region draft" hidden></div>
+<div id="audio-wave-selection" class="film-selection" aria-hidden="true"></div>
+<button id="audio-wave-start" class="film-handle film-start" type="button" role="slider" aria-label="Selection start" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></button>
+<button id="audio-wave-end" class="film-handle film-end" type="button" role="slider" aria-label="Selection end" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></button>
+<span id="audio-wave-position" class="film-position" aria-hidden="true"></span>
+</div></div>
+<p id="audio-wave-status" class="media-status" role="status"></p>
+<div class="film-scrub audio-scrub"><button id="audio-wave-play" type="button" data-fa="play" data-fa-label="Play audio">Play</button><button id="audio-wave-stop" type="button" data-fa="stop" data-fa-label="Stop audio">Stop</button></div>
+<div class="wave-times"><output id="audio-wave-time">0:00.000 / 0:00.000</output><output id="audio-wave-length">Selection: 0:00.000</output></div>
+</div>
+</div>
+<div id="audio-editor" hidden>
+<nav class="media-views image-views audio-views" aria-label="audio tools">
+<button id="audio-trim-tab" type="button" aria-label="Trim"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-trim"/></svg></button>
+<button id="audio-sound-tab" type="button" aria-label="Audio effects"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10v4M7 6v12M12 2v20M17 6v12M21 10v4" stroke-linecap="round"/></svg></button>
+<button id="audio-censor-tab" type="button" aria-label="Censor selected audio"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></svg></button>
+</nav>
+<div id="audio-trim-options" class="image-options">
+<div class="media-option-body">
+<div class="film-interval audio-interval">
+<label>Start <input id="audio-start" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-start-here" type="button" aria-label="Set start to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-start"/></svg></button>
+<label>End <input id="audio-end" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-end-here" type="button" aria-label="Set end to playhead"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-end"/></svg></button>
+</div>
+</div>
+<div class="media-tools trim-actions"><button id="audio-trim-reset" type="button" data-fa="rotate-left" data-fa-label="Reset selection">Reset selection</button><button id="audio-trim-apply" type="button" data-fa="check" data-fa-label="Apply trim">Apply trim</button></div>
+</div>
+<div id="audio-sound-options" class="image-options" hidden>
+<div class="media-option-body">
+<div id="audio-sound-list" class="adjust-strip" role="group" aria-label="Audio effects"></div>
+<div class="color-slider"><label id="audio-sound-label" for="audio-sound-value">Pitch</label><input id="audio-sound-value" type="range" min="-12" max="12" step=".5" value="0"><output id="audio-sound-number">0 st</output></div>
+<p id="audio-sound-description" class="media-status"></p>
+</div>
+<div class="media-tools crop-actions"><button id="audio-sound-apply" type="button" data-fa="check" data-fa-label="Apply audio effect">Apply</button></div>
+</div>
+<div id="audio-censor-options" class="image-options" hidden>
+<div class="media-option-body">
+<p id="audio-censor-hint" class="media-status">Drag across the waveform to highlight intervals.</p>
+<div id="audio-censor-list" class="adjust-strip" role="group" aria-label="Censor type"><button id="audio-censor-beep" type="button" aria-pressed="true" data-fa="bell" data-fa-label="Beep interval">Beep</button><button id="audio-censor-mute" type="button" aria-pressed="false" data-fa="stop" data-fa-label="Mute interval">Mute</button></div>
+<div id="audio-censor-fields" class="film-interval audio-interval" hidden>
+<label>Start <input id="audio-censor-start" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-censor-start-here" type="button" aria-label="Set start to playback position"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-start"/></svg></button>
+<label>End <input id="audio-censor-end" type="text" value="0:00.000" autocomplete="off" spellcheck="false" maxlength="24"></label><button id="audio-censor-end-here" type="button" aria-label="Set end to playback position"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-end"/></svg></button>
+</div>
+</div>
+<div class="media-tools trim-actions"><button id="audio-censor-delete" type="button" data-fa="trash-can" data-fa-label="Remove selected interval">Remove</button><button id="audio-censor-apply" type="button" data-fa="check" data-fa-label="Apply censorship">Apply</button></div>
+</div></div>
+<input id="audio-file" type="file" accept="audio/*,video/*,.mkv,.avi,.mov,.mp4,.webm,.m4v,.3gp,.mpeg,.mpg,.ts" hidden>
+<p id="audio-status" class="media-status" role="status" hidden></p>
+</section>

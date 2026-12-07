@@ -1,0 +1,15 @@
+<section id="scan" class="code-panel" aria-label="Scan QR or barcode">
+<div id="scan-stage" class="code-stage scan-stage">
+<div id="scan-actions" class="code-scan-actions"><button id="source-camera" type="button" data-fa="video" data-fa-label="Scan with camera">Camera</button><button id="source-file" type="button" data-fa="file-import" data-fa-label="Scan image">Image</button></div>
+<video id="scan-video" autoplay playsinline muted hidden aria-label="Camera preview"></video>
+</div>
+<div class="action-group" id="scan-controls" hidden><button id="scan-stop" type="button" data-fa="xmark" data-fa-label="Cancel scan">Cancel</button></div>
+<input id="scan-file" type="file" accept="image/*" hidden>
+<p id="scan-status" class="app-status" role="status"></p>
+<div id="scan-result" hidden>
+<div class="topline"><h2 id="scan-format"></h2><button id="scan-clear" type="button" data-fa="xmark" data-fa-label="Clear result and scan again">Clear</button></div>
+<label id="scan-retail-row" class="settings-row" hidden>Representation<select id="scan-retail" data-app-control="segments"><option value="ean13">EAN-13</option><option value="upca">UPC-A</option></select></label>
+<label class="app-field"><span class="code-sr-only">Content</span><textarea id="scan-text" readonly rows="4" dir="auto" spellcheck="false" autocomplete="off"></textarea></label>
+<div class="action-group"><button id="scan-copy" type="button" data-fa="copy" data-fa-label="Copy content">Copy</button><button id="scan-generate" type="button" data-fa="qrcode" data-fa-label="Use content to generate a code">Generate</button><button id="scan-card" type="button" data-fa="file-circle-plus" data-fa-label="Save as card">Save card</button></div>
+</div>
+</section>

@@ -1,0 +1,11 @@
+<dialog id="card-editor" aria-label="Edit card">
+<form id="card-form">
+<div class="app-dialog-head"><h2 id="card-editor-title">New card</h2><button type="submit" id="card-store" data-fa="check" data-fa-label="Save card">Save</button><button id="card-cancel" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div>
+<label class="app-field"><span>Name</span><input id="card-name" maxlength="100" required autocomplete="off" placeholder="Name"></label>
+<label id="card-folder-row" class="app-field">Folder<select id="card-folder"></select></label>
+<div class="app-field"><button id="card-format-open" class="format-picker" type="button" aria-haspopup="dialog" aria-label="Choose card format"><span id="card-format-label">Code 128</span><span class="format-chevron" aria-hidden="true">⌄</span></button><select id="card-format" hidden aria-label="Card format"></select></div>
+<label class="app-field"><span>Content</span><textarea id="card-text" placeholder="Content" rows="3" required maxlength="8192" dir="auto" autocomplete="off" spellcheck="false"></textarea></label>
+<label id="card-ecc-row" class="settings-row">Error correction<select id="card-ecc" data-app-control="segments"><option value="L">Low</option><option value="M" selected>Medium</option><option value="Q">Quartile</option><option value="H">High</option></select></label>
+<p id="card-edit-status" role="status" class="app-status"></p>
+</form>
+</dialog>

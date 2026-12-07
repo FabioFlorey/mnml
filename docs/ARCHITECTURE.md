@@ -194,3 +194,23 @@ The appearance contract generates the shared browser layout tokens and
 native LayoutContract alongside palette assets. Primary app heading rows
 consume the same section origin, target and title scale. CardMotion owns
 bounded spring integration independently of the card scene and scan canvas.
+
+
+### View composition
+
+All route documents inherit `shared/templates/base.html`. The shared
+header, primary heading, route navigation, dialog heading and binary switch
+macros live beside the base. App-local components under
+`apps/<app>/components/` own semantic panels, dialogs and ordered script
+bundles. Domain behavior and state stay in the application modules; Jinja
+never receives user content as template source. `shared/views.py` is the
+single renderer for browser HTTP, laptop HTTPS and APK staging. Staging
+renders all application pages (including NFC and laptop) to ordinary HTML,
+so Android does not import Jinja at runtime. Only explicit route assets
+are served. Source templates are not network endpoints.
+
+The decision-to-component mapping lives in [COMPONENTS.md](COMPONENTS.md).
+The native launcher uses the generated LayoutContract from the same
+appearance contract. MeasurementBridge now owns optical/acoustic tool
+admission and permission routing; the Activity still owns foreground
+lifecycle and the shared keep-awake state.

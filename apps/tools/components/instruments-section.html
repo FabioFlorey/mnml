@@ -1,0 +1,46 @@
+<section id="instruments-section">
+<div id="instrument-menu"><div id="instrument-list"></div></div>
+<div id="communicator-menu" hidden><div class="section-title"><button id="communicator-back" type="button" data-fa="arrow-left" data-fa-label="Back">Back</button><h2>Comms</h2></div><nav class="app-index" aria-label="Comms"><button id="communicator-bluetooth" type="button"><span class="app-name"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20l7-6L5 5m7-3 7 6L5 19"/></svg>Bluetooth</span><span data-fa="arrow-right" data-fa-label="Open"></span></button><button id="communicator-morse" type="button"><span class="app-name"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 12h1m4 0h5m4 0h5M12 3v3m0 12v3"/></svg>Morse</span><span data-fa="arrow-right" data-fa-label="Open"></span></button></nav></div>
+{% include "apps/tools/components/morse-view.html" %}
+<div id="communicator-view" hidden>
+<div class="mesh-heading"><button id="mesh-back" type="button" data-fa="arrow-left" data-fa-label="Back">Back</button><h2 id="mesh-title">Bluetooth</h2><button id="mesh-room-invite" type="button" data-fa="nfc" data-fa-label="Add member" hidden>Add member</button><button id="mesh-details" type="button" data-fa="ellipsis" data-fa-label="Room details" hidden>Room details</button><button id="mesh-stop" type="button" data-fa="stop" data-fa-label="End session" hidden>End session</button></div>
+<div id="mesh-setup"><p class="mesh-note">Session ends when you leave the app.</p>
+
+<div class="action-group"><button id="mesh-notifications" type="button" data-fa="bell" data-fa-label="Notifications">Notifications</button><button id="mesh-generate" type="button" data-fa="arrow-right" data-fa-label="Join Everyone">Join Everyone</button></div>
+</div>
+<p id="mesh-status" class="app-status" role="status"></p>
+<p id="mesh-link-state" class="sensor-meta" role="status" hidden></p>
+<div id="mesh-chat" hidden>
+<div id="mesh-directory">
+<div class="mesh-filter-bar"><div id="mesh-filter" role="group" aria-label="Room filters"><button id="mesh-filter-prev" type="button" data-fa="chevron-left" data-fa-label="Previous">Previous</button><button id="mesh-filter-open" type="button" aria-label="Room filters"><span id="mesh-filter-label">All</span><small id="mesh-filter-count">1 / 3</small></button><button id="mesh-filter-next" type="button" data-fa="chevron-right" data-fa-label="Next">Next</button></div></div>
+<dialog id="mesh-filter-dialog" aria-label="Room filters">{{ D.head("Rooms", "mesh-filter-close", title_id="", close_label="Close", close_text="Close") }}<div id="mesh-filter-gallery" class="mesh-gallery"><button class="mesh-choice" type="button" data-filter="all" aria-pressed="true" data-fa="list" data-fa-label="All" data-fa-text="true">All</button><button class="mesh-choice" type="button" data-filter="private" aria-pressed="false" data-fa="envelope" data-fa-label="Private" data-fa-text="true">Private</button><button class="mesh-choice" type="button" data-filter="groups" aria-pressed="false" data-fa="layer-group" data-fa-label="My groups" data-fa-text="true">My groups</button></div></dialog>
+<div class="mesh-directory-bar"><span id="mesh-chat-name"></span><span id="mesh-room-total" class="sensor-meta"></span><div class="action-group"><button id="mesh-pair" type="button" data-fa="nfc" data-fa-label="Touch devices">Touch devices</button><button id="mesh-new-group" type="button" data-fa="folder-plus" data-fa-label="New private room">New private room</button></div></div>
+<div id="mesh-room" aria-label="Rooms"></div>
+<p id="mesh-room-empty" class="mesh-note" hidden>No joined rooms</p>
+<div id="mesh-invitations" hidden><h3>Group invitations</h3><div id="mesh-invite-list"></div></div>
+</div>
+<div id="mesh-conversation" hidden>
+<dialog id="mesh-room-details" aria-label="Room details">{{ D.head("Room details", "mesh-details-close", title_id="", close_label="Close", close_text="Close") }}<p id="mesh-room-audience"></p><div class="action-group"><button id="mesh-add-member" type="button" data-fa="nfc" data-fa-label="Add member" hidden>Add member</button><button id="mesh-leave" type="button" data-fa="xmark" data-fa-label="Leave group" hidden>Leave group</button><button id="mesh-forget-contact" type="button" data-fa="trash-can" data-fa-label="Forget contact" data-fa-text="true" hidden>Forget contact</button></div></dialog>
+<div id="mesh-messages" role="log" aria-live="polite"></div><p id="mesh-message-empty" class="mesh-note">No messages</p><button id="mesh-new-messages" type="button" data-fa="arrow-down" data-fa-label="New messages" data-fa-text="true" hidden>New messages</button>
+<div id="mesh-reply" hidden><span id="mesh-reply-preview"></span><button id="mesh-reply-clear" type="button" data-fa="xmark" data-fa-label="Cancel reply">Cancel reply</button></div>
+<div id="mesh-attachment" hidden><div id="mesh-attachment-preview"></div><button id="mesh-attachment-clear" type="button" data-fa="xmark" data-fa-label="Remove attachment">Remove attachment</button></div>
+<div id="mesh-voice" hidden><span id="mesh-voice-time" role="status">0:00</span><button id="mesh-voice-stop" type="button" data-fa="stop" data-fa-label="Finish recording">Stop</button><button id="mesh-voice-cancel" type="button" data-fa="xmark" data-fa-label="Discard recording">Cancel</button></div>
+<form id="mesh-compose"><button id="mesh-attach" type="button" data-fa="plus" data-fa-label="Attach">Attach</button><textarea id="mesh-text" maxlength="320" rows="1" placeholder="Message" aria-label="Message" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea><button id="mesh-send" type="submit" data-fa="arrow-right" data-fa-label="Send">Send</button></form>
+<dialog id="mesh-attach-dialog" aria-label="Attach">{{ D.head("Attach", "mesh-attach-close", title_id="", close_label="Close", close_text="Close") }}<div class="mesh-gallery"><button class="mesh-choice" type="button" data-pick="image" data-fa="image" data-fa-label="Image" data-fa-text="true">Image</button><button id="mesh-record-voice" class="mesh-choice" type="button" data-fa="microphone" data-fa-label="Voice">Voice</button><button class="mesh-choice" type="button" data-pick="audio" data-fa="file-audio" data-fa-label="Audio" data-fa-text="true">Audio</button><button class="mesh-choice" type="button" data-pick="video" data-fa="video" data-fa-label="Video" data-fa-text="true">Video</button></div></dialog>
+<dialog id="mesh-message-dialog" aria-label="Message">{{ D.head("Message", "mesh-message-close", title_id="", close_label="Close", close_text="Close") }}<div class="mesh-gallery"><button id="mesh-action-reply" class="mesh-choice" type="button" data-fa="arrow-left" data-fa-label="Reply" data-fa-text="true">Reply</button><button id="mesh-action-delete" class="mesh-choice" type="button" data-fa="trash-can" data-fa-label="Delete for me" data-fa-text="true">Delete for me</button></div></dialog>
+</div>
+
+<dialog id="mesh-pair-panel" aria-labelledby="mesh-pair-title">
+{{ D.head("Touch devices", "mesh-pair-close", title_id="mesh-pair-title", close_label="Close", close_text="Close") }}
+
+<p class="mesh-note">On one phone select Share by NFC; on the other select Receive by NFC. Keep both unlocked and touch their NFC areas. Compare fingerprints, then trust. Repeat with the roles reversed for private messages.</p><p class="mesh-note">Your fingerprint</p><output id="mesh-fingerprint" class="mesh-fingerprint"></output>
+<div class="mesh-dialog-actions mesh-gallery"><button id="mesh-share-nfc" class="mesh-choice" aria-pressed="false" type="button" data-fa="nfc" data-fa-label="Share by NFC" data-fa-text="true">Share by NFC</button><button id="mesh-receive-nfc" class="mesh-choice" aria-pressed="false" type="button" data-fa="download" data-fa-label="Receive by NFC" data-fa-text="true">Receive by NFC</button><button id="mesh-nfc-stop" type="button" data-fa="stop" data-fa-label="Stop NFC" hidden>Stop NFC</button></div>
+<p id="mesh-nfc-status" class="app-status" role="status"></p>
+<output id="mesh-preview-fp" class="mesh-fingerprint" hidden></output>
+<button id="mesh-trust" type="button" data-fa="check" data-fa-label="Trust touched contact" hidden>Trust touched contact</button>
+</dialog>
+<dialog id="mesh-group-panel" aria-labelledby="mesh-group-title">{{ D.head("New private room", "mesh-group-close", title_id="mesh-group-title", close_label="Close", close_text="Close") }}<div id="mesh-group-contacts" class="mesh-gallery"></div><div class="action-group"><button id="mesh-create-group" type="button" data-fa="plus" data-fa-label="Create room" data-fa-text="true" disabled>Create room</button></div></dialog>
+</div></div>
+{% include "apps/tools/components/heart-view.html" %}
+{% include "apps/tools/components/dipole-view.html" %}
+{% include "apps/tools/components/instrument-view.html" %}</section>

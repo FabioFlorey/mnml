@@ -1325,3 +1325,62 @@ input.app-url-field:focus {
   > :is(button, a):not([hidden]):has(~ :is(button, a):not([hidden])) {
   box-shadow: inset 0 -1px 0 var(--site-border);
 }
+
+/* Binary settings: one state owner (native checkbox), one shared visual.
+   Keep the entire labeled row operable; never replace the backing input. */
+label.app-switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--app-target);
+  align-items: center;
+  gap: .65rem;
+  min-height: var(--app-target);
+  cursor: pointer;
+}
+label.app-switch > input[type="checkbox"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.app-switch-track {
+  width: 36px;
+  height: 20px;
+  justify-self: center;
+  position: relative;
+  border: 1px solid var(--site-muted);
+  background: transparent;
+  pointer-events: none;
+}
+.app-switch-track::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 12px;
+  height: 12px;
+  background: var(--site-muted);
+  transition: transform .12s;
+}
+.app-switch > input:checked + .app-switch-track {
+  border-color: var(--site-accent);
+}
+.app-switch > input:checked + .app-switch-track::after {
+  transform: translateX(16px);
+  background: var(--site-accent);
+}
+.app-switch:has(> input:focus-visible) {
+  outline: 2px solid var(--site-muted);
+  outline-offset: 2px;
+}
+.app-switch:has(> input:disabled) {
+  cursor: default;
+  opacity: .5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-switch-track::after { transition: none; }
+}

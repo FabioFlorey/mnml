@@ -1,0 +1,7 @@
+<dialog id="media-video-choice" aria-label="Import video">{{ D.head("Import video", "media-choice-cancel", title_id="", close_label="Cancel", close_text="Cancel") }}
+<p id="media-choice-title" class="media-status"></p>
+<div class="media-views choice-modes"><button id="media-choice-video" type="button" data-fa="video" data-fa-label="Import video" aria-pressed="true">Video</button><button id="media-choice-audio" type="button" data-fa="file-audio" data-fa-label="Import audio only" aria-pressed="false">Audio</button></div>
+<div class="choice-fields"><label>Start<input id="media-choice-start" type="text" value="0:00.000" placeholder="0:00.000" autocomplete="off" spellcheck="false" maxlength="24" aria-label="Start time in minutes and seconds"></label><label>End<input id="media-choice-end" type="text" placeholder="m:ss.sss" autocomplete="off" spellcheck="false" maxlength="24" aria-label="End time in minutes and seconds"></label></div>
+<p id="media-choice-status" class="media-status" role="status"></p>
+<div class="media-tools"><button id="media-choice-confirm" type="button" data-fa="check" data-fa-label="Import selected interval">Import</button></div>
+</dialog>

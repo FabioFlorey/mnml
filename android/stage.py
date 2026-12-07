@@ -42,6 +42,7 @@ def tree_files(directory):
 
 def build_inventory(tracked, variant):
     paths=[root/name for name in tracked]
+    paths.append(root / "requirements.txt")
     for name in ("android/src","android/res","android/assets","android/python","android/native-src",
                  "android/native-libs","android/build/wheels"):
         paths.extend(tree_files(root/name))
@@ -101,8 +102,15 @@ def generate(variant):
     import sys
     sys.path.insert(0,str(root))
     from shared import routes
-    launcher=dest/"apps/launcher/index.html"
-    launcher.write_text(routes.render_launcher(launcher.read_text(encoding="utf-8"),android=True),encoding="utf-8")
+    from shared.views import render_view
+    # Compile source templates only once, on the host. Android serves the
+    # same finished documents without a Jinja runtime dependency.
+    views = {file for file in routes.public(dest, android=True).values()
+             if file.suffix == ".html"}
+    views.add(dest / "apps/planner/laptop.html")
+    for view in sorted(views):
+        view.write_bytes(render_view(view, android=True, root=dest))
+    launcher = dest / "apps/launcher/index.html"
     import json
     java=stage/"java/local/pea/preview"
     java.mkdir(parents=True,exist_ok=True)

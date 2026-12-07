@@ -1,0 +1,7 @@
+{% macro route_nav(label, classes, items) -%}
+<nav class="app-nav {{ classes }}" data-columns="{{ items|length }}" aria-label="{{ label }}">
+{% for item in items %}
+<button type="button" data-route="{{ item.route }}"{% if item.id is defined %} id="{{ item.id }}"{% endif %}{% if item.section is defined %} data-planner-section="{{ item.section }}"{% endif %} data-fa="{{ item.icon }}" data-fa-label="{{ item.label }}">{{ item.label }}{% if item.count is defined %}<span data-icon-count id="{{ item.count }}"></span>{% endif %}</button>
+{% endfor %}
+</nav>
+{%- endmacro %}

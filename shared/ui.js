@@ -122,7 +122,7 @@ const AppUI = (() => {
   const { holdAction, explain, lightDismiss } = help;
   const dialogs = createUiDialogs(element, lightDismiss);
   const { urlPrefix, urlField, ask, choose, discard } = dialogs;
-  const { chooseField, calendar, bounded } = createUiControls(
+  const { chooseField, calendar, bounded, switchField } = createUiControls(
     element,
     dialogs,
     help
@@ -211,6 +211,7 @@ const AppUI = (() => {
     ask,
     choose,
     chooseField,
+    switchField,
     calendar,
     back,
   };

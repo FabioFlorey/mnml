@@ -1,0 +1,55 @@
+<section class="media-panel" id="images" aria-labelledby="images-title">
+<h2 id="images-title" class="media-sr">Images</h2>
+<div class="media-stage image-stage">
+<div class="studio-sources"><button id="open-image" class="media-import" type="button" data-fa="file-import" data-fa-label="Open image file">File</button><button id="direct-image" class="media-import" type="button" data-fa="image" data-fa-label="Take photo">Take photo</button></div><input id="image-capture-file" type="file" accept="image/*" capture="environment" hidden>
+<canvas id="crop-preview" tabindex="0" aria-label="Image editing preview" hidden></canvas>
+</div>
+<div id="image-tools" hidden>
+<nav class="media-views image-views photo-views" aria-label="Image tools">
+<button id="tool-crop" type="button" aria-label="Crop"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2v16h16M2 6h16v16"/></svg></button>
+<button id="tool-rotate" type="button" data-fa="rotate-right" data-fa-label="Rotate">Rotate</button>
+<button id="tool-adjust" type="button" aria-label="Adjustments"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-adjustments"/></svg></button>
+<button id="tool-filters" type="button" aria-label="Filters"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><use href="#media-glyph-looks"/></svg></button>
+</nav>
+<div id="crop-options" class="image-options">
+<div class="media-option-body">
+<div class="zoom-row"><button id="zoom-pan" type="button" data-fa="expand" data-fa-label="Pan zoomed image" aria-pressed="false">Pan</button><input id="zoom-level" type="range" min="1" max="8" step="0.05" value="1" aria-label="Preview zoom"><output id="zoom-value">1×</output><button id="zoom-reset" type="button" data-fa="compress" data-fa-label="Reset zoom">Fit</button></div>
+<div id="custom-ratio" class="custom-row" hidden><label>W <input id="ratio-w" type="number" min="1" max="10000" placeholder="Free" inputmode="numeric"></label><label>H <input id="ratio-h" type="number" min="1" max="10000" placeholder="Free" inputmode="numeric"></label><button id="ratio-set" type="button" data-fa="check" data-fa-label="Set ratio">Set ratio</button></div>
+</div>
+<div class="studio-crop-row"><button id="ratio-open" type="button" aria-haspopup="dialog" aria-label="Crop aspect ratio"><span id="ratio-label">Free</span><span aria-hidden="true">⌄</span></button><button id="crop-apply" type="button" data-fa="check" data-fa-label="Apply crop">Apply crop</button></div>
+</div>
+<div id="rotate-options" class="image-options" hidden>
+<div class="media-option-body">
+<div class="transform-row">
+<button id="rotate-left" type="button" data-fa="rotate-left" data-fa-label="Rotate left 90°">Rotate left 90°</button>
+<button id="rotate-right" type="button" data-fa="rotate-right" data-fa-label="Rotate right 90°">Rotate right 90°</button>
+<button id="mirror-h" type="button" aria-label="Mirror horizontal"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-mirror-h"/></svg></button>
+<button id="mirror-v" type="button" aria-label="Mirror vertical"><svg class="fa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#media-glyph-mirror-v"/></svg></button>
+</div>
+<div class="custom-row"><label>Angle <input id="rotate-angle" type="number" min="-360" max="360" step="0.1" value="0" inputmode="decimal">°</label><button id="rotate-apply" type="button" data-fa="check" data-fa-label="Apply angle">Apply angle</button></div>
+</div>
+</div>
+<div id="adjust-options" class="image-options" hidden>
+<div class="media-option-body">
+<div id="adjust-list" class="adjust-strip" role="group" aria-label="Individual image adjustments"></div>
+<div class="color-slider"><label id="adjust-label" for="adjust-value">Brightness</label><input id="adjust-value" type="range" min="-100" max="100" step="1" value="0"><output id="adjust-number" for="adjust-value">0</output></div>
+</div>
+<div class="media-tools crop-actions"><button id="adjust-apply" type="button" data-fa="check" data-fa-label="Apply adjustments">Apply</button></div>
+</div>
+<div id="filters-options" class="image-options" hidden>
+<div class="media-option-body">
+<div id="filter-categories" class="adjust-strip filter-categories" role="group" aria-label="Filter categories"></div>
+<div id="filter-list" class="filter-strip" role="group" aria-label="Photo filters"></div>
+<p id="filter-empty" class="media-status" hidden>No favorites yet.</p>
+
+</div>
+<div class="media-tools crop-actions filter-controls">
+<div class="color-slider"><label for="filter-strength">Strength</label><input id="filter-strength" type="range" min="0" max="100" step="1" value="100"><output id="filter-number" for="filter-strength">100%</output></div>
+<button id="filter-favorite" type="button" aria-label="Add favorite" aria-pressed="false">☆</button><button id="filter-apply" type="button" data-fa="check" data-fa-label="Apply filter">Apply</button>
+</div>
+</div>
+</div>
+<input id="image-file" type="file" accept="image/*,.dng,.cr2,.cr3,.crw,.nef,.nrw,.arw,.srf,.sr2,.raf,.rw2,.orf,.pef,.raw,.rwl,.3fr,.fff,.iiq,.mos,.mrw,.erf,.dcr,.kdc,.x3f" hidden>
+<img id="image-preview" alt="Image being edited" hidden>
+<p id="image-status" class="media-status" role="status" hidden></p>
+</section>

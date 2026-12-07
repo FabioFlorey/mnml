@@ -471,7 +471,12 @@ class Handler(BaseHTTPRequestHandler):
             assets["/"+file]=(file,"text/javascript; charset=utf-8")
         if self.path not in assets:return self.response(404,{"error":"Unavailable"})
         file,mime=assets[self.path]
-        raw=(Path(__file__).parent/file).read_bytes()
+        source=Path(__file__).parent/file
+        if source.suffix==".html":
+            from shared.views import render_view
+            raw=render_view(source)
+        else:
+            raw=source.read_bytes()
         self.send_response(200);self.send_header("Content-Type",mime);self.send_header("Content-Length",str(len(raw)))
         self.send_header("Cache-Control","no-store, private, max-age=0")
         self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")

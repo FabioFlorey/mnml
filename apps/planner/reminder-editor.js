@@ -72,7 +72,7 @@ const ReminderEditor=(()=>{
   const count=el("input");count.type="number";count.min=1;count.max=100000;count.value=b.count||10;field("Occurrences",count);count.id="reminder-count";
   const lead=field("Notify",select([[0,"At scheduled time"],[5,"5 minutes before"],[10,"10 minutes before"],[15,"15 minutes before"],[30,"30 minutes before"],[60,"1 hour before"],[1440,"1 day before"]],b.lead||0));lead.id="reminder-lead";
   if(!lead.value){const o=el("option",b.lead+" minutes before");o.value=b.lead;lead.append(o);lead.value=b.lead;}
-  const enabled=el("input");enabled.type="checkbox";enabled.checked=!!b.enabled;field("Enabled",enabled).parentElement.classList.add("reminder-enable");enabled.id="reminder-enabled";enabled.parentElement.append(el("span",undefined,"notes-switch"));AppUI.explain(enabled,"Enabled","Enable or disable this reminder without deleting it.");
+  const {input:enabled,row:enabledRow}=AppUI.switchField("Enabled",{id:"reminder-enabled",checked:!!b.enabled,classes:"reminder-field reminder-enable"});form.append(enabledRow);AppUI.explain(enabled,"Enabled","Enable or disable this reminder without deleting it.");
   function conditional(){const recurring=repeat.value!=="once";days.hidden=repeat.value!=="weekdays";interval.parentElement.hidden=repeat.value!=="custom";end.parentElement.hidden=!recurring;until.parentElement.hidden=!recurring||end.value!=="date";count.parentElement.hidden=!recurring||end.value!=="count";}
   repeat.onchange=end.onchange=conditional;conditional();
   AppUI.bounded(interval,{title:"Repeat interval",presets:[1,5,10,15,30,60,120,360,720,1440,10080,43200,525600],format:duration,unit:"min",help:"Repeat after this elapsed duration, rather than at a fixed calendar time."});
