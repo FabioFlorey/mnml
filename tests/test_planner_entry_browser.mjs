@@ -30,8 +30,8 @@ try{
    assert.equal(before.rows,0,route+" tested before delayed data");
    assert.equal(await f.ev("document.querySelector('#note-list').hasAttribute('data-initializing')"),true);
    assert.deepEqual(await f.ev("entrySignals"),[]);
-   assert.equal(before.toolbar.visible,!alternate,route+" global toolbar");
-   assert.equal(before.sort.visible,alternate,route+" alternate toolbar");
+   assert.equal(before.toolbar.visible,true,route+" common toolbar");
+   assert.equal(before.sort,null,route+" no alternate toolbar");
    await f.until("document.querySelectorAll('.note-row').length==="+count,"Loaded "+route);
    await f.until("entrySignals.length===1","One ready frame "+route);
    const after=await f.ev(shape);

@@ -6,6 +6,15 @@ approval.
 
 ## [Unreleased] — 2026-12-07
 
+- Use one rendered Planner collection toolbar for Notes (including search
+  and folder scopes), Reminders, Tasks, Projects and the Events list.
+  Remove the orphan reminder count strip and Notes navigation badges
+  and alternate sort/count strip.
+- Omit absent or already-known note folder metadata; align dates and
+  reminder title state glyphs using the common metadata construction.
+- Record R5, the common collection presentation rule, and test equal
+  shortcut geometry, absent counters and nonredundant folder labels.
+
 - Establish the mandatory five-command Planner collection submenu for
   Notes, Reminders, Events, Tasks and Projects: New folder, New object,
   date sort, object-specific filter and search. Preserve the existing

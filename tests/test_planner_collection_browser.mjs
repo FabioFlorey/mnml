@@ -66,6 +66,91 @@ const api = (name, data = {}) =>
       ')'
   );
 try {
+  for (const width of [320, 393]) {
+    await f.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 740,
+      mobile: true,
+      deviceScaleFactor: 1,
+    });
+    let reference = null;
+    for (const route of [
+      '/planner/',
+      '/planner/?scope=pinned',
+      '/planner/search/?q=fixture',
+      '/planner/reminders/',
+      '/planner/tasks/',
+      '/planner/projects/',
+      '/planner/calendar/',
+    ]) {
+      await go(route);
+      if (route.includes('/calendar/')) {
+        await until(
+          "!!document.querySelector('.planner-calendar-modes select')",
+          'Calendar selector'
+        );
+        await ev(
+          "(()=>{const n=document.querySelector('.planner-calendar-modes select');n.value='events';n.dispatchEvent(new Event('change',{bubbles:true}));})()"
+        );
+      }
+      await until(
+        "!!document.querySelector('.planner-collection-toolbar:not([hidden])')",
+        'Common toolbar'
+      );
+      const shape = await ev(
+        `(()=>{const bar=document.querySelector('.planner-collection-toolbar:not([hidden])'),rect=bar.getBoundingClientRect(),nav=document.querySelector('.planner-section-nav').getBoundingClientRect(),buttons=[...bar.querySelectorAll('button[data-collection-action]')],rows=buttons.map(b=>b.getBoundingClientRect());return {keys:buttons.map(b=>b.dataset.collectionAction),count:!!document.querySelector('#note-count,.reminder-utility-strip,.planner-collection-toolbar [data-icon-count]'),gap:Math.round((rect.top-nav.bottom)*100)/100,height:rect.height,width:rect.width,buttons:rows.map(r=>[r.width,r.height,r.top-rect.top])};})()`
+      );
+      assert.deepEqual(
+        shape.keys,
+        ['list', 'pinned', 'folders', 'new', 'sort'],
+        route
+      );
+      assert.equal(shape.count, false, route + ' no ad hoc count');
+      assert.ok(Math.abs(shape.gap) < 1, route + ' no extra gap');
+      assert.ok(
+        shape.buttons.every(
+          ([w, h, y]) => w >= 44 && h >= 44 && Math.abs(y) < 1
+        ),
+        route + ' same touch targets'
+      );
+      if (reference)
+        assert.deepEqual(
+          shape,
+          reference,
+          route + ' identical toolbar geometry'
+        );
+      else reference = shape;
+    }
+  }
+  await go('/planner/');
+  await until(
+    "document.querySelectorAll('#note-list .note-row').length===2",
+    'Fixture notes'
+  );
+  const metadata = await ev(
+    `Object.fromEntries([...document.querySelectorAll('#note-list .note-row')].map(r=>[r.querySelector('.app-list-title').textContent.trim(),[...r.querySelector('.note-meta').children].map(n=>[n.className,n.textContent])]))`
+  );
+  assert.equal(
+    metadata['Unfiled fixture'].length,
+    1,
+    'Only date when no folder exists'
+  );
+  assert.ok(metadata['Unfiled fixture'][0][0].includes('planner-meta-date'));
+  assert.equal(metadata['Pinned fixture'][0][1], 'Folder');
+  const folder = await ev('state.folders[0].id');
+  await go('/planner/?folder=' + encodeURIComponent(folder));
+  await until(
+    "!!document.querySelector('#note-list .note-row')",
+    'Scoped note'
+  );
+  assert.equal(
+    await ev("document.querySelector('.note-meta').children.length"),
+    1,
+    'Do not repeat current folder'
+  );
+  console.log(
+    'PASS: common toolbar geometry, no loose counters or redundant folder labels'
+  );
   for (const [route, kind] of [
     ['/planner/', 'note'],
     ['/planner/reminders/', 'reminder'],

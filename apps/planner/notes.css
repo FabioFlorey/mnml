@@ -96,7 +96,6 @@ body[data-view=edit] .title-field{margin:.25rem 0 .45rem;padding:0;min-width:0}b
 .page-menu-section,.settings-section{border:0}
 .page-menu-section>summary,.settings-section>summary{cursor:pointer;padding:.65rem .2rem;font:.85rem var(--ui-font);min-height:44px}
 .page-menu-section .notes-field{margin:.3rem 0}.page-menu-section .notes-field input,.page-menu-section .notes-field select{min-height:44px}
-.notes-toolbar{margin:.25rem 0;gap:.2rem}
 .page-dialog .danger-action,.row-menu-panel .danger-action{color:var(--site-accent)}
 .page-dialog .danger-action{width:100%;text-align:left;border:0;border-top:1px solid var(--site-border);margin-top:.3rem;padding:.6rem .35rem}
 .settings-content{padding:.1rem .3rem .65rem}
@@ -158,15 +157,6 @@ body[data-view] main{padding-bottom:max(1rem,env(safe-area-inset-bottom))}
 
 .audio-live-status{display:flex;align-items:center;justify-content:space-between;gap:.5rem}.audio-live-status:has(>[hidden]:first-child){display:none}.audio-live-status button{flex:none}
 
-.notes-filters{display:flex;align-items:stretch;gap:.45rem;margin:0 0 .4rem}
-.notes-filters>a{display:flex;flex:1;align-items:center;justify-content:center;gap:.25rem;min-height:44px;min-width:0;border-bottom:1px solid var(--site-border);text-decoration:none;color:var(--site-muted);font:.8rem/1.2 "Pixelify Sans",monospace;text-align:center;overflow-wrap:anywhere}
-.notes-filters>a.icon-only{border-bottom:1px solid var(--site-border);min-height:44px;min-width:44px}
-.notes-filters>a[aria-current=page]{border-bottom-color:transparent;color:var(--selection-fg,var(--site-fg))}
-.notes-filters>a span{color:var(--site-muted);font-variant-numeric:tabular-nums}
-
-.notes-filters[hidden]{display:none}
-
-
 .notes-collection-name,.notes-collection-end{display:flex;align-items:center;gap:.6rem;min-width:0}
 .notes-collection-name{flex:1}
 .notes-collection-name span:last-child{color:var(--site-fg);overflow-wrap:anywhere}
@@ -177,14 +167,6 @@ body[data-view] main{padding-bottom:max(1rem,env(safe-area-inset-bottom))}
 .calendar-grid button[aria-pressed=true]{color:var(--site-fg);font-weight:700;background:transparent;box-shadow:none;border:0}
 .calendar-grid button.today{border:0;text-decoration:underline}
 
-/* Single row: filters, create, sort. Folder/tag scopes hide only filters. */
-.notes-toolbar{display:flex;align-items:stretch;gap:0;flex-wrap:nowrap;margin:.3rem 0 .5rem}
-.notes-toolbar>.notes-filters{flex:3 1 0;min-width:0;margin:0;gap:0}
-.notes-toolbar>.notes-filters>a{flex:1 1 0;padding:0;min-width:44px}
-.notes-toolbar>#new-note,.notes-toolbar>#note-sort{flex:1 1 0;min-width:44px;min-height:44px;height:44px;margin:0;padding:0;border:0;background:transparent}
-.notes-toolbar>#new-note{color:var(--site-muted)}
-.notes-toolbar>#note-sort:hover,.notes-toolbar>#note-sort:focus-visible{color:var(--site-accent)}
-.notes-toolbar>.notes-filters[hidden]{display:none}
 
 /* Pastels are semantic choices, not raw user-supplied CSS. Their muted
    dark equivalents keep foreground text readable. Monochrome uses only
@@ -268,18 +250,9 @@ body.notes-accessory-visible main{padding-bottom:calc(58px + env(safe-area-inset
 /* Categories collection pattern; document editor remains independent. */
 .notes-heading{justify-content:flex-start;gap:.45rem}
 .notes-heading button{border:0;background:transparent;min-width:44px;min-height:44px}
-main>.notes-toolbar,.notes-sort-strip,.notes-command-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0;padding:0;border:0}
-main>.notes-toolbar>.notes-filters{display:contents}
-main>.notes-toolbar>.notes-filters[hidden]{display:none}
-main>.notes-toolbar>#new-note{grid-column:4}
-main>.notes-toolbar>#note-sort{grid-column:5}
-main>.notes-toolbar button,.notes-sort-strip button,.notes-command-strip button{display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;border:0;border-bottom:2px solid transparent;background:transparent;padding:0;color:var(--site-muted)}
-main>.notes-toolbar button[aria-current=page],.notes-sort-strip button[aria-pressed=true]{border-bottom-color:transparent;color:var(--selection-fg,var(--site-fg))}
-.notes-sort-strip #note-count,.notes-command-strip #note-count{grid-column:5}
-.notes-sort-strip output,.notes-command-strip output{display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1.15;color:var(--site-fg);gap:1px}
-.notes-sort-strip output small,.notes-command-strip output small,.notes-row-count small{font:.65rem "Pixelify Sans",monospace;color:var(--site-muted)}
-body[data-view=search] main>.notes-toolbar,body[data-view=list]:has(#note-filters[hidden]) main>.notes-toolbar{display:none}
-body[data-view=search] main>.notes-toolbar>#new-note,body[data-view=list]:has(#note-filters[hidden]) main>.notes-toolbar>#new-note{grid-column:4}
+.notes-command-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0;padding:0;border:0}
+.notes-command-strip button{display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;border:0;background:transparent;padding:0;color:var(--site-muted)}
+.notes-row-count small{font:.65rem "Pixelify Sans",monospace;color:var(--site-muted)}
 .notes-status-line:has(#status:empty){display:none}
 .notes-status-line{margin:.25rem 0}
 .notes-status-line #status{max-width:100%;text-align:left}
@@ -292,8 +265,6 @@ body[data-view=search] main>.notes-toolbar>#new-note,body[data-view=list]:has(#n
 body[data-view=settings] .app-segments button:not([aria-pressed=true]){border-bottom-color:transparent}
 body[data-view=settings] .backup-actions button{background:transparent;border:0}
 
-.notes-filters>button{position:relative;gap:.25rem}
-.notes-sort-strip #new-note{grid-column:4;color:var(--site-muted)}
 .notes-status-line #status{display:block}
 body[data-view=settings] .settings-row:has(.app-bounded){grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
 .reminder-dialog form{gap:.4rem;padding:0 .7rem .6rem}
@@ -323,8 +294,6 @@ body[data-view=settings] .settings-row:has(.app-bounded){grid-template-columns:m
 .audio-dialog .audio-timer{font:2rem/1.5 "Pixelify Sans",monospace;color:var(--site-accent);font-variant-numeric:tabular-nums}
 .audio-dialog .audio-controls{margin:.25rem 0}
 
-main>.notes-toolbar>.notes-filters>button{padding:0;min-height:44px;min-width:44px}
-.notes-sort-strip #new-note{margin:0;padding:0;border:0;background:transparent}
 
 .reminder-clock-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem}
 .reminder-clock-part{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:end}
@@ -431,14 +400,10 @@ body[data-view=edit] .note-block:only-child[data-type=text] .block-text:empty::b
 .block-menu[data-mode=image]{grid-template-columns:1fr 1fr}
 .block-menu[data-mode=image] .image-menu-heading{grid-column:1/-1;color:var(--site-muted);font:.75rem var(--ui-font);padding:4px 6px 0}
 
-/* Keep folder and date as the same two metadata fields for every note. */
+/* Title glyphs never change the optional folder/date metadata. */
 .note-title-flags{display:inline-flex;align-items:center;vertical-align:baseline;gap:.3em;margin-inline-end:.4em;white-space:nowrap;color:var(--site-muted)}
 .note-title-flags>.planner-row-state{margin:0;vertical-align:baseline}
-#note-list .note-meta>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#note-list .note-meta>span:last-child{flex:0 0 auto;white-space:nowrap}
 
-/* A scoped note collection must not flash the global toolbar. */
-html[data-planner-scoped] body[data-view=list] main>.notes-toolbar{display:none}
 
 /* Never present fallback-font rows or a list before its saved scroll anchor. */
 #note-list[data-initializing]{visibility:hidden}

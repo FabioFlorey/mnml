@@ -194,14 +194,10 @@ function collections(){
  const scopedFolder=params.has("folder")||params.has("tag");
  const filters=$("note-filters");
  if(!filters)return;
- // Folder/tag views retain their scope and do not imply a global filter.
- filters.hidden=scopedFolder;
  $("folder-up").hidden=!scopedFolder;
+ const selected=scopedFolder?"folders":scope==="pinned"?"pinned":scope==="all"?"all":null;
  for(const a of filters.querySelectorAll("[data-note-filter]")){
-  const key=a.dataset.noteFilter,n={all:state.active,pinned:state.pinned,folders:state.folders.length}[key];
-  if((key===scope||key==="folders"&&scopedFolder)&&!a.hidden)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
-  $("scope-"+key).textContent=Number.isInteger(n)?" "+n:"";
-  a.setAttribute("aria-label",tr({all:"All notes",pinned:"Pinned notes",folders:"Folders"}[key])+(Number.isInteger(n)?", "+n:""));
+  if(a.dataset.noteFilter===selected)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
  }
 }
 function actionMenu(label,buttons){
@@ -213,9 +209,9 @@ document.addEventListener("toggle",e=>{const d=e.target;if(d.open&&d.matches(".n
 function row(n){
  const item=el("article",undefined,"note-row app-list-row"),a=el("a",undefined,"app-list-title");highlight(a,n.display_title||n.title||"Untitled");a.href="/planner/edit/?id="+encodeURIComponent(n.id);item.dataset.id=n.id;
  a.onclick=()=>{rememberList();try{sessionStorage.setItem("notes-reading-order",JSON.stringify([...$("note-list").querySelectorAll(".note-row")].map(x=>x.dataset.id)));sessionStorage.setItem("notes-return",location.pathname+location.search);}catch{}};
- const meta=el("div",undefined,"note-meta app-list-meta");const scoped=params.has("folder")?params.get("folder")===n.folder:scope==="unfiled"&&!n.folder;
- if(!scoped)meta.append(el("span",state.folders.find(f=>f.id===n.folder)?.name||tr("Unfiled")));
- meta.append(el("span",stamp(n.updated)));
+ const folder=n.folder&&params.get("folder")!==n.folder?state.folders.find(f=>f.id===n.folder)?.name:null;
+ const meta=Planner.collectionMeta({folder,date:stamp(n.updated)});
+ meta.classList.add("note-meta");
  // Status glyphs belong to the title, not the folder/date metadata row.
  const flags=el("span",undefined,"note-title-flags");
  if(n.pinned)flags.append(Planner.pinIcon());
@@ -259,7 +255,7 @@ async function list(reset=true,initial=null){
  try{d=await api("list",query,undefined,preloaded);await NotesLocal.put("cache",key,d).catch(()=>{});}catch(e){d=await NotesLocal.get("cache",key).catch(()=>null);if(!d)d={notes:[],total:0};}
  if(v!==version)return;
  if(reset){$("note-list").replaceChildren();offset=0;collections();}
- $("note-list").append(...d.notes.map(row));offset+=d.notes.length;$("more").hidden=offset>=d.total;showCount(d.total);status(offline?"OFFLINE":"");
+ $("note-list").append(...d.notes.map(row));offset+=d.notes.length;$("more").hidden=offset>=d.total;status(offline?"OFFLINE":"");
  if(!d.total)$("note-list").append(el("p",tr(offline?"No cached notes in this view.":"No notes."),"notes-muted"));
  listInitialized=true;
 }
@@ -763,7 +759,7 @@ async function reminderView(){
  if(!reminderTools)reminderTools=Planner.collectionTools("Reminder views",[
   ["active","Active"],["all","All"],...Object.entries(reminderStates).map(([v,x])=>[v,x[1]]),["secret","Secret"]
  ],"active",reminderView,[["due","Scheduled time"],["recent","Most recent"],["title","Title"]],"reminder");
- const diagnostics=$("reminder-diagnostics");if(diagnostics&&!reminderTools.menu.contains(diagnostics)){AppIcons.set(diagnostics,"gear","Notification diagnostics",true);reminderTools.menu.lastChild.append(diagnostics);}
+ const diagnostics=$("reminder-diagnostics");if(diagnostics&&!reminderTools.menu.contains(diagnostics)){AppIcons.set(diagnostics,"gear","Notification diagnostics",true);reminderTools.menu.lastChild.append(diagnostics);diagnostics.hidden=false;}
  const tools=reminderTools.state;
  const rows=data.reminders.filter(r=>{
   const st=reminderState(r,now);
@@ -774,11 +770,15 @@ async function reminderView(){
  rows.sort((a,b)=>Number(b.pinned)-Number(a.pinned)||(tools.sort==="title"?(a.title||a.note_title).localeCompare(b.title||b.note_title):tools.sort==="recent"?time(b)-time(a):time(a)-time(b)));
  out.replaceChildren();
  for(const r of rows){
-   const card=el("article",undefined,"note-row reminder-row"),link=el("a",r.title||r.note_title);link.href=Planner.reminderLink(r.note_id,r.id);
+   const card=el("article",undefined,"note-row reminder-row app-list-row"),link=el("a",r.title||r.note_title,"app-list-title");link.href=Planner.reminderLink(r.note_id,r.id);
    const state=reminderState(r,now),glyph=el("span",undefined,"planner-row-state");const label=state==="completed"&&r.last_sent?"Sent":reminderStates[state][1];AppIcons.set(glyph,reminderStates[state][0],label);glyph.dataset.status=state;glyph.setAttribute("role","img");link.prepend(glyph);card.append(link);
    const due=r.snooze??r.next_due,details=due!=null?stamp(due*1000):r.last_sent?stamp(r.last_sent*1000):"";
-   const meta=el("div",details+(r.note_title!==r.title&&r.title?(details?" · ":"")+r.note_title:""),"notes-muted");
-   if(r.pinned)meta.append(Planner.pinIcon());if(r.hidden||r.owner_hidden)meta.append(Planner.secretIcon());card.append(meta);
+   const meta=Planner.collectionMeta({context:r.title&&r.note_title!==r.title?r.note_title:null,date:details});
+   meta.classList.add("note-meta");
+   const flags=el("span",undefined,"note-title-flags");
+   if(r.pinned)flags.append(Planner.pinIcon());if(r.hidden||r.owner_hidden)flags.append(Planner.secretIcon());
+   if(flags.childElementCount)link.prepend(flags);
+   card.append(meta);
    const actions=[Planner.pinButton(r.pinned,async pinned=>{await api("planner_collection",{kind:"reminder",owner:r.note_id,id:r.id,pinned});await reminderView();}),Planner.secretButton(r.hidden,async hidden=>{await api("planner_reminder_privacy",{owner:r.note_id,id:r.id,hidden});await reminderView();}),button("Delete permanently",async()=>{
     if(await AppUI.ask(tr("Delete this reminder?"))){await api("planner_delete_reminder",{owner:r.note_id,id:r.id,revision:r.owner_revision,confirm:true});await reminderView();}
    })];
@@ -793,7 +793,7 @@ async function reminderView(){
    out.append(card);
  }
  if(!rows.length)out.append(el("p",tr("No reminders."),"notes-muted"));
- showCount(rows.length,"reminder");status("");
+ status("");
  const testNotification=()=>api("reminder_test",{}).then(()=>status("TEST REQUESTED")).catch(e=>status(e.message));
  const native=window.PeaNative;
  $("reminder-diagnostics").onclick=()=>{$("reminder-diagnostics-panel").hidden=!$("reminder-diagnostics-panel").hidden;};
@@ -815,10 +815,6 @@ async function folderView(){
  tags.replaceChildren();if(state.tags?.length){tags.append(el("h2",tr("Tags")));for(const t of state.tags)tags.append(collection("#"+t.name,t.count,"/planner/?tag="+encodeURIComponent(t.name)));}
  status(offline?"OFFLINE":"");
 }
-function showCount(total,kind="note"){
- const out=$("note-count");if(!out)return;
- out.firstElementChild.textContent=String(total);out.lastElementChild.textContent=tr(total===1?kind:kind+"s");
-}
 function setupNotesControls(){
  const descriptions={
  all:["All notes","Browse all saved notes."],folders:["Folders","Browse notes by folder or tag."],search:["Search","Find notes by title, text or tags."],reminders:["Reminders","Review upcoming, overdue and completed reminders."],settings:["Settings","Change editor preferences and manage backups."],
@@ -837,7 +833,6 @@ function setupNotesControls(){
  undo:["Undo","Undo the last document edit."],redo:["Redo","Redo an undone document edit."],image:["Image","Insert an image from a local file."],"paste-image":["Paste image","Insert an image from the clipboard."],"find-replace":["Find and replace","Find text in this note and optionally replace it."],link:["Link","Find another note to link."],delete:["Delete permanently","Delete this note permanently after confirmation."]
  };
  for(const [id,d] of Object.entries(definitions))AppUI.explain($(id),...d);
- for(const b of document.querySelectorAll("[data-note-sort]"))AppUI.explain(b,()=>b.getAttribute("aria-label"),"Choose the ordering of notes.");
  if($("folder-up"))$("folder-up").onclick=()=>location.assign("/planner/folders/");
 }
 setupNotesControls();
@@ -850,12 +845,8 @@ if($("planner-laptop-settings"))$("planner-laptop-settings").onclick=()=>Planner
  // Layout depends on the route, not on asynchronous database or audio work.
  // Commit the final toolbar geometry before the first await.
  if(noteListView){
-  const strip=document.querySelector(".notes-sort-strip"),create=$("new-note"),sort=$("sort");
-  const alternate=view==="search"||$("note-filters")?.hidden;
-  strip.hidden=!alternate;
-  if(alternate&&create.parentElement!==strip)strip.insertBefore(create,$("note-count"));
+  const sort=$("sort");
   const initialSort=params.get("sort")||listPosition?.sort;if([...sort.options].some(o=>o.value===initialSort))sort.value=initialSort;
-  for(const b of document.querySelectorAll("[data-note-sort]"))b.setAttribute("aria-pressed",String(b.dataset.noteSort===sort.value));
   if(params.has("tag"))document.querySelector("h1").textContent="#"+params.get("tag");
   else if(scope==="pinned")document.querySelector("h1").textContent=tr("Pinned");
   else if(scope==="unfiled")document.querySelector("h1").textContent=tr("Unfiled");
@@ -883,9 +874,8 @@ if($("planner-laptop-settings"))$("planner-laptop-settings").onclick=()=>Planner
   if($("search")){let debounce;$("search").oninput=()=>{clearTimeout(debounce);debounce=setTimeout(()=>list(true).catch(e=>status(e.message)),200);};}
   const sort=$("sort"),sortButton=$("note-sort");
   const sortLabel=()=>sortButton.setAttribute("aria-label",tr("Sort notes")+": "+tr(sort.selectedOptions[0]?.textContent||""));
-  const syncSort=()=>{sortLabel();for(const b of document.querySelectorAll("[data-note-sort]"))b.setAttribute("aria-pressed",String(b.dataset.noteSort===sort.value));};
+  const syncSort=sortLabel;
   sort.onchange=()=>{syncSort();list(true).catch(e=>status(e.message));};syncSort();
-  for(const b of document.querySelectorAll("[data-note-sort]"))b.onclick=()=>{if(sort.value!==b.dataset.noteSort){sort.value=b.dataset.noteSort;sort.dispatchEvent(new Event("change",{bubbles:true}));}};
   let sorting=false;
   sortButton.onclick=async()=>{
    if(sorting)return;sorting=true;

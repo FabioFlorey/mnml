@@ -112,9 +112,6 @@ main>.planner-section-nav>button.icon-only[aria-current=page]{color:var(--select
 
 .planner-calendar-grid button[aria-pressed=true] span{background:transparent;font-weight:700}
 
-.planner-collection-toolbar button[aria-pressed=true]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
-.reminder-utility-strip{display:flex;justify-content:flex-end;min-height:0}
-.reminder-utility-strip #note-count{margin-left:auto;flex-direction:row;gap:.3rem;font-size:.75rem}
 .reminder-row .reminder-schedule-action{position:absolute;right:0;top:.2rem;border:0;background:transparent;color:var(--site-muted);min-height:44px;min-width:44px}
 .reminder-row:has(.reminder-schedule-action){padding-inline-end:44px}
 

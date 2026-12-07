@@ -373,7 +373,7 @@ try{
  await until("!!document.querySelector('#note-list .app-list-title .fa-secret')","Secret note title icon");
  assert.equal(await ev("!!document.querySelector('#note-list .app-list-title .fa-secret')"),true,"Secret glyph is in title");
  const afterSecret=await dateBounds();
- assert.equal(afterSecret.count,2);assert.equal(beforeSecret.count,2);
+ assert.equal(afterSecret.count,beforeSecret.count);assert.ok(beforeSecret.count===1||beforeSecret.count===2);
  assert.equal(afterSecret.text,beforeSecret.text);
  assert.equal(afterSecret.x,beforeSecret.x);assert.equal(afterSecret.width,beforeSecret.width);
 
@@ -406,9 +406,9 @@ try{
   heights.push(await ev("document.querySelector('.notes-heading').getBoundingClientRect().height"));
   assert.deepEqual(await ev("[...document.querySelectorAll('.notes-heading [data-collection-command]')].map(b=>b.dataset.collectionCommand)"),["new-folder","new","sort","filter","search"],path);
 
-  if(path!=="/planner/"&&path!=="/planner/calendar/"){
-   await until("document.querySelectorAll('[data-collection-action]').length===5","Shared five actions");
-   assert.deepEqual(await ev("[...document.querySelectorAll('[data-collection-action]')].map(b=>b.dataset.collectionAction)"),["list","pinned","folders","new","sort"]);
+  if(path!=="/planner/calendar/"){
+   await until("document.querySelectorAll('.planner-collection-toolbar [data-collection-action]').length===5","Shared five actions");
+   assert.deepEqual(await ev("[...document.querySelectorAll('.planner-collection-toolbar [data-collection-action]')].map(b=>b.dataset.collectionAction)"),["list","pinned","folders","new","sort"]);
   }
  }
  assert.ok(heights.every(h=>h===heights[0]),JSON.stringify(heights));

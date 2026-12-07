@@ -290,7 +290,7 @@ function createPlannerCalendar({ api, views, controls, navigation, save }) {
         eventTools.state.filter = 'all';
         eventTools.state.q = '';
         if (!folder && eventTools.state.scope !== 'all')
-          actions.querySelector('[data-collection-action=list]')?.click();
+          await eventTools.chooseScope('all');
         else await openEvents();
       });
     };
@@ -480,6 +480,7 @@ function createPlannerCalendar({ api, views, controls, navigation, save }) {
     async function draw() {
       const epoch = ++generation;
       controls.hidden = mode === 'events';
+      eventTools?.showToolbar(mode === 'events');
       const title = document.getElementById('planner-title');
       if (title)
         title.textContent =

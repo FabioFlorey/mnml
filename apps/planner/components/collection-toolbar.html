@@ -1,0 +1,26 @@
+{# Canonical collection shortcuts: no badges, captions or result counter. #}
+{% macro toolbar(notes=false) -%}
+<div class="planner-collection-toolbar{% if notes %} notes-toolbar{% endif %}" data-component="planner-collection-toolbar" role="group" aria-label="Collection actions">
+  <div class="planner-collection-scopes"{% if notes %} id="note-filters"{% endif %}>
+    {% for key, label, icon, route in [
+      ("list", "All notes" if notes else "List", "list", "/planner/"),
+      ("pinned", "Pinned notes" if notes else "Pinned", "thumbtack", "/planner/?scope=pinned"),
+      ("folders", "Folders", "folder", "/planner/folders/")
+    ] %}
+    <button type="button" data-collection-action="{{ key }}"{% if notes %} data-route="{{ route }}" data-note-filter="{{ "all" if key == "list" else key }}"{% endif %} data-fa="{{ icon }}" data-fa-label="{{ label }}">{{ label }}</button>
+    {% endfor %}
+  </div>
+  <button type="button" data-collection-action="new"{% if notes %} id="new-note" data-route="/planner/edit/"{% endif %} data-fa="file-circle-plus" data-fa-label="New">New</button>
+  <button type="button" data-collection-action="sort"{% if notes %} id="note-sort"{% endif %} data-fa="sort-notes" data-fa-label="{{ "Sort notes" if notes else "Sort" }}" aria-haspopup="dialog">Sort</button>
+  {% if notes %}
+  <select hidden id="sort" aria-label="Sort notes">
+    <option value="newest">Recently edited</option>
+    <option value="oldest">Oldest</option>
+    <option value="title">Title</option>
+  </select>
+  {% endif %}
+</div>
+{%- endmacro %}
+{% macro prototype() -%}
+<template id="planner-collection-toolbar-template">{{ toolbar() }}</template>
+{%- endmacro %}

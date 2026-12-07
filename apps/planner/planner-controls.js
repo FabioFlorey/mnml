@@ -48,8 +48,8 @@ function createPlannerControls(api) {
     Task: 'square-check',
     Event: 'calendar-days',
   };
-  const btn = (name, fn, icon = icons[name]) => {
-    const b = el('button', tr(name));
+  const btn = (name, fn, icon = icons[name], existing = null) => {
+    const b = existing || el('button', tr(name));
     b.type = 'button';
     b.dataset.action = name;
     if (icon) {
@@ -249,6 +249,21 @@ function createPlannerControls(api) {
     n.lastChild.classList.add('row-menu-panel');
     return n;
   }
+  function collectionMeta({ folder, date, context }) {
+    const meta = el('div', undefined, 'app-list-meta planner-collection-meta');
+    if (folder || context)
+      meta.append(
+        el(
+          'span',
+          folder || context,
+          folder ? 'planner-meta-folder' : 'planner-meta-context'
+        )
+      );
+    if (date) meta.append(el('span', date, 'planner-meta-date'));
+    meta.hidden = !meta.childElementCount;
+    return meta;
+  }
+
   // Every collection submenu begins with the same five real commands.
   // Stable command IDs are independent of localization and object names.
   function collectionCommands(kind, handlers) {
@@ -372,11 +387,9 @@ function createPlannerControls(api) {
     });
     const n = menu(label, ...commands);
     n.classList.add('planner-section-menu');
-    const bar = el(
-      'div',
-      undefined,
-      'notes-command-strip planner-collection-toolbar'
-    );
+    const bar = document
+      .getElementById('planner-collection-toolbar-template')
+      .content.firstElementChild.cloneNode(true);
     const nav = document.querySelector('.planner-section-nav');
     const heading = document.querySelector('.notes-heading h1');
     const baseTitle = heading?.textContent;
@@ -487,17 +500,21 @@ function createPlannerControls(api) {
       sync();
       await refresh();
     };
-    const controls = [
-      btn('List', () => chooseScope('all'), 'list'),
-      btn('Pinned', () => chooseScope('pinned'), 'thumbtack'),
-      btn('Folders', folderMenu, 'folder'),
-      btn('New', create, 'file-circle-plus'),
-      btn('Sort', sort, 'sort-notes'),
-    ];
-    for (const [i, b] of controls.entries())
-      b.dataset.collectionAction = ['list', 'pinned', 'folders', 'new', 'sort'][
-        i
-      ];
+    const shortcuts = {
+      list: ['List', () => chooseScope('all'), 'list'],
+      pinned: ['Pinned', () => chooseScope('pinned'), 'thumbtack'],
+      folders: ['Folders', folderMenu, 'folder'],
+      new: ['New', create, 'file-circle-plus'],
+      sort: ['Sort', sort, 'sort-notes'],
+    };
+    const controls = [...bar.querySelectorAll('[data-collection-action]')].map(
+      (button) => btn(...shortcuts[button.dataset.collectionAction], button)
+    );
+    const calendarScope = options.detached
+      ? controls
+          .slice(0, 3)
+          .map((button) => btn(...shortcuts[button.dataset.collectionAction]))
+      : [];
     function sync() {
       if (!options.detached && heading && baseTitle)
         heading.textContent = state.folderName
@@ -517,16 +534,17 @@ function createPlannerControls(api) {
           );
       }
     }
-    if (options.detached) {
-      // Calendar's collection actions are integrated into its own menu,
-      // with no second toolbar. Folder navigation remains available.
-      n.lastChild.append(...controls.slice(0, 3));
-    } else {
-      bar.append(...controls);
-      nav?.after(bar);
+    function showToolbar(show) {
+      bar.hidden = !show;
+      for (const button of calendarScope) button.hidden = show;
     }
+    if (options.detached) {
+      n.lastChild.append(...calendarScope);
+      showToolbar(false);
+    }
+    nav?.after(bar);
     sync();
-    return { state, menu: n };
+    return { state, menu: n, bar, showToolbar, chooseScope };
   }
   function stateSelector(label, values, value, change) {
     const n = segments(label, values, value, change);
@@ -627,6 +645,7 @@ function createPlannerControls(api) {
     secretIcon,
     rowMenu,
     collectionCommands,
+    collectionMeta,
     collectionTools,
     stateSelector,
     field,

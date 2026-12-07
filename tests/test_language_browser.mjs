@@ -80,7 +80,7 @@ try{
   await until("document.querySelectorAll('#note-list .note-row').length===1","Pinned fixture list");
   assert.equal(await ev("document.querySelector('#notes-view-menu [aria-current=page]').dataset.noteView"),"all");
   assert.equal(await ev("document.querySelector('#note-filters [aria-current=page]').dataset.noteFilter"),"pinned");
-  assert.equal(await ev("(()=>{const links=[...document.querySelectorAll('#note-filters :is(a,button)')];return links.length===3&&links.every((a,i)=>a.classList.contains('icon-only')&&a.querySelector('.fa-'+['list','thumbtack','folder'][i])&&a.getAttribute('aria-label')&&a.querySelector('[data-icon-count]')&&[...a.childNodes].every(n=>n.nodeType===1||!n.textContent.trim())&&a.getBoundingClientRect().height>=44&&a.getBoundingClientRect().width>=44)})()"),true,"Notes filter icons, counts and accessible targets");
+  assert.equal(await ev("(()=>{const links=[...document.querySelectorAll('#note-filters :is(a,button)')];return links.length===3&&links.every((a,i)=>a.classList.contains('icon-only')&&a.querySelector('.fa-'+['list','thumbtack','folder'][i])&&a.getAttribute('aria-label')&&!a.querySelector('[data-icon-count]')&&[...a.childNodes].every(n=>n.nodeType===1||!n.textContent.trim())&&a.getBoundingClientRect().height>=44&&a.getBoundingClientRect().width>=44)})()"),true,"Notes filter icons, no badges and accessible targets");
 
   assert.equal(await ev("(()=>{const a=[...document.querySelectorAll('.notes-toolbar a,.notes-toolbar button')];const r=a.map(x=>x.getBoundingClientRect());return a.length===5&&r.every(x=>x.height>=44&&x.width>=44&&Math.abs(x.top-r[0].top)<1)&&!!a[3].querySelector('.fa-file-circle-plus')&&!!a[4].querySelector('.fa-sort-notes')&&a.every(x=>x.classList.contains('icon-only'))})()"),true,"Five icons in one row");
   await ev("document.querySelector('#note-sort').click()");
@@ -123,7 +123,7 @@ try{
   await until("location.pathname==='/planner/folders/'&&!!document.querySelector('#folder-links a')","Folder link from Notes menu");
   await ev("document.querySelector('#folder-links a').click()");
   await until("new URLSearchParams(location.search).has('folder')&&!!document.querySelector('#note-list .note-row')","Folder view");
-  assert.equal(await ev("document.querySelector('#note-filters').hidden"),true);
+  assert.equal(await ev("document.querySelector('#note-filters [aria-current=page]').dataset.noteFilter"),"folders");
   assert.equal(await ev("document.querySelector('#notes-view-menu [aria-current=page]').dataset.noteView"),"folders");
   await go("/codes/");
   assert.equal(await ev("!!document.querySelector('.code-nav button[data-mode=\"scan\"] .fa-scan')&&!!document.querySelector('#source-camera.icon-only .fa-icon')"),true);

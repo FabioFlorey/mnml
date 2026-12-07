@@ -33,6 +33,7 @@ const Planner = (() => {
     pinIcon,
     collectionTools,
     collectionCommands,
+    collectionMeta,
   } = controls;
   const { defaultStates } = PlannerFields;
   const link = (kind, id) =>
@@ -705,5 +706,6 @@ const Planner = (() => {
     pinButton,
     pinIcon,
     collectionTools,
+    collectionMeta,
   };
 })();

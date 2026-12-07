@@ -174,7 +174,7 @@ Prefer a short row of mutually exclusive sort icons to a dropdown when there are
 
 A search icon within a collection opens search for that collection, not the global search view. Reveal the input only when requested. A second tap clears and collapses the field. Search respects the active scope, sort and filters, updates the actual results and count, and restores the query when returning from a result. The active search state is indicated on its icon.
 
-Keep the count in the final column of the toolbar, with an explicit small unit label underneath the number. For example, 0 articles, 1 article and 42 articles. Counts must use the correct singular/plural form and current language. Use the same row height; do not add another row for the unit. Do not display a naked 0 between toolbars.
+When a result count is needed (such as the RSS reference collection), keep it in the final column of the toolbar, with an explicit small unit label underneath the number. For example, 0 articles, 1 article and 42 articles. Counts must use the correct singular/plural form and current language. Use the same row height; do not add another row for the unit. Do not display a naked 0 between toolbars.
 
 Reference count typography:
 
@@ -185,7 +185,7 @@ Reference count typography:
 
 The count represents the exact filtered result total, not just the loaded page size. Unknown or not-yet-loaded totals display an em dash rather than a false zero. Numeric badges on navigation icons may communicate their associated unread or saved counts without extra captions.
 
-Keep status and count separate. The status region is for actual progress, failures or other relevant messages, below the toolbar; when empty it occupies no space. An empty collection may show a brief contextual message such as No unread articles. Do not invent counts or use a status line to duplicate the count.
+Keep status and count separate. The status region is for actual progress, failures or other relevant messages, below the toolbar; when empty it occupies no space. An empty collection may show a brief contextual message such as No unread articles. Do not invent counts or use a status line to duplicate the count. Planner uses its shared five-action shortcut row without a collection counter; do not add a separate count strip. Omit an absent folder name rather than labeling a record "Unfiled"; do not repeat the current folder in every row.
 
 ## 8. Single-value views and selectable options
 

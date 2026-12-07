@@ -68,8 +68,6 @@ const PeaAppearance=(()=>{
  function apply(){
   if(!selectable(active))active="dark";
   root.dataset.theme=active==="preset"?"custom":active;
-  const scoped=location.pathname==="/planner/"&&(new URLSearchParams(location.search).has("folder")||new URLSearchParams(location.search).has("tag"));
-  root.toggleAttribute("data-planner-scoped",scoped);
   const app=location.pathname.split("/")[1]||"launcher",p=palette(),custom=active==="custom",enabled=custom&&!!data.wallpaper&&data.apps.includes(app==="points"?"tools":app);
   root.style.backgroundColor=p.background;
   const vars=["--site-bg","--site-fg","--site-muted","--site-border","--site-accent","color-scheme","--pea-wallpaper","--pea-wallpaper-opacity"];

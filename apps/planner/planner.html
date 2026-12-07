@@ -38,5 +38,5 @@
 {{ H.app_header("planner", compact=true, planner=true) }}
 {% endblock %}
 {% block content %}
-<main>{% call T.section("topline notes-heading") %}{{ T.title('Planner', id='planner-title') }}{% endcall %}{% include "apps/planner/collection-nav.inc" %}<p id="planner-message" role="status"></p><div id="planner-content"></div></main>
+<main>{% call T.section("topline notes-heading") %}{{ T.title('Planner', id='planner-title') }}{% endcall %}{% include "apps/planner/collection-nav.inc" %}{% from "apps/planner/components/collection-toolbar.html" import prototype %}{{ prototype() }}<p id="planner-message" role="status"></p><div id="planner-content"></div></main>
 {% endblock %}

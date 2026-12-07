@@ -1306,8 +1306,6 @@ input.app-url-field:focus {
   .rss-reader-tools,
   .card-tools,
   .planner-collection-toolbar,
-  .notes-toolbar,
-  .notes-sort-strip,
   .notes-command-strip,
   .morse-tabs,
   .distance-modes,
@@ -1483,3 +1481,41 @@ body > header [data-settings-entry] {
   padding:0;border:0;background:transparent;color:var(--site-muted);
 }
 label.app-switch[hidden]{display:none!important}
+
+
+/* Planner collection shortcuts: a single layout, with no ad hoc count row. */
+.planner-collection-toolbar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.planner-collection-scopes { display: contents; }
+.planner-collection-toolbar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--app-target);
+  min-width: var(--app-target);
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--site-muted);
+}
+.planner-collection-toolbar button:is([aria-current="page"], [aria-pressed="true"]) {
+  color: var(--selection-fg, var(--site-fg));
+}
+.planner-collection-meta > :is(.planner-meta-folder, .planner-meta-context) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.planner-collection-meta > .planner-meta-date {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}

@@ -25,7 +25,7 @@ try{
   assert.deepEqual(rows.Travel.slice(0,2),["Book tickets",1]);
   console.log(lang,"one-line note",rows["Buy milk"][2]);
   await go("/planner/");
-  await until("document.querySelector('.note-meta')?.children.length===2","Mixed list retains folder");
+  await until("!!document.querySelector('.note-meta .planner-meta-folder')","Mixed list retains folder");
   await go("/device/");
   await click('button[data-panel="storage-section"]');
   await until("document.querySelector('#storage-capacity').textContent.startsWith(tr('Total'))","Labeled capacity");
