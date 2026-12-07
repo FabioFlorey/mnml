@@ -1089,7 +1089,7 @@ const NoteBlocks=(()=>{
   head.append(element("h2",tr("Find and replace")),close);
   const field=(label,value)=>{const l=element("label",tr(label),"notes-field"),i=element("input");i.type="text";i.value=value;l.append(i);d.append(l);return i;};
   d.append(head);const find=field("Find",initial),replacement=field("Replace with","");
-  const matchCase=element("label",undefined,"notes-find-case"),check=element("input");check.type="checkbox";matchCase.append(check,document.createTextNode(tr("Match case")));d.append(matchCase);
+  const {row:matchCase,input:check}=AppUI.switchField("Match case",{classes:"notes-find-case"});d.append(matchCase);
   const count=element("p",undefined,"notes-find-count"),preview=element("p",undefined,"notes-find-preview"),nav=element("div",undefined,"action-group");
   count.setAttribute("role","status");let hits=[],at=0,truncated=false;
   const previous=button("Previous",()=>{if(hits.length){at=(at+hits.length-1)%hits.length;draw();}}),next=button("Next",()=>{if(hits.length){at=(at+1)%hits.length;draw();}});

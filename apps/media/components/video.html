@@ -5,7 +5,7 @@
 <video id="video-preview" playsinline preload="auto" hidden></video>
 <canvas id="video-grade-preview" aria-label="Graded video preview" hidden></canvas>
 <div id="video-sub-overlay" class="subtitle-overlay" hidden><span></span></div>
-<button id="video-fit" class="video-fit" type="button" data-fa="compress" data-fa-label="Fit entire video" aria-pressed="false" hidden>Fit entire video</button>
+{{ S.switch("video-fit", "Fit entire video", classes="video-fit-switch", row_id="video-fit-row", hidden=true) }}
 </div>
 
 <div id="video-editor" hidden>

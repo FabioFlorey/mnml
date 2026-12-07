@@ -268,4 +268,9 @@
  ]){AppUI.explain($(id).closest("label"),label,body);AppUI.explain($(id),label,body);}
  addEventListener("hashchange",view);addEventListener("pagehide",()=>PeaNative.stopNfc());
  fields();renderCompose();view();
+ ViewSettings.register(()=>({
+  title:tr({read:"Read",write:"Write",emulate:"Emulate",library:"Library"}[mode]),
+  before:()=>{if(active)PeaNative.stopNfc();},
+  rows:()=>mode==="read"?[ViewSettings.group("",["continuous","identify-only"].map(id=>ViewSettings.host($(id).closest("label"))))]:[]
+ }));
 })();

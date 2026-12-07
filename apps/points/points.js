@@ -110,7 +110,7 @@ const PointLibrary=(()=>{
   const scroll=window.scrollY,focus=document.activeElement,back=window.peaAppBack;
   const node=el("section",undefined,"point-view"),head=el("div",undefined,"point-view-head section-title");
   const backButton=button("Back",closeView,"arrow-left");AppIcons.set(backButton,"arrow-left","Back");
-  const h=el("h2",title);h.setAttribute("data-no-translate","");head.append(backButton,h);node.append(head);
+  const h=el("h2",title);h.setAttribute("data-no-translate","");head.append(backButton,h);if(typeof ViewSettings!=="undefined"&&document.getElementById("view-settings-screen"))head.append(ViewSettings.entry());node.append(head);
   for(const [n] of previous)n.hidden=true;
   document.body.append(node);document.body.classList.add("point-view-open");
   view={node,previous,scroll,focus,back};window.peaAppBack=closeView;window.scrollTo(0,0);
@@ -204,9 +204,10 @@ const PointLibrary=(()=>{
   }else{
    content.append(visual.stage);reading.append(result,accuracy,status);
    const footer=el("div",undefined,"point-view-footer point-capture-footer");
-   const quality=button("Precision",()=>{s.precision=!s.precision;quality.setAttribute("aria-pressed",String(s.precision));renderSession(s);},"level-target");
-   quality.setAttribute("aria-pressed","true");commands.append(quality);
-   AppUI.explain(quality,"Precision","Hold the phone still for at least 15 seconds. Turn off Precision to capture a live fix instead.");
+   const {row:quality,input}=AppUI.switchField("Precision",{checked:s.precision});
+   input.onchange=()=>{s.precision=input.checked;renderSession(s);};
+   s.precisionControl=quality;commands.append(quality);
+   AppUI.explain(input,"Precision","Hold the phone still for at least 15 seconds. Turn off Precision to capture a live fix instead.");
    footer.append(commands,reading);d.append(content,footer);
    const resize=new ResizeObserver(()=>{const b=content.getBoundingClientRect();visual.stage.style.setProperty("--point-stage-size",Math.max(1,Math.min(b.width,b.height))+"px");});resize.observe(content);view.resize=resize;
   }
@@ -249,7 +250,14 @@ const PointLibrary=(()=>{
   document.getElementById("point-back").onclick=()=>{if(folder){folder="";render();}else location.replace("/tools/");};
   document.getElementById("point-new-folder").onclick=async()=>{const name=await AppUI.ask("Folder name","",{title:"New folder"});if(name?.trim())try{await api("point_folder_create",{name});await render();}catch(e){await AppUI.ask(e.message);}};
   for(const [id,title,body] of [["point-back","Back","Return to the preceding view."],["point-new-folder","New folder","Create a folder for saved points."],["point-save","Save here","Measure the current location and explicitly save a point."]])AppUI.explain(document.getElementById(id),title,body);
-  window.peaAppBack=()=>{document.getElementById("point-back").click();return true;};render();
+  window.peaAppBack=()=>{document.getElementById("point-back").click();return true;};
+  ViewSettings.register(()=>({title:view?.node.querySelector(".point-view-head h2")?.textContent||t("Points"),
+   before:()=>{if(session?.running)stop();},
+   rows:()=>session&&session.kind!=="guide"&&typeof session.precision==="boolean"?[
+    ViewSettings.group("",[ViewSettings.host(session.precisionControl)])
+   ]:[]
+  }));
+  render();
  }
  return {choose,guide,label,heading,signed,walkingInstruction};
 })();

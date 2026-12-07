@@ -36,7 +36,8 @@
 {% block content %}
 <main>{% call T.section("topline rss-view-heading") %}{{ T.title('Categories', id='') }}{% endcall %}
 {% include "apps/rss/collection-nav.inc" %}
-<div class="rss-actions rss-category-actions" role="group" aria-label="Category actions"><button id="unread" aria-pressed="true" data-fa="filter" data-fa-label="Unread only">UNREAD</button><button id="refresh-feeds" data-fa="arrows-rotate" data-fa-label="Refresh feeds">↻ REFRESH</button><button id="mark-all" data-fa="check-double" data-fa-label="Mark all read">MARK READ</button><button id="new-folder" type="button" data-fa="folder-plus" data-fa-label="New folder">Folder</button><button id="add" type="button" data-fa="plus" data-fa-label="Add feed">Feed</button></div>
+{{ S.switch("unread", "Unread only", checked=true, classes="rss-unread-switch") }}
+<div class="rss-actions rss-category-actions" role="group" aria-label="Category actions"><button id="refresh-feeds" data-fa="arrows-rotate" data-fa-label="Refresh feeds">↻ REFRESH</button><button id="mark-all" data-fa="check-double" data-fa-label="Mark all read">MARK READ</button><button id="new-folder" type="button" data-fa="folder-plus" data-fa-label="New folder">Folder</button><button id="add" type="button" data-fa="plus" data-fa-label="Add feed">Feed</button></div>
 <div class="topline rss-status-line"><span id="rss-status" role="status"></span></div>
 <div id="articles"></div>
 {% include "apps/rss/feed-dialog.inc" %}

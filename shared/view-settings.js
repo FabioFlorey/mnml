@@ -1,0 +1,160 @@
+"use strict";
+
+// Full-screen settings for views with volatile state. Never navigate away
+// from a draft, start acquisition, or create a second preference store.
+const ViewSettings = (() => {
+  let provider = null;
+  let active = null;
+  let moved = [];
+  const screen = document.getElementById("view-settings-screen");
+  const body = document.getElementById("view-settings-body");
+  const tr = text => typeof PeaLanguage !== "undefined" ? PeaLanguage.t(text) : text;
+  const title = () => document.querySelector("main .app-section-heading h1,main h1.app-section-heading,#dice-mode-label,main h1")?.textContent.trim() || document.title;
+  const label = text => AppUI.element("p", tr(text), "app-status");
+
+  function register(resolve) {
+    if (provider) throw Error("Duplicate view settings provider");
+    provider = resolve;
+  }
+
+  function group(name, rows) {
+    const section = AppUI.element("section", undefined, "settings-group");
+    if (name) section.append(AppUI.element("h2", tr(name)));
+    section.append(...rows.filter(Boolean));
+    return section;
+  }
+
+  // Existing real controls can be temporarily hosted by the settings screen.
+  // Restore their exact DOM position on close; listeners, IDs and state survive.
+  function host(node) {
+    if (!node?.isConnected || moved.some(entry => entry.node === node)) return null;
+    const marker = document.createComment("settings control");
+    node.before(marker);
+    moved.push({node, marker});
+    return node;
+  }
+
+  function restore() {
+    for (const {node, marker} of moved.reverse()) {
+      if (marker.isConnected) marker.replaceWith(node);
+    }
+    moved = [];
+  }
+
+  function switchFor(name, read, write, disabled = () => false) {
+    const {row, input} = AppUI.switchField(name, {checked: !!read(), classes: "settings-row"});
+    input.disabled = !!disabled();
+    input.onchange = async () => {
+      input.disabled = true;
+      if (row.nextElementSibling?.classList.contains("settings-error")) row.nextElementSibling.remove();
+      try {
+        await write(input.checked);
+      } catch (failure) {
+        row.after(AppUI.element("p", failure.message || tr("Unable to save setting."), "settings-error app-status"));
+      } finally {
+        input.checked = !!read();
+        input.disabled = !!disabled();
+      }
+    };
+    return row;
+  }
+
+  function entry() {
+    const button = AppUI.element("button");
+    button.type = "button";
+    button.dataset.settingsEntry = "";
+    AppIcons.set(button, "gear", "Settings");
+    button.addEventListener("click", open);
+    return button;
+  }
+
+  function open() {
+    if (!screen || screen.open || active || document.hidden) return;
+    const spec = provider?.() || {title: title()};
+    if (spec.admitted === false) return;
+    if (spec.open) {
+      spec.open();
+      return;
+    }
+    active = spec;
+    try {
+      spec.before?.();
+      document.getElementById("view-settings-title").textContent =
+        tr("Settings") + " · " + (spec.title || title());
+      const rows = spec.rows?.().filter(Boolean) || [];
+      body.replaceChildren(...(rows.length ? rows : [label("No view-specific settings.")]));
+      screen.showModal();
+      dispatchEvent(new CustomEvent("mnml-view-settings", {detail: true}));
+    } catch (failure) {
+      restore();
+      body.replaceChildren(label(failure.message || "Settings unavailable"));
+      if (!screen.open) screen.showModal();
+    }
+  }
+
+  if (screen) {
+    document.getElementById("view-settings")?.addEventListener("click", open);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && screen.open) screen.close();
+    });
+    addEventListener("pagehide", () => { if (screen.open) screen.close(); });
+    screen.addEventListener("close", () => {
+      if (screen.open) return;
+      restore();
+      body.replaceChildren();
+      const previous = active;
+      active = null;
+      previous?.after?.();
+      dispatchEvent(new CustomEvent("mnml-view-settings", {detail: false}));
+    });
+  }
+
+  // All full-screen settings surfaces have the same explicit Back control.
+  // Existing transactional forms retain their original Apply/Cancel semantics.
+  for (const button of document.querySelectorAll("dialog[data-component=settings] [data-settings-back]"))
+    button.addEventListener("click", () => button.closest("dialog").close());
+
+  // A settings route may return only to an explicitly admitted same-app path.
+  // Never interpret an arbitrary return URL or allow a cross-origin redirect.
+  const allowed = {
+    "/rss/settings/": new Set(["/rss/","/rss/manage/","/rss/category/","/rss/article/","/rss/search/","/rss/bookmarks/","/rss/history/"]),
+    "/planner/settings/": new Set(["/planner/","/planner/folders/","/planner/search/","/planner/reminders/","/planner/calendar/","/planner/tasks/","/planner/projects/"]),
+    "/settings/": new Set(["/"])
+  };
+  function returnURL() {
+    const paths = allowed[location.pathname];
+    if (!paths) return null;
+    const raw = new URLSearchParams(location.search).get("return");
+    try {
+      if (raw && raw.length <= 2048 && raw.startsWith("/") && !raw.startsWith("//")) {
+        const url = new URL(raw, location.origin);
+        if (url.origin === location.origin && paths.has(url.pathname)) {
+          if (url.pathname.startsWith("/planner/") && url.searchParams.has("new")) return url.pathname;
+          return url.pathname + url.search + url.hash;
+        }
+      }
+    } catch {}
+    return location.pathname === "/settings/" ? "/" : "/" + location.pathname.split("/")[1] + "/";
+  }
+  function destination(path) {
+    const paths = allowed[path];
+    if (!paths?.has(location.pathname)) return path;
+    const origin = location.pathname.startsWith("/planner/") && new URLSearchParams(location.search).has("new")
+      ? location.pathname : location.pathname + location.search + location.hash;
+    const query = new URLSearchParams({return: origin});
+    if (path === "/rss/settings/") {
+      const reading = ["/rss/article/","/rss/category/","/rss/search/","/rss/bookmarks/","/rss/history/"].includes(location.pathname);
+      query.set("section", reading ? "reading" : "refresh");
+    }
+    return path + "?" + query;
+  }
+  const routeBack = document.querySelector("main[data-component=settings] [data-settings-back]");
+  if (routeBack) {
+    const back = () => { location.replace(returnURL() || "/"); return true; };
+    routeBack.onclick = back;
+    // Register after app modules initialize their own Back handlers.
+    document.addEventListener("DOMContentLoaded", () => { if (!window.peaAppBack) window.peaAppBack = back; });
+  }
+  return {register, group, host, switchFor, entry, open, destination, returnURL,
+    get isOpen() {return !!screen?.open;}};
+})();

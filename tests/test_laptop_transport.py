@@ -190,7 +190,7 @@ class LaptopWrites(unittest.TestCase):
                 "/shared/base.css", "/shared/icons.js", "/shared/i18n.js",
                 "/shared/ui-transfer.js", "/shared/ui-interaction.js",
                 "/shared/ui-dialogs.js", "/shared/ui-controls.js",
-                "/shared/ui-position.js", "/shared/ui.js",
+                "/shared/ui-position.js", "/shared/ui.js", "/shared/view-settings.js",
                 "/planner-controls.js", "/planner-editors.js",
                 "/planner-task-view.js", "/planner-project-view.js",
                 "/planner-records.js", "/planner-calendar.js", "/planner.js",

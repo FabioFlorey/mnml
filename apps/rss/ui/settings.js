@@ -585,9 +585,10 @@ function initSettingsPanel() {
     leave('/');
   });
   window.peaAppBack = () => {
-    leave('/rss/');
+    leave(ViewSettings.returnURL());
     return true;
   };
+  $('settings-back').onclick = window.peaAppBack;
 }
 function renderSettings() {
   renderPreferenceControls();

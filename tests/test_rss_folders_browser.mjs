@@ -106,7 +106,7 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
   assert.ok((await ev("document.querySelector('#rss-help-body').textContent")).length>10);
   assert.equal(await ev("location.href"),menuURL);
   assert.equal(await ev("document.querySelectorAll('dialog[open]').length"),1);
-  assert.equal(await ev("document.querySelector('#unread').getAttribute('aria-pressed')"),"true");
+  assert.equal(await ev("String(document.querySelector('#unread').checked)"),"true");
   // A new physical backdrop tap closes without activating the underlying icon.
   const backdrop=await ev("(()=>{const r=document.querySelector('#rss-icon-help').getBoundingClientRect();return {x:Math.max(1,r.left-3),y:r.top+r.height/2}})()");
   await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[backdrop]});
@@ -114,13 +114,13 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
   await until("!document.querySelector('#rss-icon-help').open","Backdrop closes help "+title);
   assert.equal(await ev("location.href"),menuURL);
  }
- await tap("#unread");await until("document.querySelector('#unread').getAttribute('aria-pressed')==='false'&&!!document.querySelector('#unread .fa-filter-outline')","Filter switched");
+ await tap("#unread");await until("String(document.querySelector('#unread').checked)==='false'&&document.querySelector('#unread').getAttribute('role')==='switch'","Filter switched");
  await tap("#unread",650);await until("document.querySelector('#rss-icon-help').open","Help in All posts");
  assert.equal(await ev("document.querySelector('#rss-help-title').textContent"),"All posts / Unread only");
- assert.match(await ev("document.querySelector('#rss-help-body').textContent"),/filled funnel shows unread articles only.*outlined funnel shows all articles/);
- assert.equal(await ev("document.querySelector('#unread').getAttribute('aria-pressed')"),"false");
+ assert.match(await ev("document.querySelector('#rss-help-body').textContent"),/On shows unread articles only.*Off shows all articles/);
+ assert.equal(await ev("String(document.querySelector('#unread').checked)"),"false");
  await tap("#rss-help-close");await until("!document.querySelector('#rss-icon-help').open","Close by X");
- await tap("#unread");await until("document.querySelector('#unread').getAttribute('aria-pressed')==='true'","Restore filter");
+ await tap("#unread");await until("String(document.querySelector('#unread').checked)==='true'","Restore filter");
  // Dragging off the icon cancels the hold; the shared dialog can also
  // be opened with a context-menu key without activating the command.
  const pt=await ev("(()=>{const r=document.querySelector('#nav-reader').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
@@ -475,14 +475,14 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  // reader only; repeated callbacks cannot toggle it back or mark posts.
  await send("Page.navigate",{url:origin+"/rss/category/?category=Technology&subcategory=Software+Development"});
  await until("typeof peaRssShake==='function'&&rssShakeCalls.length&&document.querySelector('#category-title').textContent.includes('Technology')","Reader shake registered");
- await ev("if(document.querySelector('#unread').getAttribute('aria-pressed')==='true')document.querySelector('#unread').click()");
- await until("!!document.querySelector('#articles article.read')&&document.querySelector('#unread').getAttribute('aria-label')==='All posts'&&document.querySelector('#unread').textContent.trim()===''","All posts includes read article");
+ await ev("if(String(document.querySelector('#unread').checked)==='true')document.querySelector('#unread').click()");
+ await until("!!document.querySelector('#articles article.read')&&!document.querySelector('#unread').checked","All posts includes read article");
  await ev("peaRssShake(rssShakeCalls.at(-1).token-1,4)");
- assert.equal(await ev("document.querySelector('#unread').getAttribute('aria-pressed')"),"false");
+ assert.equal(await ev("String(document.querySelector('#unread').checked)"),"false");
  await ev("peaRssShake(rssShakeCalls.at(-1).token,4)");
- await until("document.querySelector('#unread').getAttribute('aria-pressed')==='true'&&document.querySelector('#articles').textContent.includes('No unread articles')","Shake hides read");
+ await until("String(document.querySelector('#unread').checked)==='true'&&document.querySelector('#articles').textContent.includes('No unread articles')","Shake hides read");
  await ev("peaRssShake(rssShakeCalls.at(-1).token,4)");
- assert.equal(await ev("document.querySelector('#unread').getAttribute('aria-pressed')"),"true");
+ assert.equal(await ev("String(document.querySelector('#unread').checked)"),"true");
  await ev("peaRssBackground()");
  assert.equal(await ev("rssShakeCalls.at(-1).on"),false);
  await ev("peaRssForeground()");
@@ -629,7 +629,7 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  await ev("document.querySelector('#folder-search-query').value='Search token';document.querySelector('#folder-search-query').dispatchEvent(new Event('input',{bubbles:true}))");
  await readyCount(2);await order(["Search token middle","Search token oldest"]);
  assert.ok(!(await titles()).includes("Search token outside"));
- await tap("#unread");await readyCount(3);assert.ok(await ev("!!document.querySelector('#unread .fa-filter-outline')"));await order(["Search token read","Search token middle","Search token oldest"]);
+ await tap("#unread");await readyCount(3);assert.ok(await ev("!document.querySelector('#unread').checked"));await order(["Search token read","Search token middle","Search token oldest"]);
  await tap("#unread");await readyCount(2);
  await ev("document.querySelector('#folder-search-query').blur()");
  await tap("#articles .rss-article-title");
@@ -717,10 +717,10 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
    await sleep(70);
    assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true,route+" "+width);
    if(!route.startsWith("/rss/article/")&&!route.startsWith("/rss/settings/")){
-    const layout=await ev(`(()=>{const rows=[...document.querySelectorAll('.rss-views,.rss-category-actions,.rss-list-toolbar')],rects=rows.map(n=>n.getBoundingClientRect());return {heights:rects.map(r=>r.height),gaps:rects.slice(1).map((r,i)=>r.top-rects[i].bottom),borders:rows.map(n=>{const s=getComputedStyle(n);return parseFloat(s.borderTopWidth)+parseFloat(s.borderBottomWidth)}),minTarget:Math.min(...rows.flatMap(n=>[...n.querySelectorAll('button:not([hidden])')].filter(b=>b.getClientRects().length).map(b=>Math.min(b.getBoundingClientRect().width,b.getBoundingClientRect().height))))}})()`);
+    const layout=await ev(`(()=>{const rows=[...document.querySelectorAll('.rss-views,.rss-unread-switch,.rss-category-actions,.rss-list-toolbar')],rects=rows.map(n=>n.getBoundingClientRect());return {heights:rects.map(r=>r.height),gaps:rects.slice(1).map((r,i)=>r.top-rects[i].bottom),borders:rows.map(n=>{const s=getComputedStyle(n);return parseFloat(s.borderTopWidth)+parseFloat(s.borderBottomWidth)}),minTarget:Math.min(...rows.flatMap(n=>[...n.querySelectorAll('button:not([hidden])')].filter(b=>b.getClientRects().length).map(b=>Math.min(b.getBoundingClientRect().width,b.getBoundingClientRect().height))))}})()`);
     assert.ok(layout.heights.every(h=>h>=44&&h<=46),JSON.stringify(layout));
     if(route.startsWith("/rss/category/")&&height<520&&width>=600){
-     assert.ok(Math.abs(layout.gaps[1]+44)<1&&layout.gaps[0]>=-1,JSON.stringify(layout));
+     assert.ok(Math.abs(layout.gaps.at(-1)+44)<1&&layout.gaps.slice(0,-1).every(g=>g>=-1),JSON.stringify(layout));
     }else assert.ok(layout.gaps.every(g=>Math.abs(g)<1),JSON.stringify(layout));
     assert.ok(layout.borders.every(b=>b===0),JSON.stringify(layout));
     assert.ok(layout.minTarget>=43.5,JSON.stringify(layout));

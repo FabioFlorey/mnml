@@ -1,4 +1,5 @@
 {% extends "shared/templates/base.html" %}
+{% import "shared/templates/settings.html" as VS %}
 {% import "shared/templates/dialog.html" as D %}
 {% import "shared/templates/header.html" as H with context %}
 {% import "shared/templates/heading.html" as T %}
@@ -19,17 +20,12 @@
 {{ H.app_header("settings", back="/", back_label="Back to apps", compact=true) }}
 {% endblock %}
 {% block content %}
-<main id="general-settings">
-{{ T.single("Settings", id="", classes="settings-view-title") }}
-<nav class="settings-nav" aria-label="Settings sections">
-<button type="button" data-section="language" aria-controls="settings-language" aria-pressed="false">Language</button>
-<button type="button" data-section="themes" aria-controls="settings-themes" aria-pressed="true">Themes</button>
-<button type="button" data-section="wallpaper" aria-controls="settings-wallpaper" aria-pressed="false">Wallpaper</button>
-</nav>
+{% call VS.page(id="general-settings") %}
+{{ VS.nav("Settings sections", "settings-nav", [{"key": "language", "active": false, "label": "Language", "controls": "settings-language"}, {"key": "themes", "active": true, "label": "Themes", "controls": "settings-themes"}, {"key": "wallpaper", "active": false, "label": "Wallpaper", "controls": "settings-wallpaper"}], key="section", id="") }}
 <div class="settings-section-head"><h2 id="settings-section-title">Themes</h2><span id="appearance-status" class="app-status" role="status" aria-live="polite"></span></div>
 {% include "apps/settings/components/settings-language.html" %}
 {% include "apps/settings/components/settings-themes.html" %}
-{% include "apps/settings/components/settings-wallpaper.html" %}</main>
+{% include "apps/settings/components/settings-wallpaper.html" %}{% endcall %}
 {% include "apps/settings/components/preset-gallery-dialog.html" %}
 {% include "apps/settings/components/wallpaper-dialog.html" %}
 {% include "apps/settings/components/palette-dialog.html" %}

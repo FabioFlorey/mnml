@@ -206,7 +206,8 @@ def generate(variant):
             ("shared/ui-dialogs.js","shared/ui-dialogs.js"),
             ("shared/ui-controls.js","shared/ui-controls.js"),
             ("shared/ui-position.js","shared/ui-position.js"),
-            ("shared/ui.js","shared/ui.js")]:
+            ("shared/ui.js","shared/ui.js"),
+            ("shared/view-settings.js","shared/view-settings.js")]:
             dst=assets/target;dst.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(root/source,dst)
         shutil.copyfile(launcher,assets/"index.html")
         shutil.copytree(root/"shared/fonts",assets/"shared/fonts")

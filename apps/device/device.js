@@ -15,7 +15,7 @@ function pollBattery(){
 }
 function syncBatteryPoll(){
  clearInterval(batteryTimer);batteryTimer=0;fastBattery=null;fastBatteryAt=-Infinity;
- if(panel==="battery-section"&&sensorForeground&&!document.hidden&&typeof window.PeaNative?.batteryReading==="function"){pollBattery();batteryTimer=setInterval(pollBattery,1000);}
+ if(panel==="battery-section"&&sensorForeground&&!document.hidden&&!ViewSettings.isOpen&&typeof window.PeaNative?.batteryReading==="function"){pollBattery();batteryTimer=setInterval(pollBattery,1000);}
 }
 
 function selectPanel(id,scroll=true){
@@ -151,7 +151,7 @@ rows("overview-details",[["Battery status",translate(b?.status)],["Temperature",
  show("system-empty",groups.every(([,id])=>!$(id).children.length));
 }
 let running=false,last=null,historyGeneration=0,cpuScale=3.5;
-async function refresh(){if(running||document.hidden||!sensorForeground)return;running=true;const generation=historyGeneration;
+async function refresh(){if(running||document.hidden||!sensorForeground||ViewSettings.isOpen)return;running=true;const generation=historyGeneration;
  try{const r=await fetch("/api/device/status",{cache:"no-store",signal:AbortSignal.timeout(16000)});if(!r.ok)throw Error();const d=await r.json();if(document.hidden||!sensorForeground||generation!==historyGeneration)return;render(d);if(generation===historyGeneration&&!document.hidden)recordSystem(d);last=new Date(d.timestamp);$("state").textContent=readingText("Live")+" "+last.toLocaleTimeString("en-GB");$("state").dataset.live="true";}
  catch{if(document.hidden||!sensorForeground||generation!==historyGeneration)return;drawActiveHistory();if(!fastBattery||performance.now()-fastBatteryAt>=2500)batteryScene?.clearCharging();$("state").textContent=last?readingText("Stale")+" "+last.toLocaleTimeString("en-GB"):tr("Offline");$("state").dataset.live="false";}
  finally{running=false;if(generation!==historyGeneration&&!document.hidden&&sensorForeground)refresh();}}
@@ -251,7 +251,7 @@ function drawPing(){
 let pingEnabled=false,pinging=false;
 try{pingEnabled=localStorage.getItem("phone-monitor-ping")==="on";}catch{}
 async function pingRefresh(){
- if(!pingEnabled||document.hidden||!sensorForeground||panel!=="network-section"||networkView!=="latency"||pinging)return;pinging=true;const generation=historyGeneration,epoch=pingEpoch;const current=()=>pingEnabled&&!document.hidden&&sensorForeground&&panel==="network-section"&&networkView==="latency"&&epoch===pingEpoch&&generation===historyGeneration;
+ if(!pingEnabled||document.hidden||!sensorForeground||ViewSettings.isOpen||panel!=="network-section"||networkView!=="latency"||pinging)return;pinging=true;const generation=historyGeneration,epoch=pingEpoch;const current=()=>pingEnabled&&!document.hidden&&sensorForeground&&!ViewSettings.isOpen&&panel==="network-section"&&networkView==="latency"&&epoch===pingEpoch&&generation===historyGeneration;
  try{
   const r=await fetch("/api/device/ping",{headers:{"X-Local-Device":"ping"},cache:"no-store",signal:AbortSignal.timeout(6500)});if(!r.ok)throw Error();const d=await r.json();
   if(!current())return;
@@ -303,7 +303,7 @@ if(typeof ResizeObserver!=="undefined"){
  for(const id of ["ram-chart","cpu-chart","ping-chart"])resize.observe($(id));
 }
 function syncPollTimers(){
- const active=sensorForeground&&!document.hidden;
+ const active=sensorForeground&&!document.hidden&&!ViewSettings.isOpen;
  if(active&&!statusTimer)statusTimer=setInterval(refresh,15000);
  else if(!active&&statusTimer){clearInterval(statusTimer);statusTimer=0;}
  const latency=active&&pingEnabled&&panel==="network-section"&&networkView==="latency";
@@ -322,3 +322,11 @@ window.addEventListener("pagehide",()=>{
 window.addEventListener("pageshow",()=>{
  sensorForeground=true;syncBatteryPoll();syncPollTimers();refresh();
 });
+
+ViewSettings.register(()=>({
+ title:tr(panelNames[panel])+(panel==="network-section"&&networkView==="latency"?" · "+tr("Internet latency"):""),
+ rows:()=>panel==="network-section"&&networkView==="latency"?[
+  ViewSettings.group("",[ViewSettings.switchFor("Internet latency",()=>pingEnabled,value=>{if(value!==pingEnabled)togglePing();})])
+ ]:[]
+}));
+window.addEventListener("mnml-view-settings",event=>{if(event.detail)resetLiveHistory();syncBatteryPoll();syncPollTimers();if(!event.detail&&!document.hidden&&sensorForeground)refresh();});

@@ -155,12 +155,7 @@ function countsFor(cat, sub) {
 }
 async function renderReader() {
   const filter = $('unread');
-  filter.setAttribute('aria-pressed', String(unread));
-  const glyph = unread ? 'filter' : 'filter-outline',
-    label = unread ? 'Unread only' : 'All posts';
-  filter.dataset.fa = glyph;
-  filter.dataset.faLabel = label;
-  AppIcons.set(filter, glyph, label);
+  filter.checked = unread;
 
   $('new-folder').hidden = !!currentFolder.subcategory;
   const selected = data.feeds.filter(

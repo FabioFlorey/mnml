@@ -1,4 +1,5 @@
 {% extends "shared/templates/base.html" %}
+{% import "shared/templates/settings.html" as VS %}
 {% import "shared/templates/dialog.html" as D %}
 {% import "shared/templates/header.html" as H with context %}
 {% import "shared/templates/heading.html" as T %}
@@ -88,8 +89,9 @@
 {% include "apps/media/components/video.html" %}
 {% include "apps/media/components/audio.html" %}
 {% include "apps/media/components/links.html" %}
-<div id="settings" class="media-panel media-settings-panel" aria-label="Media settings" hidden>
-<nav id="media-settings-nav" class="media-settings-nav" aria-label="Settings sections"><button type="button" data-settings-section="preview" data-fa="inspect" data-fa-label="Preview" aria-pressed="true">Preview</button><button type="button" data-settings-section="recording" data-fa="file-import" data-fa-label="Import and recording" aria-pressed="false">Import and recording</button><button type="button" data-settings-section="waveform" data-fa="waveform" data-fa-label="Waveform" aria-pressed="false">Waveform</button></nav>
+<div id="settings" data-component="settings" class="media-panel media-settings-panel settings-screen" aria-label="Media settings" hidden>
+{{ VS.heading("Settings", back_id="media-settings-back") }}
+{{ VS.nav("Settings sections", "media-settings-nav", [{"key": "preview", "active": true, "label": "Preview", "icon": "inspect"}, {"key": "recording", "active": false, "label": "Import and recording", "icon": "file-import"}, {"key": "waveform", "active": false, "label": "Waveform", "icon": "waveform"}], key="settings-section", id="media-settings-nav") }}
 <section class="settings-group" data-settings-panel="preview"><h2>Preview</h2>
 <div class="settings-row"><span>Preview quality</span> <span class="studio-setting-selector" data-setting="media-preview-quality" role="group"></span><select id="media-preview-quality" hidden><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="detail">Detail</option></select></div>
 <div class="settings-row"><span>Default video framing</span> <span class="studio-setting-selector" data-setting="media-video-fit" role="group"></span><select id="media-video-fit" hidden><option value="cover">Fill</option><option value="contain">Fit</option></select></div>

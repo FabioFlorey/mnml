@@ -13,7 +13,7 @@
 </nav>
 <div id="crop-options" class="image-options">
 <div class="media-option-body">
-<div class="zoom-row"><button id="zoom-pan" type="button" data-fa="expand" data-fa-label="Pan zoomed image" aria-pressed="false">Pan</button><input id="zoom-level" type="range" min="1" max="8" step="0.05" value="1" aria-label="Preview zoom"><output id="zoom-value">1×</output><button id="zoom-reset" type="button" data-fa="compress" data-fa-label="Reset zoom">Fit</button></div>
+<div class="zoom-row">{{ S.switch("zoom-pan", "Pan", classes="zoom-pan-switch", row_id="zoom-pan-row", hidden=false) }}<input id="zoom-level" type="range" min="1" max="8" step="0.05" value="1" aria-label="Preview zoom"><output id="zoom-value">1×</output><button id="zoom-reset" type="button" data-fa="compress" data-fa-label="Reset zoom">Fit</button></div>
 <div id="custom-ratio" class="custom-row" hidden><label>W <input id="ratio-w" type="number" min="1" max="10000" placeholder="Free" inputmode="numeric"></label><label>H <input id="ratio-h" type="number" min="1" max="10000" placeholder="Free" inputmode="numeric"></label><button id="ratio-set" type="button" data-fa="check" data-fa-label="Set ratio">Set ratio</button></div>
 </div>
 <div class="studio-crop-row"><button id="ratio-open" type="button" aria-haspopup="dialog" aria-label="Crop aspect ratio"><span id="ratio-label">Free</span><span aria-hidden="true">⌄</span></button><button id="crop-apply" type="button" data-fa="check" data-fa-label="Apply crop">Apply crop</button></div>

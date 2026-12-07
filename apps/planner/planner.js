@@ -173,7 +173,7 @@ const Planner = (() => {
       AppUI.explain(b, b.dataset.faLabel, b.dataset.faLabel);
     }
     if (settings) {
-      settings.onclick = () => location.assign(settings.dataset.route);
+      settings.onclick = () => location.assign(ViewSettings.destination(settings.dataset.route));
       if (path === 'settings') settings.setAttribute('aria-current', 'page');
       AppUI.explain(
         settings,
@@ -282,7 +282,7 @@ const Planner = (() => {
       for (const b of document.querySelectorAll(
         '[data-planner-section],#planner-settings'
       ))
-        b.onclick = () => leave(b.dataset.route);
+        b.onclick = () => leave(ViewSettings.destination(b.dataset.route));
       const home = document.querySelector('header a[href="/"]');
       if (home)
         home.onclick = (e) => {

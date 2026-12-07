@@ -3,8 +3,19 @@ const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={},MediaBack={};
 (()=>{
  const views=[...document.querySelectorAll(".media-main-nav [data-view]")];
  const panels=[...document.querySelectorAll(".media-panel")];
+ let previousView="images", displayedView=null;
+ function backSettings(){location.hash=previousView;return true;}
+ document.getElementById("media-settings-back").onclick=backSettings;
+
  function show(){
   const selected=views.find(a=>"#"+a.dataset.view===location.hash)||views[0];
+  if(selected.dataset.view!=="settings")previousView=selected.dataset.view;
+  else if(displayedView!=="settings") {
+   const group=previousView==="audio"?"waveform":previousView==="links"?"recording":"preview";
+   document.querySelector('[data-settings-section="'+group+'"]')?.click();
+  }
+  displayedView=selected.dataset.view;
+  document.getElementById("media-view-title").hidden=selected.dataset.view==="settings";
   document.getElementById("media-view-title").textContent=tr(({images:"Images",video:"Videos",audio:"Audio",links:"Links",settings:"Settings"})[selected.dataset.view]);
   for(const a of views){
    if(a===selected)a.setAttribute("aria-current","page");
@@ -137,7 +148,7 @@ const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={},MediaBack={};
   }
   function resetView(){
    zoom=1;cx=image?width(image)/2:0;cy=image?height(image)/2:0;pan=false;pinch=null;fingers.clear();drag=null;
-   $("zoom-pan").setAttribute("aria-pressed","false");updateZoom();
+   $("zoom-pan").checked=false;updateZoom();
   }
   function sizeCanvas(){
    const b=stage.getBoundingClientRect();
@@ -325,7 +336,7 @@ const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={},MediaBack={};
   });
   zoomInput.addEventListener("input",()=>{if(image){zoom=Number(zoomInput.value);updateZoom();draw();}});
   $("zoom-reset").addEventListener("click",()=>{if(image){resetView();draw();}});
-  $("zoom-pan").addEventListener("click",()=>{pan=!pan;$("zoom-pan").setAttribute("aria-pressed",String(pan));});
+  $("zoom-pan").addEventListener("change",()=>{pan=$("zoom-pan").checked;});
   new ResizeObserver(()=>{if(image&&!canvas.closest("[hidden]"))draw();}).observe(stage);
   const ratioDialog=$("ratio-dialog"),ratioNS="http://www.w3.org/2000/svg";
   function ratioVisual(button,value){
@@ -506,7 +517,7 @@ const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={},MediaBack={};
    }
   }
  }
- window.peaAppBack=()=>{const panel=panels.find(p=>!p.hidden);if(MediaBack[panel?.id]?.())return true;if(panel?.id!=="images"){location.hash="images";return true;}document.querySelector('header a[href="/"]')?.click();return true;};
+ window.peaAppBack=()=>{const panel=panels.find(p=>!p.hidden);if(MediaBack[panel?.id]?.())return true;if(panel?.id==="settings"){document.getElementById("media-settings-back").click();return true;}if(panel?.id!=="images"){location.hash="images";return true;}document.querySelector('header a[href="/"]')?.click();return true;};
  document.querySelector('header a[href="/"]')?.addEventListener("click",async e=>{
   if(!Object.values(MediaUnsaved).some(check=>check()))return;
   e.preventDefault();if(await AppUI.ask("Discard unsaved edits and leave Media?",null,{title:"Leave Media",confirmLabel:"Discard"}))location.href="/";

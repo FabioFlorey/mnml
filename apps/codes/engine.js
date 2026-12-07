@@ -190,7 +190,8 @@ const CodeTools=typeof document!=="undefined"?(()=>{
   ctx.drawImage(source,Math.floor((w-sw)/2),Math.floor((h-sh)/2),sw,sh);
   ctx.setTransform(1,0,0,1,0,0);
   codeOnly.hidden=!saved;
-  codeOnly.setAttribute("aria-pressed",String(only));
+  codeOnly.closest("label").hidden=!saved;
+  codeOnly.checked=only;
   fitFull();
  }
  // The final scan canvas is already flat and quarter-turned. Animate
@@ -222,7 +223,7 @@ const CodeTools=typeof document!=="undefined"?(()=>{
   // Idempotent and synchronous, including the shared Android Back path.
   stopPresentationAnimation();full=null;fullTilt(null);fullCanvas.width=fullCanvas.height=1;
   fullCanvas.removeAttribute("style");delete fullDialog.dataset.presentation;delete fullDialog.dataset.rotation;
-  codeOnly.hidden=true;codeOnly.setAttribute("aria-pressed","false");
+  codeOnly.hidden=true;codeOnly.closest("label").hidden=true;codeOnly.checked=false;
   if(fullDialog.open)fullDialog.close();
  }
  function enlarge(source,format,saved=false,from=null){
@@ -264,7 +265,7 @@ const CodeTools=typeof document!=="undefined"?(()=>{
  }
  rotateButton.onclick=()=>rotate(1);
  rotateLeft.onclick=()=>rotate(-1);
- codeOnly.onclick=()=>{if(full?.saved){full.only=!full.only;paintFull();}};
+ codeOnly.onchange=()=>{if(full?.saved){full.only=codeOnly.checked;paintFull();}};
  fullDialog.addEventListener("keydown",e=>{
   if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();rotate(e.key==="ArrowRight"?1:-1);}
  });

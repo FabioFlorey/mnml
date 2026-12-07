@@ -260,4 +260,9 @@
  inputHelp();document.addEventListener("DOMContentLoaded",inputHelp,{once:true});
 
  view();
+ ViewSettings.register(()=>{
+  const mode=location.hash.slice(1)||"scan";
+  if(mode==="generate"&&$("code-format").value==="qrcode")return {open:()=>$("code-options-dialog").showModal()};
+  return {title:tr({scan:"Scan",generate:"Generate",cards:"Cards"}[mode]||"Codes"),before:()=>{if(active)stop();}};
+ });
 })();

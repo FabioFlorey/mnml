@@ -44,6 +44,7 @@ WEB={
     '/shared/ui-controls.js': 'shared/ui-controls.js',
     '/shared/ui-position.js': 'shared/ui-position.js',
     '/shared/ui.js': 'shared/ui.js',
+    '/shared/view-settings.js': 'shared/view-settings.js',
     '/shared/planner-fields.js': 'shared/planner-fields.js',
     '/shared/icons.js': 'shared/icons.js',
     '/manifest.webmanifest': 'manifest.webmanifest',

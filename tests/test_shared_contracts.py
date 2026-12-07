@@ -60,6 +60,20 @@ class SharedContracts(unittest.TestCase):
                 self.assertEqual(html.count('data-component="app-header"'), 1)
                 self.assertEqual(html.count('href="/shared/base.css"'), 1)
                 self.assertEqual(html.count('src="/shared/ui.js"'), 1)
+                self.assertEqual(html.count('src="/shared/view-settings.js"'), 1)
+                if name in {"apps/settings/index.html", "apps/rss/settings.html",
+                            "apps/planner/settings.html", "apps/media/index.html",
+                            "apps/games/tetris.html", "apps/codes/index.html"}:
+                    self.assertIn('data-component="settings"', html)
+                    self.assertIn('data-settings-back', html)
+                if name in {"apps/device/index.html", "apps/tools/index.html",
+                            "apps/points/index.html", "apps/codes/index.html",
+                            "apps/games/index.html", "apps/games/chance.html",
+                            "android/assets/nfc/index.html", "apps/planner/edit.html",
+                            "apps/planner/laptop.html"}:
+                    self.assertIn('id="view-settings"', html)
+                    self.assertIn('id="view-settings-screen"', html)
+
                 parser = Layout()
                 parser.feed(html)
                 self.assertGreaterEqual(parser.headers, 1)
@@ -69,7 +83,7 @@ class SharedContracts(unittest.TestCase):
                 if name.endswith("laptop.html"):
                     self.assertIn("data-ephemeral", html)
                     self.assertNotIn("/shared/theme.js", html)
-        self.assertGreaterEqual(total_switches, 15)
+        self.assertGreaterEqual(total_switches, 19)
         self.assertFalse(any("/templates/" in url or "/components/" in url
                              for url in routes.WEB))
 

@@ -1,0 +1,38 @@
+{% import "shared/templates/heading.html" as T %}
+{# Full-screen settings. The route and session variants share the same shell.
+   A session uses the dialog top layer to preserve unsaved/live view state. #}
+{% macro heading(title="Settings", id="", back_id="settings-back", back_hidden=false, classes="") -%}
+{% call T.section(("settings-heading " ~ classes)|trim) %}
+<button id="{{ back_id }}" type="button" data-settings-back data-fa="arrow-left" data-fa-label="Back"{% if back_hidden %} hidden{% endif %}>Back</button>
+{{ T.title(title, id=id) }}
+{% endcall %}
+{%- endmacro %}
+
+{% macro page(id="", classes="", title="Settings", title_id="", back_hidden=false, heading_classes="") -%}
+<main data-component="settings" class="settings-screen{% if classes %} {{ classes }}{% endif %}"{% if id %} id="{{ id }}"{% endif %}>
+{{ heading(title, title_id, back_hidden=back_hidden, classes=heading_classes) }}
+{{ caller() }}
+</main>
+{%- endmacro %}
+
+{% macro session(id, title, back_id, title_id="") -%}
+<dialog id="{{ id }}" data-component="settings" class="settings-screen settings-session" aria-label="{{ title }}">
+{{ heading(title, title_id, back_id) }}
+<div class="settings-content">{{ caller() }}</div>
+</dialog>
+{%- endmacro %}
+
+{% macro group(title, id="", classes="", hidden=false) -%}
+<section class="settings-group{% if classes %} {{ classes }}{% endif %}"{% if id %} id="{{ id }}"{% endif %}{% if hidden %} hidden{% endif %}>
+{% if title %}<h2>{{ title }}</h2>{% endif %}
+{{ caller() }}
+</section>
+{%- endmacro %}
+
+{% macro nav(label, classes, items, key="section", id="") -%}
+<nav class="app-settings-nav {{ classes }}" data-columns="{{ items|length }}" aria-label="{{ label }}"{% if id %} id="{{ id }}"{% endif %}>
+{% for item in items %}
+<button type="button" data-{{ key }}="{{ item.key }}" aria-pressed="{{ 'true' if item.active|default(false) else 'false' }}"{% if item.controls is defined %} aria-controls="{{ item.controls }}"{% endif %}{% if item.icon is defined %} data-fa="{{ item.icon }}" data-fa-label="{{ item.label }}"{% endif %}>{{ item.label }}</button>
+{% endfor %}
+</nav>
+{%- endmacro %}

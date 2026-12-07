@@ -81,6 +81,26 @@ settings. R3: all settings use the same base construction. See
    settings shell provenance, all Boolean component usage, one state
    owner, theme/viewport geometry, keyboard behavior and return navigation.
 
-Open design choice: should the consistent settings entry open a dedicated
-Settings page (with current-view scope and reliable Back navigation) or a
-common settings dialog? This decision is not yet made.
+## Implementation pass — full-screen Settings
+
+The owner selected full-screen Settings. The shared template and controller
+now supply the common construction and contextual return navigation.
+Global, RSS, Planner, Media, Tetris and QR settings use the shared
+construction; additional entry points expose contextual settings without
+destroying an editor draft or copying preference storage. A view without
+genuine preferences has an explicit empty state.
+
+RSS unread, Notes focus and match-case, code-only, Media pan and video fit,
+Tools precision and path closure, and Points precision use canonical switches.
+NFC read and Chance dice settings reuse the existing controls.
+
+**Remaining compliance work:** record Pin/Secret commands and other
+unmigrated binary decisions; complete the scope of specialized instrument,
+sensor-inspector and paired-laptop subviews; review residual app-specific
+settings row/group styling. Empty settings are not evidence of meaningful
+view-specific configuration. The earlier audit findings above describe the
+baseline, not a claim that every issue remains unchanged.
+
+The browser regression checks common full-viewport geometry at 320 and
+393 px, return navigation, rejection of external return targets, and
+preservation of the actual editor draft and control nodes.

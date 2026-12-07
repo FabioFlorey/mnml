@@ -138,7 +138,6 @@ body[data-rss-view=category] .rss-category-actions{grid-template-columns:repeat(
 .rss-category-row .rss-folder-name{text-decoration:none}
 .rss-folder-name>.rss-folder-open{margin-left:auto;flex:none}
 body[data-rss-view=category] .rss-category-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
-.rss-category-actions #unread{gap:.3rem;flex-wrap:wrap;font:.75rem "Pixelify Sans",monospace}
 .rss-translation-actions .rss-original{padding:0}
 
 /* Keep identity and data, remove repeated chrome. */
@@ -151,8 +150,6 @@ body[data-rss-view=category] .rss-category-actions{grid-template-columns:repeat(
 .rss-folder-heading h1{overflow-wrap:anywhere;min-width:0}
 #folder-up{min-width:44px;min-height:44px;flex-shrink:0;text-decoration:none}
 #category-links:empty{display:none}
-.rss-category-actions #unread[aria-pressed=true]{color:var(--site-accent);box-shadow:none}
-.rss-category-actions #unread[aria-pressed=false]{color:var(--site-fg)}
 .rss-section-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .rss-section-head h2{margin:0}
 #rule-dialog #rule-status:empty{display:none}
@@ -236,10 +233,10 @@ body[data-rss-view=reader] .rss-category-actions,body[data-rss-view=category] .r
    The 44px touch targets, not extra margins, determine the row height. */
 main>.rss-view-heading+.rss-views{margin:0;border:0}
 body[data-rss-view=reader] .rss-category-actions,body[data-rss-view=category] .rss-category-actions{
- display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0;
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0;
 }
 .rss-category-actions #new-folder[hidden]{display:none!important}
-.rss-category-actions:has(#new-folder[hidden]) #add{grid-column:5}
+.rss-category-actions:has(#new-folder[hidden]) #add{grid-column:4}
 .rss-category-actions .rss-disabled-help{min-width:0;width:100%}
 .rss-category-actions button{width:100%;min-width:0}
 
@@ -308,10 +305,6 @@ body[data-rss-view=settings] .app-segments button:not([aria-pressed=true]){borde
 .rss-rule-row>.icon-only{flex:none}
 
 /* Settings is a compact control panel, not one long administration form. */
-.rss-settings-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0}
-.rss-settings-nav button{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted)}
-.rss-settings-nav button[aria-pressed=true]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}
-.rss-settings-nav button:is(:hover,:focus-visible){color:var(--site-accent)}
 .rss-settings-heading{display:flex;align-items:center;justify-content:space-between;gap:.45rem;min-height:44px;margin:0}
 .rss-settings-heading h2{color:var(--site-accent)}
 #rss-pref-feedback{font:.75rem "Pixelify Sans",monospace;color:var(--site-muted);text-align:right}
@@ -325,8 +318,6 @@ body[data-rss-view=settings] .app-segments button:not([aria-pressed=true]){borde
 .rss-pref-selector .rss-pref-value{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;color:var(--site-accent);line-height:1.15;min-height:60px}
 .rss-pref-amount{font:clamp(.85rem,3.8vw,1.2rem) "Pixelify Sans",monospace;font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere}
 .rss-pref-unit{font:.65rem "Syne Mono",monospace;color:var(--site-muted);max-width:100%;overflow-wrap:anywhere}
-.rss-pref-toggle{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:.65rem;min-height:48px;cursor:pointer;font:.85rem/1.35 "Syne Mono",monospace}
-.rss-pref-toggle:has(input:checked)>span:first-child{color:var(--site-fg)}
 .rss-inactive-pref{color:var(--site-muted)}
 #android-rss-schedule{margin:.25rem 0 .4rem;font-size:.73rem}
 .rss-layout-picker{margin:0 0 .4rem}
@@ -401,3 +392,5 @@ body[data-rss-view=settings] .app-segments button:not([aria-pressed=true]){borde
 .rss-youtube-poster{width:100%;height:100%;object-fit:contain;display:block}
 .rss-youtube-start>.fa-icon{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:44px;height:44px;padding:12px;background:var(--site-bg);color:var(--site-fg)}
 .rss-youtube-original{display:block;min-height:44px;align-content:center;color:var(--site-muted);font-size:.8rem;text-align:right}
+
+.rss-unread-switch{font:.85rem/1.35 var(--ui-font)}

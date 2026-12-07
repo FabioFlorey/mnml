@@ -68,7 +68,7 @@ if (reading) {
       return true;
     };
   }
-  $('unread').onclick = () => setUnread(!unread);
+  $('unread').onchange = () => setUnread($('unread').checked);
   $('refresh-feeds').onclick = () =>
     refresh(
       data.feeds.filter(

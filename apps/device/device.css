@@ -696,7 +696,6 @@ audio.mesh-media{width:min(230px,65vw);height:44px}
 .tools-app .distance-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex-shrink:0}
 .tools-app .distance-modes button{min-width:44px;min-height:44px;border:0;border-bottom:2px solid transparent;background:transparent}
 .tools-app .distance-modes button[aria-pressed=true]{border-bottom-color:transparent;color:var(--selection-fg,var(--site-fg))}
-.tools-app #distance-close-path[aria-pressed=true]{color:var(--selection-fg,var(--site-fg))}
 .tools-app .distance-area{fill:var(--site-accent);fill-opacity:.12;stroke:none}
 .tools-app #distance-current{width:100%;min-height:44px}
 .tools-app .distance-saved-point{display:flex;flex-direction:column;align-items:flex-start;width:100%;min-height:44px;background:transparent;border:0;padding:.4rem 0;text-align:left;overflow-wrap:anywhere}
@@ -707,7 +706,6 @@ audio.mesh-media{width:min(230px,65vw);height:44px}
 .tools-app .distance-point-actions{display:flex;flex-shrink:0}
 .tools-app :is(.distance-point-actions,#distance-add-dialog .app-dialog-head,#distance-points-dialog .app-dialog-head) button{min-width:44px;min-height:44px;border:0;background:transparent}
 
-.tools-app #position-precision[aria-pressed=true]{color:var(--selection-fg,var(--site-fg))}
 
 
 /* Navigation is a measured field, not a rendered physical enclosure. */
@@ -803,3 +801,5 @@ audio.mesh-media{width:min(230px,65vw);height:44px}
 [data-theme=monochrome] #sensor-chart :is(.optical-red,.optical-green1,.optical-green2,.optical-blue),
 [data-theme=monochrome] #sensor-legend :is(.optical-red,.optical-green1,.optical-green2,.optical-blue){--optical-color:var(--site-fg)}
 #sensor-chart .history-line.optical-green2{stroke-dasharray:4 3}
+
+.tools-app .tool-commands>.tool-switch{flex:0 1 auto;min-width:0;font:.8rem/1.35 var(--ui-font);padding:0 .25rem;gap:.25rem}

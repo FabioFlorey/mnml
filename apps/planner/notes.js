@@ -592,7 +592,8 @@ try{const back=sessionStorage.getItem("notes-return");if(back&&back.startsWith("
  };
  if($("planner-laptop-privacy"))$("planner-laptop-privacy").onclick=async()=>{try{await requireSaved();$("page-menu").close();await Planner.notePrivacy(note.id);}catch(e){status(e.message);}};
  if($("planner-note-date"))$("planner-note-date").onclick=async()=>{try{await requireSaved();$("page-menu").close();await Planner.dateNote(note.id);}catch(e){status(e.message);}};
- $("focus").onclick=()=>{const on=document.body.classList.toggle("notes-focus");$("focus").setAttribute("aria-pressed",String(on));AppIcons.set($("focus"),on?"compress":"expand",on?"Exit focus":"Focus mode");};
+ $("focus").onchange=()=>document.body.classList.toggle("notes-focus",$("focus").checked);
+ ViewSettings.register(()=>({title:tr("Editor"),rows:()=>[ViewSettings.group(tr("Editor"),[ViewSettings.host($("focus").closest("label"))])]}));
  $("undo").onclick=()=>undoRedo(false);$("redo").onclick=()=>undoRedo(true);
  $("image").onclick=()=>{pendingImageTarget=NoteBlocks.captureInsertion();$("image-file").click();};
  $("paste-image").onclick=async()=>{try{

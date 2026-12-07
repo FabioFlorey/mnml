@@ -18,7 +18,7 @@ const rssNavHelp = {
 const rssActionHelp = {
   unread: () => [
     'All posts / Unread only',
-    'The filled funnel shows unread articles only. The outlined funnel shows all articles, including read ones. Tap to switch.',
+    'On shows unread articles only. Off shows all articles, including read ones.',
   ],
   'refresh-feeds': () => [
     'Refresh feeds',
@@ -253,7 +253,7 @@ function setupRssHelp() {
       definition = rssNavHelp[route];
     if (definition) {
       bind(node, () => definition);
-      node.onclick = () => location.assign(route);
+      node.onclick = () => location.assign(ViewSettings.destination(route));
     }
   }
   for (const [id, definition] of Object.entries(rssActionHelp)) {

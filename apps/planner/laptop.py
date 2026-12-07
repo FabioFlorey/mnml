@@ -460,6 +460,7 @@ class Handler(BaseHTTPRequestHandler):
             ("/shared/ui-dialogs.js","text/javascript; charset=utf-8"),
             ("/shared/ui-controls.js","text/javascript; charset=utf-8"),
             ("/shared/ui-position.js","text/javascript; charset=utf-8"),("/shared/ui.js","text/javascript; charset=utf-8"),
+            ("/shared/view-settings.js","text/javascript; charset=utf-8"),
             ("/shared/icons.js","text/javascript; charset=utf-8"),("/shared/i18n.js","text/javascript; charset=utf-8"),
             ("/shared/fonts/syne-mono-400.ttf","font/ttf"),("/shared/fonts/pixelify-sans-400.ttf","font/ttf"),
             ("/shared/fonts/press-start-2p-400.ttf","font/ttf"),

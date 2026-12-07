@@ -1384,3 +1384,102 @@ label.app-switch > input[type="checkbox"] {
 @media (prefers-reduced-motion: reduce) {
   .app-switch-track::after { transition: none; }
 }
+
+/* Canonical full-screen settings construction, for route pages and live
+   sessions. Only content varies; both share the same heading and rows. */
+.settings-heading {
+  gap: var(--layout-gap);
+}
+.settings-heading > h1 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-heading > [data-settings-back] {
+  flex: 0 0 var(--app-target);
+  min-width: var(--app-target);
+  min-height: var(--app-target);
+  border: 0;
+  background: transparent;
+}
+dialog.settings-session {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: auto;
+  background: var(--site-bg);
+  color: var(--site-fg);
+}
+dialog.settings-session[open] {
+  display: block;
+}
+.settings-session > .settings-heading {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 0 max(var(--layout-edge), env(safe-area-inset-right)) 0 max(var(--layout-edge), env(safe-area-inset-left));
+  padding-top: env(safe-area-inset-top);
+  background: var(--site-bg);
+  border-bottom: 1px solid var(--site-border);
+}
+.settings-content {
+  width: min(100% - 2 * var(--app-gutter), var(--layout-max-content));
+  margin: 0 auto;
+  padding-bottom: max(var(--app-gutter), env(safe-area-inset-bottom));
+}
+.settings-screen .settings-group {
+  border: 0;
+  padding: .5rem 0;
+  margin: 0;
+}
+.settings-screen .settings-row,
+.settings-screen .rss-pref-number,
+.settings-screen .rss-pref-toggle {
+  min-height: var(--app-target);
+  font: .85rem/1.35 var(--ui-font);
+}
+.settings-screen .app-switch {
+  grid-template-columns: minmax(0, 1fr) var(--app-target);
+}
+.app-settings-nav {
+  display: grid;
+  grid-template-columns: repeat(var(--app-settings-columns, 3), minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  box-shadow: inset 0 -1px 0 var(--site-border);
+}
+.app-settings-nav[data-columns="5"] { --app-settings-columns: 5; }
+.app-settings-nav > button {
+  min-width: 0;
+  min-height: var(--app-target);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--site-muted);
+}
+.app-settings-nav > button[aria-pressed="true"] { color: var(--selection-fg); }
+
+.settings-screen div.settings-row {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);
+  align-items:center;gap:.75rem;
+}
+.app-settings-nav > button.icon-only {display:grid;place-items:center;}
+.settings-screen .settings-heading h1 {font-size:var(--app-heading-size);}
+.settings-screen .settings-row.app-switch {padding:0;}
+
+body > header [data-settings-entry] {
+  flex:0 0 var(--app-target);
+  min-width:var(--app-target);
+  min-height:var(--app-target);
+  padding:0;border:0;background:transparent;color:var(--site-muted);
+}
+label.app-switch[hidden]{display:none!important}

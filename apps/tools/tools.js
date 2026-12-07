@@ -49,9 +49,9 @@ function setupInstruments() {
   });
   $('instrument-back').onclick = closeTool;
   $('instrument-reset').onclick = resetMeasurement;
-  $('position-precision').onclick = () => {
+  $('position-precision').onchange = () => {
     if (tool !== 'distance' && tool !== 'gps') return;
-    precisionMode = !precisionMode;
+    precisionMode = $('position-precision').checked;
     syncDistanceControls();
     if (tool === 'gps') {
       if (toolActive && toolSnapshot)
@@ -88,9 +88,9 @@ function setupInstruments() {
   };
   $('distance-points-close').onclick = () =>
     $('distance-points-dialog').close();
-  $('distance-close-path').onclick = () => {
+  $('distance-close-path').onchange = () => {
     if (distancePath.length >= 3) {
-      distanceClosed = !distanceClosed;
+      distanceClosed = $('distance-close-path').checked;
       displayPath();
     }
   };
@@ -632,7 +632,6 @@ for (const [id, [title, body]] of Object.entries(toolHelp)) {
     [
       'distance-add',
       'distance-edit',
-      'distance-close-path',
       'distance-clear-path',
       'distance-start',
       'distance-reset',
@@ -668,3 +667,15 @@ if (typeof location !== 'undefined') {
     chooseTool(mode);
   }
 }
+
+ViewSettings.register(()=>({
+ title:tool?tr(instruments[tool].title):tr(panel==="sensors-section"?"Sensors":"Tools"),
+ before:()=>{if(tool)suspendTool();},
+ rows:()=>{
+  const rows=[];
+  if(tool==="distance"||tool==="gps")rows.push(ViewSettings.host($("position-precision").closest("label")));
+  if(tool==="distance"&&distanceMode==="path")rows.push(ViewSettings.host($("distance-close-path").closest("label")));
+  return rows.length?[ViewSettings.group("",rows)]:[];
+ }
+}));
+window.addEventListener("mnml-view-settings",()=>syncSensors());

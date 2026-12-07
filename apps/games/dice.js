@@ -580,7 +580,7 @@
    launchScreen(peakG+.6,x*Math.cos(angle)+y*Math.sin(angle),x*Math.sin(angle)-y*Math.cos(angle),z);peakG=0;}
  }
  function syncSensor(){
-  const on=foreground&&!document.hidden&&!sensorFailed;
+  const on=foreground&&!document.hidden&&!sensorFailed&&!ViewSettings.isOpen;
   if(on===enabled)return;
   enabled=on;token++;
   if(native?.setDiceShake)native.setDiceShake(on,token);
@@ -597,7 +597,7 @@
   camera(Math.asin(Math.max(-1,Math.min(1,x*Math.cos(a)+y*Math.sin(a))))*180/Math.PI,Math.asin(Math.max(-1,Math.min(1,y*Math.cos(a)-x*Math.sin(a))))*180/Math.PI);
  }
  function syncTilt(){
-  const on=foreground&&!document.hidden;
+  const on=foreground&&!document.hidden&&!ViewSettings.isOpen;
   if(on===tiltEnabled)return;
   tiltEnabled=on;tiltToken++;
   if(native?.setDiceTilt)native.setDiceTilt(on,tiltToken,true);
@@ -613,4 +613,6 @@
  addEventListener("pageshow",()=>{foreground=true;render();syncSensor();syncTilt();});
  if(native?.diceShakeAvailable&&!native.diceShakeAvailable()){sensorFailed=true;}
  applyMode();reset();save();syncSensor();syncTilt();document.fonts.ready.then(()=>{ballLayoutKey="";render();});
+ ViewSettings.register(()=>({title:tr(name()),before:()=>{cancelPress();cancelRoll();},rows:()=>mode==="dice"?[ViewSettings.group("",[ViewSettings.host($("dice-count-row"))])]:[]}));
+ addEventListener("mnml-view-settings",()=>{syncSensor();syncTilt();});
 })();

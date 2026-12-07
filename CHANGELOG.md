@@ -6,6 +6,18 @@ approval.
 
 ## [Unreleased] — 2026-12-07
 
+- Add the canonical full-screen Settings template, shared navigation and
+  contextual controller. Migrate existing settings surfaces and add view
+  settings entry points without inventing preferences.
+- Preserve originating views, editor drafts and existing control identities;
+  validate same-app return routes and pause applicable live acquisitions.
+- Migrate audited unread, focus, match-case, code-only, media, distance and
+  precision Boolean choices to the shared switch. Keep transactional
+  confirmations and existing preference owners.
+- Test full-screen settings at two phone viewport widths, safe Back
+  navigation and Notes draft preservation. Record remaining view-level
+  coverage and binary-control gaps in the audit.
+
 - Record mandatory binary-toggle, per-view settings and common settings
   construction rules in the component registry.
 - Add a v1.0.1 compliance audit covering all 27 rendered view documents

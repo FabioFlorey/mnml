@@ -375,7 +375,8 @@ function syncDistanceControls() {
     s = distanceSession;
   $('distance-modes').hidden = !show;
   $('position-precision').hidden = !show && tool !== 'gps';
-  $('position-precision').setAttribute('aria-pressed', String(precisionMode));
+  $('position-precision').closest('label').hidden = $('position-precision').hidden;
+  $('position-precision').checked = precisionMode;
   $('position-precision-status').hidden = !(
     toolActive &&
     precisionMode &&
@@ -407,12 +408,8 @@ function syncDistanceControls() {
   $('distance-edit').disabled = !distancePath.length;
   $('distance-clear-path').disabled = !distancePath.length;
   $('distance-close-path').disabled = distancePath.length < 3;
-  $('distance-close-path').setAttribute('aria-pressed', String(distanceClosed));
-  const closeLabel = distanceClosed ? 'Open path' : 'Close path';
-  if ($('distance-close-path').dataset.action !== closeLabel) {
-    $('distance-close-path').dataset.action = closeLabel;
-    AppIcons.set($('distance-close-path'), 'path-loop', closeLabel);
-  }
+  $('distance-close-path').closest('label').hidden = !path;
+  $('distance-close-path').checked = distanceClosed;
   $('distance-current').disabled =
     !freshDistanceFix() || distancePath.length >= DISTANCE_POINT_LIMIT;
   $('distance-start').hidden = !show || path;

@@ -13,7 +13,7 @@ import tempfile
 import time
 
 ROOT=Path(__file__).resolve().parents[1]
-AUDITS={"test_controls_browser.mjs","test_field_visual_browser.mjs","test_ui_audit_browser.mjs","test_instruments_visual_review.mjs"}
+AUDITS={"test_view_settings_browser.mjs","test_controls_browser.mjs","test_field_visual_browser.mjs","test_ui_audit_browser.mjs","test_instruments_visual_review.mjs"}
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

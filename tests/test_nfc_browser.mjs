@@ -2,13 +2,15 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {spawn} from "node:child_process";
+import {spawn,execFileSync} from "node:child_process";
 import assert from "node:assert/strict";
 const dir=await fs.mkdtemp(path.join(os.tmpdir(),"pea-nfc-ui-"));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let browser,server,ws;
 try{
- await fs.symlink(path.resolve("android/assets/nfc"),dir+"/nfc","dir");
+ await fs.mkdir(dir+"/nfc");
+ for(const name of ["nfc.css","nfc.js"])await fs.symlink(path.resolve("android/assets/nfc",name),dir+"/nfc/"+name);
+ await fs.writeFile(dir+"/nfc/index.html",execFileSync("python3",["-c","from shared.views import render_view; import pathlib,sys; sys.stdout.buffer.write(render_view(pathlib.Path(\"android/assets/nfc/index.html\"),android=True))"]));
  await fs.symlink(path.resolve("shared"),dir+"/shared","dir");
  server=spawn("python3",["-u","-c","import http.server,os,sys; os.chdir(sys.argv[1]); s=http.server.ThreadingHTTPServer(('127.0.0.1',0),http.server.SimpleHTTPRequestHandler); print(s.server_port,flush=True); s.serve_forever()",dir],{stdio:["ignore","pipe","ignore"]});
  const port=await new Promise((resolve,reject)=>{server.stdout.once("data",d=>resolve(Number(d.toString().trim())));server.once("exit",()=>reject(Error("server exited")));});
@@ -183,5 +185,5 @@ try{
  }
 }finally{
  ws?.close();for(const p of [browser,server])if(p){p.kill();await new Promise(r=>{if(p.exitCode!==null||p.signalCode!==null)r();else p.once("exit",r);});}
- await fs.rm(dir,{recursive:true,force:true});
+ await fs.rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});
 }

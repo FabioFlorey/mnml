@@ -24,9 +24,8 @@
    ambiguous symbols, including at the narrowest supported widths. */
 #general-settings{padding-top:0}
 
-.settings-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
-.settings-nav button,.theme-options button{min-width:0;min-height:44px;border:0;border-bottom:2px solid transparent;background:transparent;padding:.25rem;font:.8rem/1.2 var(--ui-font);overflow-wrap:anywhere}
-.settings-nav button[aria-pressed=true],.theme-options button[aria-pressed=true]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent;box-shadow:none}
+.theme-options button{min-width:0;min-height:44px;border:0;border-bottom:2px solid transparent;background:transparent;padding:.25rem;font:.8rem/1.2 var(--ui-font);overflow-wrap:anywhere}
+.theme-options button[aria-pressed=true]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent;box-shadow:none}
 .settings-section-head{display:flex;align-items:center;justify-content:space-between;gap:.45rem;min-height:0}
 .settings-section-head h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #appearance-status{font:.75rem var(--ui-font);text-align:right;margin:0}

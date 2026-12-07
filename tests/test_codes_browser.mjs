@@ -308,7 +308,7 @@ try{
   }
   $("code-rotate-left").click();assert(fullView.dataset.rotation==="0","Counterclockwise rotation");
   $("code-rotate-left").click();assert(fullView.dataset.rotation==="270","Counterclockwise wrap");
-  $("code-only").click();assert(fullView.dataset.presentation==="code"&&$("code-only").getAttribute("aria-pressed")==="true"&&checkCard()==="4006381333931","Maximum code-only fallback");
+  $("code-only").click();assert(fullView.dataset.presentation==="code"&&$("code-only").checked===true&&checkCard()==="4006381333931","Maximum code-only fallback");
   $("code-only").click();assert(fullView.dataset.presentation==="card"&&fullView.dataset.rotation==="270","Restore card at same orientation");
 
   assert(window.peaBack(),"Back from enlarged card");assert($("card-display").open&&$("card-preview").parentElement.classList.contains("card-code"),"Return to saved card");

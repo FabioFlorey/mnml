@@ -13,10 +13,17 @@
 <link rel="stylesheet" href="/shared/base.css">
 {% block head %}{% endblock %}
 {% include "shared/templates/ui-scripts.html" %}
+<script src="/shared/view-settings.js" defer></script>
 {% block scripts %}{% endblock %}
 </head>
 <body{% block body_attributes %}{% endblock %}>
 {% block header %}{% endblock %}
 {% block content %}{% endblock %}
+{% if local_settings|default(false) %}
+{% import "shared/templates/settings.html" as VS %}
+{% call VS.session("view-settings-screen", "Settings", "view-settings-back", "view-settings-title") %}
+<div id="view-settings-body"></div>
+{% endcall %}
+{% endif %}
 </body>
 </html>

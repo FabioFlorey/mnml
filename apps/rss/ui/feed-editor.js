@@ -90,7 +90,7 @@ async function refresh(feeds = data.feeds, automatic = false) {
 }
 let filterBusy = false;
 async function setUnread(value) {
-  if (!reading || !ready || filterBusy) return;
+  if (!reading || !ready || filterBusy) { if ($('unread')) $('unread').checked = unread; return; }
   filterBusy = true;
   offset = listStart = 0;
   unread = value;

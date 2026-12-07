@@ -78,7 +78,7 @@
 .nfc-disabled-help>button:disabled{pointer-events:none}
 .nfc-disabled-help:focus-visible{outline:2px solid var(--site-accent);outline-offset:-2px}
 .nfc-app :is(input:not([type=checkbox]),textarea):focus{outline:1px solid var(--site-accent);outline-offset:-1px;border-color:var(--site-accent)}
-.nfc-app dialog{max-width:calc(100vw - 16px)}
+.nfc-app dialog:not(.settings-session){max-width:calc(100vw - 16px)}
 @media(orientation:landscape) and (min-width:660px){
  #nfc-workspace{width:min(calc(100% - 2*var(--app-gutter)),76rem)}
  #read:not(.has-result) .nfc-read-content{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start;column-gap:.6rem}

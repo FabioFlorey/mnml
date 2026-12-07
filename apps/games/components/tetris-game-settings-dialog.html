@@ -1,9 +1,10 @@
-<dialog id="game-settings-dialog" aria-label="Game settings"><form id="game-settings-form">
-<div class="app-dialog-head"><h2>Game settings</h2></div>
+{% import "shared/templates/settings.html" as VS %}
+{% call VS.session("game-settings-dialog", "Game settings", "game-settings-back") %}<form id="game-settings-form">
+
 <label class="settings-row">Speed<select id="game-speed" data-app-control="segments"><option value="0.5">Slow</option><option value="1">Normal</option><option value="1.5">Fast</option></select></label>
 <label class="settings-row">Sensitivity<select id="game-sensitivity" data-app-control="segments"><option value="0.75">High</option><option value="1">Normal</option><option value="1.35">Low</option></select></label>
 {{ S.switch("game-ghost", "Ghost piece", checked=true, classes="settings-row") }}
 {{ S.switch("game-grid", "Grid", checked=true, classes="settings-row") }}
 {{ S.switch("game-tilt", "3D camera tilt", checked=true, classes="settings-row", row_id="game-tilt-row", hidden=true) }}
 <p id="game-settings-status" class="app-status" role="status"></p>
-<div class="action-group"><button type="submit" data-fa="check" data-fa-label="Apply">Apply</button><button id="game-settings-cancel" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div></form></dialog>
+<div class="action-group"><button type="submit" data-fa="check" data-fa-label="Apply">Apply</button><button id="game-settings-cancel" type="button" data-fa="xmark" data-fa-label="Cancel">Cancel</button></div></form>{% endcall %}

@@ -150,6 +150,7 @@ function createMediaTimelineEditor(kind, extractFromVideo) {
     gradePlayback.hidden = !ready;
     $('grade-seek').hidden = mode === 'trim';
     $('fit').hidden = !ready || mode === 'subtitles';
+    $('fit').closest('label').hidden = $('fit').hidden;
     player.classList.toggle('grade-hidden', active);
     updatePlayback();
     cancelGradeFrame();
@@ -679,12 +680,7 @@ function createMediaTimelineEditor(kind, extractFromVideo) {
   function setFit(contain) {
     if (!video) return;
     player.parentElement.dataset.fit = contain ? 'contain' : 'cover';
-    $('fit').setAttribute('aria-pressed', String(contain));
-    AppIcons.set(
-      $('fit'),
-      contain ? 'expand' : 'compress',
-      contain ? 'Fill video preview' : 'Fit entire video'
-    );
+    $('fit').checked = contain;
   }
   if (colors) {
     setFit(MediaPrefs.fit === 'contain');
@@ -692,9 +688,7 @@ function createMediaTimelineEditor(kind, extractFromVideo) {
       if (e.detail === 'fit' && mode !== 'subtitles')
         setFit(MediaPrefs.fit === 'contain');
     });
-    $('fit').addEventListener('click', () =>
-      setFit(player.parentElement.dataset.fit !== 'contain')
-    );
+    $('fit').addEventListener('change', () => setFit($('fit').checked));
     $('adjust-tab').addEventListener('click', () => switchTool('adjust'));
     $('filters-tab').addEventListener('click', () => switchTool('filters'));
     $('subtitles-tab').addEventListener('click', () => switchTool('subtitles'));

@@ -9,12 +9,14 @@ const element=()=>{
   insertBefore(n,b){n.remove?.();const i=this.children.indexOf(b);if(i<0)this.children.push(n);else this.children.splice(i,0,n);n.parentElement=this;},
   remove(){if(this.parentElement?.children){const i=this.parentElement.children.indexOf(this);if(i>=0)this.parentElement.children.splice(i,1);}this.parentElement=null;},
   before(n){this.parentElement?.insertBefore(n,this);},setAttribute(){},removeAttribute(){},toggleAttribute(){},addEventListener(){},showModal(){this.open=true;},close(){this.open=false;},
+  closest(){return this.parentElement;},
   get firstElementChild(){return this.children[0];},
   get lastElementChild(){return this.children.at(-1);}
  };return el;
 };
 const document={hidden:true,body:element(),querySelectorAll:()=>[],getElementById(id){if(!elements.has(id)){const n=element();n.parentElement=element();elements.set(id,n);}return elements.get(id);},createElement:element,createElementNS:element,createTextNode:t=>({textContent:t}),addEventListener(event,fn){handlers[event]=fn;}};
-const context=vm.createContext({tr:x=>x,document,window:{scrollTo(){},addEventListener(event,fn){handlers[event]=fn;}},performance:{now:()=>10000},localStorage:{getItem:k=>persisted.get(k),setItem:(k,v)=>persisted.set(k,v),removeItem:k=>persisted.delete(k)},AppIcons:{set(){},svg:()=>element()},setInterval(){return 1;},clearInterval(){},setTimeout(){},clearTimeout(){},assert});
+const settingsFixture={isOpen:false,register(){}};
+const context=vm.createContext({ViewSettings:settingsFixture,tr:x=>x,document,window:{scrollTo(){},addEventListener(event,fn){handlers[event]=fn;}},performance:{now:()=>10000},localStorage:{getItem:k=>persisted.get(k),setItem:(k,v)=>persisted.set(k,v),removeItem:k=>persisted.delete(k)},AppIcons:{set(){},svg:()=>element()},setInterval(){return 1;},clearInterval(){},setTimeout(){},clearTimeout(){},assert});
 vm.runInContext(fs.readFileSync("shared/reading.js","utf8"),context);
 vm.runInContext(fs.readFileSync("apps/device/device.js","utf8"),context);
 // Identity comes from the current status payload.
@@ -61,7 +63,7 @@ assert.match(helpText["battery-details:Average current"][0],/Positive means char
 assert.equal(vm.runInContext("typeof window.peaMonitorSensors",context),"undefined");
 console.log("PASS: Monitor reading explanations and no sensor controller");
 elements.clear();document.hidden=true;
-const instrumentContext=vm.createContext({AppUI:{explain(){},lightDismiss(){}},MutationObserver:class{observe(){}},tr:x=>x,document,window:{scrollTo(){},addEventListener(event,fn){handlers[event]=fn;}},performance:{now:()=>10000},localStorage:{getItem:k=>persisted.get(k),setItem:(k,v)=>persisted.set(k,v),removeItem:k=>persisted.delete(k)},AppIcons:{set(){},svg:()=>element()},setInterval(){return 1;},clearInterval(){},setTimeout(){},clearTimeout(){},assert});
+const instrumentContext=vm.createContext({ViewSettings:settingsFixture,AppUI:{explain(){},lightDismiss(){}},MutationObserver:class{observe(){}},tr:x=>x,document,window:{scrollTo(){},addEventListener(event,fn){handlers[event]=fn;}},performance:{now:()=>10000},localStorage:{getItem:k=>persisted.get(k),setItem:(k,v)=>persisted.set(k,v),removeItem:k=>persisted.delete(k)},AppIcons:{set(){},svg:()=>element()},setInterval(){return 1;},clearInterval(){},setTimeout(){},clearTimeout(){},assert});
 vm.runInContext(fs.readFileSync("shared/reading.js","utf8"),instrumentContext);
 vm.runInContext(fs.readFileSync("shared/instrument-geometry.js","utf8"),instrumentContext);
 vm.runInContext(fs.readFileSync("apps/tools/altimeter.js","utf8"),instrumentContext);

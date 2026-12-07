@@ -56,9 +56,12 @@
 .codes-app #code-fullscreen .code-full-toolbar button,
 .codes-app #code-fullscreen .code-full-toolbar button:is(:hover,:focus-visible,:active,[aria-pressed=true]){color:#111;background:#fff}
 .codes-app #code-fullscreen button:focus-visible{outline-color:#111}
-.codes-app #code-only[aria-pressed=true]{background:#eee!important}
-.code-full-toolbar{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:0}
-#code-fullscreen:has(#code-only[hidden]) .code-full-toolbar{grid-template-columns:repeat(3,minmax(44px,1fr))}
+
+.code-full-toolbar{display:grid;grid-template-columns:44px 44px minmax(0,1fr) 44px;gap:0}
+.code-full-toolbar>.code-only-switch{font:.8rem/1.2 var(--ui-font);color:inherit}
+#code-fullscreen:has(#code-only-row[hidden]) .code-full-toolbar{grid-template-columns:repeat(3,minmax(44px,1fr))}
+#code-fullscreen[data-presentation=code] .code-only-switch{--site-accent:#111;--site-muted:#555;}
+
 #code-full-close{grid-column:-2}
 #code-fullscreen[data-presentation=card]{background:var(--site-bg);color:var(--site-fg)}
 #code-fullscreen[data-presentation=card] :is(#code-full-stage,#code-full-preview){background:transparent}

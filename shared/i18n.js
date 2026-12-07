@@ -3104,3 +3104,7 @@ JavaScript rendering unavailable or timed out|Rendering JavaScript non disponibi
 PeaLanguage.add(`
 The filled funnel shows unread articles only. The outlined funnel shows all articles, including read ones. Tap to switch.|Il filtro pieno mostra solo gli articoli non letti. Il filtro vuoto mostra tutti gli articoli, anche quelli già letti. Tocca per cambiare.
 `);
+
+PeaLanguage.add(`No view-specific settings.|Nessuna impostazione specifica della vista
+Settings unavailable|Impostazioni non disponibili
+`);

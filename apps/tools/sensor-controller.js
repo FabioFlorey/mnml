@@ -713,7 +713,7 @@ function syncSensors(force = false) {
     return;
   }
   const active =
-    sensorForeground && !document.hidden && panel === 'sensors-section';
+    sensorForeground && !document.hidden && panel === 'sensors-section' && !ViewSettings.isOpen;
   if (active === sensorActive && (!force || !active)) return;
   sensorActive = active;
   sensorToken++;

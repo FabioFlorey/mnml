@@ -18,7 +18,7 @@
   $("editor").replaceChildren();recordCache.clear();getSelection()?.removeAllRanges();
  }
  function clear(){
-  active=false;for(const k of Object.keys(folderScopes))folderScopes[k]="*";epoch++;sessionEpoch++;clearTimeout(timer);clearInterval(clockTimer);rows=[];busy=false;connectedUntil=0;
+  active=false;document.getElementById("view-settings").hidden=true;if(ViewSettings.isOpen)document.getElementById("view-settings-screen").close();for(const k of Object.keys(folderScopes))folderScopes[k]="*";epoch++;sessionEpoch++;clearTimeout(timer);clearInterval(clockTimer);rows=[];busy=false;connectedUntil=0;
   resetEditor();$("records").replaceChildren();$("search").value="";$("pairing-code").textContent="";$("pairing-code").hidden=true;$("approval").textContent="";$("remaining").textContent="";$("workspace").hidden=true;$("disconnect").hidden=true;$("pairing").hidden=false;$("claim").hidden=false;
  }
  async function post(path,data={}){
@@ -50,7 +50,7 @@
   finally{polling=false;if(active)timer=setTimeout(heartbeat,2000);}
  }
  function connected(remaining=0){
-  if(active)return;active=true;epoch++;$("pairing").hidden=true;$("workspace").hidden=false;$("disconnect").hidden=false;section="note";connectedUntil=remaining?performance.now()+remaining*1000:0;clearInterval(clockTimer);clockTimer=setInterval(tickClock,1000);load().catch(e=>message(e.message));heartbeat();
+  if(active)return;active=true;epoch++;$("pairing").hidden=true;$("workspace").hidden=false;$("disconnect").hidden=false;$("view-settings").hidden=false;section="note";connectedUntil=remaining?performance.now()+remaining*1000:0;clearInterval(clockTimer);clockTimer=setInterval(tickClock,1000);load().catch(e=>message(e.message));heartbeat();
  }
  async function waitApproval(code){
   $("claim").hidden=true;$("pairing-code").textContent=code||"";$("pairing-code").hidden=!code;
@@ -248,4 +248,6 @@
   else if(result.state==="pending"||result.state==="approved"){busy=true;await waitApproval(result.code);}
   else if(result.state==="unavailable")message("Start a connection on the phone.");
  }).catch(e=>message(e.message)).finally(()=>{busy=false;$("claim").querySelector("button").disabled=false;});
+ $("view-settings").hidden=!active;
+ ViewSettings.register(()=>({admitted:active,title:$("section-title").textContent}));
 })();

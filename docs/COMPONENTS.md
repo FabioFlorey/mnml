@@ -32,9 +32,11 @@ implementation conforms.
 - **R3 — Common settings construction:** use one reusable settings shell,
   shared heading, groups, rows, navigation, switch and other typed
   controls. Settings content and persistence belong to the owning view;
-  appearance and interaction belong to shared components. The planned
-  canonical settings component is not implemented yet. Whether the shell
-  should be a full-page view or a dialog is open for the owner's decision.
+  appearance and interaction belong to shared components. The owner approved
+  full-screen Settings. Use the canonical Settings template and ViewSettings
+  controller. A route page or full-viewport in-document screen may be used
+  according to the need to preserve the originating view and its draft.
+  Settings with no real choices display a truthful empty state.
 
 See [current compliance audit](VIEW%20SETTINGS%20AUDIT.md) for coverage,
 concrete deviations and the next implementation steps.
@@ -45,6 +47,7 @@ concrete deviations and the next implementation steps.
 | --- | --- | --- | --- |
 | Display an application view | App layout | [base.html](../shared/templates/base.html), [views.py](../shared/views.py) | Common document, fonts, palette, stylesheet and UI scripts; app-specific blocks supply content. |
 | Identify app and return to parent | App header | [header.html](../shared/templates/header.html), [base.css](../shared/base.css), [appearance_contract.py](../shared/appearance_contract.py) | Same header geometry, 44 px targets, 17 px icons. Native launcher consumes generated LayoutContract. Editor/laptop use shell for specialized commands. |
+| Configure current view | Full-screen Settings | [settings.html](../shared/templates/settings.html), [view-settings.js](../shared/view-settings.js), [base.css](../shared/base.css) | Shared heading, Back, groups, rows and navigation. Existing controls retain their owner; no duplicate preference storage. |
 | Identify current view | Section heading | [heading.html](../shared/templates/heading.html) | One heading scale and row origin; use `section` for contextual actions, `single` for title only. |
 | Turn an independent binary preference or mode on/off | Switch | [switch.html](../shared/templates/switch.html), [AppUI.switchField](../shared/ui-controls.js), [base.css](../shared/base.css) | A native checkbox with role=switch is authoritative. Entire label is a 44 px target; shared decorative track; keyboard, checked, disabled, native change, focus, reduced motion. |
 | Navigate between persistent application sections | Route navigation | [navigation.html](../shared/templates/navigation.html), [base.css](../shared/base.css) | Route identity, one active section, icon labels; optional real counters. RSS and Planner share this macro. |

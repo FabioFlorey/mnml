@@ -1,4 +1,5 @@
 {% extends "shared/templates/base.html" %}
+{% set local_settings = true %}
 {% import "shared/templates/header.html" as H with context %}
 {% import "shared/templates/heading.html" as T %}
 {% import "shared/templates/switch.html" as S %}
@@ -48,7 +49,7 @@
 {% endblock %}
 {% block body_attributes %} data-view="edit"{% endblock %}
 {% block header %}
-{% call H.shell(true) %}<a id="back" class="header-back" href="/planner/" aria-label="Back to notes" data-fa="arrow-left" data-fa-label="Back to notes">← <span>Notes</span></a><button id="save-note" type="button" disabled aria-label="Save note" data-save-state="clean"></button><span id="status" role="status" aria-live="polite"></span><div class="header-actions"><button id="page-actions" type="button" aria-label="Page actions" data-fa="ellipsis" data-fa-label="Page actions">⋯</button><details class="nav-menu"><summary aria-label="Navigation" data-fa="bars">☰</summary><nav class="notes-nav app-menu" aria-label="Notes views"><a href="/planner/" data-fa="file-lines">Notes</a><a href="/planner/folders/" data-fa="folder">Folders</a><a href="/planner/search/" data-fa="magnifying-glass">Search</a><a href="/planner/reminders/" data-fa="bell">Reminders</a><a href="/planner/settings/" data-fa="gear">Settings</a><a href="/" data-fa="house">All apps</a></nav></details>{{ H.theme_button() }}</div>{% endcall %}
+{% call H.shell(true) %}<a id="back" class="header-back" href="/planner/" aria-label="Back to notes" data-fa="arrow-left" data-fa-label="Back to notes">← <span>Notes</span></a><button id="save-note" type="button" disabled aria-label="Save note" data-save-state="clean"></button><span id="status" role="status" aria-live="polite"></span><div class="header-actions"><button id="page-actions" type="button" aria-label="Page actions" data-fa="ellipsis" data-fa-label="Page actions">⋯</button><details class="nav-menu"><summary aria-label="Navigation" data-fa="bars">☰</summary><nav class="notes-nav app-menu" aria-label="Notes views"><a href="/planner/" data-fa="file-lines">Notes</a><a href="/planner/folders/" data-fa="folder">Folders</a><a href="/planner/search/" data-fa="magnifying-glass">Search</a><a href="/planner/reminders/" data-fa="bell">Reminders</a><a href="/planner/settings/" data-fa="gear">Settings</a><a href="/" data-fa="house">All apps</a></nav></details>{{ H.settings_button() }}{{ H.theme_button() }}</div>{% endcall %}
 {% endblock %}
 {% block content %}
 <main><h1 class="sr-only">Page</h1><form id="editor">
