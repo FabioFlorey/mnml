@@ -33,6 +33,9 @@ def fetch(url,**kw):
  return data[start:end+1],url,{"status":206,"content_type":"video/webm" if name.endswith("webm") else "audio/ogg","content_range":f"bytes {start}-{end}/{len(data)}"}
 rss.fetch=fetch
 rss.refresh(fid)
+video_feed=rss.save_feed({"url":"https://example.org/videos","title":"Videos","category":"Youtube"})["id"]
+with rss.db() as c:
+ c.execute("INSERT INTO items(feed_id,guid,title,url,summary,published,added,image) VALUES(?,?,?,?,?,?,?,?)",(video_feed,"youtube","A moderately long YouTube video title fits here","https://www.youtube.com/watch?v=abcdefghijk","Video description",1,1,"https://example.org/one.png"))
 http=server.ThreadingHTTPServer(('127.0.0.1',0),server.Handler)
 server.HOSTS={f'127.0.0.1:{http.server_port}'}
 print(http.server_port,flush=True)
@@ -51,14 +54,14 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  const ev=async expression=>{const r=await send("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
  const until=async(expression,message)=>{for(let i=0;i<200;i++){if(await ev(expression))return;await sleep(40);}throw Error(message+"; "+await ev("document.querySelector('.audio-status')?.textContent||document.querySelector('#feed-status')?.textContent||document.querySelector('#rss-status')?.textContent"));};
  await send("Page.enable");await send("Runtime.enable");
- await send("Page.addScriptToEvaluateOnNewDocument",{source:"window.streamCalls=[];window.PeaNative={rssPlayStream:(id,key,license,token)=>streamCalls.push({id,key,license,token})};"});
+ await send("Page.addScriptToEvaluateOnNewDocument",{source:"window.streamCalls=[];window.youtubeCalls=[];window.PeaNative={rssPlayStream:(id,key,license,token)=>streamCalls.push({id,key,license,token}),rssPlayYoutube:(id,videoId)=>youtubeCalls.push({id,videoId})};"});
  await send("Network.enable");
  const requests=[],exceptions=[];
  const previous=ws.onmessage;
  ws.onmessage=e=>{previous(e);const x=JSON.parse(e.data);if(x.method==="Network.requestWillBeSent")requests.push(x.params.request.url);if(x.method==="Runtime.exceptionThrown")exceptions.push(x.params.exceptionDetails.text);};
  await send("Emulation.setDeviceMetricsOverride",{width:360,height:740,deviceScaleFactor:1,mobile:true});
  const query=await (await fetch(origin+"/api/rss/query",{method:"POST",headers:{"X-Local-RSS":"1","Content-Type":"application/json","Origin":origin},body:"{}"})).json();
- const id=query.items[0].id;
+ const id=query.items.find(i=>i.title==="Mixed media").id;
  const article=await (await fetch(origin+"/api/rss/article",{method:"POST",headers:{"X-Local-RSS":"1","Content-Type":"application/json","Origin":origin},body:JSON.stringify({id})})).json();
  const video=article.blocks.find(b=>b.kind==="video"),audio=article.blocks.find(b=>b.kind==="audio");
  const route=b=>origin+"/api/rss/media/"+id+"/"+b.key;
@@ -133,6 +136,33 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  await until("typeof ready!=='undefined'&&ready&&document.querySelectorAll('.rss-player').length===4","Images disabled");
  assert.equal(await ev("document.querySelectorAll('.rss-inline-image,.rss-detail-image').length"),0);
  console.log("PASS: image preference retained");
+ await send("Page.navigate",{url:origin+"/rss/category/?category=Youtube"});
+ await until("typeof loadingResults!=='undefined'&&!loadingResults&&document.querySelectorAll('#articles article').length===1","Standalone video folder");
+ assert.equal(await ev("document.querySelectorAll('.rss-video-label').length"),0);
+ for(const width of [320,360,600]){
+  await send("Emulation.setDeviceMetricsOverride",{width,height:740,deviceScaleFactor:1,mobile:width<600});
+  await sleep(100);
+  assert.equal(await ev("(()=>{const n=document.querySelector('.rss-article-title'),s=getComputedStyle(n);return s.whiteSpace==='nowrap'&&n.getBoundingClientRect().height<=parseFloat(s.lineHeight)+1&&n.style.getPropertyValue('--rss-title-fit')!==''})()"),true);
+ }
+ await ev("document.querySelector('.rss-article-title').click()");
+ await until("typeof ready!=='undefined'&&ready&&!!document.querySelector('#article-detail.rss-video-mode .rss-youtube-start')","Video mode");
+ assert.equal(await ev("document.querySelector('.rss-detail-content').firstElementChild.classList.contains('rss-youtube-player')"),true);
+ assert.equal(await ev("document.querySelectorAll('iframe,.rss-video-label,.rss-detail-image').length"),0);
+ assert.equal(await ev("youtubeCalls.length"),0);
+ assert.equal(await ev("getComputedStyle(document.querySelector('.rss-detail-title')).whiteSpace"),"nowrap");
+ await ev("document.querySelector('.rss-youtube-start').click()");
+ assert.deepEqual(await ev("youtubeCalls"),[{id:query.items.find(i=>i.title==="A moderately long YouTube video title fits here").id,videoId:"abcdefghijk"}]);
+ assert.equal(await ev("document.querySelectorAll('iframe').length"),0,"No external iframe in app WebView");
+ assert.ok(requests.every(u=>u.startsWith(origin)||u.startsWith("data:")),"Native playback delegated without external requests");
+ // Exercise the standalone browser path without contacting a publisher.
+ await send("Network.setBlockedURLs",{urls:["https://www.youtube-nocookie.com/*"]});
+ await ev("delete PeaNative.rssPlayYoutube;document.querySelector('.rss-youtube-start').click()");
+ assert.equal(await ev("document.querySelector('.rss-youtube-frame').src"),"https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1");
+ assert.equal(await ev("document.querySelector('.rss-youtube-frame').getAttribute('sandbox')"),"allow-scripts allow-same-origin allow-presentation");
+ await ev("stopRssYoutubeFrames(articleBody)");
+ assert.equal(await ev("document.querySelectorAll('iframe').length===0&&!document.querySelector('.rss-youtube-start').hidden"),true);
+ console.log("PASS: exact folder video card, one-line titles, player-first detail, no pre-Play provider request, native delegation and bounded browser embed lifecycle");
+
 }finally{
  ws?.close();for(const p of [browser,server])if(p){p.kill();await new Promise(r=>{if(p.exitCode!==null||p.signalCode!==null)r();else p.once("exit",r);});}
  await fs.rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});

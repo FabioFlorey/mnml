@@ -74,8 +74,7 @@ if (reading) {
       data.feeds.filter(
         (f) =>
           view !== 'category' ||
-          (f.category === scope.category &&
-            (!('subcategory' in scope) || f.subcategory === scope.subcategory))
+          (f.category === scope.category && f.subcategory === scope.subcategory)
       )
     ).catch((e) => status(e.message));
   $('mark-all').onclick = async () => {

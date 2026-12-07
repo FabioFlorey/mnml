@@ -232,8 +232,29 @@ accepts only keys from stored articles and uses public-IP-pinned,
 bounded HTTP(S) fetches. Byte ranges are limited to 4 MiB each; origins
 without range support must return a file no larger than 32 MiB. Media
 compatibility depends on Android WebView's decoders and the publisher's
-server. YouTube references open externally; arbitrary embedded players and
-provider-specific authentication are not supported.
+server. A folder query, its count, scoped search, Refresh and Mark All Read
+cover only feeds directly assigned to that folder. Child folders are
+separate navigation entries. Global search and parent-scoped filter rules
+retain their existing broader semantics.
+
+Standalone videos use a player-first reader; mixed articles retain their
+text/media order. RSS titles use a full-width single line, fitting down to
+the Notes readability floor and ellipsizing unusually long titles.
+
+Canonical YouTube video references open the official embedded player only
+on explicit Play. Android creates a separate disposable WebView with no
+mnml JavaScript bridge, no file/content access, HTTPS provider-domain
+admission and the app-ID Referer. The main app WebView retains its
+external-frame prohibition. Closing, leaving or backgrounding releases
+the player. The browser-only reader lazily loads the canonical sandboxed
+YouTube frame and removes it when hidden or leaving. No video download or
+offline playback cache is created by mnml. Provider-managed WebView state,
+availability, advertisements and restrictions are outside its control.
+The original YouTube link remains available when embedded playback fails.
+Legacy stored YouTube URLs receive a normalized playback reference on read;
+no database migration or feed refresh is required for those items.
+Arbitrary publisher embeds and provider-specific authentication remain
+unsupported.
 
 Adaptive HLS (.m3u8) and MPEG-DASH (.mpd) manifests, including MIME-only
 enclosures, open the in-app Android Media3 player on explicit Play.

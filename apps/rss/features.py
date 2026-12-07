@@ -99,7 +99,8 @@ def query(c,d):
         else:where.append("i.read=0")
     if not (d.get("history") or d.get("bookmarked") or d.get("include_hidden")):where.append(HIDE)
     for key in ("category","subcategory"):
-        if key in d:where.append("f."+key+"=?");params.append(d[key])
+        if key in d or (key=="subcategory" and "category" in d):
+            where.append("f."+key+"=?");params.append(d.get(key,""))
     words=re.findall(r"[^\W_]+",name(d.get("q")),flags=re.UNICODE)[:12]
     if words:
         where.append("i.id IN (SELECT rowid FROM reader_fts WHERE reader_fts MATCH ?)")
@@ -134,6 +135,10 @@ def article(c,d):
     result=dict(r)
     from . import media_content
     result["blocks"]=media_content.combined(result.pop("feed_blocks"),result.pop("extracted_blocks"),result["content"],result["extracted"])
+    # Older stored items may predate structured YouTube media blocks.
+    video_url=media_content.youtube(result["url"])
+    if video_url and not any(b["kind"]=="external" and b["url"]==video_url for b in result["blocks"]):
+        result["blocks"]=media_content.bounded([media_content.media_block("external",video_url),*result["blocks"]])
     for block in result["blocks"]:
         if block["kind"] in media_content.MEDIA_KINDS:block["key"]=media_content.media_key(block)
     advanced.viewed(c,r["id"])

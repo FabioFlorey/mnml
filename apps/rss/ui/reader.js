@@ -147,7 +147,7 @@ function countsFor(cat, sub) {
   );
   if (row && row.total !== undefined) return row;
   return data.feeds
-    .filter((f) => f.category === cat && (!sub || f.subcategory === sub))
+    .filter((f) => f.category === cat && f.subcategory === (sub || ''))
     .reduce(
       (a, f) => ({ unread: a.unread + f.unread, total: a.total + f.total }),
       { unread: 0, total: 0 }
@@ -166,8 +166,7 @@ async function renderReader() {
   const selected = data.feeds.filter(
     (f) =>
       view !== 'category' ||
-      (f.category === scope.category &&
-        (!('subcategory' in scope) || f.subcategory === scope.subcategory))
+      (f.category === scope.category && f.subcategory === scope.subcategory)
   );
   $('mark-all').disabled = busy || !selected.some((f) => f.unread);
   $('refresh-feeds').disabled = busy || !selected.length;
@@ -191,16 +190,17 @@ async function renderReader() {
     const nav = $('category-links');
     nav.replaceChildren();
     const up = $('folder-up');
-    up.dataset.route =
-      'subcategory' in scope ? categoryURL(scope.category) : '/rss/';
+    up.dataset.route = scope.subcategory
+      ? categoryURL(scope.category)
+      : '/rss/';
     up.onclick = () => location.assign(up.dataset.route);
     up.setAttribute(
       'aria-label',
-      'subcategory' in scope
+      scope.subcategory
         ? tr('Parent folder') + ': ' + scope.category
         : tr('Back to folders')
     );
-    if (!('subcategory' in scope))
+    if (!scope.subcategory)
       for (const c of data.categories.filter(
         (c) => c.category === scope.category && c.subcategory
       ))
@@ -409,6 +409,7 @@ async function results(reset = true, preserve = false, target = null) {
       $('articles').scrollIntoView({ block: 'start' });
     }
     articleCount(total);
+    scheduleRssTitleFit();
     status('');
     if (!total)
       list.replaceChildren(

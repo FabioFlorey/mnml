@@ -132,6 +132,7 @@ def generate(variant):
     appearance_contract.check(root)
     schedule_contract.check_browser(root)
     (java/"ThemeContract.java").write_text(appearance_contract.java_source())
+    (java/"LayoutContract.java").write_text(appearance_contract.layout_java_source())
     for url,file in routes.public(dest,android=True).items():
         if not file.is_file():raise ValueError("Missing staged route: "+url)
     # Derive isolated experiment manifests from production; keep variant-specific

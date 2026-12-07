@@ -116,7 +116,7 @@ try{
   await sleep(280);
   assert(getComputedStyle($("code-full-preview")).transform==="none","Approach settles");
   window.peaCardTilt(genToken,0,1,0);await wait(()=>getComputedStyle($("code-full-tilt")).transform!=="none","Full card tilts");
-  await sleep(500);const heldFull=getComputedStyle($("code-full-tilt")).transform;await sleep(250);assert(getComputedStyle($("code-full-tilt")).transform===heldFull,"Full card holds inclination");
+  await sleep(1000);const heldFull=getComputedStyle($("code-full-tilt")).transform;await sleep(250);assert(getComputedStyle($("code-full-tilt")).transform===heldFull,"Full card holds inclination");
   window.peaCardTilt(genToken,.6,0,.8);await wait(()=>getComputedStyle($("code-full-tilt")).transform==="none","Return to reference");
   const fullStage=$("code-full-stage"),rotCanvas=$("code-full-preview");
   const center=()=>{const r=rotCanvas.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];};
@@ -238,7 +238,7 @@ try{
   const settle=async(g)=>{window.peaCardTilt(token,...g);await wait(()=>matrix()===flat,"Returning to reference restores flat");};
   const hold=async(g)=>{
    window.peaCardTilt(token,...g);await wait(()=>matrix()!==flat,"Card responds to inclination");
-   await sleep(500);const held=matrix();
+   await sleep(1000);const held=matrix();
    for(let i=0;i<5;i++){window.peaCardTilt(token,...g);await sleep(100);}
    assert(held!==flat&&matrix()===held,"Card maintains the held inclination");
   };
@@ -269,6 +269,14 @@ try{
   assert(matrix()!==flat&&scene.querySelector(".card-ribs").getAttribute("d")!==forward,"Upright backward tilt reverses depth");
   window.peaCardTilt(token,0,1,0,1);await wait(()=>matrix()===flat,"Upright reference is flat");
   assert($("card-preview").toDataURL()===sourcePNG,"Motion never modifies source pixels");
+  const flipMenu=$("card-display-actions").querySelector("details");
+  flipMenu.open=true;
+  flipMenu.querySelector('[aria-label="Flip card"]').click();
+  assert(scene.querySelector(".card-back-metadata").style.display!=="none"&&scene.querySelector(".card-printed-code").style.display==="none","Reverse metadata face");
+  flipMenu.open=true;flipMenu.querySelector('[aria-label="Flip card"]').click();
+  assert(scene.querySelector(".card-back-metadata").style.display==="none"&&scene.querySelector(".card-printed-code").style.display!=="none","Front face restored");
+  assert($("card-preview").toDataURL()===sourcePNG,"Metadata and sheen never alter scan source");
+
   $("card-wireframe-open").click();assert($("code-fullscreen").open,"Wireframe tap opens flat scanning");
   assert(tiltCalls.at(-1)[0]===true,"Enlarged card keeps sensor");
   await sleep(260);window.peaCardTilt(token,0,.8,.6,1);

@@ -152,3 +152,45 @@ architecture contracts and third-party notices under source control. Local
 research, hardware evidence, historical retired-library tests and private
 working notes are excluded by the repository ignore rules. Native build
 artifacts and user databases remain local.
+
+
+### Runtime lease and retirement ownership
+
+RuntimeLeaseController owns the foreground runtime binding, ordered state
+and admission work, and embedded startup. MainActivity retains the
+WebView generation, route/permission admission, connection recovery
+presentation and final snapshot commit. LauncherSessionSnapshot owns the
+bounded allowlisted navigation metadata codec. RuntimeService uses one
+pending retirement callback with bounded backoff and cancels it on a
+replacement service; admitted Binder, HTTP, RSS and native workers must
+drain before process retirement. No forced renderer kill in production.
+
+The earlier opt-in runtime-retire package passed physical native launcher,
+scheduler, explicit-save recovery and mixed-workload tests. Those results
+do not establish physical acceptance of the current candidate.
+
+RuntimeLaptopSession owns the isolated Python TLS listener and its pairing
+state. LaptopRuntimeLease gives the native LaptopSession foreground service
+a distinct binding, session-specific typed control and a revocable same-UID
+network gate. LaptopAccess retains the native fingerprint challenge flow.
+The network gate checks original Wi-Fi identity/address, notification
+availability and active service admission; a dead or revoked capability
+fails closed. Runtime retirement waits for listener shutdown as well as
+admitted IPC, HTTP and native work. UI lease release does not terminate an
+independent laptop session. Production remains embedded until the current
+candidate passes the paired-device gate in RELEASE_GATES.md.
+
+NfcController owns the NFC reader/HCE epoch and mesh exchange timeout.
+RssPlaybackController owns streaming players and their document-bound
+callbacks. MediaAccessController owns chooser and permission requests plus
+the one-shot document-generation-bound capture admission. SensorBridge
+owns sensor catalog/instrument dispatch and permission routing; MotionBridge
+retains card motion and haptic admission. MainActivity retains the
+authoritative WebView, lifecycle, permission result routing and bridge
+entry points; additional specialized capture/mesh/heart orchestration
+remains in the Activity.
+
+The appearance contract generates the shared browser layout tokens and
+native LayoutContract alongside palette assets. Primary app heading rows
+consume the same section origin, target and title scale. CardMotion owns
+bounded spring integration independently of the card scene and scan canvas.

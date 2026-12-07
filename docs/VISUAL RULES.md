@@ -738,3 +738,18 @@ Planner uses named project members and structured operations (in order, in paral
 ### Identity
 
 The terminal-style brand prompt and blinking underscore are intentional mnml signature elements. Preserve their original accent, timing and appearance; they are not generic decorative status indicators. The native launcher retains its original static prompt.
+
+
+### RSS folder and video reader correction
+
+An opened folder displays only directly assigned articles, with immediate
+child folders as separate links. Counts and scoped commands use that same
+direct membership. Do not mix descendant articles into the parent.
+
+Place article/video titles on a single full-width line. Match Notes' readable
+font-size floor; exceptionally long titles may ellipsize without changing
+the underlying title. Do not reserve an extra row for a play glyph. Tapping
+the article card, including its thumbnail, opens its reader. Standalone
+videos put the player before the description; mixed articles preserve
+reading order. Playback begins only after explicit Play. Keep a usable
+original-source fallback, and release the player at the lifecycle boundary.

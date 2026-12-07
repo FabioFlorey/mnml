@@ -83,7 +83,7 @@
 /* Title and borderless command strips; result stages use remaining height. */
 #codes-workspace{display:flex;flex-direction:column;min-height:0;padding-top:0;padding-bottom:max(.3rem,env(safe-area-inset-bottom))}
 .code-view-head{display:flex;align-items:center;min-height:44px;gap:4px}
-.code-view-head h1{flex:1;min-width:0;overflow-wrap:anywhere;font-size:clamp(.85rem,3.8vw,1.3rem)}
+.code-view-head h1{flex:1;min-width:0;overflow-wrap:anywhere;font-size:var(--app-heading-size)}
 .code-view-head button{border:0;background:transparent}
 main>.code-nav{position:static;border:0;margin:0;flex-shrink:0}
 main>.code-nav>button{position:relative;min-width:0;min-height:44px;border:0;border-bottom:2px solid transparent;background:transparent;padding:0}
@@ -179,3 +179,13 @@ body.codes-app[data-code-mode=generate] #codes-workspace{flex:1 1 0;min-height:0
 }
 
 #code-full-tilt{width:100%;height:100%;min-height:0;display:grid;place-items:center;transform-origin:center}
+
+/* Only the printed preview animates, never the scan source or full-screen code. */
+@media (prefers-reduced-motion: no-preference) {
+ .code-wireframe .card-printed-code{transform-box:fill-box;transform-origin:center;animation:card-code-in 420ms cubic-bezier(.2,.9,.3,1.4) both}
+ @keyframes card-code-in{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+}
+.card-back-metadata{fill:#111;font:11px system-ui,sans-serif;pointer-events:none}
+.card-back-label{fill:#555;font-size:10px}
+.card-back-value{font-weight:600}
+@media (prefers-reduced-motion: reduce){.card-shine{display:none}}

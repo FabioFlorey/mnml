@@ -35,7 +35,14 @@ function getReadingContext(i) {
         ].includes(u.pathname)
       )
         return {
-          filter: c.filter,
+          filter:
+            u.pathname === '/rss/category/'
+              ? {
+                  ...c.filter,
+                  category: u.searchParams.get('category') || '',
+                  subcategory: u.searchParams.get('subcategory') || '',
+                }
+              : c.filter,
           origin: u.pathname + u.search,
           order:
             u.pathname === '/rss/history/' && Array.isArray(c.order)
@@ -168,6 +175,7 @@ let articleBody = null,
   activeMedia = null;
 function disposeMedia() {
   if (!articleBody) return;
+  stopRssYoutubeFrames(articleBody);
   for (const m of articleBody.querySelectorAll('audio,video')) {
     m.pause();
     m.removeAttribute('src');
@@ -230,6 +238,7 @@ function playbackBlock(i, b, url) {
       m.pause();
       return;
     }
+    stopRssYoutubeFrames(articleBody);
     if (activeMedia && activeMedia !== m) activeMedia.pause();
     activeMedia = m;
     notice.hidden = true;
@@ -332,6 +341,7 @@ function streamBlock(i, b) {
       document.hidden
     )
       return;
+    stopRssYoutubeFrames(articleBody);
     for (const m of articleBody?.querySelectorAll('audio,video') || [])
       m.pause();
     notice.hidden = true;
@@ -386,7 +396,11 @@ function streamBlock(i, b) {
   return box;
 }
 function renderArticleBody(i) {
-  const blocks = Array.isArray(i.blocks) ? i.blocks : [];
+  const original = Array.isArray(i.blocks) ? i.blocks : [];
+  const primary = primaryRssVideo(i);
+  const blocks = primary
+    ? [primary, ...original.filter((b) => b !== primary)]
+    : original;
   const key = JSON.stringify([
     i.id,
     i.content,
@@ -399,8 +413,9 @@ function renderArticleBody(i) {
   articleBodyKey = key;
   const body = el('div', undefined, 'rss-detail-content');
   articleBody = body;
-  if (!blocks.some((b) => b.kind === 'text') && (i.content || i.summary))
-    body.append(el('p', i.content || i.summary));
+  const description =
+    !blocks.some((b) => b.kind === 'text') && (i.content || i.summary);
+  if (description && !primary) body.append(el('p', description));
   if (!blocks.length) return body;
   for (const b of blocks) {
     if (b.kind === 'text') {
@@ -408,17 +423,9 @@ function renderArticleBody(i) {
       continue;
     }
     if (b.kind === 'external') {
-      const url = articleURL(b.url);
-      if (!url) continue;
-      const a = el('a', undefined, 'rss-external-media');
-      a.href = url;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      a.append(
-        AppIcons.svg('play'),
-        el('span', b.label || tr('Watch on YouTube'))
-      );
-      body.append(a);
+      const player = youtubeRssBlock(i, b, b === primary);
+      if (player) body.append(player);
+      if (b === primary && description) body.append(el('p', description));
       continue;
     }
     if (!/^[a-f0-9]{32}$/.test(b.key || '')) continue;
@@ -441,14 +448,17 @@ function renderArticleBody(i) {
       body.append(playbackBlock(i, b, url));
     else if (b.kind === 'hls' || b.kind === 'dash')
       body.append(streamBlock(i, b));
+    if (b === primary && description) body.append(el('p', description));
   }
   return body;
 }
 window.addEventListener('pagehide', disposeMedia);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden)
+  if (document.hidden && articleBody) {
+    stopRssYoutubeFrames(articleBody);
     for (const m of articleBody?.querySelectorAll('audio,video') || [])
       m.pause();
+  }
 });
 function renderArticle() {
   const p = $('article-detail');
@@ -466,17 +476,14 @@ function renderArticle() {
     ),
     actions = $('reader-actions'),
     img =
-      Array.isArray(i.blocks) &&
-      i.blocks.some((b) => b.kind === 'image' && b.url === i.image)
+      primaryRssVideo(i) ||
+      (Array.isArray(i.blocks) &&
+        i.blocks.some((b) => b.kind === 'image' && b.url === i.image))
         ? null
         : thumb(i, 'rss-detail-image');
   const head = document.createDocumentFragment();
-  if (i.video) {
-    const video = el('span', undefined, 'rss-video-label');
-    video.append(AppIcons.svg('play'));
-    video.setAttribute('aria-label', 'Video');
-    head.append(video);
-  }
+  title.title = i.title || tr('Article');
+  p.classList.toggle('rss-video-mode', !!primaryRssVideo(i));
   head.append(title, meta);
   const bookmark = explain(bookmarkButton(i), 'bookmark'),
     read = explain(readButton(i), 'read');
@@ -484,7 +491,8 @@ function renderArticle() {
     extra = el('div', undefined, 'rss-reader-tools');
   const menu = AppUI.menu(tr('Article actions'), [extra]);
   const panel = menu.lastElementChild,
-    links = translationActions(i);
+    links =
+      primaryRssVideo(i)?.kind === 'external' ? null : translationActions(i);
   if (links) panel.append(links);
   panel.append(nav);
   panel.addEventListener('click', (e) => {
@@ -511,12 +519,13 @@ function renderArticle() {
   const shares = shareActions(i);
   for (const button of [...shares.children])
     extra.append(explain(button, button.dataset.shareKind));
-  if (img) head.append(img);
+  if (img && !primaryRssVideo(i)) head.append(img);
   const body = renderArticleBody(i);
   for (const child of [...p.children]) if (child !== body) child.remove();
   p.prepend(head);
   if (body.parentElement !== p) p.append(body);
   renderArticleNavigation(p);
+  scheduleRssTitleFit();
 }
 function syncArticleExtract() {
   const button = $('reader-actions').querySelector('[data-article-extract]');
@@ -539,8 +548,12 @@ function refreshArticleContent() {
     inline =
       Array.isArray(detail.blocks) &&
       detail.blocks.some((b) => b.kind === 'image' && b.url === detail.image);
-  if (existing && (inline || !data.preferences.images)) existing.remove();
-  else if (!existing && !inline) {
+  if (
+    existing &&
+    (inline || !data.preferences.images || primaryRssVideo(detail))
+  )
+    existing.remove();
+  else if (!existing && !inline && !primaryRssVideo(detail)) {
     const img = thumb(detail, 'rss-detail-image');
     if (img) p.insertBefore(img, body);
   }

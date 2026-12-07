@@ -35,6 +35,9 @@ final class MotionBridge {
 
   private final WebView owner;
   private final Host host;
+  private int cardToken;
+  private boolean cardEnabled;
+  private long lastHaptic;
 
   MotionBridge(WebView owner, Host host) {
     this.owner = owner;
@@ -142,6 +145,8 @@ final class MotionBridge {
     host.dispatch(
         () -> {
           if (owner != host.web() || host.tilt() == null || !host.onPage("/codes/")) return;
+          cardToken = token;
+          cardEnabled = enabled && host.resumed();
           host.tilt().stop();
           if (!enabled || !host.resumed()) return;
           boolean ok =
@@ -171,6 +176,22 @@ final class MotionBridge {
             owner.evaluateJavascript(
                 "window.peaCardTiltUnavailable&&window.peaCardTiltUnavailable(" + token + ")",
                 null);
+        });
+  }
+
+  void cardHaptic(int token) {
+    host.dispatch(
+        () -> {
+          long now = android.os.SystemClock.elapsedRealtime();
+          if (cardEnabled
+              && token == cardToken
+              && owner == host.web()
+              && host.resumed()
+              && host.onPage("/codes/")
+              && now - lastHaptic >= 250) {
+            lastHaptic = now;
+            owner.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+          }
         });
   }
 

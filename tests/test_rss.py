@@ -74,6 +74,34 @@ class RSS(unittest.TestCase):
         self.assertEqual(rss.action("query",{**q,"sort":"oldest"}),{"previous":ids["Article 4"],"next":ids["Article 7"]})
         rss.action("rule",{"keyword":"Article 4","mode":"hide"})
         self.assertEqual(rss.action("query",q),{"previous":ids["Article 7"],"next":ids["Article 2"]})
+    def test_folder_content_counts_and_mark_read_are_exact(self):
+        for sub, title in [("", "Parent video"), ("Tech", "Tech video"), ("Fun", "Fun video")]:
+            feed = rss.save_feed({"url": "https://example.org/" + (sub or "parent"),
+                                  "category": "Youtube", "subcategory": sub})["id"]
+            with rss.db() as c:
+                c.execute("INSERT INTO items(feed_id,guid,title,url,summary,published,added) VALUES(?,?,?,?,?,?,?)",
+                          (feed, title, title, "https://example.org/" + (sub or "parent") + "/video", "Fixture", 1, 1))
+        for sub, title in [("", "Parent video"), ("Tech", "Tech video"), ("Fun", "Fun video")]:
+            q = {"category": "Youtube", "subcategory": sub}
+            self.assertEqual([i["title"] for i in rss.action("query", q)["items"]], [title])
+            row = next(c for c in rss.state()["categories"] if c["category"] == "Youtube" and c["subcategory"] == sub)
+            self.assertEqual((row["total"], row["unread"]), (1, 1))
+        self.assertEqual(rss.action("query", {"category": "Youtube"})["total"], 1)
+        self.assertEqual(rss.action("query", {})["total"], 3)
+        rss.action("mark_all", {"category": "Youtube"})
+        self.assertEqual(rss.action("query", {"category": "Youtube", "unread": True})["total"], 0)
+        self.assertEqual(rss.action("query", {"category": "Youtube", "subcategory": "Tech", "unread": True})["total"], 1)
+        self.assertEqual(rss.action("query", {"category": "Youtube", "subcategory": "Fun", "unread": True})["total"], 1)
+
+    def test_legacy_youtube_item_has_a_playable_reference(self):
+        fid = self.feed()["id"]
+        with rss.db() as c:
+            item = c.execute("INSERT INTO items(feed_id,guid,title,url,summary,published,added) VALUES(?,?,?,?,?,?,?)",
+                (fid, "legacy", "Legacy video", "https://youtu.be/abcdefghijk", "Description", 1, 1)).lastrowid
+        detail = rss.action("article", {"id": item})
+        self.assertEqual([b["url"] for b in detail["blocks"] if b["kind"] == "external"],
+                         ["https://www.youtube.com/watch?v=abcdefghijk"])
+
     def test_list_preview_does_not_truncate_article_or_search(self):
         fid=self.feed()["id"]
         summary="A"*300+" unique searchable ending"

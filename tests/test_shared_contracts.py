@@ -15,6 +15,8 @@ class SharedContracts(unittest.TestCase):
         from shared import appearance_contract,schedule_contract
         appearance_contract.check(ROOT)
         schedule_contract.check_browser(ROOT)
+        self.assertIn("TARGET=44f", appearance_contract.layout_java_source())
+        self.assertIn("--layout-section-top:0px", appearance_contract.layout_css_source())
         self.assertIn("0xff"+appearance_contract.PALETTES["dark"]["accent"],appearance_contract.java_source())
 
     def test_split_script_contract(self):
@@ -78,13 +80,19 @@ class SharedContracts(unittest.TestCase):
                 if "/planner/planner.js" in actual:
                     assert_order(actual, ["/planner/" + name for name in planner])
                 if "/rss/rss.js" in actual:
-                    assert_order(actual, ["/rss/" + name for name in rss])
+                    modules = rss.copy()
+                    if file == "apps/rss/article.html":
+                        modules.insert(modules.index("ui/article.js"), "ui/youtube-player.js")
+                    assert_order(actual, ["/rss/" + name for name in modules])
+                    if file != "apps/rss/article.html":
+                        self.assertNotIn("/rss/ui/youtube-player.js", actual)
                 if "/media/timeline.js" in actual:
                     assert_order(actual, ["/media/" + name for name in timeline])
         assert_order(scripts("android/assets/nfc/index.html"), shared)
         assert_order(scripts("apps/planner/laptop.html"), shared)
         assert_order(scripts("apps/planner/laptop.html"), ["/" + name for name in planner])
         assert_order(scripts("apps/tools/index.html"), ["/tools/" + name for name in tools])
+        assert_order(scripts("apps/codes/index.html"), ["/codes/card-motion.js", "/codes/cards.js"])
         urls = shared + [
             "/" + app + "/" + name
             for app, names in (
@@ -93,6 +101,7 @@ class SharedContracts(unittest.TestCase):
             )
             for name in names
         ]
+        urls.extend(["/rss/ui/youtube-player.js", "/codes/card-motion.js"])
         for url in urls:
             self.assertTrue((ROOT / routes.WEB[url]).is_file(), url)
             self.assertIn(url, routes.cache_assets())

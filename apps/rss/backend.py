@@ -517,9 +517,8 @@ def state():
         global_counts=dict(c.execute(base).fetchone())
         cats=features.categories(c)
         groups={(r["category"],r["subcategory"]):dict(r) for r in c.execute(base.replace("SELECT ","SELECT f.category,f.subcategory,",1)+" GROUP BY f.category,f.subcategory")}
-        parents={r["category"]:dict(r) for r in c.execute(base.replace("SELECT ","SELECT f.category,",1)+" GROUP BY f.category")}
         for row in cats:
-            counts=(groups.get((row["category"],row["subcategory"])) if row["subcategory"] else parents.get(row["category"])) or {"total":0,"unread":0}
+            counts=groups.get((row["category"],row["subcategory"])) or {"total":0,"unread":0}
             row.update(total=counts["total"],unread=counts["unread"])
         return {"feeds":feed_state(c),"categories":cats,"preferences":cfg,"total":global_counts["total"],"unread":global_counts["unread"],"rules":[dict(r) for r in c.execute("SELECT * FROM reader_rules ORDER BY id")],"bookmarks":c.execute("SELECT COUNT(*) FROM reader_bookmarks").fetchone()[0],"history":c.execute("SELECT COUNT(*) FROM reader_history").fetchone()[0]}
 def save_feed(d):
@@ -698,7 +697,8 @@ def action(name,d):
             if name=="mark_all":
                 where=[];args=[]
                 for key in ("category","subcategory"):
-                    if key in d:where.append(key+"=?");args.append(d[key])
+                    if key in d or (key=="subcategory" and "category" in d):
+                        where.append(key+"=?");args.append(d.get(key,""))
                 clause=" WHERE "+" AND ".join(where) if where else ""
                 c.execute("UPDATE items SET read=1 WHERE read=0 AND feed_id IN (SELECT id FROM feeds"+clause+")",args)
                 return {"ok":True}

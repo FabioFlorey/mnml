@@ -46,6 +46,19 @@ def main():
         assert warn.call_count==2
         assert all("private fixture" not in str(c) for c in warn.call_args_list)
     print("PASS: bounded sanitized diagnostic warnings")
+    # A UI lease can drain while an independent laptop lease remains live.
+    # Final runtime retirement must wait for listener shutdown.
+    with patch.object(runtime, "pause_http_if_idle", return_value=True) as idle:
+        with patch.object(runtime, "_laptop_listener") as listener:
+            assert not runtime.retirement_idle()
+            listener.network_ready.assert_called_once_with()
+            idle.assert_not_called()
+        with patch.object(runtime, "_laptop_closing", True):
+            assert not runtime.retirement_idle()
+            idle.assert_not_called()
+        assert runtime.retirement_idle()
+        idle.assert_called_once_with()
+    print("PASS: laptop listener and shutdown prevent final retirement")
     # Exercise bounded admission without waiting threads or private data.
     import threading
     from http.server import BaseHTTPRequestHandler

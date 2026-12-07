@@ -34,9 +34,20 @@ const CodeCards=(()=>{
  for(let j=bands;j>=0;j--){const a=j*Math.PI/(2*bands);rings.push({inset:bevel*(1-Math.sin(a)),z:-depth+bevel*(1-Math.cos(a)),angle:Math.PI-a});}
  const fmt=v=>Math.abs(v)<1e-8?0:+v.toFixed(5),xy=p=>p.map(fmt).join(" ");
  const segment=(a,b)=>"M"+xy(a)+"L"+xy(b),polygon=ps=>"M"+ps.map(xy).join("L")+"Z";
- let face=null,mesh=null,pose=null,target=null,frame=0,last=0,stale=0,tiltOn=false,tiltToken=0,foreground=true,drag=null,ignoreTap=false;
+ let face=null,mesh=null,stale=0,tiltOn=false,tiltToken=0,foreground=true,drag=null,ignoreTap=false;
+ let flip=false,metadata=null,shine=null,printed=null,tapTimer=0;
+ const {normalize:normalizedTilt,FLAT}=CardMotion;
+ const motion=CardMotion.create(pose=>{
+  drawWireframe(pose);CodeTools.fullTilt(pose);
+ },()=>{
+  if(tiltOn&&!reduced.matches&&foreground&&!document.hidden){
+   if(window.PeaNative?.cardHaptic)PeaNative.cardHaptic(tiltToken);
+   else navigator.vibrate?.(6);
+  }
+ });
  function initWireframe(canvas,destination=savedScene){
   if(scene!==destination){releaseWireframe();scene=destination;}
+  clearTimeout(tapTimer);tapTimer=0;flip=false;metadata=shine=printed=null;
   scene.replaceChildren();
   mesh={
    rear:G.node("path",{class:"instrument-rear"}),
@@ -51,9 +62,19 @@ const CodeCards=(()=>{
   const scale=Math.min(226/canvas.width,130/canvas.height),w=canvas.width*scale,h=canvas.height*scale;
   // White is the semantic printing substrate. The code and the rounded
   // cap share one front-plane transform, with the original quiet zones.
-  face.append(G.node("rect",{x:-W+bevel,y:-H+bevel,width:2*(W-bevel),height:2*(H-bevel),rx:R-bevel,class:"instrument-case card-face"}),
-   G.node("image",{x:-w/2,y:-h/2,width:w,height:h,href:canvas.toDataURL("image/png"),preserveAspectRatio:"xMidYMid meet",class:"card-printed-code"}));
-  drawWireframe(pose);syncTilt();
+  printed=G.node("image",{x:-w/2,y:-h/2,width:w,height:h,href:canvas.toDataURL("image/png"),preserveAspectRatio:"xMidYMid meet",class:"card-printed-code"});
+  face.append(G.node("rect",{x:-W+bevel,y:-H+bevel,width:2*(W-bevel),height:2*(H-bevel),rx:R-bevel,class:"instrument-case card-face"}),printed);
+  // A subtle highlight on blank printing substrate only; never on code modules
+  // or their quiet zones. The actual flat scan canvas is untouched.
+  const id="card-shine-"+destination.id,defs=G.node("defs");
+  shine=G.node("radialGradient",{id,gradientUnits:"userSpaceOnUse",r:105,cx:0,cy:0});
+  shine.append(G.node("stop",{offset:"0%","stop-color":"var(--site-accent)","stop-opacity":.08}),G.node("stop",{offset:"100%","stop-color":"var(--site-accent)","stop-opacity":0}));
+  const clip=G.node("clipPath",{id:id+"-clip"});
+  clip.append(G.node("rect",{x:-W+bevel,y:-H+bevel,width:2*(W-bevel),height:2*(H-bevel),rx:R-bevel}));
+  defs.append(shine,clip);scene.prepend(defs);
+  const mask="M"+(-W+bevel)+" "+(-H+bevel)+"H"+(W-bevel)+"V"+(H-bevel)+"H"+(-W+bevel)+"Z M"+(-w/2)+" "+(-h/2)+"H"+(w/2)+"V"+(h/2)+"H"+(-w/2)+"Z";
+  face.insertBefore(G.node("path",{d:mask,fill:"url(#"+id+")","fill-rule":"evenodd","clip-path":"url(#"+id+"-clip)",class:"card-shine","pointer-events":"none"}),printed);
+  drawWireframe(motion.pose);syncTilt();
  }
  function drawWireframe(gravity){
   if(!face)return;
@@ -84,38 +105,23 @@ const CodeCards=(()=>{
   }
   for(const [key,d] of Object.entries({rear,side,minor,ribs,rim}))mesh[key].setAttribute("d",d);
   face.setAttribute("transform","matrix("+[...cam.matrix,160,110].join(" ")+")");
+  if(shine&&gravity&&!reduced.matches){
+   shine.setAttribute("cx",-gravity[0]*220);
+   shine.setAttribute("cy",gravity[1]*220);
+  }
  }
  // Use a holding-angle reference, not a decaying motion impulse.
  // A stationary tilted phone keeps its card tilted. Both gravity angles
  // matter: in portrait the pitch change is primarily in Z, not Y.
- const MAX_TILT=Math.sin(18*Math.PI/180),FLAT=[0,0,1];
  let sensorReference=null,sensorRotation=null;
- function stopFrame(){if(frame)cancelAnimationFrame(frame);frame=0;last=0;}
- function normalizedTilt(x,y){
-  const m=Math.hypot(x,y),s=Math.min(MAX_TILT,m),k=m?s/m:0;
-  return [x*k,y*k,Math.sqrt(Math.max(0,1-s*s))];
- }
- function animate(now){
-  frame=0;if(!tiltOn||!face||!target)return;
-  const dt=last?Math.min(50,Math.max(0,now-last)):16;last=now;
-  const a=1-Math.exp(-dt/70);
-  pose=pose||FLAT.slice();
-  pose=normalizedTilt(pose[0]+(target[0]-pose[0])*a,pose[1]+(target[1]-pose[1])*a);
-  const close=Math.hypot(pose[0]-target[0],pose[1]-target[1])<.001;
-  if(close){pose=target.slice();last=0;}
-  drawWireframe(pose);CodeTools.fullTilt(pose);
-  if(!close)frame=requestAnimationFrame(animate);
- }
  function updatePose(g,manual=false){
   if(!tiltOn||!Array.isArray(g)||g.length!==3||!g.every(Number.isFinite))return;
   const n=Math.hypot(...g);if(n<1e-5)return;
   const next=normalizedTilt(g[0]/n,g[1]/n);
   clearTimeout(stale);
-  if(manual)stale=setTimeout(()=>{if(tiltOn&&!drag)updatePose(FLAT);},1200);
-  if(reduced.matches){stopFrame();pose=target=FLAT.slice();drawWireframe(pose);CodeTools.fullTilt(pose);return;}
-  if(target&&Math.hypot(target[0]-next[0],target[1]-next[1])<.001)return;
-  target=next;
-  if(!frame)frame=requestAnimationFrame(animate);
+  if(manual&&!drag)stale=setTimeout(()=>{if(tiltOn&&!drag)updatePose(FLAT);},1200);
+  if(reduced.matches){motion.reset();return;}
+  motion.set(next);
  }
  const angularDelta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
  function sensorPose(g,rotation=0){
@@ -132,7 +138,7 @@ const CodeCards=(()=>{
   updatePose(normalizedTilt(dx,dy));
  }
  function browserPose(e){
-  if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma)||drag)return;
+  if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma)||drag||motion.throwing)return;
   const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180;
   const x=-Math.sin(g)*Math.cos(b),y=Math.sin(b),z=Math.cos(g)*Math.cos(b);
   const a=(screen.orientation?.angle||0)*Math.PI/180;
@@ -142,25 +148,41 @@ const CodeCards=(()=>{
   const owner=scene===savedScene?location.hash==="#cards"&&display.open:location.hash==="#generate"&&!$("generate").hidden&&!$("code-preview").hidden&&!display.open;
   const large=full.open&&full.dataset.presentation==="card";
   const wanted=foreground&&!document.hidden&&owner&&!!face&&(!full.open||large)&&![...document.querySelectorAll("dialog[open]")].some(d=>d!==display&&d!==full);
-  if(wanted===tiltOn){if(large&&wanted)CodeTools.fullTilt(pose);return;}
+  if(wanted===tiltOn){if(large&&wanted)CodeTools.fullTilt(motion.pose);return;}
   tiltOn=wanted;tiltToken++;
-  if(!wanted){clearTimeout(stale);stopFrame();drag=null;CodeTools.fullTilt(null);}
+  if(!wanted){clearTimeout(stale);clearTimeout(tapTimer);tapTimer=0;motion.stop();drag=null;CodeTools.fullTilt(null);}
   sensorReference=null;sensorRotation=null;
   if(window.PeaNative?.setCardTilt)PeaNative.setCardTilt(wanted,tiltToken);
   else if(wanted)addEventListener("deviceorientation",browserPose);
   if(!wanted)removeEventListener("deviceorientation",browserPose);
-  if(wanted){target=pose=FLAT.slice();drawWireframe(pose);CodeTools.fullTilt(pose);}
+  if(wanted)motion.reset();
  }
  function releaseWireframe(destination=scene){
   if(destination!==scene){destination.replaceChildren();return;}
-  face=mesh=null;pose=target=null;sensorReference=null;sensorRotation=null;scene.replaceChildren();syncTilt();clearTimeout(stale);stopFrame();
+  face=mesh=null;metadata=shine=printed=null;flip=false;sensorReference=null;sensorRotation=null;scene.replaceChildren();syncTilt();clearTimeout(stale);clearTimeout(tapTimer);tapTimer=0;motion.stop();
  }
- window.peaCardTilt=(token,x,y,z,rotation=0)=>{if(tiltOn&&token===tiltToken&&!drag)sensorPose([x,y,z],rotation);};
+ window.peaCardTilt=(token,x,y,z,rotation=0)=>{if(tiltOn&&token===tiltToken&&!drag&&!motion.throwing)sensorPose([x,y,z],rotation);};
  window.peaCardTiltUnavailable=token=>{if(tiltOn&&token===tiltToken)addEventListener("deviceorientation",browserPose);};
- reduced.addEventListener("change",()=>{if(reduced.matches){stopFrame();target=pose=FLAT.slice();drawWireframe(pose);CodeTools.fullTilt(pose);}else sensorReference=null;});
+ reduced.addEventListener("change",()=>{if(reduced.matches){motion.reset();clearTimeout(stale);drag=null;}else sensorReference=null;});
  window.peaCardForeground=()=>{foreground=true;syncTilt();};
  window.peaCardBackground=()=>{foreground=false;syncTilt();};
- new MutationObserver(syncTilt).observe(document.body,{subtree:true,attributes:true,attributeFilter:["open","data-presentation"]});
+ const tiltObserver=new MutationObserver(syncTilt);
+ // All dialogs participate in admission, but only their own open attribute
+ // matters, not every descendant mutation. AppUI can create dialogs dynamically.
+ const watchDialog=dialog=>tiltObserver.observe(dialog,{attributes:true,attributeFilter:dialog===full?["open","data-presentation"]:["open"]});
+ for(const dialog of document.querySelectorAll("dialog"))watchDialog(dialog);
+ tiltObserver.observe($("generate"),{attributes:true,attributeFilter:["hidden"]});
+ tiltObserver.observe($("code-preview"),{attributes:true,attributeFilter:["hidden"]});
+ const dialogObserver=new MutationObserver(records=>{
+  for(const record of records)for(const node of record.addedNodes){
+   if(node instanceof Element&&node.matches("dialog")){watchDialog(node);syncTilt();}
+  }
+  for(const record of records)for(const node of record.removedNodes){
+   if(node instanceof Element&&node.matches("dialog"))syncTilt();
+  }
+ });
+ dialogObserver.observe(document.body,{childList:true});
+
  document.addEventListener("visibilitychange",syncTilt);
  addEventListener("pagehide",()=>{foreground=false;syncTilt();});
  addEventListener("pageshow",()=>{foreground=true;syncTilt();});
@@ -169,24 +191,74 @@ const CodeCards=(()=>{
  function bindWireButton(wireButton,destination,action){
  wireButton.addEventListener("keydown",e=>{
   if(scene!==destination||!tiltOn||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;
-  e.preventDefault();const p=target||pose||[0,0,1];
+  e.preventDefault();const p=motion.target;
   const x=p[0]+(e.key==="ArrowRight"?.04:e.key==="ArrowLeft"?-.04:0),
    y=p[1]+(e.key==="ArrowUp"?.04:e.key==="ArrowDown"?-.04:0);
   updatePose(normalizedTilt(x,y),true);
  });
  wireButton.addEventListener("pointerdown",e=>{
   if(scene!==destination||!tiltOn||!e.isPrimary||e.button!==0)return;
-  ignoreTap=false;drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};wireButton.setPointerCapture(e.pointerId);
+  clearTimeout(stale);motion.catch();
+  ignoreTap=false;drag={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,time:performance.now(),vx:0,vy:0,moved:false};
+  wireButton.setPointerCapture(e.pointerId);
  });
  wireButton.addEventListener("pointermove",e=>{
   if(!drag||drag.id!==e.pointerId)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<8)return;
+  const now=performance.now(),dt=(now-drag.time)/1000;
+  if(dt>0){
+   drag.vx=drag.vx*.6+(e.clientX-drag.px)/500/dt*.4;
+   drag.vy=drag.vy*.6-(e.clientY-drag.py)/500/dt*.4;
+  }
+  drag.px=e.clientX;drag.py=e.clientY;drag.time=now;
+  if(!drag.moved){clearTimeout(tapTimer);tapTimer=0;}
   drag.moved=true;ignoreTap=true;
   updatePose(normalizedTilt(dx/500,-dy/500),true);
  });
- function endDrag(e){if(!drag||drag.id!==e.pointerId)return;const moved=drag.moved;drag=null;sensorReference=null;if(moved)updatePose(FLAT);}
+ function endDrag(e){
+  if(!drag||drag.id!==e.pointerId)return;
+  const previous=drag;drag=null;sensorReference=null;clearTimeout(stale);
+  if(previous.moved){
+   const thrown=e.type==="pointerup"&&performance.now()-previous.time<120;
+   if(reduced.matches)motion.reset();
+   else motion.throwFlat(thrown?previous.vx:0,thrown?previous.vy:0,thrown);
+  }
+ }
  wireButton.addEventListener("pointerup",endDrag);wireButton.addEventListener("pointercancel",endDrag);wireButton.addEventListener("lostpointercapture",endDrag);
- wireButton.onclick=e=>{if(ignoreTap&&e.detail){ignoreTap=false;return;}action();};
+ wireButton.onclick=e=>{
+  if(ignoreTap&&e.detail){ignoreTap=false;return;}
+  // Keyboard activation and explicit Enlarge remain immediate. Resolve real
+  // saved-card taps before scanning so a double tap can flip without opening.
+  if(destination!==savedScene||!e.detail){action();return;}
+  if(tapTimer){clearTimeout(tapTimer);tapTimer=0;flipCard();return;}
+  tapTimer=setTimeout(()=>{tapTimer=0;if(display.open&&scene===savedScene)action();},240);
+ };
+ }
+ function flipCard(){
+  if(!shown||scene!==savedScene||!face||!printed||!display.open)return;
+  flip=!flip;
+  if(!metadata){
+   metadata=G.node("g",{class:"card-back-metadata"});
+   const folder=read().folders.find(f=>f.id===shown.folder);
+   const fields=[
+    [tr("Format"),CodeTools.formats[shown.format]?.label||shown.format],
+    ...(shown.format==="qrcode"?[["ECC",shown.ecc]]:[]),
+    [tr("Size"),new TextEncoder().encode(shown.text).byteLength+" B"],
+    [tr("Folder"),folder?.name||"/"]
+   ];
+   for(let i=0;i<fields.length;i++){
+    const [label,value]=fields[i],y=-48+i*30;
+    const name=G.node("text",{x:-106,y,class:"card-back-label"});
+    name.textContent=label;
+    const detail=G.node("text",{x:106,y,"text-anchor":"end",class:"card-back-value"});
+    detail.textContent=String(value).length>20?String(value).slice(0,19)+"…":value;
+    metadata.append(name,detail);
+   }
+   face.append(metadata);
+  }
+  printed.style.display=flip?"none":"";
+  metadata.style.display=flip?"":"none";
+  drawWireframe(motion.pose);
  }
  bindWireButton($("card-wireframe-open"),savedScene,()=>$("card-enlarge").click());
  bindWireButton($("generate-wireframe-open"),generatedScene,()=>$("code-enlarge").click());
@@ -260,7 +332,11 @@ const CodeCards=(()=>{
   showContext(f.name,[optionButton("pen","Rename",()=>nameFolder(f.id)),optionButton("trash-can","Delete",()=>deleteFolder(f.id))]);
  }
  function cardContext(c){
-  showContext(c.name,[optionButton("pen","Edit",()=>edit(c)),optionButton("copy","Copy content",()=>copyCard(c,"cards-status")),optionButton("trash-can","Delete",()=>deleteCard(c,"cards-status"))]);
+  const payload={title:c.name,text:c.text};
+  const canShare=typeof navigator.share==="function"&&(!navigator.canShare||navigator.canShare(payload));
+  showContext(c.name,[optionButton("pen","Edit",()=>edit(c)),optionButton("copy","Copy content",()=>copyCard(c,"cards-status")),...(canShare?[optionButton("share-nodes","Share",async()=>{
+   try{await navigator.share(payload);}catch(e){if(e.name!=="AbortError")throw e;}
+  })]:[]),optionButton("trash-can","Delete",()=>deleteCard(c,"cards-status"))]);
  }
  function rowFor(name,meta,icon,click,options){
   const row=document.createElement("button"),label=document.createElement("span"),title=document.createElement("span");
@@ -382,9 +458,11 @@ const CodeCards=(()=>{
  $("card-copy").onclick=()=>copyCard(shown,"card-display-status");
  $("card-remove").onclick=()=>deleteCard(shown,"card-display-status");
  $("card-enlarge").onclick=()=>{if(shown){CodeTools.enlarge($("card-preview"),shown.format,true,presentationPose(savedScene));syncTilt();}};
- $("card-preview").onclick=$("card-enlarge").onclick;
+ $("card-preview").addEventListener("click",()=>$("card-enlarge").click());
  // Infrequent actions stay in the shared contextual menu.
- $("card-display-actions").append(AppUI.menu("Card options",[$("card-change"),$("card-copy"),$("card-remove")]));
+ const flipAction=document.createElement("button");flipAction.type="button";AppIcons.set(flipAction,"rotate-right","Flip card",true);
+ flipAction.onclick=()=>{flipAction.closest("details")?.removeAttribute("open");flipCard();};
+ $("card-display-actions").append(AppUI.menu("Card options",[flipAction,$("card-change"),$("card-copy"),$("card-remove")]));
  $("card-context-close").onclick=()=>context.close();
  context.addEventListener("close",()=>{if(!context.open){$("card-context-actions").replaceChildren();$("card-context-title").textContent="";}});
  $("card-up").onclick=()=>selectFolder("");

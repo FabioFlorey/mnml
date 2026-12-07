@@ -224,13 +224,7 @@ function card(i) {
     rememberPosition();
     rememberReading(i.id, { filter, origin, order });
   });
-  if (i.video) {
-    const video = el('span', undefined, 'rss-video-label');
-    video.append(AppIcons.svg('play'));
-    video.setAttribute('aria-label', 'Video');
-    txt.append(video);
-  }
-  txt.append(title);
+  title.title = i.title;
   if (i.summary)
     txt.append(
       el(
@@ -243,7 +237,7 @@ function card(i) {
     body.classList.add('has-image');
     body.append(img);
   }
-  body.append(txt);
+  if (txt.childElementCount) body.append(txt);
   const meta = el('div', undefined, 'rss-meta'),
     controls = el('div', undefined, 'rss-item-controls');
   const source = el('span', undefined, 'rss-source');
@@ -273,11 +267,12 @@ function card(i) {
   menu.querySelector('summary').tabIndex = -1;
   controls.append(menu);
   meta.append(controls);
-  a.append(body, meta);
   const feedback = el('div', undefined, 'rss-swipe-action'),
     surface = el('div', undefined, 'rss-swipe-surface');
   feedback.hidden = true;
-  surface.append(body, meta);
+  surface.append(title);
+  if (body.childElementCount) surface.append(body);
+  surface.append(meta);
   a.replaceChildren(feedback, surface);
   let start = null,
     suppress = false,
@@ -384,6 +379,11 @@ function card(i) {
     },
     { capture: true }
   );
+  // A tap on the thumbnail or card body opens the same reader as its title.
+  surface.addEventListener('click', (e) => {
+    if (!e.target.closest('a,button,details,input') && !menu.open)
+      title.click();
+  });
   return a;
 }
 let swipeUndoTimer = 0,
@@ -431,3 +431,49 @@ async function mark(i, read) {
     await results(true, true);
   }
 }
+
+// The list is bounded to 120 cards. Batch width/style reads, then writes;
+// never create a canvas or ResizeObserver for each title.
+let rssTitleFrame = 0,
+  rssTitleMeasure = null;
+function scheduleRssTitleFit() {
+  if (rssTitleFrame) return;
+  rssTitleFrame = requestAnimationFrame(() => {
+    rssTitleFrame = 0;
+    const nodes = [
+      ...document.querySelectorAll('.rss-article-title,.rss-detail-title'),
+    ];
+    if (!nodes.length) return;
+    rssTitleMeasure ||= document.createElement('canvas').getContext('2d');
+    if (!rssTitleMeasure) return;
+    const rem =
+      parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const sizes = nodes.map((node) => {
+      const width = node.clientWidth - 1;
+      if (width <= 0) return null;
+      const style = getComputedStyle(node);
+      const maximum = rem * (node.matches('.rss-detail-title') ? 1.25 : 0.95);
+      rssTitleMeasure.font =
+        style.fontWeight + ' ' + maximum + 'px ' + style.fontFamily;
+      const measured = rssTitleMeasure.measureText(node.textContent).width;
+      const size =
+        measured > width
+          ? Math.max(
+              0.75 * rem,
+              Math.floor(((maximum * width) / measured) * 100) / 100
+            )
+          : maximum;
+      return [node, size + 'px'];
+    });
+    for (const entry of sizes) {
+      if (
+        entry &&
+        entry[0].style.getPropertyValue('--rss-title-fit') !== entry[1]
+      )
+        entry[0].style.setProperty('--rss-title-fit', entry[1]);
+    }
+  });
+}
+window.addEventListener('resize', scheduleRssTitleFit);
+window.addEventListener('pageshow', scheduleRssTitleFit);
+document.fonts?.ready.then(scheduleRssTitleFit);

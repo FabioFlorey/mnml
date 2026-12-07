@@ -435,7 +435,7 @@ audio.mesh-media{width:min(230px,65vw);height:44px}
 /* Tools: shared collection hierarchy and focused single-result workspace.
    Scope the layout to Tools; Device retains its own collection styles. */
 .tools-app main{padding-top:0}
-#tools-view-title{display:flex;align-items:center;min-height:44px;font-size:clamp(.85rem,3.8vw,1.25rem)}
+#tools-view-title{display:flex;align-items:center;min-height:44px;font-size:var(--app-heading-size)}
 .tools-app:has(#instrument-nav[hidden]) #tools-view-title{display:none}
 .tools-app #instrument-nav{position:static;border:0;margin:0;gap:0}
 #instrument-nav button{min-width:44px;min-height:44px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted);padding:0}
@@ -583,7 +583,7 @@ audio.mesh-media{width:min(230px,65vw);height:44px}
    Scope all additions to Device; Tools uses the same legacy stylesheet. */
 .device-app main{padding-top:0}
 .device-app .device-title-row{display:flex;align-items:center;justify-content:space-between;gap:.45rem;min-height:44px}
-.device-app .device-title-row h1{font-size:clamp(.85rem,3.8vw,1.25rem);min-width:0;overflow-wrap:anywhere}
+.device-app .device-title-row h1{font-size:var(--app-heading-size);min-width:0;overflow-wrap:anywhere}
 .device-app #state{font:.75rem/1.2 "Pixelify Sans",monospace;max-width:45%;overflow-wrap:anywhere}
 .device-app .quicknav{position:static;border:0;margin:0;gap:0;grid-template-columns:repeat(7,minmax(44px,1fr));flex-shrink:0}
 .device-app .quicknav button{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted)}

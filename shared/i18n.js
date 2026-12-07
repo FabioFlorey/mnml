@@ -510,6 +510,7 @@ Delete block|Elimina blocco
 Collapse toggle|Comprimi sezione
 Expand toggle|Espandi sezione
 Load linked image|Carica immagine collegata
+Flip card|Gira carta
 Play video|Riproduci video
 Play recording|Riproduci registrazione
 Pause playback|Sospendi riproduzione

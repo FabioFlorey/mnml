@@ -6,7 +6,7 @@ const params = new URLSearchParams(location.search),
   scope = {};
 if (view === 'category') {
   scope.category = params.get('category') || '';
-  if (params.has('subcategory')) scope.subcategory = params.get('subcategory');
+  scope.subcategory = params.get('subcategory') || '';
 }
 const currentFolder = {
   category: scope.category || '',

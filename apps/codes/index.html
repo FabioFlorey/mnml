@@ -21,6 +21,7 @@
 <script src="/shared/ui.js" defer></script>
 
 <script src="/shared/instrument-geometry.js" defer></script><script src="/codes/engine.js" defer></script>
+<script src="/codes/card-motion.js" defer></script>
 <script src="/codes/cards.js" defer></script>
 <script src="/codes/codes.js" defer></script>
 <title data-app-name="codes">Codes</title>
@@ -28,7 +29,7 @@
 <body class="codes-app">
 <header class="compact-header"><a class="brand" href="/" aria-label="Back to apps"><span data-app-name="codes" data-app-name-style="lower">codes</span><span class="cursor">_</span></a><div class="header-actions"><button id="theme" type="button" data-fa="sun" data-fa-label="Switch to light theme">Light</button></div></header>
 <main id="codes-workspace">
-<div class="code-view-head"><button id="card-up" type="button" data-fa="arrow-left" data-fa-label="All folders" hidden>Back</button><h1 id="card-folder-title">Scan</h1><button id="card-data" type="button" data-fa="ellipsis" data-fa-label="Card library data" hidden>Data</button></div>
+<div class="code-view-head app-section-heading"><button id="card-up" type="button" data-fa="arrow-left" data-fa-label="All folders" hidden>Back</button><h1 id="card-folder-title">Scan</h1><button id="card-data" type="button" data-fa="ellipsis" data-fa-label="Card library data" hidden>Data</button></div>
 <nav class="app-nav code-nav" aria-label="Code tools"><button type="button" data-mode="scan" data-fa="scan" data-fa-label="Scan" aria-current="page">Scan</button><button type="button" data-mode="generate" data-fa="qrcode" data-fa-label="Generate">Generate</button><button type="button" data-mode="cards" data-fa="folder" data-fa-label="Cards">Cards</button></nav>
 <section id="scan" class="code-panel" aria-label="Scan QR or barcode">
 <div id="scan-stage" class="code-stage scan-stage">

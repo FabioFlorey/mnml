@@ -258,7 +258,7 @@ button.video-fit.icon-only{position:absolute;z-index:4;right:.3rem;top:.3rem;dis
 /* Revision 5: one persistent title, command strip and focused editor stage.
    Only parameter content scrolls; the preview and commit actions remain in view. */
 #media-workspace{display:flex;flex-direction:column;overflow:hidden;padding-block:0;gap:0;min-height:0}
-#media-workspace>.media-view-title{display:flex;align-items:center;min-height:44px;flex:0 0 auto;font-size:clamp(.85rem,3.8vw,1.25rem)}
+#media-workspace>.media-view-title{display:flex;align-items:center;min-height:44px;flex:0 0 auto;font-size:var(--app-heading-size)}
 #media-workspace>.media-main-nav{position:static;flex:0 0 auto;grid-template-columns:repeat(5,minmax(0,1fr));border:0;margin:0}
 .media-main-nav>button{display:grid;place-items:center;min-height:44px;min-width:44px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--site-muted);padding:0}
 .studio-app .media-main-nav>button[aria-current=page]{color:var(--selection-fg,var(--site-fg));border-bottom-color:transparent}

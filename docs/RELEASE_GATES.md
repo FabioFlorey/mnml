@@ -63,4 +63,39 @@ a substitute for actual API-29 or 16 KiB execution.
 
 ## Owner UI/UX iteration
 
-After each implementation pass, run android/build-android.sh, verify the new APK against android/build/build-inputs.json and install-replace the production package on the connected Pixel 8 (adb install -r). Preserve existing app data and signing identity. The owner performs look-and-feel testing. This local update is not release acceptance and does not replace isolated verification or physical release gates.
+After each implementation pass, run android/build-android.sh, verify the new APK against android/build/build-inputs.json and install-replace the production package on the connected Pixel 8 (adb install -r). If the owner disconnects the handset, retain the verified local APK and record installation and physical acceptance as blocked; never install on another device. Preserve existing app data and signing identity. The owner performs look-and-feel testing. This local update is not release acceptance and does not replace isolated verification or physical release gates.
+
+
+## Isolated laptop-runtime promotion gate
+
+Build the opt-in runtime-retire package and matching instrumentation APK.
+Use isolated storage and a real paired laptop on the intended Wi-Fi. Record
+both APK hashes, network conditions, Android/WebView versions and device
+test evidence without recording credentials or private content.
+
+- Provision the certificate and verify its fingerprint on the laptop.
+  Verify correct digits plus native fingerprint approval, wrong digits,
+  stale challenge, canceled approval, expiration and unauthenticated
+  request rejection.
+- Use shared Notes editing and reminders with a synthetic record; verify
+  explicit save, reopen, conflict recovery and hidden-record exclusion.
+  Changing record privacy must revoke the affected session.
+- Return to Apps, allow the UI HTTP lease/WebView to drain, and perform a
+  laptop write while the independent TLS lease remains active. Reopen
+  Planner and verify the committed record and reminder schedule.
+- Verify explicit disconnect, notification permission loss, Wi-Fi change,
+  address change, VPN and process death reject further requests. Check
+  screen-lock/background behavior against the existing session contract.
+  Confirm no stale approval or old lease can affect a replacement session.
+- After disconnect and completion of admitted work, verify actual runtime
+  PID retirement, then reopen with a fresh runtime and intact saved data.
+  Record process-specific memory and repeat the existing scheduler,
+  recovery, mixed-workload and retirement checks on this candidate.
+- Compare native Apps and in-app heading geometry at normal and enlarged
+  font scales. Exercise real Cards drag, double tap, haptics, scanning,
+  share, NFC and camera acquisition on the handset.
+
+Do not enable runtime retirement in production merely because the build,
+host fixtures or browser simulations pass. The physical paired-device
+checks are required. No current paired-device acceptance is claimed while
+the phone is disconnected.

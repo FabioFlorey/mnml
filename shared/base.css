@@ -56,8 +56,8 @@ html[data-wallpaper] body::before {
 header #global-settings {
   display: inline-grid;
   place-items: center;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--layout-target);
+  min-height: var(--layout-target);
   color: var(--site-muted);
   text-decoration: none;
 }
@@ -340,21 +340,21 @@ html::-webkit-scrollbar {
 /* Same compact app header throughout the launcher and all apps. */
 body > header,
 body > header.compact-header {
-  min-height: 44px;
+  min-height: var(--layout-target);
   gap: 0.35rem;
-  padding: max(0.05rem, env(safe-area-inset-top))
-    max(0.65rem, env(safe-area-inset-right)) 0.05rem
-    max(0.65rem, env(safe-area-inset-left));
+  padding: max(var(--layout-vertical), env(safe-area-inset-top))
+    max(var(--layout-edge), env(safe-area-inset-right)) var(--layout-vertical)
+    max(var(--layout-edge), env(safe-area-inset-left));
 }
 body > header .actions,
 body > header .header-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--layout-gap);
   margin-left: auto;
 }
 body > header .brand {
-  min-height: 44px;
+  min-height: var(--layout-target);
   display: flex;
   align-items: center;
   white-space: nowrap;
@@ -366,29 +366,34 @@ body > header .brand::before {
   white-space: pre;
 }
 body > header #theme {
-  height: 44px;
-  min-height: 44px;
-  width: 44px;
+  height: var(--layout-target);
+  min-height: var(--layout-target);
+  width: var(--layout-target);
   padding: 0;
 }
 
+/* BEGIN GENERATED LAYOUT */
+:root{--layout-target:44px;--layout-icon:17px;--layout-edge:0.65rem;--layout-vertical:0.05rem;--layout-gap:2px;--layout-line:1px;--layout-gutter:1rem;--layout-compact-gutter:0.375rem;--layout-compact-width:350px;--layout-max-content:48rem;--layout-main-top:0.5rem;--layout-section-top:0px;--layout-heading-min:0.85rem;--layout-heading-max:1.25rem;--layout-heading-fluid:3.8vw}
+/* END GENERATED LAYOUT */
+
 /* Shared application layout and controls. */
 :root {
-  --app-gutter: 1rem;
+  --app-gutter: var(--layout-gutter);
   --app-header-height: calc(
-    45px + max(0.05rem, env(safe-area-inset-top)) + 0.05rem
+    var(--layout-target) + var(--layout-line) + max(var(--layout-vertical), env(safe-area-inset-top)) + var(--layout-vertical)
   );
-  --app-target: 44px;
-  --app-icon: 17px;
+  --app-target: var(--layout-target);
+  --app-heading-size: clamp(var(--layout-heading-min), var(--layout-heading-fluid), var(--layout-heading-max));
+  --app-icon: var(--layout-icon);
   --app-source-icon: 32px;
 }
 main {
-  width: min(100% - 2 * var(--app-gutter), 48rem);
-  padding-top: 0.5rem;
+  width: min(100% - 2 * var(--app-gutter), var(--layout-max-content));
+  padding-top: var(--layout-main-top);
 }
 @media (max-width: 350px) {
   :root {
-    --app-gutter: 0.375rem;
+    --app-gutter: var(--layout-compact-gutter);
   }
 }
 main > .app-nav {
@@ -448,9 +453,23 @@ html:has(main > .app-nav) {
   margin: 0.35rem 0 0.4rem;
   min-height: 1.6rem;
 }
-.topline h1 {
-  font-size: clamp(0.85rem, 3.8vw, 1.25rem);
+/* Primary headings share the same row origin, type scale and target. */
+.topline h1,
+.app-section-heading h1,
+h1.app-section-heading {
+  font-size: var(--app-heading-size);
 }
+.app-section-heading {
+  display:flex;
+  align-items:center;
+  min-height:var(--app-target);
+  margin:0;
+}
+main:has(> .app-section-heading),
+main:has(> #launcher > .app-section-heading) {
+  padding-top:var(--layout-section-top);
+}
+.app-section-heading + .app-index {margin-top:0}
 .topline > [role='status'] {
   min-width: 0;
   max-width: 50%;

@@ -442,3 +442,12 @@ currents remain indistinguishable from true pressure-derived changes.
 - Level uses four projected capsule vials for horizontal, vertical and diagonals, signed screen-frame gravity, high-end bubble travel saturated at ±10°, relative captured axis ±5°. Missing input gives no fabricated reading. Altimeter uses bounded timestamp-driven median spike rejection, adaptive noise threshold and sustained-change tracking; headline, plane and history agree.
 - Sensor XYZ uses right-handed screen-oriented projection, signed components, equal scales and independent magnitude. Front preserves natural XY; Z remains signed. Vector/History share 20-second history. Known optical channels use semantic R/G/G/B, unknown parity neutral; monochrome keeps labels/patterns. Face landmarks map through crop/aspect/buffer crop/rotation; inter-eye distance is in sensor pixels.
 - Codes Generate and saved cards share 260×164 rounded Standard mesh, radius 16, depth 2, 106 perimeter points, seven bands, two caps (744 polygons). White print substrate/sidewall is a semantic exception. Stationary pose is exactly front-on at every handset angle. Gravity changes cause transient response capped at 12°, .006 threshold, 145 ms decay and 55 ms smoothing; no stationary loop. Foreground ownership and exact source PNG/payload remain. Presentation and quarter-turns use centered bounded 220 ms disposable transform; reduced motion uses final pose. Dismissal, resize, code-only switching and background cancel motion. Physical tilt and scanning need handheld acceptance.
+
+
+### Card printed substrate
+
+The card preview uses a bounded spring and a subtle clipped sheen on the
+blank printed substrate only. The sheen does not overlay code modules or
+quiet zones; geometry wireframes remain governed by the existing line rules.
+Reduced motion disables the reveal and sheen. The separate flat scan canvas
+is never transformed or recolored by this effect.

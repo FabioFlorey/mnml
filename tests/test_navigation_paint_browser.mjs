@@ -52,6 +52,18 @@ try{
   console.log("PASS: "+mode+" first-paint palette on six pages");
  }
  console.log("PASS: 30 first-paint navigation combinations");
+ for(const width of [320,393,900]){
+  await send("Emulation.setDeviceMetricsOverride",{width,height:800,deviceScaleFactor:1,mobile:width<600});
+  let reference;
+  for(const page of ["/","/rss/","/planner/","/device/","/codes/","/media/","/settings/","/games/"]){
+   await send("Page.navigate",{url:origin+page});
+   for(let i=0;i<100;i++){if(await ev("document.readyState==='complete'&&!!document.querySelector('.app-section-heading')"))break;await sleep(40);}
+   const box=await ev(`(async()=>{await document.fonts.ready;const row=document.querySelector('.app-section-heading'),heading=row.matches('h1')?row:row.querySelector('h1'),head=document.querySelector('body>header'),r=row.getBoundingClientRect();return {header:head.getBoundingClientRect().height,top:r.top,height:r.height,font:parseFloat(getComputedStyle(heading).fontSize)}})()`);
+   if(!reference)reference=box;
+   for(const key of ["header","top","height","font"])assert.ok(Math.abs(box[key]-reference[key])<=1,width+" "+page+" "+key+" "+JSON.stringify({box,reference}));
+  }
+ }
+ console.log("PASS: launcher and seven app heading rows share geometry at three widths");
 }finally{
  ws?.close();browser?.kill();server.kill();await sleep(250);await fs.rm(dir,{recursive:true,force:true});
 }

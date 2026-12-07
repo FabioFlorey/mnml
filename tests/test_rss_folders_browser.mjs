@@ -147,6 +147,11 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  assert.equal(await ev("!!document.querySelector('[aria-label=\"Open Tech / Science\"]')"),false);
  await tap('[aria-label="Open Tech"]');
  await until("!!document.querySelector('[aria-label=\"Open Tech / Science\"]')","Only immediate subfolders");
+ await until("document.querySelector('#rss-count-value')?.textContent==='0'&&!loadingResults","Parent folder excludes its child articles");
+ assert.equal(await ev("document.querySelectorAll('#articles article').length"),0);
+ assert.equal(await ev("document.querySelector('#refresh-feeds').disabled&&document.querySelector('#mark-all').disabled"),true);
+ assert.equal(await ev("articleFilter().subcategory"),"");
+
  assert.equal(await ev("document.querySelectorAll('.rss-folder-menu summary:not([hidden])').length"),0,"No duplicate visible folder triggers");
  await tap('[aria-label="Open Tech / Science"]',650);
  await until("!!document.querySelector('.rss-folder-menu[open]')","Gesture-only folder menu");
@@ -532,7 +537,7 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  for(const [width,height] of [[393,873],[320,640],[873,393]]){
   await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:true});
   for(const nearBottom of [false,true]){
-   const selector="#articles article:nth-child(8) .rss-article-title";
+   const selector="#articles article:nth-child("+(nearBottom?12:8)+") .rss-article-title";
    await ev(`(()=>{const n=document.querySelector(${JSON.stringify(selector)});const r=n.getBoundingClientRect();window.scrollBy(0,r.top+r.height/2-(${nearBottom}?innerHeight-16:innerHeight*.38));})()`);
    await sleep(120);
    const pt=await ev(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);

@@ -14,6 +14,42 @@ PALETTES={
 }
 SELECTORS={"light":":root","dark":"[data-theme=dark]","monochrome":"[data-theme=monochrome]"}
 
+# CSS px and Android dp are the same logical layout unit at default scale.
+HEADER = {
+    "target": 44,
+    "icon": 17,
+    "edge": 10.4,
+    "vertical": 0.8,
+    "gap": 2,
+    "line": 1,
+    "gutter": 16,
+    "compact_gutter": 6,
+    "compact_width": 350,
+    "max_content": 768,
+    "main_top": 8,
+    "section_top": 0,
+    "heading_min": 13.6,
+    "heading_max": 20,
+    "heading_ratio": 0.038,
+}
+
+def layout_css_source():
+    scalable = {"edge", "vertical", "gutter", "compact_gutter", "max_content",
+                "main_top", "heading_min", "heading_max"}
+    def dimension(key, value):
+        return f"{value / 16:g}rem" if key in scalable else f"{value:g}px"
+    return ":root{" + ";".join(
+        "--layout-" + key.replace("_", "-") + ":" + dimension(key, value)
+        for key, value in HEADER.items() if key != "heading_ratio"
+    ) + f";--layout-heading-fluid:{HEADER['heading_ratio'] * 100:g}vw}}"
+
+
+def layout_java_source():
+    return ("package local.pea.preview;\nfinal class LayoutContract {\n"
+            + "".join("    static final float " + key.upper() + "=" + str(value) + "f;\n"
+                      for key, value in HEADER.items()) + "}\n")
+
+
 def css_source():
     # Keep the established CSS custom-property spelling for consumers that
     # read these values as strings, not just as computed colors.
@@ -46,6 +82,7 @@ def generated_region(path,start,end,expected,write=False):
 def check(root,write=False):
     generated_region(root/"shared/i18n.js"," // BEGIN GENERATED APP NAMES\n","\n // END GENERATED APP NAMES",app_names_source(),write)
     generated_region(root/"shared/base.css","/* BEGIN GENERATED PALETTES */\n","\n/* END GENERATED PALETTES */",css_source(),write)
+    generated_region(root/"shared/base.css","/* BEGIN GENERATED LAYOUT */\n","\n/* END GENERATED LAYOUT */",layout_css_source(),write)
     generated_region(root/"shared/theme.js"," // BEGIN GENERATED THEME DATA\n","\n // END GENERATED THEME DATA",js_source(),write)
 
 if __name__=="__main__":

@@ -128,8 +128,9 @@ def prepare(data_dir, native_dir, guard_workers=False,lazy_backends=False):
 # None of these methods are exposed as HTTP or WebView bridge actions.
 _laptop_guard=threading.RLock()
 _laptop_listener=None
+_laptop_closing=False
 
-def laptop_start(address,prefix,cert,key):
+def laptop_start(address,prefix,cert,key,gate=None):
     global _laptop_listener
     from java import jclass
     from apps.planner import laptop
@@ -140,8 +141,9 @@ def laptop_start(address,prefix,cert,key):
             cfg=c.execute("SELECT value FROM planner_preferences WHERE key='laptop_minutes'").fetchone()
             minutes=int(cfg[0]) if cfg else 60
         pairing=laptop.Pairing();pairing.begin(minutes)
-        native=jclass("local.pea.preview.LaptopSession")
-        listener=laptop.Listener(str(address),18771,str(address)+"/"+str(prefix),str(cert),str(key),pairing,module.db,native.networkReady)
+        # A typed foreground-service capability fails closed on revocation.
+        ready=gate.ready if gate is not None else jclass("local.pea.preview.LaptopSession").networkReady
+        listener=laptop.Listener(str(address),18771,str(address)+"/"+str(prefix),str(cert),str(key),pairing,module.db,ready)
         listener.after_write=lambda: deliver_reminders()
         _laptop_listener=listener
         threading.Thread(target=listener.serve_forever,kwargs={"poll_interval":.2},daemon=True,name="planner-laptop-tls").start()
@@ -161,11 +163,14 @@ def laptop_approve(binding,code):
         listener.pairing.approve_fingerprint(str(binding),str(code),fingerprint_verified=True)
 
 def laptop_stop():
-    global _laptop_listener
+    global _laptop_listener,_laptop_closing
     with _laptop_guard:
-        listener=_laptop_listener;_laptop_listener=None
+        listener=_laptop_listener
         if listener is not None:
-            listener.stop()
+            _laptop_closing=True
+            _laptop_listener=None
+            try:listener.stop()
+            finally:_laptop_closing=False
 
 def laptop_check_privacy():
     from apps.planner import laptop
@@ -385,6 +390,16 @@ def pause_http_if_idle():
             except BlockingIOError:return False
         finally:os.close(fd)
     return True
+
+def retirement_idle():
+    if _laptop_closing:return False
+    listener=_laptop_listener
+    if listener is not None:
+        # A revoked remote capability queues its own listener shutdown.
+        # Do not destroy Python until that shutdown has completed.
+        listener.network_ready()
+        return False
+    return pause_http_if_idle() and _laptop_listener is None and not _laptop_closing
 
 def resume_http():
     if _server is not None:_server.resume_admission()

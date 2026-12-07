@@ -59,6 +59,8 @@ class Handler(BaseHTTPRequestHandler):
         policy="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         if urlsplit(self.path).path=="/planner/edit/" and kind.startswith("text/html"):
             policy=policy.replace("img-src 'self' data:","img-src 'self' data: https: http:; media-src 'self' data: blob: https: http:; frame-src https://www.youtube-nocookie.com")
+        if urlsplit(self.path).path=="/rss/article/" and kind.startswith("text/html"):
+            policy+="; frame-src https://www.youtube-nocookie.com"
         if urlsplit(self.path).path=="/media/" and kind.startswith("text/html"):
             policy=policy.replace("img-src 'self' data:","img-src 'self' data: blob:; media-src 'self' blob:")
         if urlsplit(self.path).path=="/tools/" and kind.startswith("text/html"):

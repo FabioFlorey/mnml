@@ -2,15 +2,11 @@ package local.pea.preview;
 
 import android.Manifest;
 import android.app.Activity;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.nfc.NdefMessage;
-import android.nfc.NdefRecord;
-import android.nfc.NfcAdapter;
-import android.nfc.cardemulation.CardEmulation;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -32,79 +28,17 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
-import com.chaquo.python.Python;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Set;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
   static final String ORIGIN = "http://127.0.0.1:" + BuildConfig.RUNTIME_PORT;
-  private static volatile String sessionToken;
-  private volatile RuntimeClient remoteRuntime;
-  private final java.util.concurrent.ExecutorService runtimeState =
-      java.util.concurrent.Executors.newSingleThreadExecutor();
-  private final java.util.concurrent.ExecutorService runtimeAdmission =
-      java.util.concurrent.Executors.newSingleThreadExecutor();
-
-  private synchronized RuntimeClient runtimeLease() {
-    if (remoteRuntime == null)
-      remoteRuntime =
-          new RuntimeClient(
-              getApplicationContext(), client -> ui.post(() -> runtimeDisconnected(client)));
-    return remoteRuntime;
-  }
-
-  private synchronized void releaseRuntimeLease() {
-    RuntimeClient old = remoteRuntime;
-    remoteRuntime = null;
-    if (old != null) old.close();
-  }
-
-  private void updateRuntimeState() {
-    if (!BuildConfig.RUNTIME_PILOT) return;
-    RuntimeClient client = remoteRuntime;
-    if (client == null || runtimeState.isShutdown()) return;
-    boolean active = resumed, recording = active && "/planner/edit/".equals(currentPath);
-    long sequence = RuntimeClient.nextStateSequence();
-    runtimeState.execute(
-        () -> {
-          try {
-            if (client == remoteRuntime) client.stateAt(sequence, active, recording);
-          } catch (Exception e) {
-            AppDiagnostics.warn("Runtime state unavailable", e);
-          }
-        });
-  }
-
-  private void restoreRuntimeSchedules() throws Exception {
-    if (!BuildConfig.RUNTIME_PILOT) {
-      EmbeddedRuntime.restoreSchedules(getApplicationContext());
-      return;
-    }
-    RuntimeClient client = remoteRuntime;
-    if (client != null) {
-      client.restore();
-      return;
-    }
-    // Only the runtime process changes system alarms/job registrations.
-    // On the native home, the foreground deadline timer is read-only.
-    java.io.File directory = new java.io.File(getFilesDir(), "pea-data");
-    if (!directory.exists()) return;
-    try (RuntimeClient temporary = new RuntimeClient(getApplicationContext())) {
-      temporary.restore();
-    }
-    armNativeHomeReminder();
-  }
 
   private void armNativeHomeReminder() {
     if (!BuildConfig.RUNTIME_PILOT) return;
@@ -122,25 +56,6 @@ public final class MainActivity extends Activity {
         });
   }
 
-  private static synchronized String startRuntime(android.content.Context context) {
-    if (sessionToken != null) return sessionToken;
-    EmbeddedRuntime.prepare(context);
-    byte[] random = new byte[32];
-    new java.security.SecureRandom().nextBytes(random);
-    String token = HexStrings.boundedUppercase(random);
-    Python.getInstance()
-        .getModule("pea_runtime")
-        .callAttr(
-            "start",
-            context.getFilesDir().getAbsolutePath(),
-            context.getApplicationInfo().nativeLibraryDir,
-            token,
-            BuildConfig.RUNTIME_PORT);
-    sessionToken = token;
-    return token;
-  }
-
-  private static final int PICK_IMAGE = 11, CAMERA = 13;
   private volatile String currentPath = "";
   private CaptureAdmission notesCapture = new CaptureAdmission();
   private static final String NOTES_CAPTURE = "mnml.quick_capture";
@@ -182,6 +97,8 @@ public final class MainActivity extends Activity {
   private static long lastRendererRecovery;
   private volatile boolean rendererRecovering;
   private final Handler ui = new Handler(Looper.getMainLooper());
+  private final RuntimeLeaseController runtime =
+      new RuntimeLeaseController(this, ui, this::runtimeDisconnected);
   private volatile WebView web;
   private FrameLayout shellRoot;
   private NativeLauncher nativeLauncher;
@@ -231,14 +148,6 @@ public final class MainActivity extends Activity {
   private int launcherScroll;
   // Reclaim only a fully committed home document, never a live editor.
   private static final long HOME_RECLAIM_MS = 5000;
-  private static final int SESSION_LIMIT = 512 * 1024;
-  private static final Set<String> SESSION_KEYS =
-      new HashSet<>(
-          Arrays.asList(
-              "mnml-view-position-v1",
-              "rss-reading-context",
-              "notes-reading-order",
-              "notes-return"));
   private volatile String launcherSession = "";
   private boolean sessionRestorePending;
   private final Runnable reclaimHome = this::reclaimHome;
@@ -247,18 +156,69 @@ public final class MainActivity extends Activity {
   private volatile long webGeneration, bridgeLifecycle;
   private Runnable snapshotTimeout;
 
-  private NfcAdapter adapter;
-  private CardEmulation hce;
-  private ComponentName service;
-  private volatile boolean resumed, reading;
-  private boolean emulating;
+  private volatile boolean resumed;
   private int notesAwake;
-  private volatile long epoch;
-  private ValueCallback<Uri[]> chooser;
-  private boolean chooserOutstanding;
-  private PermissionRequest pendingCamera;
-  private boolean cameraPermissionOutstanding;
-  private long cameraPermissionGeneration;
+  private final NfcController nfc =
+      new NfcController(
+          this,
+          ui,
+          new NfcController.Host() {
+            public boolean resumed() {
+              return MainActivity.this.resumed;
+            }
+
+            public String path() {
+              return currentPath;
+            }
+
+            public boolean onPage(String path) {
+              return MainActivity.this.onPage(path);
+            }
+
+            public WebView web() {
+              return MainActivity.this.web;
+            }
+
+            public MeshRadio mesh() {
+              return meshRadio;
+            }
+          });
+  private final MediaAccessController mediaAccess =
+      new MediaAccessController(
+          this,
+          new MediaAccessController.Host() {
+            public boolean current(WebView view) {
+              return view != null && view == web && !rendererRecovering;
+            }
+
+            public boolean resumed() {
+              return MainActivity.this.resumed;
+            }
+
+            public boolean validPage() {
+              return MainActivity.this.validPage();
+            }
+
+            public boolean capturePage() {
+              return MainActivity.this.capturePage();
+            }
+
+            public boolean trusted(Uri uri) {
+              return MainActivity.this.trusted(uri);
+            }
+
+            public boolean onPage(String path) {
+              return MainActivity.this.onPage(path);
+            }
+
+            public long generation() {
+              return webGeneration;
+            }
+
+            public NativeCapture capture() {
+              return capture;
+            }
+          });
   private NativeExport export;
   private NativeCapture capture;
   private TetrisTilt tetrisTilt;
@@ -270,12 +230,42 @@ public final class MainActivity extends Activity {
   private MeshRadio meshRadio;
   private MorseLight morse;
   private MorseAudio morseAudio;
-  private RssStreamPlayer rssStream;
-  private long rssStreamEpoch;
+  private final RssPlaybackController rssPlayback =
+      new RssPlaybackController(
+          this,
+          ui,
+          new RssPlaybackController.Host() {
+            public boolean active() {
+              return resumed && onPage("/rss/article/");
+            }
+
+            public WebView web() {
+              return MainActivity.this.web;
+            }
+
+            public RuntimeClient runtime() {
+              return runtime.current();
+            }
+
+            public int background() {
+              return dialogBackground;
+            }
+
+            public int foreground() {
+              return dialogForeground;
+            }
+
+            public int accent() {
+              return dialogAccent;
+            }
+
+            public boolean italian() {
+              return "it".equals(currentLanguage);
+            }
+          });
 
   private void stopRssStream() {
-    rssStreamEpoch++;
-    if (rssStream != null) rssStream.close();
+    rssPlayback.close();
   }
 
   private boolean morseAwake;
@@ -357,7 +347,7 @@ public final class MainActivity extends Activity {
     meshHandoffUntil = android.os.SystemClock.elapsedRealtime() + 60000;
     final long generation = ++meshHandoffEpoch;
     meshRadio.suspendForPicker();
-    stop(false);
+    nfc.stop(false);
     ui.postDelayed(
         () -> {
           if (meshHandoff && meshHandoffEpoch == generation) {
@@ -500,10 +490,6 @@ public final class MainActivity extends Activity {
     if (enabled) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
     else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
   }
-
-  private volatile String armedCapture = "";
-  private volatile long captureUntil, captureBytes;
-  private volatile int captureSeconds;
 
   @Override
   public void onCreate(Bundle state) {
@@ -665,10 +651,7 @@ public final class MainActivity extends Activity {
         && !rendererRecovering
         && !isDestroyed()
         && !backPending
-        && !chooserOutstanding
-        && chooser == null
-        && pendingCamera == null
-        && !cameraPermissionOutstanding
+        && !mediaAccess.busy()
         && !meshHandoff
         && (export == null || !export.busy())
         && (capture == null || !capture.busy());
@@ -695,12 +678,7 @@ public final class MainActivity extends Activity {
     // boundary. Never destroy the WebView on invalid/missing snapshots.
     try {
       candidate.evaluateJavascript(
-          "(()=>{try{const"
-              + " keys=['mnml-view-position-v1','rss-reading-context','notes-reading-order','notes-return'];const"
-              + " out={};for(const key of keys){const"
-              + " value=sessionStorage.getItem(key);if(value!==null)out[key]=value;}const"
-              + " raw=JSON.stringify(out);return raw.length<=524288?raw:null;}catch{return"
-              + " null;}})()",
+          LauncherSessionSnapshot.captureScript(),
           encoded -> {
             if (!homeSnapshot.finish(ticket)) return;
             if (snapshotTimeout != null) {
@@ -713,18 +691,7 @@ public final class MainActivity extends Activity {
               return;
             }
             try {
-              Object result =
-                  new org.json.JSONTokener(encoded == null ? "null" : encoded).nextValue();
-              if (!(result instanceof String) || ((String) result).length() > SESSION_LIMIT)
-                throw new IllegalArgumentException();
-              JSONObject parsed = new JSONObject((String) result);
-              Iterator<String> keys = parsed.keys();
-              while (keys.hasNext()) {
-                String key = keys.next();
-                if (!SESSION_KEYS.contains(key) || !(parsed.get(key) instanceof String))
-                  throw new IllegalArgumentException();
-              }
-              launcherSession = parsed.toString();
+              launcherSession = LauncherSessionSnapshot.decode(encoded);
               sessionRestorePending = true;
             } catch (Exception e) {
               retryHomeSnapshot(candidate, generation, "invalid");
@@ -764,9 +731,9 @@ public final class MainActivity extends Activity {
     stopRssStream();
     stopMorse();
     stopHeart();
-    stop(false);
+    nfc.stop(false);
     if (BuildConfig.RUNTIME_PILOT) {
-      RuntimeClient client = remoteRuntime;
+      RuntimeClient client = runtime.current();
       if (client != null)
         drainRuntimeLease(client, runtimeAttempt, RuntimeClient.nextStateSequence());
       else new Thread(this::armNativeHomeReminder, "mnml-home-reminder").start();
@@ -774,36 +741,16 @@ public final class MainActivity extends Activity {
   }
 
   private void drainRuntimeLease(RuntimeClient client, long attempt, long sequence) {
-    if (client != remoteRuntime
-        || attempt != runtimeAttempt
-        || web != null
-        || !nativeHome
-        || isDestroyed()
-        || isFinishing()
-        || runtimeAdmission.isShutdown()) return;
-    runtimeAdmission.execute(
-        () -> {
-          boolean idle = false;
-          try {
-            idle = client.drain(sequence);
-          } catch (Exception e) {
-            AppDiagnostics.warn("Runtime drain unavailable", e);
-          }
-          final boolean complete = idle;
-          ui.post(
-              () -> {
-                if (client != remoteRuntime
-                    || attempt != runtimeAttempt
-                    || web != null
-                    || !nativeHome
-                    || isDestroyed()
-                    || isFinishing()) return;
-                if (complete) {
-                  releaseRuntimeLease();
-                  new Thread(this::armNativeHomeReminder, "mnml-home-reminder").start();
-                } else ui.postDelayed(() -> drainRuntimeLease(client, attempt, sequence), 1000);
-              });
-        });
+    runtime.drain(
+        client,
+        sequence,
+        () ->
+            attempt == runtimeAttempt
+                && web == null
+                && nativeHome
+                && !isDestroyed()
+                && !isFinishing(),
+        () -> new Thread(this::armNativeHomeReminder, "mnml-home-reminder").start());
   }
 
   private void hideNativeHome() {
@@ -860,7 +807,6 @@ public final class MainActivity extends Activity {
       meshRadio = new MeshRadio(this);
       morse = new MorseLight(this);
       morseAudio = new MorseAudio(this);
-      rssStream = new RssStreamPlayer(this);
     }
     web =
         new WebView(this) {
@@ -914,17 +860,7 @@ public final class MainActivity extends Activity {
     web.setSaveEnabled(false);
     web.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
     shellRoot.addView(web, 0, new FrameLayout.LayoutParams(-1, -1));
-    adapter = NfcAdapter.getDefaultAdapter(this);
-    service = new ComponentName(this, NdefService.class);
-    if (adapter != null
-        && getPackageManager().hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)) {
-      try {
-        hce = CardEmulation.getInstance(adapter);
-        hce.removeAidsForService(service, CardEmulation.CATEGORY_OTHER);
-      } catch (RuntimeException ignored) {
-        hce = null;
-      }
-    }
+    nfc.initialize();
 
     WebView.setWebContentsDebuggingEnabled(false);
     WebSettings settings = web.getSettings();
@@ -1050,9 +986,9 @@ public final class MainActivity extends Activity {
             if (url != null && page(Uri.parse(url)))
               lastTrustedPage = url.substring(ORIGIN.length());
             export.cancelPreparation();
-            armedCapture = "";
+            mediaAccess.disarm();
             stopForegroundAcquisition();
-            cancelChooser();
+            mediaAccess.cancelChooser();
             if (capture != null) capture.cancel();
             if (meshRadio != null) meshRadio.stop();
             clearMeshNotification();
@@ -1061,12 +997,9 @@ public final class MainActivity extends Activity {
             clearNotesAwake();
             currentPath = page(Uri.parse(url)) ? Uri.parse(url).getPath() : "";
             AndroidSystem.setNotesRecording(resumed && "/planner/edit/".equals(currentPath));
-            updateRuntimeState();
-            stop(false);
-            if (pendingCamera != null) {
-              pendingCamera.deny();
-              pendingCamera = null;
-            }
+            runtime.updateState(resumed, resumed && "/planner/edit/".equals(currentPath));
+            nfc.stop(false);
+            mediaAccess.cancelPermission();
           }
         });
     final WebView chromeOwner = web;
@@ -1134,101 +1067,17 @@ public final class MainActivity extends Activity {
           @Override
           public boolean onShowFileChooser(
               WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
-            if (view != web
-                || !resumed
-                || !validPage()
-                || chooserOutstanding
-                || (capture != null && capture.busy())) {
-              cb.onReceiveValue(null);
-              return true;
-            }
-            String armed = armedCapture;
-            armedCapture = "";
-            if (onPage("/media/")
-                && android.os.SystemClock.elapsedRealtime() <= captureUntil
-                && ("image".equals(armed) || "video".equals(armed))) {
-              String[] types = params.getAcceptTypes();
-              boolean match = false;
-              for (String group : types)
-                for (String type : group.split(","))
-                  if (type.trim().startsWith(armed + "/")) match = true;
-              if (match) {
-                capture.start("video".equals(armed), captureBytes, captureSeconds, cb);
-                return true;
-              }
-            }
-            chooser = cb;
-            chooserOutstanding = true;
-            Intent i =
-                new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .setType("*/*")
-                    .addCategory(Intent.CATEGORY_OPENABLE);
-            java.util.List<String> types = new ArrayList<>();
-            for (String group : params.getAcceptTypes())
-              for (String type : group.split(",")) {
-                type = type.trim();
-                if (type.matches("[a-zA-Z0-9.+-]+/[a-zA-Z0-9.*+-]+")) types.add(type);
-              }
-            if (types.size() == 1) i.setType(types.get(0));
-            else if (!types.isEmpty())
-              i.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
-            try {
-              startActivityForResult(i, PICK_IMAGE);
-            } catch (RuntimeException e) {
-              chooserOutstanding = false;
-              chooser = null;
-              cb.onReceiveValue(null);
-            }
-            return true;
+            return mediaAccess.choose(view, cb, params);
           }
 
           @Override
           public void onPermissionRequest(PermissionRequest request) {
-            if (chromeOwner != web
-                || rendererRecovering
-                || !resumed
-                || !trusted(request.getOrigin())
-                || !capturePage()) {
-              request.deny();
-              return;
-            }
-            List<String> needed = new ArrayList<>();
-            for (String resource : request.getResources()) {
-              String permission;
-              if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)
-                  && !onPage("/planner/edit/")
-                  && !onPage("/tools/")) permission = Manifest.permission.CAMERA;
-              else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)
-                  && !onPage("/codes/")) permission = Manifest.permission.RECORD_AUDIO;
-              else {
-                request.deny();
-                return;
-              }
-              if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED
-                  && !needed.contains(permission)) needed.add(permission);
-            }
-            if (needed.isEmpty()) request.grant(request.getResources());
-            else {
-              if (cameraPermissionOutstanding) {
-                request.deny();
-                return;
-              }
-              pendingCamera = request;
-              cameraPermissionGeneration = webGeneration;
-              cameraPermissionOutstanding = true;
-              try {
-                requestPermissions(needed.toArray(new String[0]), CAMERA);
-              } catch (RuntimeException e) {
-                cameraPermissionOutstanding = false;
-                pendingCamera = null;
-                request.deny();
-              }
-            }
+            mediaAccess.permission(chromeOwner, request);
           }
 
           @Override
           public void onPermissionRequestCanceled(PermissionRequest request) {
-            if (pendingCamera == request) pendingCamera = null;
+            mediaAccess.permissionCancelled(request);
           }
         });
     connectWebRuntime();
@@ -1260,7 +1109,7 @@ public final class MainActivity extends Activity {
 
   private void runtimeDisconnected(RuntimeClient client) {
     if (!BuildConfig.RUNTIME_PILOT
-        || client != remoteRuntime
+        || client != runtime.current()
         || isDestroyed()
         || isFinishing()
         || rendererRecovering) return;
@@ -1268,7 +1117,7 @@ public final class MainActivity extends Activity {
     runtimeConnecting = false;
     runtimeReady = false;
     runtimeLost = true;
-    releaseRuntimeLease();
+    runtime.release();
     if (web == null || nativeHome) {
       scheduleHomeReclaim();
       return;
@@ -1286,7 +1135,7 @@ public final class MainActivity extends Activity {
     return web == candidate
         && candidate != null
         && attempt == runtimeAttempt
-        && (!BuildConfig.RUNTIME_PILOT || client == remoteRuntime)
+        && (!BuildConfig.RUNTIME_PILOT || client == runtime.current())
         && !isDestroyed()
         && !isFinishing()
         && !rendererRecovering;
@@ -1301,7 +1150,7 @@ public final class MainActivity extends Activity {
       return;
     }
     runtimeLost = true;
-    releaseRuntimeLease();
+    runtime.release();
     long now = android.os.SystemClock.elapsedRealtime();
     if (BuildConfig.RUNTIME_RETIRE
         && resumed
@@ -1329,7 +1178,7 @@ public final class MainActivity extends Activity {
     final long attempt = ++runtimeAttempt;
     // Capture the initial state on the UI thread, not when startup happens
     // to run. Lifecycle changes can now supersede it even across Binder threads.
-    final RuntimeClient startupClient = BuildConfig.RUNTIME_PILOT ? runtimeLease() : null;
+    final RuntimeClient startupClient = BuildConfig.RUNTIME_PILOT ? runtime.lease() : null;
     final boolean startupActive = resumed,
         startupRecording = startupActive && "/planner/edit/".equals(currentPath);
     final long startupSequence = BuildConfig.RUNTIME_PILOT ? RuntimeClient.nextStateSequence() : 0;
@@ -1338,7 +1187,7 @@ public final class MainActivity extends Activity {
           try {
             String token =
                 startupClient == null
-                    ? startRuntime(getApplicationContext())
+                    ? RuntimeLeaseController.startEmbedded(getApplicationContext())
                     : startupClient.startAt(startupSequence, startupActive, startupRecording);
             ui.post(
                 () -> {
@@ -1370,8 +1219,7 @@ public final class MainActivity extends Activity {
             ui.post(() -> runtimeConnectFailed(candidate, startupClient, attempt));
           }
         };
-    if (BuildConfig.RUNTIME_PILOT) runtimeAdmission.execute(connect);
-    else new Thread(connect, "pea-startup").start();
+    runtime.connect(connect);
   }
 
   private static boolean trusted(Uri uri) {
@@ -1714,19 +1562,7 @@ public final class MainActivity extends Activity {
           null);
       refreshReminderSchedule();
     }
-    if (code == CAMERA) {
-      cameraPermissionOutstanding = false;
-      PermissionRequest request = pendingCamera;
-      pendingCamera = null;
-      if (request == null) return;
-      boolean granted = results.length > 0;
-      for (int result : results) granted &= result == PackageManager.PERMISSION_GRANTED;
-      if (granted
-          && cameraPermissionGeneration == webGeneration
-          && capturePage()
-          && trusted(request.getOrigin())) request.grant(request.getResources());
-      else request.deny();
-    }
+    if (code == MediaAccessController.CAMERA) mediaAccess.permissionResult(results);
   }
 
   @Override
@@ -1750,11 +1586,8 @@ public final class MainActivity extends Activity {
       finishMeshHandoff();
       return;
     }
-    if (request == PICK_IMAGE) {
-      chooserOutstanding = false;
-      ValueCallback<Uri[]> cb = chooser;
-      chooser = null;
-      if (cb != null) cb.onReceiveValue(uri == null ? null : new Uri[] {uri});
+    if (request == MediaAccessController.PICK_IMAGE) {
+      mediaAccess.pickerResult(uri);
     } else if (request == NativeExport.REQUEST) {
       if (export != null) export.complete(uri);
     }
@@ -1770,6 +1603,7 @@ public final class MainActivity extends Activity {
 
   /** All foreground-only acquisition ends at a document or lifecycle boundary. */
   private void stopForegroundAcquisition() {
+    mediaAccess.disarm();
     stopRssStream();
     stopMorse();
     if (tetrisTilt != null) tetrisTilt.stop();
@@ -1778,14 +1612,6 @@ public final class MainActivity extends Activity {
     if (monitorInstruments != null) monitorInstruments.stop();
     if (measurementCamera != null) measurementCamera.stop();
     stopHeart();
-  }
-
-  private void cancelChooser() {
-    if (chooser != null) {
-      ValueCallback<Uri[]> cb = chooser;
-      chooser = null;
-      cb.onReceiveValue(null);
-    }
   }
 
   private boolean heartAwake;
@@ -1906,7 +1732,7 @@ public final class MainActivity extends Activity {
     public void laptopOpen() {
       dispatch(
           () -> {
-            if (resumed && onPage("/planner/settings/") && !BuildConfig.RUNTIME_PILOT) {
+            if (resumed && onPage("/planner/settings/")) {
               if (laptopAccess == null) laptopAccess = new LaptopAccess(MainActivity.this);
               laptopAccess.show();
             }
@@ -1963,71 +1789,13 @@ public final class MainActivity extends Activity {
     }
 
     @JavascriptInterface
+    public void rssPlayYoutube(long id, String videoId) {
+      dispatch(() -> rssPlayback.youtube(id, videoId));
+    }
+
+    @JavascriptInterface
     public void rssPlayStream(long id, String key, String license, int token) {
-      dispatch(
-          () -> {
-            if (!resumed
-                || !onPage("/rss/article/")
-                || id <= 0
-                || key == null
-                || !key.matches("[a-f0-9]{32}")
-                || license == null
-                || license.length() > 2048) return;
-            String page = web.getUrl();
-            if (!String.valueOf(id).equals(Uri.parse(page).getQueryParameter("id"))) return;
-            stopRssStream();
-            long generation = rssStreamEpoch;
-            RuntimeClient streamClient = remoteRuntime;
-            new Thread(
-                    () -> {
-                      JSONObject info = null;
-                      try {
-                        info =
-                            new JSONObject(
-                                BuildConfig.RUNTIME_PILOT
-                                    ? streamClient.stream(id, key)
-                                    : Python.getInstance()
-                                        .getModule("apps.rss.backend")
-                                        .callAttr("stream_info", id, key)
-                                        .toString());
-                      } catch (Exception ignored) {
-                      }
-                      final JSONObject result = info;
-                      ui.post(
-                          () -> {
-                            if (!resumed
-                                || generation != rssStreamEpoch
-                                || !onPage("/rss/article/")
-                                || !page.equals(web.getUrl())) return;
-                            String error = "";
-                            try {
-                              if (result == null) throw new IOException();
-                              rssStream.start(
-                                  result.getString("url"),
-                                  result.getString("kind"),
-                                  license,
-                                  result.optString("label"),
-                                  dialogBackground,
-                                  dialogForeground,
-                                  dialogAccent,
-                                  "it".equals(currentLanguage),
-                                  () -> {});
-                            } catch (Exception e) {
-                              stopRssStream();
-                              error = "Stream unavailable";
-                            }
-                            web.evaluateJavascript(
-                                "window.peaRssStreamResult&&window.peaRssStreamResult("
-                                    + token
-                                    + ","
-                                    + JSONObject.quote(error)
-                                    + ")",
-                                null);
-                          });
-                    },
-                    "mnml-rss-stream")
-                .start();
-          });
+      dispatch(() -> rssPlayback.stream(id, key, license, token));
     }
 
     @JavascriptInterface
@@ -2044,211 +1812,102 @@ public final class MainActivity extends Activity {
           });
     }
 
+    private final SensorBridge sensors =
+        new SensorBridge(
+            MainActivity.this,
+            new SensorBridge.Host() {
+              public boolean admitted() {
+                return Bridge.this.admitted();
+              }
+
+              public void dispatch(Runnable task) {
+                Bridge.this.dispatch(task);
+              }
+
+              public boolean sensorCatalogPath() {
+                return MainActivity.this.sensorCatalogPath();
+              }
+
+              public boolean sensorCatalogPage() {
+                return MainActivity.this.sensorCatalogPage();
+              }
+
+              public boolean onPage(String path) {
+                return MainActivity.this.onPage(path);
+              }
+
+              public boolean resumed() {
+                return MainActivity.this.resumed;
+              }
+
+              public String path() {
+                return currentPath;
+              }
+
+              public void stopHeart() {
+                MainActivity.this.stopHeart();
+              }
+
+              public MonitorSensors sensors() {
+                return monitorSensors;
+              }
+
+              public MonitorInstruments instruments() {
+                return monitorInstruments;
+              }
+
+              public MeasurementCamera camera() {
+                return measurementCamera;
+              }
+
+              public WebView web() {
+                return MainActivity.this.web;
+              }
+            });
+
     @JavascriptInterface
     public String sensorResearchProfile() {
-      return admitted()
-              && "/tools/".equals(currentPath)
-              && "Google".equalsIgnoreCase(android.os.Build.MANUFACTURER)
-              && "shiba".equals(android.os.Build.DEVICE)
-          ? "shiba"
-          : "";
+      return sensors.sensorResearchProfile();
     }
 
     @JavascriptInterface
     public void setMonitorSensors(boolean enabled, int token) {
-      dispatch(
-          () -> {
-            if (monitorSensors == null || !sensorCatalogPath()) return;
-            monitorSensors.stop();
-            monitorInstruments.stop();
-            stopHeart();
-            if (!enabled || !resumed || !sensorCatalogPage()) return;
-            monitorSensors.start(
-                json -> {
-                  if (!resumed || !sensorCatalogPage()) {
-                    monitorSensors.stop();
-                    return;
-                  }
-                  web.evaluateJavascript(
-                      "window.peaMonitorSensors&&window.peaMonitorSensors("
-                          + token
-                          + ","
-                          + json
-                          + ")",
-                      null);
-                });
-          });
+      sensors.setMonitorSensors(enabled, token);
     }
 
     @JavascriptInterface
     public void selectMonitorSensor(int id, boolean enabled) {
-      dispatch(
-          () -> {
-            if (resumed && sensorCatalogPage() && monitorSensors != null)
-              monitorSensors.select(id, enabled);
-          });
+      sensors.selectMonitorSensor(id, enabled);
     }
 
     @JavascriptInterface
     public void measureSensorOnce(int id) {
-      dispatch(
-          () -> {
-            if (resumed && sensorCatalogPage() && monitorSensors != null)
-              monitorSensors.measureOnce(id);
-          });
+      sensors.measureSensorOnce(id);
     }
 
     @JavascriptInterface
     public void testSensorOutput(int id) {
-      dispatch(
-          () -> {
-            if (resumed && sensorCatalogPage() && monitorSensors != null)
-              monitorSensors.testOutput(id);
-          });
+      sensors.testSensorOutput(id);
     }
 
     @JavascriptInterface
     public void requestSensorStreamPermission(int id) {
-      dispatch(
-          () -> {
-            if (!resumed || !sensorCatalogPage() || monitorSensors == null) return;
-            String permission = monitorSensors.streamPermission(id);
-            if (permission == null
-                || checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return;
-            String[] requested =
-                Manifest.permission.ACCESS_FINE_LOCATION.equals(permission)
-                    ? new String[] {
-                      Manifest.permission.ACCESS_FINE_LOCATION,
-                      Manifest.permission.ACCESS_COARSE_LOCATION
-                    }
-                    : new String[] {permission};
-            requestPermissions(requested, 42);
-          });
+      sensors.requestSensorStreamPermission(id);
     }
 
     @JavascriptInterface
     public boolean monitorToolAllowed(String tool) {
-      return admitted()
-          && "/tools/".equals(currentPath)
-          && ("gps".equals(tool) || "sound".equals(tool) || "spectrum".equals(tool))
-          && monitorInstruments.allowed(tool);
+      return sensors.monitorToolAllowed(tool);
     }
 
     @JavascriptInterface
     public void requestMonitorToolPermission(String tool) {
-      dispatch(
-          () -> {
-            if (!resumed
-                || !onPage("/tools/")
-                || !("gps".equals(tool) || "sound".equals(tool) || "spectrum".equals(tool))
-                || monitorInstruments.allowed(tool)) return;
-            boolean gps = "gps".equals(tool);
-            String permission =
-                gps ? Manifest.permission.ACCESS_FINE_LOCATION : Manifest.permission.RECORD_AUDIO;
-            String key = "monitorToolPermission-" + tool;
-            if (getPreferences(MODE_PRIVATE).getBoolean(key, false)
-                && !shouldShowRequestPermissionRationale(permission)) {
-              try {
-                startActivity(
-                    new Intent(
-                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:" + getPackageName())));
-              } catch (RuntimeException ignored) {
-              }
-            } else {
-              getPreferences(MODE_PRIVATE).edit().putBoolean(key, true).apply();
-              requestPermissions(
-                  gps
-                      ? new String[] {
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                      }
-                      : new String[] {permission},
-                  gps ? 19 : 20);
-            }
-          });
+      sensors.requestMonitorToolPermission(tool);
     }
 
     @JavascriptInterface
     public void setMonitorTool(String tool, int token) {
-      dispatch(
-          () -> {
-            if (!"/tools/".equals(currentPath)
-                || monitorSensors == null
-                || monitorInstruments == null) return;
-            monitorSensors.stop();
-            monitorInstruments.stop();
-            measurementCamera.stop();
-            stopHeart();
-            if (!resumed || !onPage("/tools/") || tool == null || tool.isEmpty()) return;
-            if ("gps".equals(tool) || "sound".equals(tool) || "spectrum".equals(tool)) {
-              monitorInstruments.start(
-                  tool,
-                  data -> {
-                    if (!resumed || !onPage("/tools/")) {
-                      monitorInstruments.stop();
-                      return;
-                    }
-                    web.evaluateJavascript(
-                        "window.peaMonitorTool&&window.peaMonitorTool("
-                            + token
-                            + ","
-                            + data.toString()
-                            + ")",
-                        null);
-                  });
-              if ("gps".equals(tool) || "sound".equals(tool)) {
-                int gravity =
-                    monitorSensors.firstAvailable(
-                        android.hardware.Sensor.TYPE_GRAVITY,
-                        android.hardware.Sensor.TYPE_ACCELEROMETER);
-                if (gravity >= 0)
-                  monitorSensors.start(
-                      json -> {
-                        if (!resumed || !onPage("/tools/")) {
-                          monitorSensors.stop();
-                          return;
-                        }
-                        int rotation = getWindowManager().getDefaultDisplay().getRotation();
-                        web.evaluateJavascript(
-                            "window.peaInstrumentPose&&window.peaInstrumentPose("
-                                + token
-                                + ","
-                                + json
-                                + ","
-                                + rotation
-                                + ")",
-                            null);
-                      },
-                      new int[] {gravity},
-                      false,
-                      false);
-              }
-              return;
-            }
-            int[] types = InstrumentSensorPlan.select(monitorSensors, tool);
-            if (types == null) return;
-            monitorSensors.start(
-                json -> {
-                  if (!resumed || !onPage("/tools/")) {
-                    monitorSensors.stop();
-                    return;
-                  }
-                  int rotation = getWindowManager().getDefaultDisplay().getRotation();
-                  web.evaluateJavascript(
-                      "window.peaMonitorToolSensors&&window.peaMonitorToolSensors("
-                          + token
-                          + ","
-                          + json
-                          + ","
-                          + rotation
-                          + ")",
-                      null);
-                },
-                types,
-                "vibration".equals(tool),
-                "magnetic_ac".equals(tool));
-          });
+      sensors.setMonitorTool(tool, token);
     }
 
     @JavascriptInterface
@@ -2463,19 +2122,19 @@ public final class MainActivity extends Activity {
             monitorInstruments.stop();
             measurementCamera.stop();
             stopHeart();
-            stop(false);
+            nfc.stop(false);
             setMeshPrivacy(true);
             meshRadio.prepare(
                 data -> {
                   if (!resumed || !onPage("/tools/")) {
                     if (!meshHandoffValid()) {
                       meshRadio.stop();
-                      stop(false);
+                      nfc.stop(false);
                     }
                     return;
                   }
                   if (data.optBoolean("done")) {
-                    stop(false);
+                    nfc.stop(false);
                     clearMeshNotification();
                     meshVisibleRoom = "";
                   }
@@ -2546,7 +2205,7 @@ public final class MainActivity extends Activity {
       dispatch(
           () -> {
             if (resumed && onPage("/tools/") && meshRadio != null) {
-              stop(false);
+              nfc.stop(false);
               meshRadio.start();
             }
           });
@@ -2561,7 +2220,7 @@ public final class MainActivity extends Activity {
               meshHandoffEpoch++;
               meshPicked = null;
               meshRadio.stop();
-              stop(false);
+              nfc.stop(false);
               clearMeshNotification();
               meshVisibleRoom = "";
             }
@@ -2573,7 +2232,7 @@ public final class MainActivity extends Activity {
       dispatch(
           () -> {
             if (resumed && onPage("/tools/") && meshRadio != null)
-              startMeshNfc(mode, type, recipient, token, request);
+              nfc.startMeshNfc(mode, type, recipient, token, request);
           });
     }
 
@@ -2951,6 +2610,11 @@ public final class MainActivity extends Activity {
     }
 
     @JavascriptInterface
+    public void cardHaptic(int token) {
+      motion.cardHaptic(token);
+    }
+
+    @JavascriptInterface
     public String batteryReading() {
       return motion.batteryReading();
     }
@@ -2976,11 +2640,7 @@ public final class MainActivity extends Activity {
           || !resumed
           || !"/media/".equals(currentPath)
           || (!"image".equals(kind) && !"video".equals(kind))) return false;
-      captureBytes = bytes;
-      captureSeconds = seconds;
-      captureUntil = android.os.SystemClock.elapsedRealtime() + 5000;
-      armedCapture = kind;
-      return true;
+      return mediaAccess.arm(kind, bytes, seconds, webGeneration);
     }
 
     @JavascriptInterface
@@ -3168,7 +2828,7 @@ public final class MainActivity extends Activity {
     public void readNfc(boolean continuous, boolean identifyOnly) {
       dispatch(
           () -> {
-            if (resumed && onPage("/nfc/")) startRead(continuous, identifyOnly);
+            if (resumed && onPage("/nfc/")) nfc.startRead(continuous, identifyOnly);
           });
     }
 
@@ -3177,7 +2837,8 @@ public final class MainActivity extends Activity {
         String format, String text, String title, boolean replace, boolean initialize) {
       dispatch(
           () -> {
-            if (resumed && onPage("/nfc/")) startWrite(format, text, title, replace, initialize);
+            if (resumed && onPage("/nfc/"))
+              nfc.startWrite(format, text, title, replace, initialize);
           });
     }
 
@@ -3211,10 +2872,10 @@ public final class MainActivity extends Activity {
           () -> {
             if (!resumed || !onPage("/nfc/")) return;
             try {
-              startWriteMessage(NdefWorkspace.decode(data), replace, initialize);
+              nfc.startWriteMessage(NdefWorkspace.decode(data), replace, initialize);
             } catch (Exception e) {
-              stop(false);
-              event("idle", "Invalid NDEF message.");
+              nfc.stop(false);
+              nfc.event("idle", "Invalid NDEF message.");
             }
           });
     }
@@ -3225,10 +2886,10 @@ public final class MainActivity extends Activity {
           () -> {
             if (!resumed || !onPage("/nfc/")) return;
             try {
-              startEmulateMessage(NdefWorkspace.decode(data).toByteArray());
+              nfc.startEmulateMessage(NdefWorkspace.decode(data).toByteArray());
             } catch (Exception e) {
-              stop(false);
-              event("idle", "Invalid NDEF message.");
+              nfc.stop(false);
+              nfc.event("idle", "Invalid NDEF message.");
             }
           });
     }
@@ -3237,7 +2898,7 @@ public final class MainActivity extends Activity {
     public void stopNfc() {
       dispatch(
           () -> {
-            if (onPage("/nfc/")) stop(true);
+            if (onPage("/nfc/")) nfc.stop(true);
           });
     }
 
@@ -3245,7 +2906,7 @@ public final class MainActivity extends Activity {
     public void emulateNfc(String format, String text, String title) {
       dispatch(
           () -> {
-            if (resumed && onPage("/nfc/")) startEmulate(format, text, title);
+            if (resumed && onPage("/nfc/")) nfc.startEmulate(format, text, title);
           });
     }
   }
@@ -3287,289 +2948,6 @@ public final class MainActivity extends Activity {
     startActivityForResult(intent, NativeExport.REQUEST);
   }
 
-  private void event(String state, String message) {
-    if (onPage("/nfc/"))
-      web.evaluateJavascript(
-          "window.peaNfcEvent&&window.peaNfcEvent("
-              + JSONObject.quote(state)
-              + ","
-              + JSONObject.quote(message)
-              + ")",
-          null);
-  }
-
-  private boolean ready() {
-    if (adapter == null) {
-      event("idle", "NFC is not available on this device.");
-      return false;
-    }
-    if (!adapter.isEnabled()) {
-      event("idle", "Enable NFC in Android settings.");
-      return false;
-    }
-    return true;
-  }
-
-  private void stop(boolean report) {
-    epoch++;
-    NdefService.disarm();
-    if (reading && adapter != null)
-      try {
-        adapter.disableReaderMode(this);
-      } catch (RuntimeException ignored) {
-      }
-    if (emulating && hce != null) {
-      try {
-        hce.unsetPreferredService(this);
-      } catch (RuntimeException ignored) {
-      }
-      try {
-        hce.removeAidsForService(service, CardEmulation.CATEGORY_OTHER);
-      } catch (RuntimeException ignored) {
-      }
-    }
-    if (reading || emulating)
-      getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-    reading = emulating = false;
-    if (report) event("idle", "Stopped.");
-  }
-
-  private void startRead(boolean continuous, boolean identifyOnly) {
-    stop(false);
-    if (!ready()) return;
-    final long token = epoch;
-    try {
-      reading = true;
-      adapter.enableReaderMode(
-          this,
-          tag -> {
-            if (!activeWrite(token)) return;
-            String data = NfcTagReader.inspect(tag, identifyOnly, () -> activeWrite(token));
-            runOnUiThread(
-                () -> {
-                  if (token != epoch || !resumed || !reading || !onPage("/nfc/")) return;
-                  if (!continuous) stop(false);
-                  event(continuous ? "scan" : "result", data);
-                });
-          },
-          NfcAdapter.FLAG_READER_NFC_A
-              | NfcAdapter.FLAG_READER_NFC_B
-              | NfcAdapter.FLAG_READER_NFC_F
-              | NfcAdapter.FLAG_READER_NFC_V
-              | NfcAdapter.FLAG_READER_NFC_BARCODE
-              | (identifyOnly ? NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK : 0),
-          null);
-      getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-      event(
-          "reading",
-          identifyOnly
-              ? "Identifying chip. Hold the bracelet against the NFC antenna."
-              : "Reading NFC. Hold the tag still until detected.");
-    } catch (RuntimeException e) {
-      stop(false);
-      event("idle", "Unable to start NFC reader.");
-    }
-  }
-
-  private boolean activeWrite(long token) {
-    return token == epoch && resumed && reading && "/nfc/".equals(currentPath);
-  }
-
-  private void startWrite(
-      String format, String text, String title, boolean replace, boolean initialize) {
-    try {
-      startWriteMessage(
-          new NdefMessage(NdefFormats.encodeForWrite(format, text, title)), replace, initialize);
-    } catch (Exception e) {
-      stop(false);
-      event(
-          "idle",
-          e instanceof IllegalArgumentException && e.getMessage() != null
-              ? e.getMessage()
-              : "Invalid NDEF message.");
-    }
-  }
-
-  private void startWriteMessage(final NdefMessage message, boolean replace, boolean initialize) {
-    stop(false);
-    if (!ready()) return;
-    try {
-      final long token = epoch;
-      final java.util.concurrent.atomic.AtomicBoolean claimed =
-          new java.util.concurrent.atomic.AtomicBoolean();
-      reading = true;
-      adapter.enableReaderMode(
-          this,
-          tag -> {
-            if (!activeWrite(token) || !claimed.compareAndSet(false, true)) return;
-            String result =
-                NdefWriter.write(tag, message, replace, initialize, () -> activeWrite(token));
-            runOnUiThread(
-                () -> {
-                  if (!activeWrite(token) || !onPage("/nfc/")) return;
-                  stop(false);
-                  event("idle", result);
-                });
-          },
-          NfcAdapter.FLAG_READER_NFC_A
-              | NfcAdapter.FLAG_READER_NFC_B
-              | NfcAdapter.FLAG_READER_NFC_F
-              | NfcAdapter.FLAG_READER_NFC_V,
-          null);
-      getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-      event("writing", "Hold a writable tag near the phone until writing finishes.");
-    } catch (IllegalArgumentException e) {
-      stop(false);
-      event("idle", e.getMessage() == null ? "Invalid NDEF content." : e.getMessage());
-    } catch (Exception e) {
-      stop(false);
-      event("idle", "Unable to start NFC writer.");
-    }
-  }
-
-  private void startEmulate(String format, String text, String title) {
-    try {
-      startEmulateMessage(NdefFormats.encode(format, text, title));
-    } catch (Exception e) {
-      stop(false);
-      event(
-          "idle",
-          e instanceof IllegalArgumentException && e.getMessage() != null
-              ? e.getMessage()
-              : "Invalid NDEF message.");
-    }
-  }
-
-  private void startEmulateMessage(byte[] ndef) {
-    stop(false);
-    if (!ready()) return;
-    if (hce == null) {
-      event("idle", "Card emulation is not supported on this device.");
-      return;
-    }
-    try {
-      if (ndef.length > 2048) throw new IllegalArgumentException("NDEF exceeds 2048 bytes");
-      emulating = true;
-      if (!hce.registerAidsForService(
-              service, CardEmulation.CATEGORY_OTHER, Collections.singletonList(Type4.AID))
-          || !hce.setPreferredService(this, service)) throw new IllegalStateException();
-      NdefService.arm(ndef);
-      getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-      event("emulating", "Ready. Hold near an NDEF reader.");
-    } catch (IllegalArgumentException e) {
-      stop(false);
-      event("idle", e.getMessage() == null ? "Invalid NDEF content." : e.getMessage());
-    } catch (RuntimeException e) {
-      stop(false);
-      event("idle", "Unable to start card emulation.");
-    }
-  }
-
-  private void meshNfcEvent(int token, int request, String state, String key) {
-    if (resumed && onPage("/tools/"))
-      web.evaluateJavascript(
-          "window.peaMeshNfc&&window.peaMeshNfc("
-              + token
-              + ","
-              + request
-              + ","
-              + JSONObject.quote(state)
-              + ","
-              + JSONObject.quote(key)
-              + ")",
-          null);
-  }
-
-  private void startMeshNfc(String mode, String type, String recipient, int token, int request) {
-    stop(false);
-    meshRadio.clearTap();
-    if ("stop".equals(mode)) {
-      meshNfcEvent(token, request, "Stopped", "");
-      return;
-    }
-    if (!meshRadio.canExchange()) {
-      meshNfcEvent(token, request, "Create a session first", "");
-      return;
-    }
-    if (adapter == null || !adapter.isEnabled()) {
-      meshNfcEvent(token, request, "Enable NFC", "");
-      return;
-    }
-    final long nfcEpoch = epoch;
-    try {
-      if ("share".equals(mode)) {
-        if (hce == null) throw new IllegalStateException();
-        String key = meshRadio.shareText(type, recipient);
-        if (key.isEmpty()) throw new IllegalStateException();
-        byte[] ndef =
-            new NdefMessage(
-                    NdefRecord.createMime(
-                        MeshNfcExchange.MIME, key.getBytes(StandardCharsets.US_ASCII)))
-                .toByteArray();
-        if (ndef.length > 2048) throw new IllegalArgumentException();
-        emulating = true;
-        if (!hce.registerAidsForService(
-                service, CardEmulation.CATEGORY_OTHER, Collections.singletonList(Type4.MESH_AID))
-            || !hce.setPreferredService(this, service)) throw new IllegalStateException();
-        NdefService.arm(ndef, true);
-        meshNfcEvent(token, request, "Ready to share. Tap the receiving phone.", "");
-      } else if ("receive".equals(mode)) {
-        reading = true;
-        java.util.concurrent.atomic.AtomicBoolean claimed =
-            new java.util.concurrent.atomic.AtomicBoolean();
-        adapter.enableReaderMode(
-            this,
-            tag -> {
-              if (epoch != nfcEpoch || !resumed || !reading || !claimed.compareAndSet(false, true))
-                return;
-              String key = "";
-              try {
-                key = MeshNfcExchange.readKey(tag);
-              } catch (Exception ignored) {
-              }
-              final String result = key;
-              runOnUiThread(
-                  () -> {
-                    if (epoch != nfcEpoch
-                        || !resumed
-                        || !reading
-                        || !onPage("/tools/")
-                        || !meshRadio.canExchange()) return;
-                    if (result.isEmpty()) {
-                      claimed.set(false);
-                      meshNfcEvent(
-                          token,
-                          request,
-                          "No compatible key received. Reposition both phones and retry.",
-                          "");
-                      return;
-                    }
-                    stop(false);
-                    meshNfcEvent(token, request, "Public key received. Verify and import.", "");
-                    meshRadio.receivedTap(result);
-                  });
-            },
-            NfcAdapter.FLAG_READER_NFC_A
-                | NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK
-                | NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS,
-            null);
-        meshNfcEvent(token, request, "Ready to receive. Tap the sharing phone.", "");
-      } else throw new IllegalArgumentException();
-      getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-      ui.postDelayed(
-          () -> {
-            if (epoch == nfcEpoch) {
-              stop(false);
-              meshNfcEvent(token, request, "NFC exchange timed out", "");
-            }
-          },
-          60000);
-    } catch (Exception e) {
-      stop(false);
-      meshNfcEvent(token, request, "NFC exchange unavailable", "");
-    }
-  }
-
   @Override
   protected void onResume() {
     super.onResume();
@@ -3603,12 +2981,14 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript(
             "window.peaRssNotificationPermission&&window.peaRssNotificationPermission()", null);
     }
-    updateRuntimeState();
-    if (sessionToken != null || remoteRuntime != null || nativeHome && web == null)
+    runtime.updateState(resumed, resumed && "/planner/edit/".equals(currentPath));
+    if (RuntimeLeaseController.embeddedStarted()
+        || runtime.current() != null
+        || nativeHome && web == null)
       new Thread(
               () -> {
                 try {
-                  restoreRuntimeSchedules();
+                  runtime.restoreSchedules(this::armNativeHomeReminder);
                 } catch (Throwable e) {
                   AppDiagnostics.warn("Reschedule failed", e);
                 }
@@ -3629,7 +3009,7 @@ public final class MainActivity extends Activity {
     clearNotesAwake();
     AndroidSystem.setNotesRecording(false);
     AndroidSystem.setActive(false);
-    updateRuntimeState();
+    runtime.updateState(resumed, resumed && "/planner/edit/".equals(currentPath));
     if (meshRadio != null && !meshHandoffValid()) {
       if (onPage("/tools/")) meshRadio.background();
       else meshRadio.stop();
@@ -3650,8 +3030,8 @@ public final class MainActivity extends Activity {
       web.evaluateJavascript("window.peaRssBackground&&window.peaRssBackground()", null);
     if (tetrisPage())
       web.evaluateJavascript("window.peaTetrisBackground&&window.peaTetrisBackground()", null);
-    stop(false);
-    event("suspended", "");
+    nfc.stop(false);
+    nfc.event("suspended", "");
     if (web != null) web.onPause();
     super.onPause();
   }
@@ -3736,7 +3116,7 @@ public final class MainActivity extends Activity {
       moveTaskToBack(true);
       return;
     }
-    if (rssStream != null && rssStream.open()) {
+    if (rssPlayback.open()) {
       stopRssStream();
       return;
     }
@@ -3803,20 +3183,18 @@ public final class MainActivity extends Activity {
     lastRendererRecovery = now;
     rendererRecoveryPath = plan.route;
     resumed = false;
-    epoch++;
     backPending = false;
     stopForegroundAcquisition();
-    stop(false);
+    nfc.stop(false);
     if (meshRadio != null) meshRadio.stop();
     clearMeshNotification();
     meshVisibleRoom = "";
     clearNotesAwake();
     AndroidSystem.setNotesRecording(false);
-    updateRuntimeState();
+    runtime.updateState(resumed, resumed && "/planner/edit/".equals(currentPath));
     if (export != null) export.cancelPreparation();
     if (capture != null) capture.destroy();
-    chooser = null;
-    pendingCamera = null;
+    mediaAccess.rendererGone();
     web = null;
     if (failed.getParent() instanceof android.view.ViewGroup)
       ((android.view.ViewGroup) failed.getParent()).removeView(failed);
@@ -3875,21 +3253,12 @@ public final class MainActivity extends Activity {
     runtimeAttempt++;
     runtimeConnecting = false;
     clearRuntimeRetry();
-    if (BuildConfig.RUNTIME_PILOT) releaseRuntimeLease();
-    runtimeState.shutdownNow();
-    runtimeAdmission.shutdownNow();
+    runtime.close();
     stopRssStream();
     if (android.os.Build.VERSION.SDK_INT >= 33 && backCallback != null)
       getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
-    stop(false);
-    if (chooser != null) {
-      chooser.onReceiveValue(null);
-      chooser = null;
-    }
-    if (pendingCamera != null) {
-      pendingCamera.deny();
-      pendingCamera = null;
-    }
+    nfc.stop(false);
+    mediaAccess.destroy();
     AndroidSystem.setNotesRecording(false);
     if (tetrisTilt != null) tetrisTilt.stop();
     if (diceShake != null) diceShake.stop();
