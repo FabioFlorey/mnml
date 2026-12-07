@@ -9,6 +9,36 @@ the control. This is a living contract: revise the decision here, update
 the shared implementation, and test all consumers. Do not copy component
 markup, CSS or behavior into another app.
 
+## Mandatory cross-view rules — 2026-12-07
+
+The owner requires all binary decisions to use toggles, each functional view
+to have its own settings, and every settings surface to use the same base
+construction. These are requirements, not a claim that the current
+implementation conforms.
+
+- **R1 — Binary state:** use the canonical switch for independent Boolean
+  choices, including settings and session/view modes. Do not invent a
+  separate switch track or substitute a plain action button. Preserve
+  native state and accessible labels. Checklist membership and mutually
+  exclusive choices were previously treated separately; confirm their
+  exact scope with the owner before changing those semantics. Destructive
+  confirmation and momentary actions are not persistent binary states.
+- **R2 — View settings:** every functional view must have settings scoped
+  to that view. An app-wide settings page alone does not establish
+  view-level compliance. Reuse shared app-wide preferences where relevant;
+  do not duplicate persisted state or fabricate settings. The treatment of
+  settings pages themselves, read-only views with no meaningful choices,
+  and ephemeral pairing screens needs owner confirmation.
+- **R3 — Common settings construction:** use one reusable settings shell,
+  shared heading, groups, rows, navigation, switch and other typed
+  controls. Settings content and persistence belong to the owning view;
+  appearance and interaction belong to shared components. The planned
+  canonical settings component is not implemented yet. Whether the shell
+  should be a full-page view or a dialog is open for the owner's decision.
+
+See [current compliance audit](VIEW%20SETTINGS%20AUDIT.md) for coverage,
+concrete deviations and the next implementation steps.
+
 ## Approved and implemented
 
 | Decision / intent | Component | Canonical implementation | State / contract |

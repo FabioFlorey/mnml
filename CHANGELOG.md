@@ -4,6 +4,15 @@ All subsequent implementation passes must update this file. The published
 v1.0.0 baseline is immutable; unreleased changes do not imply release
 approval.
 
+## [Unreleased] — 2026-12-07
+
+- Record mandatory binary-toggle, per-view settings and common settings
+  construction rules in the component registry.
+- Add a v1.0.1 compliance audit covering all 27 rendered view documents
+  and named functional subviews. Record outstanding scope and component
+  design decisions. Documentation only; no application behavior changed,
+  APK rebuild or release upgrade in this audit.
+
 ## [1.0.1] — 2026-12-07
 
 Android version code 111. Production remains embedded; isolated runtime
