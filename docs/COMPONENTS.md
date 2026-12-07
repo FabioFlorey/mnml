@@ -38,6 +38,16 @@ implementation conforms.
   according to the need to preserve the originating view and its draft.
   Settings with no real choices display a truthful empty state.
 
+- **R4 — Planner collection menus:** every Note, Reminder, Event, Task
+  and Project collection submenu starts with these commands, in order:
+  New folder, New object, Sort object (by date), Filter object, Search object.
+  Object names and filter criteria are specific to the collection. Folder
+  namespaces are independent, and creation in a selected folder must retain
+  its assignment. Use the shared `collectionCommands` builder, not five
+  independently defined menu layouts. Other real collection actions may
+  follow these commands. Momentary record/item context menus remain scoped
+  to their existing actions. Preserve the paired-laptop authorization boundary.
+
 See [current compliance audit](VIEW%20SETTINGS%20AUDIT.md) for coverage,
 concrete deviations and the next implementation steps.
 

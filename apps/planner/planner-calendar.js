@@ -1,9 +1,22 @@
 'use strict';
 
 // Calendar navigation, day agenda and holiday configuration.
-function createPlannerCalendar({ api, views, controls, navigation }) {
+function createPlannerCalendar({ api, views, controls, navigation, save }) {
   const el = AppUI.element;
-  const { btn, field, formDialog, menu, modal, segments } = controls;
+  const {
+    btn,
+    field,
+    formDialog,
+    menu,
+    modal,
+    segments,
+    collectionTools,
+    pinButton,
+    secretButton,
+    rowMenu,
+    holdRow,
+  } = controls;
+  const { editEvent } = createPlannerEditors({ controls, navigation });
   const { link, reminderLink, today, plus } = navigation;
   async function holidaySettings() {
     const cfg = await api('holidays'),
@@ -192,6 +205,15 @@ function createPlannerCalendar({ api, views, controls, navigation }) {
       } else setDay(plus(selected, n * (mode === 'week' ? 7 : 1)));
       return draw();
     };
+    const returnToCalendar = () => {
+      if (mode === 'events') {
+        mode = 'month';
+        modes.value = mode;
+        modes.dispatchEvent(new Event('change', { bubbles: true }));
+        return;
+      }
+      return draw();
+    };
     const goDate = () =>
       formDialog(
         'Go to date',
@@ -202,7 +224,7 @@ function createPlannerCalendar({ api, views, controls, navigation }) {
         },
         async (d) => {
           setDay(d);
-          await draw();
+          await returnToCalendar();
         }
       );
     const filter = () =>
@@ -228,7 +250,7 @@ function createPlannerCalendar({ api, views, controls, navigation }) {
         },
         async (v) => {
           source = v;
-          await draw();
+          await returnToCalendar();
         }
       );
     const projectFilter = async () => {
@@ -245,7 +267,7 @@ function createPlannerCalendar({ api, views, controls, navigation }) {
       );
       if (v !== null) {
         project = v;
-        await draw();
+        await returnToCalendar();
       }
     };
     controls.append(
@@ -253,22 +275,68 @@ function createPlannerCalendar({ api, views, controls, navigation }) {
       heading,
       btn('Next', () => step(1))
     );
+    const createEvent = async (folder = null, day = selected || month) => {
+      const initial = {
+        id: crypto.randomUUID(),
+        revision: 0,
+        kind: 'event',
+        title: '',
+        start: day,
+        deadline: null,
+        reminders: [],
+      };
+      await editEvent(initial, async (value) => {
+        await save({ ...value, ...(folder ? { folder } : {}) });
+        eventTools.state.filter = 'all';
+        eventTools.state.q = '';
+        if (!folder && eventTools.state.scope !== 'all')
+          actions.querySelector('[data-collection-action=list]')?.click();
+        else await openEvents();
+      });
+    };
+    const openEvents = async () => {
+      mode = 'events';
+      modes.value = 'events';
+      modes.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const eventTools = !window.mnmlLaptop
+      ? collectionTools(
+          'Calendar actions',
+          [
+            ['all', 'All events'],
+            ['all-day', 'All-day events'],
+            ['timed', 'Timed events'],
+            ['recurring', 'Recurring events'],
+            ['secret', 'Secret'],
+          ],
+          'all',
+          openEvents,
+          [
+            ['date', 'Earliest date'],
+            ['latest', 'Latest date'],
+          ],
+          'event',
+          { detached: true, create: createEvent }
+        )
+      : null;
     const actions = menu(
       'Calendar actions',
+      ...(eventTools ? [...eventTools.menu.lastChild.children] : []),
+
       btn('Today', () => {
         setDay(today());
-        return draw();
+        return returnToCalendar();
       }),
       btn('Go to date', goDate),
       ...(!window.mnmlLaptop
         ? [
             btn('Holidays', async () => {
               await holidaySettings();
-              await draw();
+              await returnToCalendar();
             }),
           ]
         : []),
-      btn('Filter', filter),
+      btn('Filter calendar', filter, 'list'),
       btn('Project', projectFilter)
     );
     actions.classList.add('planner-section-menu');
@@ -282,10 +350,11 @@ function createPlannerCalendar({ api, views, controls, navigation }) {
         ['month', 'Month'],
         ['week', 'Week'],
         ['agenda', 'Agenda'],
+        ...(!window.mnmlLaptop ? [['events', 'Events']] : []),
       ],
       mode,
       (v) => {
-        if (v !== 'month' && !selected) setDay(month);
+        if (v !== 'month' && v !== 'events' && !selected) setDay(month);
         mode = v;
         return draw();
       }
@@ -309,8 +378,12 @@ function createPlannerCalendar({ api, views, controls, navigation }) {
       const kind = await AppUI.choose(tr('New'), [
         { value: 'reminder', label: tr('Reminder'), icon: 'bell' },
         { value: 'task', label: tr('Task'), icon: 'square-check' },
+        ...(!window.mnmlLaptop
+          ? [{ value: 'event', label: tr('Event'), icon: 'calendar-days' }]
+          : []),
       ]);
       if (kind == null) return;
+      if (kind === 'event') return createEvent(null, day);
       if (window.mnmlLaptop) {
         await window.mnmlLaptop.createOnDay(kind, day);
         return;
@@ -327,8 +400,97 @@ function createPlannerCalendar({ api, views, controls, navigation }) {
         ...options,
         timeZone: 'UTC',
       });
+    async function drawEvents(epoch) {
+      const records = (await api('list')).records.filter(
+        (r) => r.kind === 'event'
+      );
+      if (epoch !== generation) return;
+      const { scope, folder, filter, q, sort } = eventTools.state;
+      const rows = records.filter(
+        (r) =>
+          (scope === 'all' ||
+            (scope === 'pinned' && r.pinned) ||
+            (scope === 'folder' && r.folder === folder)) &&
+          r.title.toLocaleLowerCase().includes(q.toLocaleLowerCase()) &&
+          (filter === 'all' ||
+            (filter === 'all-day' && !r.clock) ||
+            (filter === 'timed' && r.clock) ||
+            (filter === 'recurring' &&
+              r.clock?.repeat !== 'once' &&
+              !!r.clock) ||
+            (filter === 'secret' && r.hidden))
+      );
+      rows.sort(
+        (a, b) =>
+          Number(b.pinned) - Number(a.pinned) ||
+          (a.start || '').localeCompare(b.start || '') *
+            (sort === 'latest' ? -1 : 1) ||
+          a.title.localeCompare(b.title)
+      );
+      content.replaceChildren();
+      for (const r of rows) {
+        const row = el(
+          'article',
+          undefined,
+          'planner-row planner-record-row planner-event-row'
+        );
+        const a = el('a', r.title);
+        a.dataset.noTranslate = '';
+        a.href = link('event', r.id);
+        a.prepend(AppIcons.svg('calendar-days'));
+        row.append(
+          a,
+          el(
+            'small',
+            r.start +
+              (r.deadline && r.deadline !== r.start ? ' – ' + r.deadline : '')
+          )
+        );
+        const actions = rowMenu('Event actions', [
+          pinButton(r.pinned, async (pinned) => {
+            await api('collection', { kind: 'event', owner: r.id, pinned });
+            await draw();
+          }),
+          secretButton(r.hidden, async (hidden) => {
+            await api('record_privacy', {
+              id: r.id,
+              revision: r.revision,
+              hidden,
+            });
+            await draw();
+          }),
+          btn('Delete', async () => {
+            if (await AppUI.ask(tr('Delete this event?'))) {
+              await api('delete', {
+                id: r.id,
+                revision: r.revision,
+                confirm: true,
+              });
+              await draw();
+            }
+          }),
+        ]);
+        row.append(actions);
+        holdRow(row, a, actions);
+        content.append(row);
+      }
+      if (!rows.length)
+        content.append(el('p', tr('No events'), 'planner-muted'));
+    }
     async function draw() {
       const epoch = ++generation;
+      controls.hidden = mode === 'events';
+      const title = document.getElementById('planner-title');
+      if (title)
+        title.textContent =
+          mode === 'events'
+            ? tr('Events') +
+              (eventTools.state.folderName
+                ? ' / ' + eventTools.state.folderName
+                : '')
+            : tr('Calendar');
+
+      if (mode === 'events') return drawEvents(epoch);
       let start = selected,
         end = selected;
       heading.textContent = format(mode === 'month' ? month : selected, {

@@ -174,7 +174,13 @@ def action(name,d,check_active=None):
             where=["NOT reminder_only(blocks)"];args=[]
             if "folder" in d:where.append("folder IS ?");args.append(d["folder"] or None)
             if d.get("pinned"):where.append("pinned=1")
-            if d.get("tag"):where.append("id IN (SELECT note_id FROM note_tags WHERE tag=? COLLATE NOCASE)");args.append(field(d,"tag",100))
+            if d.get("tag"):
+                tag=field(d,"tag",100)
+                if d.get("named_filter") is True:
+                    base=tag.removeprefix("#")
+                    where.append("id IN (SELECT note_id FROM note_tags WHERE tag=? COLLATE NOCASE OR tag=? COLLATE NOCASE)")
+                    args.extend((base,"#"+base))
+                else:where.append("id IN (SELECT note_id FROM note_tags WHERE tag=? COLLATE NOCASE)");args.append(tag)
             q=field(d,"q",512)
             if q:
                 term=features.search_term(q)

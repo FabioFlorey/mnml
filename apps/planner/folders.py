@@ -3,7 +3,7 @@ import json
 import sqlite3
 import uuid
 
-KINDS=("note","task","project","reminder")
+KINDS=("note","task","project","reminder","event")
 TABLE="planner_folders"
 
 def kind(value):
@@ -12,8 +12,24 @@ def kind(value):
 
 def schema(c):
     c.execute("""CREATE TABLE IF NOT EXISTS planner_folders(
-        id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('task','project','reminder')),
+        id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('task','project','reminder','event')),
         name TEXT NOT NULL COLLATE NOCASE,UNIQUE(kind,name))""")
+    # Version 8 expands the existing CHECK constraint without changing IDs.
+    sql=c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='planner_folders'").fetchone()[0]
+    if "'event'" not in sql:
+        c.execute("SAVEPOINT event_folder_schema")
+        try:
+            c.execute("""CREATE TABLE planner_folders_v8(
+                id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('task','project','reminder','event')),
+                name TEXT NOT NULL COLLATE NOCASE,UNIQUE(kind,name))""")
+            c.execute("INSERT INTO planner_folders_v8 SELECT id,kind,name FROM planner_folders")
+            c.execute("DROP TABLE planner_folders")
+            c.execute("ALTER TABLE planner_folders_v8 RENAME TO planner_folders")
+        except Exception:
+            c.execute("ROLLBACK TO event_folder_schema")
+            raise
+        finally:
+            c.execute("RELEASE event_folder_schema")
 
 def list_folders(c,k):
     kind(k)

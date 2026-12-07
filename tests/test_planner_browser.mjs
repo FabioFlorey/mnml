@@ -404,6 +404,8 @@ try{
  for(const path of ["/planner/","/planner/reminders/","/planner/calendar/","/planner/tasks/","/planner/projects/"]){
   await go(path);await until("!!document.querySelector('.notes-heading .app-action-menu')","Section submenu");
   heights.push(await ev("document.querySelector('.notes-heading').getBoundingClientRect().height"));
+  assert.deepEqual(await ev("[...document.querySelectorAll('.notes-heading [data-collection-command]')].map(b=>b.dataset.collectionCommand)"),["new-folder","new","sort","filter","search"],path);
+
   if(path!=="/planner/"&&path!=="/planner/calendar/"){
    await until("document.querySelectorAll('[data-collection-action]').length===5","Shared five actions");
    assert.deepEqual(await ev("[...document.querySelectorAll('[data-collection-action]')].map(b=>b.dataset.collectionAction)"),["list","pinned","folders","new","sort"]);

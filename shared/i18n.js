@@ -3108,3 +3108,40 @@ The filled funnel shows unread articles only. The outlined funnel shows all arti
 PeaLanguage.add(`No view-specific settings.|Nessuna impostazione specifica della vista
 Settings unavailable|Impostazioni non disponibili
 `);
+
+PeaLanguage.add(`
+New note|Nuova nota
+New reminder|Nuovo promemoria
+New event|Nuovo evento
+New task|Nuova attività
+New project|Nuovo progetto
+Filter notes|Filtra note
+Filter reminders|Filtra promemoria
+Filter events|Filtra eventi
+Filter tasks|Filtra attività
+Filter projects|Filtra progetti
+Sort reminders|Ordina promemoria
+Sort events|Ordina eventi
+Sort tasks|Ordina attività
+Sort projects|Ordina progetti
+Search notes|Cerca note
+Search reminders|Cerca promemoria
+Search events|Cerca eventi
+Search tasks|Cerca attività
+Search projects|Cerca progetti
+New named filter|Nuovo filtro personalizzato
+Delete named filter|Elimina filtro personalizzato
+Filter name|Nome filtro
+Delete this filter?|Eliminare questo filtro?
+Earliest date|Data crescente
+Latest date|Data decrescente
+All events|Tutti gli eventi
+All-day events|Eventi giornalieri
+Timed events|Eventi con orario
+Recurring events|Eventi ricorrenti
+Filter calendar|Filtra calendario
+No events|Nessun evento
+Item state|Stato elemento
+Filter items|Filtra elementi
+Delete this event?|Eliminare questo evento?
+`);

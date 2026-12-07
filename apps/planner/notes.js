@@ -7,7 +7,7 @@ let listRestoring=!!listPosition,listInitialized=false;
 function noteRows(){return $("note-list")?.querySelectorAll(".note-row")||[];}
 function rememberList(){
  if(!noteListView||!listInitialized||listRestoring)return;
- AppUI.position.put(listRoute,AppUI.position.capture(noteRows(),{q:$("search")?.value||"",sort:$("sort").value,count:offset}));
+ AppUI.position.put(listRoute,AppUI.position.capture(noteRows(),{q:$("search")?.value??params.get("q")??"",sort:$("sort").value,count:offset}));
 }
 if(noteListView)window.addEventListener("pagehide",rememberList);
 // Native history and manual anchor restoration must not compete.
@@ -247,9 +247,9 @@ if(deletionChannel)deletionChannel.onmessage=async e=>{
  else{await forgetDeleted(id,false);if(view==="list"||view==="search"){await loadState();await list(true);}}
 };
 function listQuery(reset=true){
- const query={q:$("search")?.value||"",sort:$("sort").value,offset:reset?0:offset,limit:40};
+ const query={q:$("search")?.value??params.get("q")??"",sort:$("sort").value,offset:reset?0:offset,limit:40};
  if(params.has("folder"))query.folder=params.get("folder");else if(scope==="unfiled")query.folder="";
- if(scope==="pinned")query.pinned=true;if(params.has("tag"))query.tag=params.get("tag");
+ if(scope==="pinned")query.pinned=true;if(params.has("tag")){query.tag=params.get("tag");if(params.has("filter"))query.named_filter=true;}
  return query;
 }
 async function list(reset=true,initial=null){
@@ -854,7 +854,7 @@ if($("planner-laptop-settings"))$("planner-laptop-settings").onclick=()=>Planner
   const alternate=view==="search"||$("note-filters")?.hidden;
   strip.hidden=!alternate;
   if(alternate&&create.parentElement!==strip)strip.insertBefore(create,$("note-count"));
-  if([...sort.options].some(o=>o.value===listPosition?.sort))sort.value=listPosition.sort;
+  const initialSort=params.get("sort")||listPosition?.sort;if([...sort.options].some(o=>o.value===initialSort))sort.value=initialSort;
   for(const b of document.querySelectorAll("[data-note-sort]"))b.setAttribute("aria-pressed",String(b.dataset.noteSort===sort.value));
   if(params.has("tag"))document.querySelector("h1").textContent="#"+params.get("tag");
   else if(scope==="pinned")document.querySelector("h1").textContent=tr("Pinned");

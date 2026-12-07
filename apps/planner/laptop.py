@@ -168,7 +168,7 @@ def api(c,name,data):
                           "blocks_editable":complete,"text_editable":plain_note_blocks(original)}}
     if name=="list":
         if data:raise Denied()
-        return {"records":[{**planner.summary(records[i]),**(planner.collection_meta(c,records[i]["kind"],i) if records[i]["kind"] in ("task","project") else {})} for i in sorted(visible)]}
+        return {"records":[{**planner.summary(records[i]),**(planner.collection_meta(c,records[i]["kind"],i) if records[i]["kind"] in ("task","project","event") else {})} for i in sorted(visible)]}
     if name=="get":
         if set(data)!={"id"}:raise Denied()
         id=data["id"]

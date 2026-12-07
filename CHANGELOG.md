@@ -6,6 +6,19 @@ approval.
 
 ## [Unreleased] — 2026-12-07
 
+- Establish the mandatory five-command Planner collection submenu for
+  Notes, Reminders, Events, Tasks and Projects: New folder, New object,
+  date sort, object-specific filter and search. Preserve the existing
+  collection shortcuts and per-record actions.
+- Migrate Planner schema to 8, adding independent event folders while
+  retaining existing folder IDs and assignments. Create events directly
+  with the existing all-day/timed/recurrence editor; add the all-events
+  list to Calendar.
+- Add database-backed, backup-compatible named note tag filters and
+  task item-state filters, without persisting search history.
+- Verify collection menu order, folder namespaces, event creation,
+  filter persistence and schema migration.
+
 - Add the canonical full-screen Settings template, shared navigation and
   contextual controller. Migrate existing settings surfaces and add view
   settings entry points without inventing preferences.

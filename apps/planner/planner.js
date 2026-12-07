@@ -32,6 +32,7 @@ const Planner = (() => {
     pinButton,
     pinIcon,
     collectionTools,
+    collectionCommands,
   } = controls;
   const { defaultStates } = PlannerFields;
   const link = (kind, id) =>
@@ -142,6 +143,7 @@ const Planner = (() => {
     views,
     controls,
     navigation,
+    save,
   });
   async function dateNote(id) {
     const current = await api('get_note_date', { id });
@@ -173,7 +175,8 @@ const Planner = (() => {
       AppUI.explain(b, b.dataset.faLabel, b.dataset.faLabel);
     }
     if (settings) {
-      settings.onclick = () => location.assign(ViewSettings.destination(settings.dataset.route));
+      settings.onclick = () =>
+        location.assign(ViewSettings.destination(settings.dataset.route));
       if (path === 'settings') settings.setAttribute('aria-current', 'page');
       AppUI.explain(
         settings,
@@ -212,10 +215,144 @@ const Planner = (() => {
         if (current === id) b.setAttribute('aria-current', 'page');
         return b;
       });
-      const details = menu('Notes views', ...actions);
+      const commands = collectionCommands('note', {
+        'new-folder': async () => {
+          const name = await AppUI.ask(tr('Folder name'), '', {
+            title: 'New folder',
+            maxLength: 100,
+            confirmLabel: 'Save',
+          });
+          if (!name?.trim()) return;
+          const folder = await AppUI.request('Planner', 'folder', {
+            operation: 'add',
+            kind: 'note',
+            name: name.trim(),
+          });
+          location.assign('/planner/?folder=' + encodeURIComponent(folder.id));
+        },
+        new: () =>
+          location.assign(
+            '/planner/edit/' +
+              (scoped.has('folder')
+                ? '?folder=' + encodeURIComponent(scoped.get('folder'))
+                : '')
+          ),
+        sort: async () => {
+          const input = document.getElementById('sort');
+          const value = await AppUI.choose(
+            tr('Sort notes'),
+            [
+              { value: 'newest', label: tr('Recently edited') },
+              { value: 'oldest', label: tr('Oldest') },
+            ],
+            input?.value || 'newest'
+          );
+          if (value === null) return;
+          if (input) {
+            input.value = value;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          } else location.assign('/planner/?sort=' + value);
+        },
+        filter: () => filterNotes(scoped),
+        search: async () => {
+          const value = await AppUI.ask(
+            tr('Search notes'),
+            document.getElementById('search')?.value || scoped.get('q') || '',
+            {
+              title: 'Search notes',
+              maxLength: 512,
+              confirmLabel: 'Search',
+            }
+          );
+          if (value === null) return;
+          const query = new URLSearchParams(scoped);
+          query.set('q', value.trim());
+          location.assign('/planner/search/?' + query);
+        },
+      });
+      commands[4].dataset.noteView = 'search';
+      if (current === 'search')
+        commands[4].setAttribute('aria-current', 'page');
+      const details = menu(
+        'Notes views',
+        ...commands,
+        ...actions.filter((a) => a.dataset.noteView !== 'search')
+      );
       details.id = 'notes-view-menu';
       heading.append(details);
     }
+  }
+  async function filterNotes(scoped) {
+    const { filters } = await api('note_filters');
+    const chosen = await AppUI.choose(
+      tr('Filter notes'),
+      [
+        { value: 'all', label: tr('All notes') },
+        { value: 'pinned', label: tr('Pinned notes') },
+        { value: 'unfiled', label: tr('Unfiled notes') },
+        ...filters.map((f) => ({ value: f.id, label: f.name })),
+        { value: 'new', label: tr('New named filter') },
+        ...(filters.length
+          ? [{ value: 'delete', label: tr('Delete named filter') }]
+          : []),
+      ],
+      scoped.get('filter') || scoped.get('scope') || 'all'
+    );
+    if (chosen === null) return;
+    const apply = (filter) => {
+      const query = new URLSearchParams(scoped);
+      query.delete('tag');
+      query.delete('scope');
+      query.delete('filter');
+      if (filter) {
+        query.set('tag', filter.tag);
+        query.set('filter', filter.id);
+      } else if (chosen !== 'all') {
+        query.delete('folder');
+        query.set('scope', chosen);
+      }
+      const path =
+        location.pathname === '/planner/search/'
+          ? '/planner/search/'
+          : '/planner/';
+      location.assign(path + '?' + query);
+    };
+    if (chosen === 'new') {
+      return formDialog(
+        'New named filter',
+        (form) => {
+          const name = field(form, 'Filter name', 'text', '');
+          const tag = field(form, 'Tag', 'text', '');
+          name.required = tag.required = true;
+          name.maxLength = tag.maxLength = 100;
+          return () => ({ name: name.value, tag: tag.value });
+        },
+        async (value) => {
+          const saved = await api('note_filters', {
+            operation: 'add',
+            ...value,
+          });
+          apply(saved.filters.at(-1));
+        }
+      );
+    }
+    if (chosen === 'delete') {
+      const id = await AppUI.choose(
+        tr('Delete named filter'),
+        filters.map((f) => ({ value: f.id, label: f.name }))
+      );
+      if (id && (await AppUI.ask(tr('Delete this filter?')))) {
+        await api('note_filters', { operation: 'delete', id });
+        if (scoped.get('filter') === id) {
+          const query = new URLSearchParams(scoped);
+          query.delete('tag');
+          query.delete('filter');
+          location.assign('/planner/?' + query);
+        }
+      }
+      return;
+    }
+    apply(filters.find((f) => f.id === chosen));
   }
   collectionNavigation();
   async function page() {
@@ -357,12 +494,28 @@ const Planner = (() => {
           ];
     const tools = collectionTools(
       kind === 'task' ? 'Task views' : 'Project views',
-      filters,
+      async () => {
+        if (kind !== 'task') return filters;
+        const records = (await api('list')).records.filter(
+          (r) => r.kind === 'task'
+        );
+        const states = [
+          ...new Set(records.flatMap((r) => r.item_states || [])),
+        ].sort();
+        return [
+          ...filters,
+          ...states.map((value) => [
+            'item:' + value,
+            tr('Item state') + ': ' + tr(PlannerFields.stateName(value)),
+          ]),
+        ];
+      },
       'all',
       load,
       [
+        ['date', 'Earliest date'],
+        ['latest', 'Latest date'],
         ['title', 'Title'],
-        ['date', 'Start date'],
       ],
       kind
     );
@@ -381,17 +534,28 @@ const Planner = (() => {
             (filter === 'secret' && (r.hidden || r.inherited_hidden)) ||
             (filter === 'open' && !r.done) ||
             (filter === 'done' && r.done) ||
+            (filter.startsWith('item:') &&
+              r.item_states?.includes(filter.slice(5))) ||
             filter === r.view ||
             filter === r.mode)
       );
-      rows.sort(
-        (a, b) =>
+      rows.sort((a, b) => {
+        const x = a.start || a.deadline,
+          y = b.start || b.deadline;
+        const byDate =
+          x && y
+            ? x.localeCompare(y) * (sort === 'latest' ? -1 : 1)
+            : x
+              ? -1
+              : y
+                ? 1
+                : 0;
+        return (
           Number(b.pinned) - Number(a.pinned) ||
-          (sort === 'date'
-            ? (a.start || '9999').localeCompare(b.start || '9999') ||
-              a.title.localeCompare(b.title)
-            : a.title.localeCompare(b.title))
-      );
+          (sort === 'title' ? 0 : byDate) ||
+          a.title.localeCompare(b.title)
+        );
+      });
       target.replaceChildren();
       if (!rows.length)
         target.append(el('p', tr('No records'), 'planner-muted'));

@@ -25,6 +25,39 @@ class Planner(unittest.TestCase):
         return action("save",id=uid(),kind="project",revision=0,title="Project",members=members,edges=list(edges),**kw)
     def note(self,blocks):
         return notes.action("save",{"id":uid(),"title":"Note","revision":0,"blocks":blocks})
+    def test_event_folders_v8_and_named_note_filters(self):
+        import json
+        # A real v7 CHECK constraint is migrated without replacing IDs.
+        existing=notes.action("folder",{"operation":"add","kind":"task","name":"Shared"})["id"]
+        task=self.task("Preserved",folder=existing)
+        with notes.db() as c:
+            c.execute("ALTER TABLE planner_folders RENAME TO old_folders")
+            c.execute("CREATE TABLE planner_folders(id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('task','project','reminder')),name TEXT NOT NULL COLLATE NOCASE,UNIQUE(kind,name))")
+            c.execute("INSERT INTO planner_folders SELECT * FROM old_folders")
+            c.execute("DROP TABLE old_folders")
+            c.execute("PRAGMA user_version=7")
+        folder=notes.action("folder",{"operation":"add","kind":"event","name":"Shared"})["id"]
+        self.assertNotEqual(existing,folder)
+        self.assertEqual(action("folders",kind="task")["folders"][0]["id"],existing)
+        event=action("save",id=uid(),kind="event",revision=0,title="Meeting",start="2027-01-03",folder=folder)
+        records={r["id"]:r for r in action("list")["records"]}
+        self.assertEqual(records[task["id"]]["folder"],existing)
+        self.assertEqual(records[event["id"]]["folder"],folder)
+        with self.assertRaises(ValueError):
+            action("collection",kind="event",owner=event["id"],folder=existing)
+        note=notes.action("save",{"id":uid(),"title":"Tagged note","revision":0,"blocks":[],"tags":["#research"]})
+        saved=notes.action("planner_note_filters",{"operation":"add","name":"Research","tag":"research"})["filters"][0]
+        with self.assertRaises(ValueError):notes.action("planner_note_filters",{"operation":"add","name":"research","tag":"else"})
+        self.assertEqual(notes.action("list",{"tag":saved["tag"],"named_filter":True})["total"],1)
+        backup=notes.action("backup",{})
+        notes.action("restore_backup",{"confirm":True,"backup":backup})
+        self.assertEqual(action("note_filters")["filters"],[saved])
+        self.assertEqual(action("folders",kind="event")["folders"][0]["id"],folder)
+        notes.action("folder",{"operation":"delete","kind":"event","id":folder})
+        self.assertIsNone(next(r for r in action("list")["records"] if r["id"]==event["id"])["folder"])
+        action("note_filters",operation="delete",id=saved["id"])
+        self.assertEqual(action("note_filters")["filters"],[])
+
     def test_calendar_schedule_boundaries_and_restore(self):
         import os,time
         from apps.planner import reminders
@@ -562,7 +595,7 @@ class Planner(unittest.TestCase):
             c.execute("PRAGMA user_version=4")
         with notes.db() as c:
             self.assertEqual(dict(c.execute("SELECT * FROM note_reminder_state WHERE note_id=?",(n["id"],)).fetchone()),before)
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0],7)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0],notes.SCHEMA_VERSION)
             self.assertFalse(c.execute("PRAGMA foreign_key_list(note_reminder_state)").fetchall())
         notes.action("delete",{"id":n["id"]})
         with notes.db() as c:self.assertEqual(c.execute("SELECT COUNT(*) FROM note_reminder_state").fetchone()[0],0)
@@ -573,6 +606,6 @@ class Planner(unittest.TestCase):
             c.execute("PRAGMA user_version=3")
         self.assertEqual(action("list")["records"],[])
         self.assertEqual(notes.action("get",{"id":n["id"]})["blocks"][0]["checked"],True)
-        with notes.db() as c:self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0],7)
+        with notes.db() as c:self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0],notes.SCHEMA_VERSION)
 
 if __name__=="__main__":unittest.main()

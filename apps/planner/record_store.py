@@ -281,10 +281,10 @@ def save(c, d):
         reminders.reconcile(c, id, data["reminders"], resume_future=True)
     if kind in ("task", "project"):
         touch_project(c, id, all_records)
-        if not old and "folder" in d:
-            set_collection(
-                c, {"kind": kind, "owner": id, "folder": d["folder"]}
-            )
+    if not old and "folder" in d:
+        set_collection(
+            c, {"kind": kind, "owner": id, "folder": d["folder"]}
+        )
     return get(c, id)
 
 
@@ -309,7 +309,7 @@ def delete(c, d):
         (
             (
                 collection_key(r["kind"], id)
-                if r["kind"] in ("task", "project")
+                if r["kind"] in ("task", "project", "event")
                 else ""
             ),
             "collection:reminder:" + id + ":%",
@@ -331,6 +331,7 @@ def summary(r):
             done=done(r),
             completed=sum(i["status"] == "done" for i in r["items"]),
             total=len(r["items"]),
+            item_states=sorted({i["status"] for i in r["items"]}),
         )
     return result
 
@@ -393,7 +394,7 @@ def references(c, id):
 
 
 def collection_key(kind, id, rid=None):
-    if kind not in ("task", "project", "reminder"):
+    if kind not in ("task", "project", "reminder", "event"):
         raise ValueError("Invalid collection")
     return (
         "collection:"

@@ -33,7 +33,7 @@ try{
  await ev("document.querySelector('.planner-item-entry input').value='Dated task item';document.querySelector('.planner-item-entry').requestSubmit()");
  await until("!!document.querySelector('.planner-item')","Item added");
  await ev("document.querySelector('.planner-title-form').requestSubmit()");
- await until("!!new URLSearchParams(location.search).get('id')","Task saved");
+ await until("!!new URLSearchParams(location.search).get('id')&&typeof AppUI!=='undefined'&&document.readyState==='complete'&&!!document.querySelector('.planner-item')","Task saved and rendered");
  const task=await ev("AppUI.request('Planner','planner_get',{id:new URLSearchParams(location.search).get('id')})");
  assert.equal(task.record.items[0].start,day);
  assert.equal(task.record.items[0].deadline,day);

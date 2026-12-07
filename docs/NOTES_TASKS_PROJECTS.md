@@ -300,3 +300,23 @@ Reuse the same renderers, validation, deletion rules and transaction handlers as
 - [Android Developers · BiometricPrompt](https://developer.android.com/reference/androidx/biometric/BiometricPrompt)
 - [MDN · Secure contexts](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts)
 - [OWASP · Session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+
+### Required collection submenus
+
+All five phone/web Planner collections (Notes, Reminders, Calendar Events,
+Tasks and Projects) expose the same first five submenu actions: New folder,
+New object, Sort by date, Filter, Search. Folder ownership is per object kind;
+the same folder name may exist independently in each collection. Existing
+folders and assignments are retained by schema 8 migration.
+
+Notes sort by last edit; reminders by scheduled time; events, tasks and
+projects by start/deadline date, with undated records after dated records.
+Pinned priority remains independent of date order. Named note filters are
+explicit saved tag predicates, including conventional hashtag spelling;
+they are backed up with Planner preferences, not stored as search history.
+Task collections can select actual item states; task details can filter
+visible items without modifying their workflow. Event filters distinguish
+all-day, timed and recurring events; event search covers the Events list,
+not only one calendar month. The existing calendar-source filter remains
+separate. Existing authenticated laptop capabilities are not broadened
+by this phone/web menu change.

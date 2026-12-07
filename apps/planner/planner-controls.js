@@ -249,14 +249,42 @@ function createPlannerControls(api) {
     n.lastChild.classList.add('row-menu-panel');
     return n;
   }
+  // Every collection submenu begins with the same five real commands.
+  // Stable command IDs are independent of localization and object names.
+  function collectionCommands(kind, handlers) {
+    const plural = kind + 's';
+    const commands = [
+      ['new-folder', 'New folder', 'folder-plus', 'New folder'],
+      ['new', 'New ' + kind, 'file-circle-plus', 'New'],
+      ['sort', 'Sort ' + plural, 'sort-notes', 'Sort'],
+      ['filter', 'Filter ' + plural, 'list', 'Filter'],
+      ['search', 'Search ' + plural, 'magnifying-glass', 'Search'],
+    ];
+    return commands.map(([key, label, icon, action]) => {
+      const button = btn(label, handlers[key], icon);
+      button.dataset.collectionCommand = key;
+      button.dataset.action = action;
+      return button;
+    });
+  }
+
   // Section-specific controls share the same header and dialog grammar.
-  function collectionTools(label, filters, initial, refresh, sorts, kind) {
+  function collectionTools(
+    label,
+    filters,
+    initial,
+    refresh,
+    sorts,
+    kind,
+    options = {}
+  ) {
     const state = {
       filter: initial,
       sort: sorts[0][0],
       q: '',
       scope: 'all',
       folder: null,
+      folderName: '',
     };
     const chooseValue = async (title, values, key) => {
       const v = await AppUI.choose(
@@ -269,195 +297,235 @@ function createPlannerControls(api) {
         await refresh();
       }
     };
-    const n = menu(
-      label,
-      ...(kind
-        ? []
-        : [
-            btn('Sort', () => chooseValue('Sort', sorts, 'sort'), 'sort-notes'),
-          ]),
-      btn('Filter', () => chooseValue('Filter', filters, 'filter'), 'list'),
-      btn(
+    const chooseScope = async (scope) => {
+      state.scope = scope;
+      state.folder = null;
+      state.folderName = '';
+      sync();
+      await refresh();
+    };
+    const newFolder = async () => {
+      const name = await AppUI.ask(tr('Folder name'), '', {
+        title: 'New folder',
+        maxLength: 100,
+        confirmLabel: 'Save',
+      });
+      if (!name?.trim()) return;
+      const created = await AppUI.request('Planner', 'folder', {
+        operation: 'add',
+        kind,
+        name: name.trim(),
+      });
+      state.scope = 'folder';
+      state.folder = created.id;
+      state.folderName = name.trim();
+      state.q = '';
+      state.filter = initial;
+      sync();
+      await refresh();
+    };
+    const create = () => {
+      if (options.create) return options.create(state.folder);
+      const suffix =
+        state.scope === 'folder' && state.folder
+          ? '&folder=' + encodeURIComponent(state.folder)
+          : '';
+      const path = {
+        reminder: 'reminders/?new=1',
+        project: 'projects/?new=project',
+        task: 'tasks/?new=checklist',
+      }[kind];
+      if (path) location.assign('/planner/' + path + suffix);
+    };
+    const sort = () => chooseValue('Sort', sorts, 'sort');
+    const sortDates = () =>
+      chooseValue(
+        'Sort',
+        sorts.filter(([value]) => value !== 'title'),
+        'sort'
+      );
+    const filter = async () =>
+      chooseValue(
+        'Filter',
+        typeof filters === 'function' ? await filters() : filters,
+        'filter'
+      );
+    const search = () =>
+      formDialog(
         'Search',
-        () =>
-          formDialog(
-            'Search',
-            (form) => {
-              const input = field(form, 'Search', 'search', state.q);
-              return () => input.value.trim();
-            },
-            async (q) => {
-              state.q = q;
-              await refresh();
-            }
-          ),
-        'magnifying-glass'
-      )
-    );
+        (form) => {
+          const input = field(form, 'Search', 'search', state.q);
+          input.maxLength = 512;
+          return () => input.value.trim();
+        },
+        async (q) => {
+          state.q = q;
+          await refresh();
+        }
+      );
+    const commands = collectionCommands(kind, {
+      'new-folder': newFolder,
+      new: create,
+      sort: sortDates,
+      filter,
+      search,
+    });
+    const n = menu(label, ...commands);
     n.classList.add('planner-section-menu');
-    document.querySelector('.notes-heading')?.append(n);
-    if (kind) {
-      const bar = el(
-          'div',
-          undefined,
-          'notes-command-strip planner-collection-toolbar'
-        ),
-        nav = document.querySelector('.planner-section-nav');
-      const chooseScope = async (scope) => {
-        state.scope = scope;
-        state.folder = null;
-        sync();
-        await refresh();
-      };
-      const folderMenu = async () => {
-        const folders = (await api('folders', { kind })).folders;
-        const value = await AppUI.choose(
+    const bar = el(
+      'div',
+      undefined,
+      'notes-command-strip planner-collection-toolbar'
+    );
+    const nav = document.querySelector('.planner-section-nav');
+    const heading = document.querySelector('.notes-heading h1');
+    const baseTitle = heading?.textContent;
+    if (!options.detached) document.querySelector('.notes-heading')?.append(n);
+    const folderMenu = async () => {
+      const folders = (await api('folders', { kind })).folders;
+      const value = await AppUI.choose(
+        tr('Folders'),
+        [
+          { value: 'unfiled', label: tr('Unfiled') },
+          ...folders.map((f) => ({ value: f.id, label: f.name })),
+          { value: 'new', label: tr('Add folder') },
+          { value: 'move', label: tr('Move to folder') },
+          { value: 'manage', label: tr('Folder actions') },
+        ],
+        state.folder || ''
+      );
+      if (value === null) return;
+      if (value === 'new') return newFolder();
+      if (value === 'manage') {
+        const id = await AppUI.choose(
           tr('Folders'),
-          [
-            { value: 'unfiled', label: tr('Unfiled') },
-            ...folders.map((f) => ({ value: f.id, label: f.name })),
-            { value: 'new', label: tr('Add folder') },
-            { value: 'move', label: tr('Move to folder') },
-            { value: 'manage', label: tr('Folder actions') },
-          ],
+          folders.map((f) => ({ value: f.id, label: f.name })),
           state.folder || ''
         );
-        if (value === null) return;
-        if (value === 'new') {
-          const name = await AppUI.ask(tr('Folder name'), '');
+        if (id === null) return;
+        const f = folders.find((f) => f.id === id);
+        const op = await AppUI.choose(tr('Folder actions'), [
+          { value: 'rename', label: tr('Rename') },
+          { value: 'delete', label: tr('Delete') },
+        ]);
+        if (op === 'rename') {
+          const name = await AppUI.ask(tr('Folder name'), f.name, {
+            title: 'Rename folder',
+            maxLength: 100,
+            confirmLabel: 'Save',
+          });
           if (name?.trim()) {
             await AppUI.request('Planner', 'folder', {
-              operation: 'add',
-              kind,
-              name,
-            });
-            await folderMenu();
-          }
-          return;
-        }
-        if (value === 'manage') {
-          const id = await AppUI.choose(
-            tr('Folders'),
-            folders.map((f) => ({ value: f.id, label: f.name })),
-            state.folder || ''
-          );
-          if (id === null) return;
-          const f = folders.find((f) => f.id === id);
-          const op = await AppUI.choose(tr('Folder actions'), [
-            { value: 'rename', label: tr('Rename') },
-            { value: 'delete', label: tr('Delete') },
-          ]);
-          if (op === 'rename') {
-            const name = await AppUI.ask(tr('Folder name'), f.name, {
-              title: 'Rename folder',
-              maxLength: 100,
-              confirmLabel: 'Save',
-            });
-            if (name?.trim())
-              await AppUI.request('Planner', 'folder', {
-                operation: 'rename',
-                kind,
-                id,
-                name,
-              });
-          } else if (
-            op === 'delete' &&
-            (await AppUI.ask(tr('Its contents will become unfiled.'), null, {
-              title: 'Delete folder',
-              confirmLabel: 'Delete',
-            }))
-          ) {
-            await AppUI.request('Planner', 'folder', {
-              operation: 'delete',
+              operation: 'rename',
               kind,
               id,
+              name,
             });
-            if (state.folder === id) state.folder = null;
+            if (state.folder === id) state.folderName = name.trim();
           }
-          await refresh();
-          return;
-        }
-        if (value === 'move') {
-          const rows =
-            kind === 'reminder'
-              ? (await AppUI.request('Planner', 'reminders', {})).reminders
-              : (await api('list')).records.filter((r) => r.kind === kind);
-          const id = await AppUI.choose(
-            tr('Move to folder'),
-            rows.map((r, i) => ({
-              value: String(i),
-              label: r.title || r.note_title,
-            })),
-            ''
-          );
-          if (id === null) return;
-          const r = rows[Number(id)];
-          const folder = await AppUI.choose(
-            tr('Folders'),
-            [
-              { value: '', label: tr('Unfiled') },
-              ...folders.map((f) => ({ value: f.id, label: f.name })),
-            ],
-            r.folder || ''
-          );
-          if (folder !== null) {
-            await api('collection', {
-              kind,
-              owner: kind === 'reminder' ? r.note_id : r.id,
-              ...(kind === 'reminder' ? { id: r.id } : {}),
-              folder: folder || null,
-            });
-            await refresh();
+        } else if (
+          op === 'delete' &&
+          (await AppUI.ask(tr('Its contents will become unfiled.'), null, {
+            title: 'Delete folder',
+            confirmLabel: 'Delete',
+          }))
+        ) {
+          await AppUI.request('Planner', 'folder', {
+            operation: 'delete',
+            kind,
+            id,
+          });
+          if (state.folder === id) {
+            state.folder = null;
+            state.folderName = tr('Unfiled');
           }
-          return;
         }
-        state.scope = 'folder';
-        state.folder = value === 'unfiled' ? null : value;
         sync();
         await refresh();
-      };
-      const controls = [
-        btn('List', () => chooseScope('all'), 'list'),
-        btn('Pinned', () => chooseScope('pinned'), 'thumbtack'),
-        btn('Folders', folderMenu, 'folder'),
-        btn(
-          'New',
-          () => {
-            const suffix =
-              state.scope === 'folder' && state.folder
-                ? '&folder=' + encodeURIComponent(state.folder)
-                : '';
-            if (kind === 'reminder')
-              location.assign('/planner/reminders/?new=1' + suffix);
-            else if (kind === 'project')
-              location.assign('/planner/projects/?new=project' + suffix);
-            else location.assign('/planner/tasks/?new=checklist' + suffix);
-          },
-          'file-circle-plus'
-        ),
-        btn('Sort', () => chooseValue('Sort', sorts, 'sort'), 'sort-notes'),
-      ];
-      for (const [i, b] of controls.entries())
-        b.dataset.collectionAction = [
-          'list',
-          'pinned',
-          'folders',
-          'new',
-          'sort',
-        ][i];
-      function sync() {
-        for (const [i, b] of controls.entries()) {
-          if (i < 3)
-            b.setAttribute(
-              'aria-pressed',
-              String(state.scope === ['all', 'pinned', 'folder'][i])
-            );
-        }
+        return;
       }
-      bar.append(...controls);
-      nav.after(bar);
+      if (value === 'move') {
+        const rows =
+          kind === 'reminder'
+            ? (await AppUI.request('Planner', 'reminders', {})).reminders
+            : (await api('list')).records.filter((r) => r.kind === kind);
+        const id = await AppUI.choose(
+          tr('Move to folder'),
+          rows.map((r, i) => ({
+            value: String(i),
+            label: r.title || r.note_title,
+          })),
+          ''
+        );
+        if (id === null) return;
+        const r = rows[Number(id)];
+        const folder = await AppUI.choose(
+          tr('Folders'),
+          [
+            { value: '', label: tr('Unfiled') },
+            ...folders.map((f) => ({ value: f.id, label: f.name })),
+          ],
+          r.folder || ''
+        );
+        if (folder !== null) {
+          await api('collection', {
+            kind,
+            owner: kind === 'reminder' ? r.note_id : r.id,
+            ...(kind === 'reminder' ? { id: r.id } : {}),
+            folder: folder || null,
+          });
+          await refresh();
+        }
+        return;
+      }
+      state.scope = 'folder';
+      state.folder = value === 'unfiled' ? null : value;
+      state.folderName =
+        value === 'unfiled'
+          ? tr('Unfiled')
+          : folders.find((f) => f.id === value)?.name || '';
       sync();
+      await refresh();
+    };
+    const controls = [
+      btn('List', () => chooseScope('all'), 'list'),
+      btn('Pinned', () => chooseScope('pinned'), 'thumbtack'),
+      btn('Folders', folderMenu, 'folder'),
+      btn('New', create, 'file-circle-plus'),
+      btn('Sort', sort, 'sort-notes'),
+    ];
+    for (const [i, b] of controls.entries())
+      b.dataset.collectionAction = ['list', 'pinned', 'folders', 'new', 'sort'][
+        i
+      ];
+    function sync() {
+      if (!options.detached && heading && baseTitle)
+        heading.textContent = state.folderName
+          ? baseTitle + ' / ' + state.folderName
+          : baseTitle;
+      controls[2].setAttribute(
+        'aria-label',
+        state.folderName
+          ? tr('Folders') + ': ' + state.folderName
+          : tr('Folders')
+      );
+      for (const [i, b] of controls.entries()) {
+        if (i < 3)
+          b.setAttribute(
+            'aria-pressed',
+            String(state.scope === ['all', 'pinned', 'folder'][i])
+          );
+      }
     }
+    if (options.detached) {
+      // Calendar's collection actions are integrated into its own menu,
+      // with no second toolbar. Folder navigation remains available.
+      n.lastChild.append(...controls.slice(0, 3));
+    } else {
+      bar.append(...controls);
+      nav?.after(bar);
+    }
+    sync();
     return { state, menu: n };
   }
   function stateSelector(label, values, value, change) {
@@ -558,6 +626,7 @@ function createPlannerControls(api) {
     pinIcon,
     secretIcon,
     rowMenu,
+    collectionCommands,
     collectionTools,
     stateSelector,
     field,

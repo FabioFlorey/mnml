@@ -333,8 +333,14 @@ function createPlannerEditors({ controls, navigation }) {
   }
   function editEvent(r, commit) {
     return formDialog(
-      'Event schedule',
+      r.revision === 0 ? 'New event' : 'Event schedule',
       (form) => {
+        const name =
+          r.revision === 0 ? field(form, 'Title', 'text', r.title) : null;
+        if (name) {
+          name.required = true;
+          name.maxLength = 256;
+        }
         const start = field(form, 'Start date', 'date', r.start),
           end = field(form, 'End date', 'date', r.clock ? '' : r.deadline);
         const timed = field(form, 'Timed event', 'checkbox', '');
@@ -394,6 +400,7 @@ function createPlannerEditors({ controls, navigation }) {
           if (!timed.checked)
             return {
               ...r,
+              title: name ? name.value.trim() : r.title,
               start: start.value,
               deadline: end.value || null,
               clock: null,
@@ -416,7 +423,13 @@ function createPlannerEditors({ controls, navigation }) {
               new Date(until.value + 'T23:59:59').getTime() / 1000
             );
           }
-          return { ...r, start: start.value, deadline: null, clock };
+          return {
+            ...r,
+            title: name ? name.value.trim() : r.title,
+            start: start.value,
+            deadline: null,
+            clock,
+          };
         };
       },
       commit

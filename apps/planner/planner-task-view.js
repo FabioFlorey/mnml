@@ -146,6 +146,34 @@ function createPlannerTaskView({ controls, navigation, editors }) {
     out.classList.add('planner-task-dense');
     const states = workflow(r),
       top = el('div', undefined, 'planner-task-toolbar');
+    if (!states.includes(ui.itemFilter)) ui.itemFilter = null;
+    const applyItemFilter = () => {
+      for (const row of out.querySelectorAll('.planner-item[data-item-state]'))
+        row.hidden = !!ui.itemFilter && row.dataset.itemState !== ui.itemFilter;
+    };
+    const filterItems = async () => {
+      const value = await AppUI.choose(
+        tr('Filter items'),
+        [
+          { value: '', label: tr('All') },
+          ...states.map((state) => ({
+            value: state,
+            label: tr(stateName(state)),
+          })),
+        ],
+        ui.itemFilter || ''
+      );
+      if (value === null) return;
+      ui.itemFilter = value || null;
+      if (ui.itemFilter && r.view === 'board') {
+        const selector = out.querySelector('.planner-board-tabs select');
+        if (selector) {
+          selector.value = ui.itemFilter;
+          selector.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+      applyItemFilter();
+    };
     top.append(
       el(
         'p',
@@ -184,6 +212,7 @@ function createPlannerTaskView({ controls, navigation, editors }) {
         menu(
           'Task actions',
           btn('Workflow', () => editWorkflow(r, commit, ui), 'layer-group'),
+          ...(full ? [btn('Filter items', filterItems, 'list')] : []),
           ...((r.reminders || []).some((b) => !b.item)
             ? [reminderButton(r, commit, null, !!ui.saved)]
             : []),
@@ -229,6 +258,8 @@ function createPlannerTaskView({ controls, navigation, editors }) {
     function item(i) {
       const row = el('article', undefined, 'planner-item');
       row.dataset.itemId = i.id;
+      row.dataset.itemState = i.status;
+      row.hidden = !!ui.itemFilter && i.status !== ui.itemFilter;
       const name = el(
         active ? 'button' : 'span',
         i.title,
@@ -333,9 +364,11 @@ function createPlannerTaskView({ controls, navigation, editors }) {
       const many = states.length > 8,
         groups = new Map(states.map((s) => [s, []]));
       for (const i of r.items) groups.get(i.status)?.push(i);
-      const initial = states.includes(ui.board) ? ui.board : 'todo';
+      const initial =
+        ui.itemFilter || (states.includes(ui.board) ? ui.board : 'todo');
       if (many) items.classList.add('planner-many-states');
       function select(state) {
+        if (ui.itemFilter && ui.itemFilter !== state) ui.itemFilter = null;
         ui.board = state;
         if (many) {
           columns.replaceChildren(column(state));
@@ -343,6 +376,7 @@ function createPlannerTaskView({ controls, navigation, editors }) {
         } else
           for (const col of columns.children)
             col.dataset.selected = String(col.dataset.status === state);
+        applyItemFilter();
       }
       tabs.append(
         stateSelector(

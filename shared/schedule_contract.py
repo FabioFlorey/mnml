@@ -1,7 +1,7 @@
 """Schema-aware SQL used by both scheduling implementations."""
 import datetime as dt
 
-NOTES_SCHEMA = 7
+NOTES_SCHEMA = 8
 # Date-only values use the full ISO four-digit year range. Leave one day
 # of headroom for local time-zone conversion at the datetime boundary.
 MIN_CIVIL = dt.date.min.isoformat()

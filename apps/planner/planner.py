@@ -241,6 +241,10 @@ def action(c, name, d):
                 else examples(c)
             )
         )
+    if name == "planner_note_filters":
+        from . import note_filters
+
+        return note_filters.action(c, d)
     if name == "planner_folders":
         from . import folders
 
@@ -255,7 +259,7 @@ def action(c, name, d):
                     **summary(rollups[r["id"]]),
                     **(
                         collection_meta(c, r["kind"], r["id"])
-                        if r["kind"] in ("task", "project")
+                        if r["kind"] in ("task", "project", "event")
                         else {}
                     ),
                     "inherited_hidden": inherited_hidden(

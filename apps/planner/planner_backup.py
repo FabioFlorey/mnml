@@ -37,6 +37,10 @@ def backup_row(table, row, previous):
         if key == "holiday_region" and value in (*HOLIDAY_REGIONS, "FR", "DE"):
             if value not in HOLIDAY_REGIONS:
                 row = {**row, "value": "IT"}
+        elif key == "note_filters":
+            from .note_filters import validate_filters
+
+            row = {**row, "value": json.dumps(validate_filters(json.loads(value)), ensure_ascii=False)}
         elif key == "optional_holidays":
             row = {
                 **row,
