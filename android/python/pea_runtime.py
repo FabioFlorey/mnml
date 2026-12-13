@@ -53,12 +53,47 @@ def acquire_guard_lock(data_dir,timeout=5):
         os.close(fd)
         raise
 
+def fingerprint_grants() -> list:
+    """Read the foreground activity capability snapshot, never browser inputs."""
+    return json.loads(str(system.plannerGrants())) if hasattr(system,"plannerGrants") else []
+
+
+def withdraw_private_alerts(c) -> None:
+    """Remove obsolete cleartext notifications when a record inherits protection."""
+    posted=list(c.execute("SELECT note_id,block_id FROM note_reminder_posted"))
+    if posted:
+        private=load_notes().privacy.Access(c)
+        for nid,bid in posted:
+            if nid in private.blocked:
+                remove(nid,bid)
+
+
+def fingerprint_action(operation: str, kind: str, key: str) -> str:
+    """Commit a single native approval and withdraw superseded public notifications."""
+    module=load_notes()
+    with _notes_lock:
+        with module.db() as c:
+            c.execute("BEGIN IMMEDIATE")
+            grant=module.privacy.authenticated(c,str(operation),str(kind),str(key))
+            if grant:
+                return grant
+            withdraw_private_alerts(c)
+    try:
+        laptop_check_privacy()
+    except Exception as error:
+        # The local policy is already committed. Do not leave an old projection onscreen.
+        diagnostic("Planner pairing refresh failed",error)
+    return ""
+
+
 def load_notes():
+    """Initialize Planner once with the native notification and fingerprint providers."""
     global notes,reminders
     with _modules_lock:
         if notes is None:
             from apps.planner import backend as module,reminders as helper
             module.DB=_data/"notes.sqlite3"
+            module.privacy.native_grants=fingerprint_grants
             helper.remove=remove
             helper.test_notification=test_notification
             reminders=helper
@@ -84,6 +119,12 @@ def load_rss():
         return rss
 
 def notify(row):
+    """Send only a generic, actionless reminder for a fingerprint-protected owner."""
+    with load_notes().db() as c:
+        if not notes.privacy.Access(c).visible(row["note_id"]):
+            if not system.postReminder(reminders.notification_id(row["note_id"],row["id"]),"Planner","🔒","","",0):
+                raise RuntimeError("Notifications unavailable")
+            return
     args=(reminders.notification_id(row["note_id"],row["id"]),row["title"] or row["note_title"] or "Reminder",row["description"] or row["note_title"],row["note_id"],row["id"],row["delivery"])
     if row.get("owner_kind") in ("task","event"):args+= (row["owner_kind"],row.get("item") or "")
     if not system.postReminder(*args):raise RuntimeError("Notifications unavailable")
@@ -186,6 +227,7 @@ def laptop_check_privacy():
         if changed:laptop_stop()
 
 def start(data_dir,native_dir,token,port=None):
+    """Serve the private Android session and reconcile Planner access after each write."""
     global _server,PORT,HOST
     prepare(data_dir,native_dir)
     with _lock:
@@ -248,6 +290,7 @@ def start(data_dir,native_dir,token,port=None):
                     return self.reply(403,b"Forbidden")
                 return super().do_GET()
             def do_POST(self):
+                """Reconcile privacy, existing notifications and background jobs after mutations."""
                 if not self.authenticated():
                     self.close_connection=True
                     return self.reply(403,b"Forbidden")
@@ -257,8 +300,11 @@ def start(data_dir,native_dir,token,port=None):
                     action=path.rsplit("/",1)[-1]
                     try:
                         if path.startswith("/api/planner/"):
+                            if action in ("save","audio_save","revision","planner_save"):
+                                with _notes_lock,load_notes().db() as c:
+                                    withdraw_private_alerts(c)
                             if action in ("restore_backup","restore_file"):laptop_stop()
-                            elif action in ("planner_note_privacy","planner_record_privacy","planner_reminder_privacy","planner_save","planner_delete","planner_delete_reminder","save","delete","duplicate","revision"):laptop_check_privacy()
+                            elif action in ("planner_note_privacy","planner_record_privacy","planner_reminder_privacy","planner_save","planner_delete","planner_delete_reminder","save","audio_save","delete","duplicate","revision"):laptop_check_privacy()
                     except Exception as error:diagnostic("Laptop revocation failed",error)
                     try:
                         if path.startswith("/api/planner/") and action in ("save","audio_save","delete","duplicate","revision","reminder_control","reminder_test","restore_backup","restore_file","planner_save","planner_delete","planner_delete_reminder","planner_examples"):
@@ -460,10 +506,12 @@ def deliver_reminders():
     schedule_notes(deliver=True)
 
 def notification_action(nid,bid,operation,sent):
+    """Reject stale notification actions, including owners protected since delivery."""
     if operation not in ("snooze","dismiss") or sent<=0:return False
     with _notes_lock:
         with load_notes().db() as c:
             c.execute("BEGIN IMMEDIATE")
+            if not notes.privacy.Access(c).visible(nid):return False
             row=c.execute("""SELECT s.last_sent,p.note_id IS NOT NULL AS posted FROM note_reminder_state s
                 LEFT JOIN note_reminder_posted p USING(note_id,block_id) WHERE s.note_id=? AND s.block_id=?""",(nid,bid)).fetchone()
             accepted=bool(row is not None and row["last_sent"]==sent and row["posted"])

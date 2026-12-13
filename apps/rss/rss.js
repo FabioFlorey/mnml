@@ -244,9 +244,11 @@ if (listView) {
     };
   }
 }
-bindFeedEditor();
-bindRssSettings();
-if (view === 'settings') initSettingsPanel();
+if ($('feed-dialog')) bindFeedEditor();
+if (view === 'settings') {
+  bindRssSettings();
+  initSettingsPanel();
+}
 async function autoRefresh() {
   if (
     !ready ||

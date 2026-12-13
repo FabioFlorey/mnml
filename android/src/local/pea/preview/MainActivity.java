@@ -486,10 +486,17 @@ public final class MainActivity extends Activity {
   }
 
   private boolean meshPrivacy;
+  private final PlannerFingerprint fingerprint = new PlannerFingerprint(this);
 
+  /** Apply both foreground privacy owners so one cannot clear the other's protection. */
   private void setMeshPrivacy(boolean enabled) {
     meshPrivacy = enabled;
-    if (enabled) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+    updateCapturePolicy();
+  }
+
+  /** Exclude protected content from screen capture and the recent-apps preview. */
+  void updateCapturePolicy() {
+    if (meshPrivacy || fingerprint.secure()) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
     else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
   }
 
@@ -587,10 +594,13 @@ public final class MainActivity extends Activity {
                   : 0);
   }
 
+  /** Release sensitive Planner state when returning to the native launcher. */
   private void showNativeHome() {
     if (rendererRecovering || isDestroyed() || nativeHome) return;
     releasePlannerEntryCover();
     nativeHome = true;
+    fingerprint.leave(web);
+    updateCapturePolicy();
     currentPath = "/";
     lastTrustedPage = "/";
     if (web != null) {
@@ -794,6 +804,7 @@ public final class MainActivity extends Activity {
     if (nativeHome) refreshNativeHome();
   }
 
+  /** Create the trusted renderer and scope native capabilities to each committed route. */
   private void initWeb() {
     if (web != null || isDestroyed() || rendererRecovering) return;
     webGeneration++;
@@ -943,8 +954,10 @@ public final class MainActivity extends Activity {
             return true;
           }
 
+          /** Release the relock cover only when replaced pixels are ready. */
           @Override
           public void onPageCommitVisible(WebView view, String url) {
+            if (view == web && !rendererRecovering) fingerprint.committed(view);
             if (view == web && !nativeHome && !rendererRecovering)
               view.setVisibility(android.view.View.VISIBLE);
           }
@@ -977,9 +990,13 @@ public final class MainActivity extends Activity {
             if (view == web && request.isForMainFrame()) releasePlannerEntryCover();
           }
 
+          /** Cancel old prompts and discard grants whenever navigation leaves Planner. */
           @Override
           public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
             if (view != web) return;
+            Uri next = url == null ? null : Uri.parse(url);
+            fingerprint.navigating(web, next != null && page(next) && next.getPath().startsWith("/planner/"));
+            if (resumed && fingerprint.suspended()) fingerprint.resume(web);
             if (plannerEntryCover && (url == null || !"/planner/".equals(Uri.parse(url).getPath())))
               releasePlannerEntryCover();
             notesSelection.reset();
@@ -1331,6 +1348,7 @@ public final class MainActivity extends Activity {
     settings.setJavaScriptEnabled(true);
   }
 
+  /** Show recovery controls in the app language while preserving local data. */
   private void showStartupError() {
     if (isDestroyed() || rendererRecovering || web == null) return;
     releasePlannerEntryCover();
@@ -1344,10 +1362,10 @@ public final class MainActivity extends Activity {
     int inset = Math.round(24 * getResources().getDisplayMetrics().density);
     content.setPadding(inset, inset, inset, inset);
     android.widget.TextView message = new android.widget.TextView(this);
-    message.setText(
-        local(
-            "Local runtime unavailable. Existing data is unchanged.",
-            "Runtime locale non disponibile. I dati esistenti sono invariati."));
+    android.content.res.Configuration language =
+        new android.content.res.Configuration(getResources().getConfiguration());
+    language.setLocale("it".equals(currentLanguage) ? java.util.Locale.ITALIAN : java.util.Locale.ENGLISH);
+    message.setText(createConfigurationContext(language).getString(R.string.runtime_start_error));
     message.setTextColor(dialogForeground);
     message.setTextSize(18);
     content.addView(message, new android.widget.LinearLayout.LayoutParams(-1, -2));
@@ -1735,6 +1753,79 @@ public final class MainActivity extends Activity {
             if (plannerEntryCover && onPage("/planner/") && owner.getUrl().equals(url))
               revealPlannerEntry(owner, webGeneration);
           });
+    }
+
+    /** Offer an explicit, constrained handoff from the editor. Only the system dialer places calls. */
+    @JavascriptInterface
+    public void noteDestination(String value) {
+      if (value == null || value.length() > 8192) return;
+      dispatch(/** Recheck the visible document before showing the actual destination. */ () -> {
+        if (!resumed || !onPage("/planner/edit/") || fingerprint.suspended()) return;
+        Intent intent;
+        String display = value;
+        try {
+          if (value.startsWith("calendar:")) {
+            JSONObject data = new JSONObject(value.substring(9));
+            long start = data.getLong("start"), end = data.getLong("end");
+            if (start >= end) return;
+            display = data.getString("label") + "\n" + new java.util.Date(start) + "\n" + data.getString("place");
+            intent = new Intent(Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
+                .putExtra(android.provider.CalendarContract.Events.TITLE, data.getString("label"))
+                .putExtra(android.provider.CalendarContract.Events.EVENT_LOCATION, data.getString("place"))
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, end);
+          } else if (value.startsWith("share:")) {
+            display = value.substring(6);
+            intent = Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, display), null);
+          } else {
+            Uri uri = Uri.parse(value);
+            if (Uri.decode(value).matches("(?s).*\\p{Cntrl}.*")) return;
+            if (value.matches("tel:\\+?[0-9]{3,15}")) intent = new Intent(Intent.ACTION_DIAL, uri);
+            else if (value.matches("sms:\\+?[0-9]{3,15}|mailto:[A-Za-z0-9_.+\\-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,63}"))
+              intent = new Intent(Intent.ACTION_SENDTO, uri);
+            else if (value.matches("geo:-?[0-9.]+,-?[0-9.]+(\\?q=[^#]{1,512})?")
+                || (("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))
+                    && uri.getHost() != null && uri.getUserInfo() == null && !trusted(uri)
+                    && !value.contains("\\"))) intent = new Intent(Intent.ACTION_VIEW, uri);
+            else return;
+          }
+        } catch (Exception invalid) { return; }
+        final long generation = webGeneration;
+        showThemed(dialogBuilder().setMessage(display)
+            .setNegativeButton(local("Cancel","Annulla"),null)
+            .setPositiveButton(local("Open","Apri"), /** Reject stale handoffs after navigation. */ (dialog,which) -> {
+              if (generation != webGeneration || !resumed || fingerprint.suspended() || !onPage("/planner/edit/")) return;
+              try { startActivity(intent); }
+              catch (RuntimeException unavailable) {
+                Toast.makeText(MainActivity.this, local("App unavailable","App non disponibile"), Toast.LENGTH_SHORT).show();
+              }
+            }).create());
+      });
+    }
+
+    /** Advertise only the production native gate on authenticated Planner pages. */
+    @JavascriptInterface
+    public boolean plannerFingerprintAvailable() {
+      return !BuildConfig.RUNTIME_PILOT && admitted() && currentPath.startsWith("/planner/");
+    }
+
+    /** Let Planner suppress offline snapshots for the entire unlocked document lifetime. */
+    @JavascriptInterface
+    public boolean plannerUnlocked() {
+      return plannerFingerprintAvailable() && !"[]".equals(AndroidSystem.plannerAccess);
+    }
+
+    /** Request a scoped native prompt. Neither success nor a grant is accepted from web content. */
+    @JavascriptInterface
+    public void plannerFingerprint(String operation, String kind, String id) {
+      dispatch(() -> {
+        if (resumed && !nativeHome && !fingerprint.suspended() && onPage(currentPath)
+            && ("note".equals(kind) ? onPage("/planner/edit/") :
+                (onPage("/planner/") || onPage("/planner/search/") || onPage("/planner/folders/")
+                || onPage("/planner/tasks/") || onPage("/planner/projects/"))))
+          fingerprint.request(owner, operation, kind, id);
+      });
     }
 
     @JavascriptInterface
@@ -2953,11 +3044,19 @@ public final class MainActivity extends Activity {
     startActivityForResult(intent, NativeExport.REQUEST);
   }
 
+  /** Reload a changed policy even if a different Planner page won the navigation race. */
+  void refreshPlannerProtection(WebView source) {
+    if (web != null && !nativeHome && (source == web || currentPath.startsWith("/planner/")))
+      fingerprint.replace(web);
+  }
+
+  /** Reauthenticate a suspended protected document before giving it back to the owner. */
   @Override
   protected void onResume() {
     super.onResume();
     bridgeLifecycle++;
     resumed = true;
+    fingerprint.resume(web);
     if (onPage("/planner/edit/"))
       web.evaluateJavascript("window.peaNotesSelectionRefresh?.()", null);
 
@@ -3005,8 +3104,10 @@ public final class MainActivity extends Activity {
           .start();
   }
 
+  /** Revoke Planner grants and cover private pixels before backgrounding. */
   @Override
   protected void onPause() {
+    fingerprint.pause(web);
     notesSelection.update(false);
     if (laptopAccess != null) laptopAccess.cancelAuthentication();
     bridgeLifecycle++;
@@ -3108,7 +3209,9 @@ public final class MainActivity extends Activity {
     return true;
   }
 
+  /** Respect the native privacy curtain before delegating navigation to web content. */
   private void navigateBack() {
+    if (fingerprint.suspended()) return;
     if (startupRecovery != null) {
       leaveFailedStartup();
       return;
@@ -3168,8 +3271,10 @@ public final class MainActivity extends Activity {
     }
   }
 
+  /** Discard grants and pending prompts before recovering a failed renderer. */
   private void recoverRenderer(WebView failed, boolean crashed) {
     if (rendererRecovering) return;
+    fingerprint.leave(null);
     rendererRecovering = true;
     releasePlannerEntryCover();
     currentPath = "";
@@ -3250,8 +3355,10 @@ public final class MainActivity extends Activity {
     }
   }
 
+  /** Release activity-scoped capabilities before dismantling the runtime and WebView. */
   @Override
   protected void onDestroy() {
+    fingerprint.leave(null);
     if (laptopAccess != null) laptopAccess.destroy();
     currentPath = "";
     webGeneration++;

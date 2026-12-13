@@ -171,6 +171,14 @@ All folders|Tutte le cartelle
 New folder|Nuova cartella
 Add folder|Aggiungi cartella
 Folder name|Nome cartella
+Events|Eventi
+Arrows move the crop. Control plus arrows resizes it. Shift increases the step to ten pixels.|Le frecce spostano il ritaglio. Ctrl e frecce lo ridimensionano. Maiusc aumenta il passo a dieci pixel.
+Left and right move, up rotates, down lowers, Space drops and C holds.|Sinistra e destra spostano, su ruota, giù abbassa, Spazio fa cadere e C mette da parte.
+Retry|Riprova
+Cached results|Risultati in cache
+Unable to load notes.|Impossibile caricare le note.
+Unable to open note.|Impossibile aprire la nota.
+Copy saved. Newer edits are still unsaved.|Copia salvata. Le modifiche successive non sono ancora salvate.
 Rename folder|Rinomina cartella
 Delete folder|Elimina cartella
 Folder actions|Azioni cartella
@@ -2383,7 +2391,6 @@ PeaLanguage.add(`
 Latest sample age|Età dell'ultimo campione
 Last covered result|Ultimo risultato coperto
 `);
-PeaLanguage.applyStatic();
 
 PeaLanguage.add(`
 Convert to image|Converti in immagine
@@ -3168,3 +3175,174 @@ Underline|Sottolineato
 Inline code|Codice nel testo
 Clear formatting|Rimuovi formattazione
 `);
+
+PeaLanguage.add(`
+Die {number} · D{sides}|Dado {number} · D{sides}
+Die {number}, D{sides}. Hold or press Enter to change shape|Dado {number}, D{sides}. Tieni premuto o premi Invio per cambiare forma
+Die {number}, D{sides}, result {value}. Hold or press Enter to change shape|Dado {number}, D{sides}, risultato {value}. Tieni premuto o premi Invio per cambiare forma
+Ready to roll {count} dice|Pronto a lanciare {count} dadi
+Ready to roll one die|Pronto a lanciare un dado
+Ready to ask 8 Ball|Pronto a interrogare la palla 8
+Ready to flip coin|Pronto a lanciare la moneta
+Open note|Apri nota
+Note settings|Impostazioni nota
+Protect with fingerprint|Proteggi con impronta
+Remove fingerprint protection|Rimuovi protezione con impronta
+Unlock with fingerprint|Sblocca con impronta
+Lock now|Blocca ora
+Protected folder|Cartella protetta
+Protected project|Progetto protetto
+Protected task|Attività protetta
+Protected note|Nota protetta
+Unlock with fingerprint first|Sblocca prima con l’impronta
+Unlock protected project members first|Sblocca prima gli elementi protetti del progetto
+Remove fingerprint protection before exporting or restoring Planner|Rimuovi la protezione con impronta prima di esportare o ripristinare Planner
+Remove folder protection before deleting it|Rimuovi la protezione della cartella prima di eliminarla
+Remove note protection before duplicating it|Rimuovi la protezione della nota prima di duplicarla
+Photo layout|Disposizione foto
+Select cells|Seleziona celle
+Cell|Cella
+Row|Riga
+Append row|Riga in fondo
+Append column|Colonna in fondo
+Row below|Riga sotto
+Column right|Colonna a destra
+Delete row|Elimina riga
+Delete column|Elimina colonna
+Line break in cell|A capo nella cella
+Write after block|Scrivi dopo il blocco
+Write beside block|Scrivi accanto al blocco
+Write in column|Scrivi nella colonna
+Move below columns|Sposta sotto le colonne
+Move to column|Sposta nella colonna
+Table limit reached|Limite della tabella raggiunto
+Carousel|Carosello
+Zoom photo|Ingrandisci foto
+Photo group|Gruppo di foto
+Equal columns|Colonne uguali
+Wider left|Sinistra larga
+Wider right|Destra larga
+Stack|In pila
+Masonry|Mosaico
+Photoset|Serie di foto
+Photos per row|Foto per riga
+One to three per row, e.g. 1 2 3|Da una a tre per riga, es. 1 2 3
+Use 1, 2 or 3 for each row and include every photo.|Usa 1, 2 o 3 per riga e includi tutte le foto.
+Group consecutive images|Raggruppa immagini consecutive
+Separate images|Separa immagini
+Add photos|Aggiungi foto
+Remove photo|Rimuovi foto
+Earlier|Prima
+Later|Dopo
+Photo description|Descrizione della foto
+Table of contents|Indice
+Introduction|Introduzione
+Photo|Foto
+Photo width|Larghezza foto
+Text width|Larghezza testo
+Narrow|Stretta
+Up to 40 photos per group|Fino a 40 foto per gruppo
+Callout|Riquadro
+Document excerpt|Estratto di documento
+Sketch|Schizzo
+Route|Itinerario
+Citation|Citazione
+Formula|Formula
+Contents|Indice
+Shared passage|Brano condiviso
+Filtered collection|Raccolta filtrata
+Place|Luogo
+Tone|Tono
+Call|Chiama
+Email|E-mail
+Open on phone|Apri sul telefono
+Write before block|Scrivi prima del blocco
+Group in toggle|Raggruppa in una sezione espandibile
+Ungroup|Separa
+Copy block link|Copia link al blocco
+Select section|Seleziona sezione
+Select branch|Seleziona ramo
+Move item up|Sposta elemento in alto
+Move item down|Sposta elemento in basso
+Duplicate item|Duplica elemento
+Move row up|Sposta riga in alto
+Move row down|Sposta riga in basso
+Move column left|Sposta colonna a sinistra
+Move column right|Sposta colonna a destra
+Move to note|Sposta in una nota
+Copy to note|Copia in una nota
+Save and move to|Salva e sposta in
+Save and copy to|Salva e copia in
+Choose a different destination with matching protection|Scegli un’altra destinazione con protezione compatibile
+Choose independent blocks|Scegli blocchi indipendenti
+Start number|Numero iniziale
+Add timestamp|Aggiungi riferimento temporale
+Playback speed|Velocità di riproduzione
+Caption|Didascalia
+Set destination|Imposta destinazione
+Destination|Destinazione
+Open destination|Apri destinazione
+Remove link|Rimuovi link
+Invalid contact|Contatto non valido
+Invalid event dates|Date evento non valide
+Add stop|Aggiungi tappa
+Copy coordinates|Copia coordinate
+Map|Mappa
+Make independent copy|Crea copia indipendente
+Copy this text into the current note?|Copiare il testo nella nota attuale?
+Draw|Disegna
+Eraser|Gomma
+Copy code|Copia codice
+Collection|Raccolta
+Add to calendar|Aggiungi al calendario
+Excerpt|Estratto
+Heading depth|Livello dei titoli
+Make citation|Crea citazione
+Create task|Crea attività
+Convert to bookmark|Converti in segnalibro
+Insert as link|Inserisci come link
+yes|sì
+no|no
+project|progetto
+Less|Meno
+Change type|Cambia tipo
+Find / replace|Trova / sostituisci
+Write above|Scrivi sopra
+Write below|Scrivi sotto
+Write beside|Scrivi accanto
+Wrap in toggle|Raggruppa
+Move outside|Sposta fuori
+Insert outside|Inserisci fuori
+Remove item|Rimuovi elemento
+Item up|Elemento su
+Item down|Elemento giù
+Block up|Blocco su
+Block down|Blocco giù
+Row up|Riga su
+Row down|Riga giù
+Move left|A sinistra
+Move right|A destra
+Insert row|Nuova riga
+Insert column|Nuova colonna
+Group photos|Raggruppa foto
+From device|Dal dispositivo
+From URL|Da URL
+Paste|Incolla
+Bookmark|Segnalibro
+Detach|Scollega
+Point|Punto
+Note link|Link a nota
+Web|Web
+Bullets|Elenco
+Numbers|Numerazione
+Gallery|Galleria
+Heading 1|Titolo 1
+Heading 2|Titolo 2
+Heading 3|Titolo 3
+Subpage|Sottopagina
+Bullet list|Elenco puntato
+Web link|Link web
+Audio note|Nota audio
+Alternative text|Testo alternativo
+`);
+PeaLanguage.applyStatic();

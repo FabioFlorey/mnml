@@ -88,6 +88,7 @@ class SharedContracts(unittest.TestCase):
                              for url in routes.WEB))
 
     def test_split_script_contract(self):
+        """Verify deferred dependency order and exclusion of unrelated RSS implementations."""
         class Scripts(HTMLParser):
             def __init__(self):
                 super().__init__()
@@ -149,7 +150,14 @@ class SharedContracts(unittest.TestCase):
                 if "/planner/planner.js" in actual:
                     assert_order(actual, ["/planner/" + name for name in planner])
                 if "/rss/rss.js" in actual:
-                    modules = rss.copy()
+                    modules = rss[:6]
+                    if file == "apps/rss/settings.html":
+                        modules.extend(["ui/settings.js", "ui/settings-bindings.js"])
+                    elif file in {"apps/rss/index.html","apps/rss/category.html","apps/rss/manage.html"}:
+                        modules.extend(["ui/feed-editor.js","ui/feed-bindings.js"])
+                    modules.append("rss.js")
+                    for unused in set(rss)-set(modules):
+                        self.assertNotIn("/rss/"+unused,actual)
                     if file == "apps/rss/article.html":
                         modules.insert(modules.index("ui/article.js"), "ui/youtube-player.js")
                     assert_order(actual, ["/rss/" + name for name in modules])
@@ -273,11 +281,13 @@ class SharedContracts(unittest.TestCase):
             self.assertTrue(slots.acquire(timeout=1));slots.release()
 
     def test_native_schedule_integer_bindings(self):
+        """Exercise Android string-bound schedule queries and close the fixture database."""
+        from contextlib import closing
         # Android rawQuery binds selectionArgs as strings. COALESCE has no
         # column affinity, so an uncast string makes future epochs compare due.
         import sqlite3
         from shared.schedule_contract import DUE_REMINDER, NEXT_REMINDER
-        with sqlite3.connect(":memory:") as c:
+        with closing(sqlite3.connect(":memory:")) as c, c:
             c.execute("CREATE TABLE note_reminder_state(snooze INTEGER,next_due INTEGER,retry_at INTEGER)")
             c.execute("INSERT INTO note_reminder_state VALUES(NULL,2000,0)")
             self.assertIsNone(c.execute(DUE_REMINDER,("1000","1000")).fetchone())

@@ -1,6 +1,6 @@
 # Android build and verification
 
-The production application ID is `app.mnml` (formerly `local.pea.preview`), version 1.0.0 (code 110).
+The production application ID is `app.mnml` (formerly `local.pea.preview`), version 1.0.2 (code 112).
 Gradle defines the authoritative version, minSdk 29, target/compileSdk 36
 and ARM64 packaging. The app embeds CPython 3.13 (Chaquopy 17.2), SQLite,
 native media engines and the shared local web UI. The existing signing
@@ -28,7 +28,10 @@ The second builds the pinned Android FreeType wheel, stages tracked app/shared
 sources, checks model hashes, generates Java contracts and variant manifests,
 runs lint and assembles the signed production APK. It verifies the signature,
 16 KiB ZIP alignment and API-29/16 KiB ELF compatibility, including embedded
-Python extension libraries. Output after a successful wrapper: `android/build/mnml.apk`. Compare its hash to the new manifest; an earlier file may survive failure.
+Python extension libraries. The wrapper verifies the candidate against both `build-inputs.json` and
+`mnml.apk.sha256` before publishing `android/build/mnml.apk` locally.
+Run `sha256sum --check mnml.apk.sha256` inside `android/build` to check
+the result. A failed build can leave an earlier APK in place.
 `android/build/build-inputs.json` records SHA-256 digests of actual source,
 native/model/wheel inputs and the APK inventory. It is not proof of a
 bit-reproducible build or a full transitive dependency lock.
@@ -51,8 +54,8 @@ Run `python3 tests/verify.py --out /path/to/verification` from the repository
 root. The default tier includes Python, JS, Chromium and the standalone Java
 fixtures; `--tier java` selects the latter independently. Gradle's empty
 unit-test task is not a substitute. Use JDK 21, Pillow, a Node release with
-WebSocket support and Chromium. Install the pinned regex package to exercise
-the optional RSS rules; the runner reports when that dependency is absent.
+WebSocket support and Chromium. Install the root `requirements.txt` to include the regex engine
+required by the RSS rule tests.
 The Java tier uses Bouncy Castle 1.87 from Gradle's cache, or an explicitly
 supplied `PEA_JAVA_TEST_CLASSPATH`. Then run
 `python3 android/tests/test_runtime.py` after staging. Compile the Android

@@ -1,11 +1,13 @@
 "use strict";
+/** Bind local attachments and the shared block editor to the lifetime of a paired note. */
 const LaptopNotes=(()=>{
  let pane,root,title,tools,add,history,assets=new Map(),initialAssets=new Set(),editable=false,record=null,hostApi=null,changed=()=>{},generation=0;
  const E=AppUI.element;
  const notice=e=>hostApi?.notice(e?.message||String(e));
+ /** Return the distinct local image IDs, including photo groups and mixed columns. */
  function used(blocks){
   const ids=new Set();
-  for(const b of blocks){if(b.type==="image"&&b.asset)ids.add(b.asset);if(b.type==="columns")for(const c of b.columns)if(c[0]?.type)for(const id of used(c))ids.add(id);}
+  for(const b of blocks){if(b.type==="image"&&b.asset)ids.add(b.asset);if(b.type==="photos")for(const image of b.images)ids.add(image.asset);if(b.columns)for(const c of b.columns)if(c[0]?.type)for(const id of used(c))ids.add(id);}
   return ids;
  }
  function changedBlocks(value,group){if(!editable)return;history.record(value,group);changed();}
@@ -28,6 +30,7 @@ const LaptopNotes=(()=>{
    target.insert(staged.map(a=>({type:"image",asset:a.id,alt:"",size:"full"})));
   }catch(e){if(epoch===generation)notice(e);}
  }
+ /** Build the desktop editor once and limit the block picker to supported laptop operations. */
  function init(){
   pane=E("form",undefined,"desktop-note");pane.id="desktop-note";
   const chrome=document.getElementById("laptop-editor-chrome").content.cloneNode(true);
@@ -66,7 +69,7 @@ const LaptopNotes=(()=>{
   // toolbar. Keep it detached and scrubbed outside the note view.
   hostApi.host.append(pane);
   history=NotesHistory.create();
-  NoteBlocks.init(root,{desktop:true,allowedTypes:["text","transcript","h1","h2","h3","bullet","number","task","quote","code","divider","toggle","table","columns","image","web","reminder","task_link","project_link"],update:changedBlocks,notice,asset:id=>assets.get(id),images,file:attach,
+  NoteBlocks.init(root,{desktop:true,allowedTypes:["callout","sketch","event","contact","source","formula","outline","text","transcript","h1","h2","h3","bullet","number","task","quote","code","divider","toggle","table","columns","image","photos","web","reminder","task_link","project_link"],update:changedBlocks,notice,asset:id=>assets.get(id),images,file:attach,
    noteLink:link,history:{undo:()=>undo(),redo:()=>undo(true),breakGroup:()=>history.breakGroup(),state:()=>{const s=history.stats();return {undo:s.undo>0,redo:s.redo>0};}}});
   title.oninput=()=>changed();title.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();NoteBlocks.focus();}};
   pane.onsubmit=async e=>{e.preventDefault();if(save.disabled)return;save.disabled=true;save.dataset.saveState="saving";const epoch=generation;

@@ -1,6 +1,7 @@
 "use strict";
 // Local voice-note editor. Microphone access is requested only when the
 // user presses Record. Never starts on load, open, or in the background.
+/** Manage local voice recordings and optional transcription jobs with explicit release. */
 const NotesAudio=(()=>{
  const MIME="audio/webm;codecs=opus";
  const streamed=()=>typeof window.PeaNative?.setNotesAwake==="function";
@@ -119,17 +120,22 @@ const NotesAudio=(()=>{
   }catch(e){if(context)context.close().catch(()=>{});return {context:null,ready:Promise.resolve(e),close(){}};}
  }
  // A single optional live session. Capture starts independently of model loading.
+ /** Own worklet and request cancellation for one optional live transcript. */
  function liveSession(input,prepared,prior,onText,onError,onDone){
   const token=crypto.randomUUID().replaceAll("-",""),abort=new AbortController();
   let context=prepared.context,node,source,initTimer,cancelRequest,started=false,closed=false,queued=0,chain=Promise.resolve(),flushResolve,transcript="",finishPromise;
   function release(){clearTimeout(initTimer);try{source?.disconnect();}catch{}try{node?.disconnect();node?.port.close();}catch{}if(context)context.close().catch(()=>{});context=null;node=source=null;}
+  /** Bound live JSON exchange by the remaining session and each request deadline. */
   async function request(name,body={},timeout=100000){
-   const r=await fetch("/api/planner/live_"+name,{method:"POST",headers:{"X-Local-Planner":"1","Content-Type":"application/json"},body:JSON.stringify({token,...body}),cache:"no-store",signal:AbortSignal.any([abort.signal,AbortSignal.timeout(timeout)])});
+   return AppUI.withDeadline(timeout,abort.signal,/** Consume the response before releasing its deadline. */ async signal=>{
+   const r=await fetch("/api/planner/live_"+name,{method:"POST",headers:{"X-Local-Planner":"1","Content-Type":"application/json"},body:JSON.stringify({token,...body}),cache:"no-store",signal});
    const d=await r.json();if(!r.ok)throw Error(d.error||"Live transcription unavailable");return d;
+   });
   }
+  /** Stop capture and allow one independent, time-bounded cancellation notice. */
   function stop(){
    if(closed)return cancelRequest||Promise.resolve();closed=true;abort.abort();release();flushResolve?.();
-   cancelRequest=fetch("/api/planner/live_cancel",{method:"POST",headers:{"X-Local-Planner":"1","Content-Type":"application/json"},body:JSON.stringify({token}),cache:"no-store",keepalive:true,signal:AbortSignal.timeout(4000)}).catch(()=>{});
+   cancelRequest=AppUI.withDeadline(4000,null,/** Notify the local transcription worker after page exit. */ signal=>fetch("/api/planner/live_cancel",{method:"POST",headers:{"X-Local-Planner":"1","Content-Type":"application/json"},body:JSON.stringify({token}),cache:"no-store",keepalive:true,signal})).catch(()=>{});
    return cancelRequest;
   }
   function fail(e){if(closed)return;stop();onError(e.message||"Live transcription unavailable");}

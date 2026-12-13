@@ -3,7 +3,8 @@
 <h2 id="images-title" class="media-sr">Images</h2>
 <div class="media-stage image-stage">
 <div class="studio-sources"><button id="open-image" class="media-import" type="button" data-fa="file-import" data-fa-label="Open image file">File</button><button id="direct-image" class="media-import" type="button" data-fa="image" data-fa-label="Take photo">Take photo</button></div><input id="image-capture-file" type="file" accept="image/*" capture="environment" hidden>
-<canvas id="crop-preview" tabindex="0" aria-label="Image editing preview" hidden></canvas>
+<span hidden id="crop-keys">Arrows move the crop. Control plus arrows resizes it. Shift increases the step to ten pixels.</span>
+<canvas aria-describedby="crop-keys image-status" id="crop-preview" tabindex="0" aria-label="Image editing preview" hidden></canvas>
 </div>
 <div id="image-tools" hidden>
 <nav class="media-views image-views photo-views" aria-label="Image tools">

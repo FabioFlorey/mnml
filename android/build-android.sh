@@ -23,7 +23,22 @@ test -f "$APK"
 "$SDK/build-tools/36.0.0/apksigner" verify --verbose "$APK"
 "$SDK/build-tools/36.0.0/zipalign" -c -P 16 4 "$APK"
 python3 android/tests/apk_native_api_audit.py "$APK" "$SDK/android-ndk-r28c/toolchains/llvm/prebuilt/linux-x86_64" --api 29
-python3 android/build-inputs.py "$APK"
-cp "$APK" android/build/mnml.apk.tmp
-mv android/build/mnml.apk.tmp android/build/mnml.apk
+# Verify the actual publication bytes and install the APK last as the completion signal.
+CANDIDATE=$(mktemp -d android/build/candidate.XXXXXXXX)
+trap 'rm -rf -- "$CANDIDATE"' EXIT
+cp "$APK" "$CANDIDATE/mnml.apk"
+python3 android/build-inputs.py "$CANDIDATE/mnml.apk" "$CANDIDATE"
+(
+    cd "$CANDIDATE"
+    sha256sum --check mnml.apk.sha256
+    python3 -c 'import json,pathlib,sys
+report=json.loads(pathlib.Path("build-inputs.json").read_text())["apk"]
+if (report["sha256"] != pathlib.Path("mnml.apk.sha256").read_text().split()[0]
+        or report["bytes"] != pathlib.Path("mnml.apk").stat().st_size):
+    sys.exit("APK manifest mismatch")'
+)
+for output in build-inputs.json mnml.apk.sha256 mnml.apk; do
+    mv -f "$CANDIDATE/$output" "android/build/$output"
+done
+(cd android/build && sha256sum --check mnml.apk.sha256)
 ls -lh android/build/mnml.apk

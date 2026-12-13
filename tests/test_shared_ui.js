@@ -69,8 +69,9 @@ console.log("PASS: common element factory and localized numeric precision");
 
 // The request client preserves HTTP status independently of response encoding.
 // In particular, overload admission returns an empty 503 with Retry-After.
+/** Verify JSON failure metadata and cancellation with and without static signal helpers. */
 (async()=>{
- const requests=[],ctx=vm.createContext({AbortSignal,Response});
+ const requests=[],ctx=vm.createContext({AbortSignal,AbortController,DOMException,Response,clearTimeout,setTimeout});
  let respond;
  ctx.fetch=async (url,init)=>{requests.push({url,init});return respond(init);};
  loadAppUI(ctx);
@@ -101,6 +102,10 @@ console.log("PASS: common element factory and localized numeric precision");
   init.signal.addEventListener("abort",()=>{clearTimeout(timer);reject(init.signal.reason);},{once:true});
  });
  await assert.rejects(call(undefined,{timeout:5}),e=>e.transport===true&&e.name==="TimeoutError");
+ ctx.AbortSignal={};
+ await assert.rejects(call(undefined,{timeout:5}),/** Fallback deadlines preserve timeout metadata. */ e=>e.transport&&e.name==="TimeoutError");
+ respond=/** Report caller cancellation before processing any data. */ init=>init.signal.throwIfAborted();
+ await assert.rejects(call(undefined,{signal:controller.signal,timeout:100}),/** Fallback cancellation remains distinct from timeout. */ e=>e.transport&&e.name==="AbortError");
  respond=()=>({ok:true,status:200,headers:new Headers(),text:async()=>{throw new DOMException("Aborted","AbortError");}});
  await assert.rejects(call(),e=>e.transport===true&&e.name==="AbortError");
  console.log("PASS: JSON, HTTP status, retry metadata, malformed success, transport, abort and timeout");

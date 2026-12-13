@@ -192,6 +192,29 @@ function fieldPose(list, field) {
   if (!magneticAnchor && aq) return { q: aq, frame: 'world' };
   return { q: null, frame: 'phone' };
 }
+/** Separate projected pole labels in model space without reading SVG layout on every sample.
+ * The monospaced label boxes reserve one extra character for depth symbols.
+ * Only displaced labels receive a leader. The underlying axes stay fixed.
+ */
+function spaceFieldLabels(nodes, labels) {
+  const occupied = [];
+  for (const label of labels) {
+    const x = Number(label.getAttribute('x')), y = Number(label.getAttribute('y'));
+    const half = 3.4 * (label.textContent.length + 1);
+    const left = Math.max(half + 2, Math.min(318 - half, x));
+    for (const offset of [0, -16, 16, -32, 32, -48, 48]) {
+      const row = y + offset;
+      if (row < 10 || row > 234 || occupied.some(/** Reject candidate label boxes that meet another label. */ box =>
+        Math.abs(box.y - row) < 14 && Math.abs(box.x - left) < box.half + half)) continue;
+      if (offset) nodes.unshift(gLine(x, y - 3, left, row - 3 - Math.sign(offset)*7));
+      label.setAttribute('x', left);
+      label.setAttribute('y', row);
+      occupied.push({x:left, y:row, half});
+      break;
+    }
+  }
+}
+/** Project measured components and the selected reference frame, reserving room for the magnetic caption. */
 function fieldGraphic(v, pose = null) {
   const magnetic = tool === 'magnetic',
     frame = pose?.frame || 'phone',
@@ -257,6 +280,7 @@ function fieldGraphic(v, pose = null) {
         })
       );
     }
+  const poleLabels = [];
   const labels =
     frame === 'world'
       ? ['E', 'N', mText('Up')]
@@ -285,6 +309,7 @@ function fieldGraphic(v, pose = null) {
       ? gText(160 + 54, 119 + 3, label)
       : gText(b[0] + dx * off, b[1] + dy * off + 3, label);
     nodes.push(G.line(a, center, 'instrument-rear'), axis, positive);
+    if (magnetic) poleLabels.push(positive);
     if (magnetic && i === 2 && q) {
       positive.dataset.fieldPole = 'up';
       const down = axial
@@ -292,10 +317,12 @@ function fieldGraphic(v, pose = null) {
         : gText(a[0] - dx * off, a[1] - dy * off + 3, mText('Down'));
       down.dataset.fieldPole = 'down';
       nodes.push(down);
+      poleLabels.push(down);
     }
   }
   let handset = null;
   if (magnetic) {
+    spaceFieldLabels(nodes, poleLabels);
     const outline = gCircle(...center, 98);
     outline.dataset.fieldGrid = '';
     nodes.push(outline);
@@ -422,7 +449,7 @@ function fieldGraphic(v, pose = null) {
         : 'Phone axes';
   if (magnetic)
     nodes.push(
-      gText(160, 239, mNumber(String(limit)) + ' µT · ' + mText(frameLabel))
+      gText(160, 253, mNumber(String(limit)) + ' µT · ' + mText(frameLabel))
     );
   graphic(
     nodes,
@@ -432,7 +459,7 @@ function fieldGraphic(v, pose = null) {
   );
   if (magnetic) {
     const svg = $('instrument-graphic');
-    svg.setAttribute('viewBox', '0 0 320 248');
+    svg.setAttribute('viewBox', '0 0 320 262');
     svg.dataset.fieldScale = String(limit);
     svg.dataset.fieldFrame = frame;
     svg.dataset.fieldView = 'handheld';

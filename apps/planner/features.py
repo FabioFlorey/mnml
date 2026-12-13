@@ -2,7 +2,7 @@
 import base64, binascii, io, re, time, uuid, json
 from urllib.parse import urlsplit
 import warnings
-from . import reminders, planner
+from . import reminders, planner, writing
 from apps.points import backend as points
 from shared import backup as archive_file
 
@@ -10,7 +10,7 @@ MAX_IMAGE=8*1024*1024
 MAX_NOTE_IMAGES=24*1024*1024
 AUDIO_CHUNK=1024*1024
 MAX_NOTE_TEXT=8*1024*1024
-TYPES={"text","transcript","h1","h2","h3","bullet","number","task","quote","code","divider","toggle","table","columns","image","video","page","link","web","reminder","audio","point","task_link","project_link"}
+TYPES=writing.TYPES | {"text","transcript","h1","h2","h3","bullet","number","task","quote","code","divider","toggle","table","columns","image","photos","video","page","link","web","reminder","audio","point","task_link","project_link"}
 MARKS={"bold","italic","strike","code","highlight","underline"}
 BLOCK_COLORS={"grey","pink","peach","yellow","green","blue","lavender"}
 def text(v,n=512*1024):
@@ -19,6 +19,7 @@ def text(v,n=512*1024):
 def encode(v):return json.dumps(v,ensure_ascii=False,separators=(",",":"))
 def decode(v):return json.loads(v)
 def validate_runs(runs):
+    """Normalize marks and validate destinations in every supported rich field."""
     if not isinstance(runs,list) or len(runs)>10000:raise ValueError("Invalid runs")
     out=[]
     for r in runs:
@@ -27,25 +28,64 @@ def validate_runs(runs):
         if not isinstance(marks,list) or not all(isinstance(m,str) and m in MARKS for m in marks):raise ValueError("Invalid marks")
         run={"text":text(r.get("text","")),"marks":sorted(set(marks))}
         if "href" in r:
-            url=text(r["href"],8192);parsed=urlsplit(url)
-            if parsed.scheme not in ("http","https") or not parsed.hostname or parsed.username or parsed.password:raise ValueError("Invalid link URL")
-            run["href"]=url
+            run["href"]=writing.destination(r["href"])
         out.append(run)
     return out
-COLUMN_TYPES={"text","image","table"}
+COLUMN_TYPES=(writing.TYPES-{"callout"}) | {"point","video","task_link","project_link","text","transcript","h1","h2","h3","quote","bullet","number","task","divider","code","image","photos","table","link","web"}
+
+def table_cell(value: str | list) -> str | list:
+    """Keep legacy cells compact and apply paragraph mark and URL rules to rich cells."""
+    if isinstance(value,str):
+        return text(value,16384)
+    runs=validate_runs(value)
+    content=text("".join(r["text"] for r in runs),16384)
+    return runs if any(r["marks"] or r.get("href") for r in runs) else content
+
+def cell_text(value: str | list) -> str:
+    """Extract visible text for indexing without including link destinations."""
+    return value if isinstance(value,str) else "".join(r["text"] for r in value)
+
 def column_items(column):
     # Original releases stored arrays of rich-text runs. Keep those
     # compatible with the new ordered, one-level block representation.
     return column if column and "type" in column[0] else [{"type":"text","runs":column}]
 
 def walk_blocks(blocks):
+    """Yield every asset-bearing child in document order for validation, backup and ID remapping."""
     for b in blocks:
         yield b
-        if b["type"]=="columns":
+        if "columns" in b:
             for column in b["columns"]:
-                yield from column_items(column)
+                yield from walk_blocks(column_items(column))
+        elif b["type"]=="photos":
+            yield from b["images"]
+
+def photo_group(b: dict) -> dict:
+    """Validate a flat group of local photos without duplicating any attachment data.
+
+    Rows must cover every photo once. Groups cannot contain links, nested groups
+    or audio. The note-wide attachment and byte limits still apply in put_assets.
+    """
+    images=b.get("images")
+    if not isinstance(images,list) or not 1<=len(images)<=40:
+        raise ValueError("Invalid photo count")
+    if any(not isinstance(item,dict) or item.get("type")!="image" or not item.get("asset") for item in images):
+        raise ValueError("Expected local photos")
+    layout=b.get("layout")
+    width=b.get("width","wide")
+    if layout not in ("stack","masonry","photoset","carousel") or width not in ("wide","text","narrow"):
+        raise ValueError("Invalid photo layout")
+    group={"images":validate_blocks(images,nested=True),"layout":layout,"width":width}
+    if "rows" in b:
+        rows=b["rows"]
+        if (layout!="photoset" or not isinstance(rows,list) or len(rows)>len(images)
+                or any(type(n) is not int or not 1<=n<=3 for n in rows) or sum(rows)!=len(images)):
+            raise ValueError("Invalid photo rows")
+        group["rows"]=rows.copy()
+    return group
 
 def validate_blocks(v, nested=False):
+    """Normalize supported blocks and enforce structural, nesting and serialized size limits."""
     if not isinstance(v,list) or len(v)>5000:raise ValueError("Invalid blocks")
     out=[];reminder_ids=set()
     for b in v:
@@ -56,6 +96,15 @@ def validate_blocks(v, nested=False):
             x=reminders.validate(b)
             if x["id"] in reminder_ids:raise ValueError("Duplicate reminder ID")
             reminder_ids.add(x["id"])
+        elif t=="photos":x.update(photo_group(b))
+        elif t=="callout" or t=="toggle" and "columns" in b:
+            columns=b.get("columns")
+            if not isinstance(columns,list) or len(columns)!=1 or not isinstance(columns[0],list) or len(columns[0])>200:
+                raise ValueError("Invalid group")
+            x["columns"]=[validate_blocks(columns[0],nested=True)]
+            x["runs"]=validate_runs(b.get("runs",[]))
+            if t=="callout":x["tone"]=b.get("tone") if b.get("tone") in ("info","tip","warning","decision") else "info"
+        elif t in writing.TYPES:x.update(writing.attributes(b))
         elif t=="audio":
             x["asset"]=uid(b["asset"])
             x["label"]=text(b.get("label","Voice note"),1024)
@@ -65,9 +114,7 @@ def validate_blocks(v, nested=False):
         elif t in ("image","video","web"):
             if t=="image" and b.get("asset"):x["asset"]=uid(b["asset"])
             else:
-                u=text(b.get("url",""),8192);p=urlsplit(u)
-                if p.scheme not in ("https","http") or not p.hostname or p.username or p.password:raise ValueError("Invalid URL")
-                x["url"]=u
+                x["url"]=writing.destination(b.get("url",""),external=t!="web")
             if t=="image":
                 x["alt"]=text(b.get("alt",""),1024);x["size"]=b.get("size","full")
                 if x["size"] not in ("small","medium","full"):raise ValueError("Invalid size")
@@ -87,6 +134,10 @@ def validate_blocks(v, nested=False):
         elif t=="columns":
             columns=b.get("columns")
             if not isinstance(columns,list) or len(columns) not in (2,3):raise ValueError("Invalid columns")
+            if "ratio" in b:
+                if len(columns)!=2 or b["ratio"] not in ("left-wide","right-wide"):
+                    raise ValueError("Invalid column ratio")
+                x["ratio"]=b["ratio"]
             x["columns"]=[]
             for column in columns:
                 if not isinstance(column,list) or not all(isinstance(item,dict) for item in column):raise ValueError("Invalid column content")
@@ -97,7 +148,7 @@ def validate_blocks(v, nested=False):
         elif t=="table":
             rows=b.get("rows")
             if not isinstance(rows,list) or not 1<=len(rows)<=200 or not all(isinstance(r,list) and 1<=len(r)<=30 for r in rows):raise ValueError("Invalid table")
-            width=max(map(len,rows));x["rows"]=[[text(cell,16384) for cell in r]+[""]*(width-len(r)) for r in rows]
+            width=max(map(len,rows));x["rows"]=[[table_cell(cell) for cell in r]+[""]*(width-len(r)) for r in rows]
         elif t=="code":x["text"]=text(b.get("text",""))
         elif t!="divider":
             x["runs"]=validate_runs(b.get("runs",[]))
@@ -107,6 +158,21 @@ def validate_blocks(v, nested=False):
                 if type(indent) is not int or not 0<=indent<=4:raise ValueError("Invalid list indentation")
                 if indent:x["indent"]=indent
             if t=="toggle":x["content"]=text(b.get("content",""))
+        if b.get("anchor"):x["anchor"]=uid(b["anchor"])
+        if t in ("image","video","audio","quote","source","transcript","photos","code","sketch"):
+            if b.get("caption"):x["caption"]=validate_runs(b["caption"])
+            if b.get("destination"):x["destination"]=writing.destination(b["destination"])
+        if t=="image" and "rotation" in b:
+            if b["rotation"] not in (0,90,180,270):raise ValueError("Invalid rotation")
+            x["rotation"]=b["rotation"]
+        if t in ("audio","video") and "marks" in b:
+            marks=b["marks"]
+            if not isinstance(marks,list) or len(marks)>200 or any(type(m) is not int or not 0<=m<=864000 for m in marks):
+                raise ValueError("Invalid timestamp")
+            x["marks"]=marks
+        if t=="number" and "start" in b:
+            if type(b["start"]) is not int or not 1<=b["start"]<=999999:raise ValueError("Invalid starting number")
+            x["start"]=b["start"]
         if "color" in b:
             color=b["color"]
             if not isinstance(color,str) or color not in BLOCK_COLORS:raise ValueError("Invalid block color")
@@ -115,14 +181,24 @@ def validate_blocks(v, nested=False):
     if len(encode(out).encode())>MAX_NOTE_TEXT:raise ValueError("Note too large")
     return out
 def plain(blocks):
+    """Include image descriptions in searchable text while retaining document order."""
     parts=[]
     for b in blocks:
-        if b["type"]=="reminder":parts.append(b["title"]+" "+b["description"])
+        if b.get("caption"):parts.append(cell_text(b["caption"]))
+        if b["type"] in ("callout","toggle") and "columns" in b:
+            parts.extend([cell_text(b["runs"]),plain(b["columns"][0])])
+        elif b["type"]=="reminder":parts.append(b["title"]+" "+b["description"])
+        elif b["type"] in writing.TYPES:
+            parts.extend(b.get(field,"") for field in writing.FIELDS[b["type"]] if b.get(field))
+            parts.extend(stop["text"] for stop in b.get("stops",[]))
         elif b["type"]=="columns":parts.extend(plain(column_items(column)) for column in b["columns"])
-        elif b["type"]=="table":parts.extend(" ".join(r) for r in b["rows"])
+        elif b["type"]=="photos":parts.append(plain(b["images"]))
+        elif b["type"]=="table":parts.extend(" ".join(map(cell_text,r)) for r in b["rows"])
         else:parts.append("".join(r["text"] for r in b.get("runs",[]))+b.get("text","")+b.get("alt","")+b.get("label","")+b.get("url","")+"\n"+b.get("content",""))
     return "\n".join(parts).strip()
-def refs(blocks):return {b["asset"] for b in walk_blocks(blocks) if b["type"] in ("image","audio") and b.get("asset")}
+def refs(blocks):
+    """Retain immutable file and media assets referenced by nested or root content."""
+    return {b["asset"] for b in walk_blocks(blocks) if b.get("asset")}
 def uid(value):
     return str(uuid.UUID(str(value)))
 def schema(c):
@@ -194,6 +270,12 @@ def validate_audio_header(raw):
         raise ValueError("Invalid WebM/Opus recording")
 
 def validate_attachment(mime,encoded):
+    """Keep arbitrary file bytes opaque. Only validated images are served as images."""
+    if mime=="application/octet-stream":
+        if not isinstance(encoded,str) or len(encoded)>MAX_IMAGE*4//3+8:raise ValueError("Invalid attachment")
+        raw=base64.b64decode(encoded,validate=True)
+        if not 0<len(raw)<=MAX_IMAGE:raise ValueError("Invalid attachment")
+        return raw
     if mime!="audio/webm":return validate_image(mime,encoded)
     if not isinstance(encoded,str) or len(encoded)>MAX_IMAGE*4//3+8:raise ValueError("Use streaming upload for large audio")
     try:raw=base64.b64decode(encoded,validate=True)
@@ -224,6 +306,7 @@ def copy_audio_chunks(c,source,target):
     c.execute("INSERT INTO note_audio_chunks SELECT ?,part,data FROM note_audio_chunks WHERE asset_id=?",(target,source))
 
 def put_assets(c,nid,values,blocks):
+    """Validate attachment ownership and reject recording copies from locked owners."""
     if not isinstance(values,list) or len(values)>5000:raise ValueError("Invalid attachments")
     wanted=refs(blocks)
     for aid in wanted:
@@ -241,7 +324,9 @@ def put_assets(c,nid,values,blocks):
             if old:
                 if old["note_id"]!=nid or old["mime"]!="audio/webm" or old["size"]!=0 or not audio_size(c,aid):raise ValueError("Attachment ID conflict")
             elif source:
-                original=c.execute("SELECT mime,length(data) size FROM note_assets WHERE id=?",(source,)).fetchone()
+                from . import privacy
+                original=c.execute("SELECT note_id,mime,length(data) size FROM note_assets WHERE id=?",(source,)).fetchone()
+                if original:privacy.Access(c,phone=True).require(original["note_id"])
                 if not original or original["mime"]!="audio/webm" or original["size"]!=0 or not audio_size(c,source):raise ValueError("Source recording unavailable")
                 c.execute("INSERT INTO note_assets VALUES(?,?,?,?)",(aid,nid,"audio/webm",b""))
                 copy_audio_chunks(c,source,aid)
@@ -256,6 +341,7 @@ def put_assets(c,nid,values,blocks):
     for b in walk_blocks(blocks):
         if b.get("asset") in wanted:
             mime=rows[b["asset"]]["mime"]
+            if (b["type"] in ("attachment","document"))!=(mime=="application/octet-stream"):raise ValueError("Attachment type mismatch")
             if (b["type"]=="audio")!=(mime=="audio/webm"):raise ValueError("Attachment type mismatch")
             if mime=="audio/webm" and rows[b["asset"]]["size"]==0 and not audio_size(c,b["asset"]):raise ValueError("Missing recording data")
     images=[rows[x]["size"] for x in wanted if rows[x]["mime"]!="audio/webm"]
@@ -307,12 +393,23 @@ def assets(c,nid,blocks,include_data=True):
         else:item["size"]=r["size"]
         result.append(item)
     return result
-def decorate(c,r,include_assets=True,asset_data=True):
-    d=dict(r);d["blocks"]=decode(d["blocks"]);d["tags"]=tags(c,r["id"]);d["display_title"]=display_title(r["title"],d["blocks"])
+def decorate(c,r,include_assets=True,asset_data=True,access=None):
+    """Project saved note links before producing any fallback title or preview."""
+    from . import privacy
+    access=access or privacy.Access(c,phone=True)
+    d=dict(r);d["blocks"]=access.redact(decode(d["blocks"]));d["tags"]=tags(c,r["id"]);d["display_title"]=display_title(r["title"],d["blocks"])
     d["hidden"]=bool(c.execute("SELECT 1 FROM planner_preferences WHERE key=?",("hidden_note:"+d["id"],)).fetchone())
-    if include_assets:d["assets"]=assets(c,r["id"],d["blocks"],include_data=asset_data)
+    if include_assets:
+        d["assets"]=assets(c,r["id"],d["blocks"],include_data=asset_data)
+        if r["id"] in access.protected:
+            d["private_note"]=True
+            if r["id"] in access.notes:
+                d["needs_approval"]=True
+            d=access.decorate("note",d)
     return d
 def duplicate(c,nid,newid):
+    """Duplicate authorized data without turning locked link labels into public titles."""
+    from . import privacy
     r=c.execute("SELECT * FROM notes WHERE id=?",(nid,)).fetchone()
     if not r:raise ValueError("Note not found")
     newid=uid(newid);blocks=decode(r["blocks"]);now=int(time.time()*1000)
@@ -320,7 +417,7 @@ def duplicate(c,nid,newid):
     if c.execute("SELECT 1 FROM planner_records WHERE id=? UNION SELECT 1 FROM planner_deleted WHERE id=?",(newid,newid)).fetchone():raise ValueError("Record ID unavailable")
     private={x[0].rsplit(":",1)[1] for x in c.execute("SELECT key FROM planner_preferences WHERE key LIKE ?",("hidden_reminder:"+nid+":%",))}
     # Do not synthesize a public copy title from the hidden reminder text.
-    visible_blocks=[b for b in blocks if b.get("type")!="reminder" or b["id"] not in private]
+    visible_blocks=privacy.Access(c).redact([b for b in decode(r["blocks"]) if b.get("type")!="reminder" or b["id"] not in private])
     c.execute("INSERT INTO notes(id,title,blocks,folder,created,updated) VALUES(?,?,?,?,?,?)",(newid,display_title(r["title"],visible_blocks)+" (copy)",encode(blocks),r["folder"],now,now))
     if c.execute("SELECT 1 FROM planner_preferences WHERE key=?",("hidden_note:"+nid,)).fetchone():
         c.execute("INSERT INTO planner_preferences VALUES(?, '1')",("hidden_note:"+newid,))
@@ -350,7 +447,10 @@ def backup_row(row):
     return data
 
 def backup(c,file=None):
+    """Export a coherent collection only if it contains no fingerprint-only data."""
+    from . import privacy
     archive_file.snapshot(c)
+    privacy.portable(c)
     names=(ALL_BACKUP_TABLES if c.execute("SELECT 1 FROM note_audio_chunks LIMIT 1").fetchone() else BACKUP_TABLES)+points.TABLES+planner.TABLES+("planner_folders",)
     if file is not None:
         return archive_file.write(file,c,BACKUP_FORMAT,names,backup_row,reminders=True)
@@ -358,6 +458,9 @@ def backup(c,file=None):
     return {"format":BACKUP_FORMAT,"version":1,"tables":tables,"reminder_state":[dict(r) for r in c.execute("SELECT * FROM note_reminder_state")]}
 
 def restore(c,d):
+    """Validate and replace the collection only after all local locks were removed."""
+    from . import privacy
+    privacy.portable(c)
     if d.get("format")!="local-notes-blocks" or d.get("version")!=1:raise ValueError("Unsupported backup format")
     tables=d.get("tables")
     if not isinstance(tables,dict) or not set(BACKUP_TABLES)<=set(tables)<=set(BACKUP_TABLES)|set(OPTIONAL_TABLES) or any(t in tables for t in points.TABLES) and not all(t in tables for t in points.TABLES):raise ValueError("Incomplete backup")

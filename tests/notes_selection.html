@@ -69,11 +69,11 @@
   document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"a",ctrlKey:true,bubbles:true,cancelable:true}));
   const mixedClip=new DataTransfer();document.dispatchEvent(new ClipboardEvent("copy",{clipboardData:mixedClip,bubbles:true,cancelable:true}));
   eq("nested table included in document copy",mixedClip.getData("text/plain"),"left\nFind this\tOther\nright");
-  button("Bold").click();eq("only text runs formatted",NoteBlocks.blocks()[0].columns[0][0].runs[0].marks,["bold"]);
-  eq("table unchanged by rich formatting",NoteBlocks.blocks()[0].columns[0][1].rows,[["Find this","Other"]]);
+  button("Bold").click();eq("nested text runs formatted",NoteBlocks.blocks()[0].columns[0][0].runs[0].marks,["bold"]);
+  eq("nested table cells receive bold",NoteBlocks.blocks()[0].columns[0][1].rows,[[[{text:"Find this",marks:["bold"]}],[{text:"Other",marks:["bold"]}]]]);
   button("Clear selection").click();await wait();
   document.getElementById("find-replace").click();await wait();
-  const mixedDialog=document.querySelector(".notes-find-dialog"),[mf,mr]=mixedDialog.querySelectorAll("input[type=text]");mf.value="Find this";mf.dispatchEvent(new Event("input"));eq("search nested table cell",mixedDialog.querySelector(".notes-find-count").textContent,"1 / 1");mr.value="Replaced";button("Replace all").click();await wait();eq("replace in nested table",NoteBlocks.blocks()[0].columns[0][1].rows,[["Replaced","Other"]]);mixedDialog.close();await wait();
+  const mixedDialog=document.querySelector(".notes-find-dialog"),[mf,mr]=mixedDialog.querySelectorAll("input[type=text]");mf.value="Find this";mf.dispatchEvent(new Event("input"));eq("search nested table cell",mixedDialog.querySelector(".notes-find-count").textContent,"1 / 1");mr.value="Replaced";button("Replace all").click();await wait();eq("replace in nested table",NoteBlocks.blocks()[0].columns[0][1].rows,[[[{text:"Replaced",marks:["bold"]}],[{text:"Other",marks:["bold"]}]]]);mixedDialog.close();await wait();
   eq("old insertion target invalidated",target.valid(),false);
   NoteBlocks.load(old);
   out.textContent="PASS: selection formatting, color, find/replace, collapsed content, literal match, delete block";

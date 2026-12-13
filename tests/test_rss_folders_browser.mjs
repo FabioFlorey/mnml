@@ -236,8 +236,8 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
  const generatedFixture=library.feeds.find(f=>f.title==="Generated fixture");
  assert.equal(generatedFixture.source_kind,"javascript");assert.equal(generatedFixture.source_rule,"html>body>main>article");
  await fetch(origin+"/api/rss/delete",{method:"POST",headers:{"X-Local-RSS":"1","Content-Type":"application/json"},body:JSON.stringify({id:generatedFixture.id})});
- await ev("location.reload()");
- await until("!!document.querySelector('#add')&&!document.querySelector('#add').disabled","Reload after generated fixture");
+ await ev("window.fixtureReloading=true;location.reload()");
+ await until("!window.fixtureReloading&&typeof ready!=='undefined'&&ready&&!!document.querySelector('#category-menu .rss-folder-menu')&&!document.querySelector('#add').disabled","Reload after generated fixture");
 
  const subscriptions=async selector=>{
   await ev(`document.querySelector(${JSON.stringify(selector)}).dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true}))`);
@@ -720,7 +720,8 @@ http.serve_forever()`,dir],{stdio:["ignore","pipe","inherit"],env:{...process.en
     const layout=await ev(`(()=>{const rows=[...document.querySelectorAll('.rss-views,.rss-unread-switch,.rss-category-actions,.rss-list-toolbar')],rects=rows.map(n=>n.getBoundingClientRect());return {heights:rects.map(r=>r.height),gaps:rects.slice(1).map((r,i)=>r.top-rects[i].bottom),borders:rows.map(n=>{const s=getComputedStyle(n);return parseFloat(s.borderTopWidth)+parseFloat(s.borderBottomWidth)}),minTarget:Math.min(...rows.flatMap(n=>[...n.querySelectorAll('button:not([hidden])')].filter(b=>b.getClientRects().length).map(b=>Math.min(b.getBoundingClientRect().width,b.getBoundingClientRect().height))))}})()`);
     assert.ok(layout.heights.every(h=>h>=44&&h<=46),JSON.stringify(layout));
     if(route.startsWith("/rss/category/")&&height<520&&width>=600){
-     assert.ok(Math.abs(layout.gaps.at(-1)+44)<1&&layout.gaps.slice(0,-1).every(g=>g>=-1),JSON.stringify(layout));
+     assert.ok(Math.abs(layout.gaps[0])<1&&layout.gaps.slice(1).every(/** Require the remaining controls to share row two. */ g=>Math.abs(g+44)<1),JSON.stringify(layout));
+     assert.ok(await ev("(()=>{const [toggle,actions,sort]=[...document.querySelectorAll('.rss-unread-switch,.rss-category-actions,.rss-list-toolbar')].map(n=>n.getBoundingClientRect());return toggle.right<=actions.left+1&&actions.right<=sort.left+1})()"),"Landscape controls do not overlap");
     }else assert.ok(layout.gaps.every(g=>Math.abs(g)<1),JSON.stringify(layout));
     assert.ok(layout.borders.every(b=>b===0),JSON.stringify(layout));
     assert.ok(layout.minTarget>=43.5,JSON.stringify(layout));

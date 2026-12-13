@@ -431,3 +431,56 @@ async function results(reset = true, preserve = false, target = null) {
     }
   }
 }
+
+/** Refresh selected subscriptions with two workers, pausing automatic work while hidden. */
+async function refresh(feeds = data.feeds, automatic = false) {
+  if (busy || !feeds.length) return;
+  busy = true;
+  let done = 0,
+    added = 0,
+    errors = 0;
+  status('0 / ' + feeds.length);
+  try {
+    const queue = [...feeds];
+    /** Drain the shared queue, leaving unseen background entries for a later refresh. */
+    async function worker() {
+      while (queue.length) {
+        if (automatic && document.hidden) break;
+        const f = queue.shift();
+        attempts.set(f.id, Date.now());
+        try {
+          const r = await api('refresh', { id: f.id });
+          if (r.error) errors++;
+          else added += r.new || 0;
+        } catch {
+          errors++;
+        }
+        status(++done + ' / ' + feeds.length);
+      }
+    }
+    await Promise.all([worker(), worker()]);
+    await load();
+    status('+' + added + ' new' + (errors ? ' · ' + errors + ' failed' : ''));
+  } finally {
+    busy = false;
+    if (reading) await renderReader();
+  }
+}
+let filterBusy = false;
+/** Persist the unread filter and reload the first result page once. */
+async function setUnread(value) {
+  if (!reading || !ready || filterBusy) { if ($('unread')) $('unread').checked = unread; return; }
+  filterBusy = true;
+  offset = listStart = 0;
+  unread = value;
+  try {
+    localStorage.setItem('rss-unread', String(unread));
+  } catch {}
+  try {
+    await load();
+  } catch (e) {
+    status(e.message);
+  } finally {
+    filterBusy = false;
+  }
+}

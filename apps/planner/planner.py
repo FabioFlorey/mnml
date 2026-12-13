@@ -216,22 +216,24 @@ def examples(c):
 
 
 def action(c, name, d):
+    """Filter phone projections and authorize changes within their database transaction."""
     if not isinstance(d, dict):
         raise ValueError("Invalid request")
-    if name in (
-        "planner_list",
-        "planner_get",
-        "planner_calendar",
-        "planner_get_note_date",
-        "planner_references",
-    ):
-        c.execute("BEGIN")
+    from . import privacy
+    if name == "planner_note_filters":
+        from . import note_filters
+        return note_filters.action(c, d)
+    read = name in ("planner_list", "planner_get", "planner_calendar", "planner_get_note_date",
+                    "planner_references", "planner_folders") or not d
+    c.execute("BEGIN" if read else "BEGIN IMMEDIATE")
+    access = privacy.Access(c, phone=True)
+    access.bind(c)
+    access.guard(c, name, d)
     if name in (
         "planner_collection",
         "planner_delete_reminder",
         "planner_examples",
     ):
-        c.execute("BEGIN IMMEDIATE")
         return (
             set_collection(c, d)
             if name == "planner_collection"
@@ -241,21 +243,21 @@ def action(c, name, d):
                 else examples(c)
             )
         )
-    if name == "planner_note_filters":
-        from . import note_filters
-
-        return note_filters.action(c, d)
     if name == "planner_folders":
         from . import folders
 
-        return {"folders": folders.list_folders(c, d.get("kind", "note"))}
+        return {"folders": [r for r in folders.list_folders(c, d.get("kind", "note"))
+                            if r["id"] not in access.folders]}
     if name == "planner_list":
         all_records = records(c)
         owners = graph_check(all_records)
-        rollups = project_rollups(all_records, forecasts=False)
+        unavailable = access.records | access.partial
+        complete = {i: r for i, r in all_records.items() if i not in unavailable}
+        rollups = project_rollups(complete, forecasts=False)
         return {
+            **({"protected_records": access.targets} if access.targets else {}),
             "records": [
-                {
+                access.decorate(r["kind"], {
                     **summary(rollups[r["id"]]),
                     **(
                         collection_meta(c, r["kind"], r["id"])
@@ -268,8 +270,8 @@ def action(c, name, d):
                     "parent": primary_project(r["id"], owners),
                     "parents": list(owners.get(r["id"], ())),
                     "ancestors": list(ancestors(r["id"], owners)),
-                }
-                for r in all_records.values()
+                })
+                for r in complete.values()
             ]
         }
     if name == "planner_laptop_settings":
@@ -285,7 +287,6 @@ def action(c, name, d):
         minutes = d.get("minutes")
         if type(minutes) is not int or not 1 <= minutes <= 1440:
             raise ValueError("Invalid session duration")
-        c.execute("BEGIN IMMEDIATE")
         c.execute(
             "INSERT INTO planner_preferences VALUES('laptop_minutes',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
             (str(minutes),),
@@ -298,7 +299,6 @@ def action(c, name, d):
     if name == "planner_reminder_privacy":
         owner = uid(d.get("owner"))
         rid = uid(d.get("id"))
-        c.execute("BEGIN IMMEDIATE")
         if not c.execute(
             "SELECT 1 FROM note_reminder_state WHERE note_id=? AND block_id=?",
             (owner, rid),
@@ -315,7 +315,6 @@ def action(c, name, d):
         return {"hidden": d["hidden"]}
     if name == "planner_record_privacy":
         id = uid(d.get("id"))
-        c.execute("BEGIN IMMEDIATE")
         r = get(c, id)
         if r["revision"] != revision(d.get("revision")):
             raise ValueError("Record changed in another view")
@@ -326,7 +325,6 @@ def action(c, name, d):
         return get(c, id)
     if name == "planner_note_privacy":
         id = uid(d.get("id"))
-        c.execute("BEGIN IMMEDIATE")
         if not c.execute("SELECT 1 FROM notes WHERE id=?", (id,)).fetchone():
             raise ValueError("Save the note first")
         key = "hidden_note:" + id
@@ -351,7 +349,6 @@ def action(c, name, d):
         value = d.get("region")
         if value not in HOLIDAY_REGIONS:
             raise ValueError("Unsupported holiday region")
-        c.execute("BEGIN IMMEDIATE")
         if "expected" in d and holiday_rules(
             d["expected"]
         ) != optional_holidays(c):
@@ -392,9 +389,14 @@ def action(c, name, d):
     if name == "planner_delete":
         return delete(c, d)
     if name == "planner_calendar":
+        if access.blocked:
+            from . import reminders
+            ids = {r[0] for r in c.execute("SELECT id FROM planner_records")} - access.records - access.partial
+            notes = {r[0] for r in c.execute("SELECT id FROM notes WHERE fp_visible(id)")}
+            return calendar(c, d, visible_ids=ids, visible_note_ids=notes,
+                            visible_reminders=[r for r in reminders.entries(c) if access.visible(r["note_id"])])
         return calendar(c, d)
     if name == "planner_note_date":
-        c.execute("BEGIN IMMEDIATE")
         id = uid(d.get("id"))
         v = day(d.get("day"))
         if not c.execute("SELECT 1 FROM notes WHERE id=?", (id,)).fetchone():

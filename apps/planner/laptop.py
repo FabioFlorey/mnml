@@ -79,14 +79,20 @@ class Pairing:
         self.reset()
 
 def visibility(c):
+    """Apply fingerprint restrictions independently of any active phone grants."""
+    from . import privacy
+    access=privacy.Access(c)
+    access.bind(c)
     records=planner.records(c);owners=planner.graph_check(records)
     visible={i for i,r in records.items() if not r["hidden"] and not planner.inherited_hidden(i,records,owners)}
-    return records,visible
+    return records,visible-access.records-access.partial
 
 def privacy_signature(c):
+    """Invalidate existing pairings even when only an empty folder was locked."""
+    from . import privacy
     records,visible=visibility(c)
     keys=[r[0] for r in c.execute("SELECT key FROM planner_preferences WHERE key LIKE 'hidden_note:%' OR key LIKE 'hidden_reminder:%' ORDER BY key")]
-    return hashlib.sha256(json.dumps([keys,sorted(set(records)-visible)],separators=(",",":")).encode()).digest()
+    return hashlib.sha256(json.dumps([keys,sorted(set(records)-visible),privacy.Access(c).locked],separators=(",",":")).encode()).digest()
 
 def project_projection(c,r,records,visible):
     members=[i for i in r["members"] if i in visible]
@@ -98,10 +104,13 @@ def project_projection(c,r,records,visible):
     return planner.view(c,r["id"])
 
 def visible_reminders(c):
+    """Omit reminders of locked owners even while their phone editor is unlocked."""
+    from . import privacy
+    access=privacy.Access(c)
     from . import reminders,features
     rows=[]
     for r in reminders.entries(c):
-        if r["hidden"] or r["owner_hidden"]:continue
+        if r["hidden"] or r["owner_hidden"] or not access.visible(r["note_id"]):continue
         row={k:v for k,v in r.items() if k not in ("hidden","owner_hidden","retry_at")}
         note=c.execute("SELECT title,blocks FROM notes WHERE id=?",(r["note_id"],)).fetchone()
         if note:
@@ -111,13 +120,16 @@ def visible_reminders(c):
     return rows
 
 def desktop_folders(c,k,records,visible):
+    """Exclude locked folders and folders containing only inaccessible items."""
+    from . import privacy
+    access=privacy.Access(c)
     from . import folders
     candidates=folders.list_folders(c,k)
     used=set();allowed=set()
     if k=="note":
         for row in c.execute("SELECT id,folder,reminder_only(blocks) AS alert FROM notes WHERE folder IS NOT NULL"):
             used.add(row["folder"])
-            if not row["alert"] and not c.execute("SELECT 1 FROM planner_preferences WHERE key=?",("hidden_note:"+row["id"],)).fetchone():allowed.add(row["folder"])
+            if access.visible(row["id"]) and not row["alert"] and not c.execute("SELECT 1 FROM planner_preferences WHERE key=?",("hidden_note:"+row["id"],)).fetchone():allowed.add(row["folder"])
     else:
         keys={planner.collection_key(k,i) for i in visible if records[i]["kind"]==k} if k!="reminder" else {planner.collection_key(k,b["note_id"],b["id"]) for b in visible_reminders(c)}
         for row in c.execute("SELECT key,value FROM planner_preferences WHERE key LIKE ?",("collection:"+k+":%",)):
@@ -125,7 +137,7 @@ def desktop_folders(c,k,records,visible):
             if fid:
                 used.add(fid)
                 if row["key"] in keys:allowed.add(fid)
-    return [f for f in candidates if f["id"] not in used or f["id"] in allowed]
+    return [f for f in candidates if f["id"] not in access.folders and (f["id"] not in used or f["id"] in allowed)]
 
 def api(c,name,data):
     """Authenticated Planner projection. No bulk export or arbitrary routes.
@@ -146,13 +158,13 @@ def api(c,name,data):
         if set(data)!={"start","end"}:raise Denied()
         # Calendar entries are built from the same authoritative owner state.
         from . import reminders
-        note_ids={r[0] for r in c.execute("SELECT id FROM notes n WHERE NOT reminder_only(n.blocks) AND NOT EXISTS(SELECT 1 FROM planner_preferences p WHERE p.key='hidden_note:'||n.id)")}
+        note_ids={r[0] for r in c.execute("SELECT id FROM notes n WHERE fp_visible(n.id) AND NOT reminder_only(n.blocks) AND NOT EXISTS(SELECT 1 FROM planner_preferences p WHERE p.key='hidden_note:'||n.id)")}
         return planner.calendar(c,data,visible_ids=visible,visible_note_ids=note_ids,visible_reminders=visible_reminders(c))
     if name=="notes":
         if data:raise Denied()
         from . import features
         rows=[]
-        for r in c.execute("SELECT * FROM notes n WHERE NOT reminder_only(n.blocks) AND NOT EXISTS(SELECT 1 FROM planner_preferences p WHERE p.key='hidden_note:'||n.id) ORDER BY pinned DESC,updated DESC,id"):
+        for r in c.execute("SELECT * FROM notes n WHERE fp_visible(n.id) AND NOT reminder_only(n.blocks) AND NOT EXISTS(SELECT 1 FROM planner_preferences p WHERE p.key='hidden_note:'||n.id) ORDER BY pinned DESC,updated DESC,id"):
             blocks=note_projection(c,r["id"],features.decode(r["blocks"]),visible)
             rows.append({"id":r["id"],"title":features.display_title(r["title"],blocks),"revision":r["revision"],"preview":features.plain(blocks)[:240],"pinned":bool(r["pinned"]),"folder":r["folder"],"updated":r["updated"]})
         return {"notes":rows}
@@ -180,13 +192,16 @@ def api(c,name,data):
     raise Denied()
 
 def note_row(c,id):
-    row=c.execute("SELECT * FROM notes n WHERE id=? AND NOT reminder_only(n.blocks) AND NOT EXISTS(SELECT 1 FROM planner_preferences p WHERE p.key='hidden_note:'||n.id)",(id,)).fetchone()
+    """Reject locked note targets, including links inside nested content."""
+    row=c.execute("SELECT * FROM notes n WHERE id=? AND fp_visible(n.id) AND NOT reminder_only(n.blocks) AND NOT EXISTS(SELECT 1 FROM planner_preferences p WHERE p.key='hidden_note:'||n.id)",(id,)).fetchone()
     if row is None:raise Denied()
     return row
 
-DESKTOP_BLOCK_TYPES={"text","transcript","h1","h2","h3","bullet","number","task","quote","code","divider","toggle","table","columns","image","web","link","page","task_link","project_link","reminder"}
+from .writing import PORTABLE
+DESKTOP_BLOCK_TYPES=PORTABLE | {"text","transcript","h1","h2","h3","bullet","number","task","quote","code","divider","toggle","table","columns","image","photos","web","link","page","task_link","project_link","reminder"}
 
 def note_projection(c,nid,blocks,visible):
+    """Filter nested content and private targets before rendering on a paired browser."""
     from . import features
     result=[]
     for b in blocks:
@@ -197,7 +212,7 @@ def note_projection(c,nid,blocks,visible):
             try:note_row(c,b["id"])
             except Denied:continue
         if kind=="reminder" and c.execute("SELECT 1 FROM planner_preferences WHERE key=?",("hidden_reminder:"+nid+":"+b["id"],)).fetchone():continue
-        if kind=="columns":
+        if "columns" in b:
             columns=[]
             for column in b["columns"]:
                 if column and "type" in column[0]:columns.append(note_projection(c,nid,column,visible))
@@ -240,6 +255,8 @@ def mutate(c,name,d):
         if d.get("operation") in ("rename","delete"):
             fid=d.get("id")
             if k=="note":
+                from . import privacy
+                if fid in privacy.Access(c).folders or c.execute("SELECT 1 FROM notes WHERE folder=? AND NOT fp_visible(id)",(fid,)).fetchone():raise Denied()
                 if c.execute("SELECT 1 FROM notes n WHERE n.folder=? AND EXISTS(SELECT 1 FROM planner_preferences p WHERE p.key='hidden_note:'||n.id)",(fid,)).fetchone():raise Denied()
             else:
                 visible_keys={planner.collection_key(k,i) for i in visible if records[i]["kind"]==k} if k!="reminder" else {planner.collection_key(k,b["note_id"],b["id"]) for b in visible_reminders(c)}
@@ -357,7 +374,7 @@ def mutate(c,name,d):
     if name in ("reminder_update","reminder_delete"):
         if set(d)-({"owner","id","revision","confirm"}|REMINDER_FIELDS):raise Denied()
         owner=planner.uid(d.get("owner"));bid=planner.uid(d.get("id"))
-        row=next((r for r in reminders.entries(c) if r["note_id"]==owner and r["id"]==bid and not r["hidden"] and not r["owner_hidden"]),None)
+        row=next((r for r in visible_reminders(c) if r["note_id"]==owner and r["id"]==bid),None)
         if row is None:raise Denied()
         rev({"revision":row["owner_revision"]})
         if name=="reminder_delete":
@@ -452,6 +469,7 @@ class Handler(BaseHTTPRequestHandler):
         if len(matches)!=1:raise Denied()
         return matches[0]
     def do_GET(self):
+        """Serve the paired editor and its explicit local asset manifest."""
         if not self.server.network_ready() or self.headers.get_all("Host")!=[self.server.origin[8:]]:return self.response(404,{"error":"Unavailable"})
         assets={"/":("laptop.html","text/html; charset=utf-8"),"/laptop.js":("laptop.js","text/javascript; charset=utf-8"),"/planner-fields.js":("../../shared/planner-fields.js","text/javascript; charset=utf-8"),"/laptop.css":("laptop.css","text/css; charset=utf-8")}
         for path,mime in (
@@ -468,7 +486,7 @@ class Handler(BaseHTTPRequestHandler):
             assets[path]=("../.."+path,mime)
         assets["/planner.css"]=("planner.css","text/css; charset=utf-8")
         assets["/notes.css"]=("notes.css","text/css; charset=utf-8")
-        for file in ("blocks.js","history.js","media.js","reminder-editor.js","laptop-notes.js","planner-controls.js","planner-editors.js","planner-task-view.js","planner-project-view.js","planner-records.js","planner-calendar.js","planner.js"):
+        for file in ("writing.js","blocks.js","history.js","media.js","reminder-editor.js","laptop-notes.js","planner-controls.js","planner-editors.js","planner-task-view.js","planner-project-view.js","planner-records.js","planner-calendar.js","planner.js"):
             assets["/"+file]=(file,"text/javascript; charset=utf-8")
         if self.path not in assets:return self.response(404,{"error":"Unavailable"})
         file,mime=assets[self.path]

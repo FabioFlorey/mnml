@@ -1,6 +1,8 @@
 """Stage only tracked application sources, never a user database or cache."""
 from pathlib import Path
 import shutil
+import tempfile
+import os
 import argparse
 import json
 import hashlib
@@ -74,14 +76,53 @@ def verify_stage(variant):
             raise SystemExit("Stale "+label+": "+", ".join(changed[:12])+"; rerun android/stage.py")
     return report
 
+def prepare_stage() -> Path:
+    """Remove obsolete generated outputs, retaining only regular staged model candidates."""
+    dest = stage / "python"
+    models = dest / "models"
+    for folder, keep in ((stage, {"python"}), (dest, {"models"}), (models, set(model_names))):
+        if folder.is_symlink():
+            raise ValueError("Unexpected staging link")
+        folder.mkdir(parents=True, exist_ok=True)
+        for child in folder.iterdir():
+            if child.name in keep and not child.is_symlink():
+                if child.is_file() == (folder == models):
+                    continue
+            if child.is_symlink() or not child.is_dir():
+                child.unlink()
+            else:
+                shutil.rmtree(child)
+    return dest
+
+
+def stage_model(source: Path, target: Path, digest: str) -> None:
+    """Reuse a digest-matching staged model or atomically replace it after verifying copied bytes."""
+    if target.is_file():
+        with target.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() == digest:
+                return
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as out:
+        temporary = Path(out.name)
+    try:
+        shutil.copyfile(source, temporary)
+        with temporary.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+                raise ValueError("Invalid model copy: " + source.name)
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def generate(variant):
+    """Stage tracked inputs for one variant and record verified source and generated inventories.
+
+    Reuse only independently verified speech models. A stale input or an
+    unexpected source stops the build before a new stamp can be issued.
+    """
     profile=variants[variant]["profile"]
     tracked=application_paths()
     before=build_inventory(tracked, variant)
-    if stage.exists():
-        shutil.rmtree(stage)
-    dest = stage / "python"
-    dest.mkdir(parents=True)
+    dest = prepare_stage()
     (dest/"runtime_variant.py").write_text("RUNTIME_PORT = "+str(variants[variant]["port"])+"\n")
     for name in tracked:
         source = root / name
@@ -92,11 +133,12 @@ def generate(variant):
         shutil.copyfile(file, dest / file.name)
     shutil.copytree(root / "android/assets/nfc", dest / "apps/nfc")
     models = root / "android/native-models"
-    (dest / "models").mkdir()
+    fingerprints = {item["path"]: item["sha256"] for item in before}
     for name, digest in {"small-q5_1.bin":"ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb","vad.bin":"2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987"}.items():
-        with (models / name).open("rb") as f:
-            if hashlib.file_digest(f,"sha256").hexdigest()!=digest:raise ValueError("Invalid model checksum: "+name)
-        shutil.copyfile(models / name, dest / "models" / name)
+        source = models / name
+        if fingerprints[str(source.relative_to(root))] != digest:
+            raise ValueError("Invalid model checksum: " + name)
+        stage_model(source, dest / "models" / name, digest)
     (dest / "models" / "__init__.py").touch()
     # Generate Android page authorization from the same route contract as HTTP.
     import sys

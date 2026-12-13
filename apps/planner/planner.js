@@ -1,4 +1,5 @@
 'use strict';
+/** Coordinate collection actions and native-only protection across Planner views. */
 const Planner = (() => {
   const el = AppUI.element,
     api = (name, data = {}) =>
@@ -337,6 +338,46 @@ const Planner = (() => {
     apply(filters.find((f) => f.id === chosen));
   }
   collectionNavigation();
+  /** Show the note policy only inside the admitted editor. Other entities retain their row menus. */
+  function fingerprintButtons(kind, record) {
+    if (window.mnmlLaptop || !window.PeaNative?.plannerFingerprintAvailable?.()) return [];
+    if (kind === 'note' && !record.revision) return [];
+    const op = record.fingerprint ? 'remove' : 'protect';
+    const name = record.fingerprint ? 'Remove fingerprint protection' : 'Protect with fingerprint';
+    const command = btn(name, /** Scrub cached previews before requesting protection. */ async () => {
+      if (op === 'protect' && (kind === 'folder' || kind === 'note')) {
+        // Purge pre-protection previews, details and tags. Keep pending deletion markers.
+        await NotesLocal.clear('cache');
+      }
+      window.PeaNative.plannerFingerprint(op, kind, record.id);
+    });
+    AppIcons.set(command, 'fingerprint', name, true);
+    return [command];
+  }
+
+  /** Render anonymous numbered targets outside search results, pickers and editor data. */
+  function fingerprintRows(target, entries = []) {
+    const native = window.PeaNative;
+    if (native?.plannerUnlocked?.()) {
+      const lock = btn('Lock now', /** Revoke the complete foreground session. */ () => native.plannerFingerprint('lock', '', ''));
+      AppIcons.set(lock, 'fingerprint', 'Lock now', true);
+      lock.classList.add('planner-protected');
+      target.append(lock);
+    }
+    const labels = {folder: 'Protected folder',
+                    project: 'Protected project', task: 'Protected task'};
+    for (const entry of entries) {
+      const label = tr(labels[entry.kind]) + ' · ' + entry.number;
+      const button = btn(label, /** Request the matching native challenge. */ () => native.plannerFingerprint('unlock', entry.kind, entry.id));
+      AppIcons.set(button, 'fingerprint', label, true);
+      button.classList.add('planner-protected');
+      button.setAttribute('aria-label', tr('Unlock with fingerprint') + ' · ' + label);
+      button.disabled = !native?.plannerFingerprintAvailable?.();
+      target.append(button);
+    }
+  }
+
+  /** Build a Planner collection or editor from the current authorized projection. */
   async function page() {
     const target = document.getElementById('planner-content');
     if (!target) return;
@@ -501,9 +542,11 @@ const Planner = (() => {
       ],
       kind
     );
+    /** Keep protected placeholders outside sorted record data and filtered searches. */
     async function load() {
       const request = ++epoch,
-        list = (await api('list')).records.filter((r) => r.kind === kind);
+        result = await api('list'),
+        list = result.records.filter((r) => r.kind === kind);
       if (request !== epoch) return;
       const { q, filter, sort, scope, folder } = tools.state;
       const rows = list.filter(
@@ -539,7 +582,13 @@ const Planner = (() => {
         );
       });
       target.replaceChildren();
-      if (!rows.length)
+      const protectedRows = !q && scope === 'all' && filter === 'all'
+        ? (result.protected_records || []).filter(
+            /** A protected child must also be unlockable from its parent collection. */
+            r => r.kind === kind || (kind === 'project' && r.member)
+          ) : [];
+      fingerprintRows(target, protectedRows);
+      if (!rows.length && !protectedRows.length)
         target.append(el('p', tr('No records'), 'planner-muted'));
       for (const r of rows) {
         const row = el('article', undefined, 'planner-row planner-record-row'),
@@ -558,11 +607,13 @@ const Planner = (() => {
         row.append(a);
         if (kind === 'task')
           row.append(el('small', r.completed + ' / ' + r.total));
+        if (r.fingerprint) a.prepend(AppIcons.svg('fingerprint'));
         if (r.pinned) row.append(pinIcon());
         if (r.hidden || r.inherited_hidden) row.append(secretIcon());
         const actions = rowMenu(
           kind === 'task' ? 'Task actions' : 'Project actions',
           [
+            ...fingerprintButtons(kind, r),
             pinButton(r.pinned, async (pinned) => {
               await api('collection', { kind, owner: r.id, pinned });
               await load();
@@ -680,6 +731,8 @@ const Planner = (() => {
     refresh,
     laptopSettings,
     notePrivacy,
+    fingerprintButtons,
+    fingerprintRows,
     holdRow,
     secretButton,
     secretIcon,

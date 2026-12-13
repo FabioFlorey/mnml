@@ -804,3 +804,13 @@ audio.mesh-media{width:min(230px,65vw);height:44px}
 #sensor-chart .history-line.optical-green2{stroke-dasharray:4 3}
 
 .tools-app .tool-commands>.tool-switch{flex:0 1 auto;min-width:0;font:.8rem/1.35 var(--ui-font);padding:0 .25rem;gap:.25rem}
+
+/* Keep the primary gauge and time trace legible when they share a short stage.
+   The trace observer owns the SVG-to-screen ratio. Keep all samples and endpoints. */
+.tools-app #instrument-view[data-primary-trace=true] #instrument-graphic .instrument-text{font-size:var(--reading-size,10px)}
+.tools-app #instrument-view[data-primary-trace=true] #instrument-graphic[data-small-scale] [data-minor-tick],
+.tools-app #instrument-graphs-primary [data-small-scale] .ping-axis:nth-of-type(2),
+.tools-app #instrument-graphs-primary [data-small-scale] .ping-axis:nth-of-type(5){display:none}
+.tools-app #instrument-graphs-primary .history-chart .ping-axis{font-size:var(--reading-size,9px)}
+.tools-app #instrument-graphs-primary [data-small-scale] .ping-axis:nth-of-type(-n+3){transform:translateX(-64px)}
+.tools-app #instrument-graphs-primary [data-small-scale] .ping-axis:nth-of-type(n+4){transform:translateY(8px)}

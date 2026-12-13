@@ -36,6 +36,7 @@ sys.modules["java"]=types.SimpleNamespace(jclass=lambda _: NativeStub)
 import pea_runtime as runtime
 
 def main():
+    """Exercise staged Android endpoints with isolated records and simulated native capabilities."""
     # Expected disconnects are quiet. Genuine failures remain visible,
     # but repeated failures do not expose private exception text.
     runtime._diagnostic_times.clear()
@@ -211,6 +212,17 @@ def main():
             assert request("GET",path)[0]==403
             assert request("GET",path,app="Planner",extra={"Sec-Fetch-Site":"cross-site"})[0]==403
             assert request("GET","/api/planner/image/"+note["id"]+"/"+image_id,app="Planner")[0]==404
+            runtime.fingerprint_action("protect","note",owner)
+            assert request("GET",path,app="Planner",extra={"Range":"bytes=2-9"})[0]==404
+            assert request("POST","/api/planner/backup_file",app="Planner")[0]==403
+            grant=runtime.fingerprint_action("unlock","note",owner)
+            with patch.object(NativeStub,"plannerGrants",create=True,return_value=json.dumps([grant])):
+                assert request("GET",path,app="Planner")== (200,original)
+                assert request("POST","/api/planner/backup_file",app="Planner")[0]==403
+            assert request("GET",path,app="Planner")[0]==404
+            with patch.object(NativeStub,"plannerGrants",create=True,return_value=json.dumps([grant])):
+                runtime.fingerprint_action("remove","note",owner)
+            print("PASS: native-only grant, image ranges, relock and blocked plaintext export")
             assert request("POST","/api/planner/delete",{"id":owner},app="Planner")[0]==200
             assert request("GET",path,app="Planner")[0]==404
             print("PASS: metadata-only note, streamed binary image, exact ranges, origin/authentication/ownership and deletion")
@@ -232,6 +244,16 @@ def main():
             assert request("GET",route,extra={"Range":"bytes=-17"})==(206,recorded[-17:])
             assert request("GET",route,extra={"Range":"bytes=999999999-"})[0]==416
             assert request("GET",route)==(200,recorded)
+            runtime.fingerprint_action("protect","note",nid)
+            assert request("GET",route,extra={"Range":"bytes=-17"})[0]==404
+            with patch.object(NativeStub,"postReminder",return_value=True) as private_alert:
+                runtime.notify({"id":str(uuid.uuid4()),"note_id":nid,"title":"Fixture secret","description":"Private content"})
+                assert private_alert.call_args.args[1:]==("Planner","🔒","","",0)
+            grant=runtime.fingerprint_action("unlock","note",nid)
+            with patch.object(NativeStub,"plannerGrants",create=True,return_value=json.dumps([grant])):
+                assert request("GET",route,extra={"Range":"bytes=-17"})==(206,recorded[-17:])
+                runtime.fingerprint_action("remove","note",nid)
+            print("PASS: private recording ranges and generic protected reminder")
             assert request("POST","/api/planner/delete_audio",{"id":nid,"asset":aid},app="Planner")[0]==200
             assert request("GET",route)[0]==404
             print("PASS: atomic >8 MiB recording upload, metadata-only note, authenticated byte ranges and deletion")
@@ -249,7 +271,16 @@ def main():
             now=int(time.time())
             nid,bid=str(uuid.uuid4()),str(uuid.uuid4())
             fixture={"id":nid,"revision":0,"title":"Reminder fixture","blocks":[{"type":"reminder","id":bid,"title":"Fixture","description":"","due":now-1,"repeat":"once","enabled":True}]}
-            assert request("POST","/api/planner/save",fixture,app="Planner")[0]==200
+            # POST returns its body before the worker schedules notifications.
+            # Keep notifications disabled until that worker finishes the save.
+            registration=threading.Event()
+            def after_save(due):
+                """Signal completion of the disabled-notifications scheduling pass."""
+                registration.set()
+            with patch.object(NativeStub,"scheduleReminder",side_effect=after_save) as initial:
+                assert request("POST","/api/planner/save",fixture,app="Planner")[0]==200
+                assert registration.wait(5),"No scheduling callback after saving reminder"
+                initial.assert_called_with(0)
             scheduled=[];posted=[];removed=[]
             with patch.object(NativeStub,"notificationsAllowed",return_value=True),patch.object(NativeStub,"scheduleReminder",side_effect=lambda t:scheduled.append(t)),patch.object(NativeStub,"postReminder",side_effect=lambda *a:posted.append(a) or True),patch.object(NativeStub,"removeReminder",side_effect=lambda v:removed.append(v)):
                 runtime.schedule_notes()

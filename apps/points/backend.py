@@ -38,8 +38,19 @@ def validate_row(table,row):
     return row
 
 def action(c,op,d):
+    """Dispatch local waypoint operations on the caller's connection.
+
+    Omit folder for the full picker. An empty folder selects unfiled rows.
+    Folder browsing returns only fields needed by library rows and editing.
+    """
     if op=="points_list":
-        return {"points":[dict(r) for r in c.execute("SELECT * FROM points ORDER BY name COLLATE NOCASE,captured DESC")],
+        order=" ORDER BY name COLLATE NOCASE,captured DESC"
+        if "folder" in d:
+            folder=uid(d["folder"]) if d["folder"] else None
+            rows=c.execute("SELECT id,name,folder,accuracy FROM points WHERE folder IS ?"+order,(folder,))
+        else:
+            rows=c.execute("SELECT * FROM points"+order)
+        return {"points":[dict(r) for r in rows],
                 "folders":[dict(r) for r in c.execute("SELECT * FROM point_folders ORDER BY name COLLATE NOCASE")]}
     if op=="point_get":
         row=c.execute("SELECT * FROM points WHERE id=?",(uid(d["id"]),)).fetchone()

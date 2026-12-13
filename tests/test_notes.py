@@ -25,6 +25,32 @@ class Notes(unittest.TestCase):
         self.temp.cleanup()
     def create(self,**kwargs):
         return notes.action("save",{"id":str(uuid.uuid4()),"revision":0,"title":"Test","blocks":[paragraph("Rich text example")],**kwargs})
+    def test_move_nested_file_and_phone_link(self):
+        """A stale destination cannot consume source content. A committed move remaps its bytes once."""
+        aid = str(uuid.uuid4())
+        phone = {"text":"Call", "href":"tel:+39000000", "marks":["bold"]}
+        group = {"type":"callout", "runs":[], "tone":"tip", "columns":[[
+            {"type":"table", "rows":[[[phone]]]},
+            {"type":"attachment", "label":"field.txt", "asset":aid},
+        ]]}
+        source = self.create(blocks=[group, paragraph("Keep")], assets=[
+            {"id":aid, "mime":"application/octet-stream", "data":"bW5tbA=="}
+        ])
+        target = self.create()
+        request = {"id":source["id"], "newid":target["id"], "revision":source["revision"],
+                   "target_revision":target["revision"], "indices":[0], "move":True}
+        with self.assertRaises(ValueError):
+            notes.action("transfer_blocks", {**request, "target_revision":0})
+        self.assertEqual(notes.action("get", {"id":source["id"]})["blocks"], source["blocks"])
+        notes.action("transfer_blocks", request)
+        moved = notes.action("get", {"id":target["id"]})
+        table, file = moved["blocks"][-1]["columns"][0]
+        self.assertEqual(table["rows"][0][0], [phone])
+        self.assertNotEqual(file["asset"], aid)
+        self.assertEqual(moved["assets"][0]["id"], file["asset"])
+        self.assertEqual(moved["assets"][0]["data"], "bW5tbA==")
+        self.assertEqual(notes.action("get", {"id":source["id"]})["blocks"], [paragraph("Keep")])
+
     def test_block_colors_and_transcripts(self):
         blocks=[{**paragraph("Normal text"),"color":"grey"},{"type":"transcript","runs":[{"text":"Searchable generated speech","marks":[]}],"color":"lavender"}]
         n=self.create(blocks=blocks)
@@ -70,6 +96,32 @@ class Notes(unittest.TestCase):
         self.assertEqual(notes.action("get",{"id":n["id"]})["blocks"],[block])
         for bad in ([],[[]],[[],[],[],[]],[[],[{"text":"bad","marks":["invalid"]}]],[[{"text":"bad","href":"javascript:alert(1)"}],[]]):
             with self.assertRaises(ValueError):notes.features.validate_blocks([{"type":"columns","columns":bad}])
+
+    def test_photo_story_round_trip(self):
+        """Keep local photo references, captions and row boundaries through copy, history and restore."""
+        aid=str(uuid.uuid4())
+        picture=io.BytesIO()
+        Image.new("RGB",(4,3),"red").save(picture,format="PNG")
+        asset={"id":aid,"mime":"image/png","data":base64.b64encode(picture.getvalue()).decode()}
+        image={"type":"image","asset":aid,"alt":"Harbour","size":"full"}
+        group={"type":"photos","images":[image,image,image],"layout":"photoset","width":"text","rows":[1,2]}
+        columns={"type":"columns","ratio":"left-wide","columns":[[image],[]]}
+        blocks=[group,columns,{**group,"rows":[3]}]
+        n=self.create(blocks=blocks,assets=[asset])
+        self.assertEqual(n["blocks"],blocks)
+        self.assertEqual(notes.action("list",{"q":"Harbour"})["total"],1)
+        clone=notes.action("duplicate",{"id":n["id"],"newid":str(uuid.uuid4())})
+        self.assertEqual(len(clone["assets"]),1)
+        self.assertNotEqual(clone["assets"][0]["id"],aid)
+        self.assertEqual(notes.features.refs(clone["blocks"]),{clone["assets"][0]["id"]})
+        notes.action("save",{**n,"blocks":[paragraph("changed")],"assets":[]})
+        backup=notes.action("backup",{})
+        notes.action("restore_backup",{"confirm":True,"backup":backup})
+        self.assertEqual(notes.action("revision",{"id":n["id"],"revision":1})["blocks"],blocks)
+        for bad in ({"rows":[True,2]},{"rows":[1]},{"rows":[4]},{"layout":"unknown"},{"layout":"stack"},
+                    {"images":[group]},{"images":[{"type":"image","url":"https://example.invalid"}]}):
+            with self.assertRaises(ValueError):
+                notes.features.validate_blocks([{**group,**bad}])
 
     def test_image_display_metadata(self):
         aid=str(uuid.uuid4())

@@ -4,7 +4,70 @@ All subsequent implementation passes must update this file. The published
 v1.0.0 baseline is immutable; unreleased changes do not imply release
 approval.
 
-## [Unreleased] — 2026-12-07
+## [1.0.2] — 2026-12-13
+
+- Update the Android package to version code 112 for in-place upgrades.
+
+- Give Notes commands short English and Italian labels. Group row and
+  column commands separately and distinguish insertion, movement and
+  deletion with directional icons.
+- Let a second Backspace or Delete in a cleared cell remove its row.
+  Ask first if the row contains other content. Preserve the final row,
+  keep the caret in the same column and support Undo.
+
+- Add callouts, files, document excerpts, sketches, contacts, events, routes,
+  citations, calculations, live contents, shared passages and filtered
+  collections to Notes. Reuse the block picker and nested editing commands.
+- Support named phone, message, email, map, web and internal destinations
+  in rich text and table cells. Use explicit Android handoffs.
+- Add grouped editing, directional drops, row and column moves, task creation,
+  media markers, captions and revision-checked transfers between notes.
+
+- Show saved note titles in the usual phone list and search order without
+  protection badges. Require an independent fingerprint on each opening,
+  even inside an unlocked folder. Move protection controls into Note settings.
+
+- Enable inline formatting and links in Notes tables, plus selection and
+  copying of cells, rows, columns or entire tables. Enter inserts a row.
+  Shift+Enter and the mobile line-break button stay inside a cell.
+- Continue typing below or beside blocks. Mix headings, lists, tables,
+  quotes and photo groups inside columns. Add swipeable photo carousels,
+  local image zoom and contents navigation inside column layouts.
+- Wait for post-save scheduling in the Android host smoke check so the
+  notification permission change cannot race the reminder fixture.
+
+- Add optional fingerprint-only access to Notes folders, notes, projects
+  and tasks on Android. Restrict previews, media, linked content and
+  reminders. Reauthenticate after backgrounding. Exclude protected data
+  from laptop sessions and block plaintext Planner backups while locks exist.
+
+- Add local photo groups to Planner Notes on the phone and paired laptop.
+  Mix Stack, Masonry and Photoset layouts, choose row counts and widths,
+  reorder or caption photos and navigate by heading or visible image.
+  Mixed columns can use equal widths, 3:2 or 2:3.
+- Address F037–F042. Resolve Italian controls after registering translations,
+  separate magnetic labels, reframe dice on rotation and keep graph type
+  and curved playfield strokes legible across screen sizes.
+
+- Address F001–F036 in the repository audit. Revalidate shell assets with
+  ETags, version offline caches by content, resolve offline aliases and
+  declare the browser icon consistently.
+- Keep Planner inert on failed startup, label cached results, bound saved
+  searches and reconcile committed rows. Preserve later edits during a
+  conflict copy, serialize retries and avoid quadratic deletion checks.
+- Protect pending Media work during browser navigation, inspect raster
+  headers before decoding, and add accessible crop and playfield controls.
+- Refresh publisher fields without resetting RSS user state, share preference
+  reads, scope deferred scripts to their views and restore landscape fit.
+  Fetch Points by folder and label the folder editor.
+- Support browsers missing static abort helpers, reuse numeric formatters,
+  localize calendar and camera strings, and pin the host RSS regex engine.
+- Reuse verified staged models, publish the APK and matching verification
+  records, and select the startup message in the configured app language.
+- Exercise failed requests, offline rows, delayed conflict copies, keyboard
+  interactions, folder queries, refreshed articles and test cleanup.
+
+### Earlier changes since 1.0.1
 
 - Establish host workspace hygiene: use scoped temporary directories with
   cleanup on completion, and consolidate retained evidence/rollback material

@@ -27,6 +27,23 @@ class RSS(unittest.TestCase):
     def fetch_feed(self,f):
         with patch.object(rss,"fetch",side_effect=lambda u,**kw:(FEED,u,{"url":u,"etag":"abc","modified":"yesterday"})):
             return rss.refresh(f)
+    def test_publisher_edit_preserves_local_state(self):
+        """Refresh one GUID and verify metadata, content and local read state together."""
+        feed = self.feed()
+        self.fetch_feed(feed)
+        with rss.db() as c:
+            c.execute("UPDATE items SET read=1 WHERE title='Quantum article'")
+            original = c.execute("SELECT id FROM items WHERE title='Quantum article'").fetchone()[0]
+        updated = FEED.replace(b"Quantum article",b"Revised").replace(b"Science and technology.",b"Updated.").replace(b"/a?",b"/b?")
+        with patch(__name__ + ".FEED", updated):
+            self.assertEqual(self.fetch_feed(feed)["new"],0)
+        with rss.db() as c:
+            row = c.execute("SELECT i.id,read,title,url,summary,content FROM items i JOIN reader_content r ON i.id=r.item_id WHERE i.id=?",(original,)).fetchone()
+            self.assertEqual(tuple(row[:3]),(original,1,"Revised"))
+            self.assertIn("/b?",row["url"])
+            for key in ("summary","content"):
+                self.assertIn("Updated.",row[key])
+
     def test_custom_preferences_round_trip(self):
         self.assertEqual(rss.state()["preferences"]["auto_extract"],0)
         values={"foreground":17,"background":721,"retention":1379,"days":43,"image_mb":73,"images":0,"auto_extract":1}

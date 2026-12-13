@@ -1,5 +1,6 @@
 "use strict";
 const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={},MediaBack={};
+/** Bind import, edit and navigation state for this Media document. */
 (()=>{
  const views=[...document.querySelectorAll(".media-main-nav [data-view]")];
  const panels=[...document.querySelectorAll(".media-panel")];
@@ -32,6 +33,7 @@ const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={},MediaBack={};
  window.addEventListener("hashchange",show);
  document.addEventListener("visibilitychange",show);
  show();
+ /** Manage a local image selection and release its object URL on replacement or exit. */
  function setup(kind){
   const picker=document.getElementById(kind+"-file");
   const open=document.getElementById("open-"+kind);
@@ -68,6 +70,7 @@ const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={},MediaBack={};
   async function closeEditor(){if(cancelImport())return;if(!crop.unsaved()||await AppUI.ask("Discard unsaved image edits?",null,{title:"Close image",confirmLabel:"Discard"}))release();}
   close.addEventListener("click",closeEditor);
   MediaBack.images=()=>{if(cancelImport())return true;if(!objectURL)return false;closeEditor();return true;};
+  /** Validate and decode a selection, retaining the current editor until the candidate succeeds. */
   async function importFile(file,owned=false){
    if(!file||request)return false;
    const raw=rawPattern.test(file.name)||/^image\/x-(?:adobe-dng|canon-cr[23]|nikon-nef|sony-arw|fuji-raf|panasonic-rw2|olympus-orf|pentax-pef|raw)$/.test(file.type);
@@ -78,12 +81,17 @@ const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={},MediaBack={};
    open.hidden=true;close.hidden=actions.hidden=false;message(raw?"Developing RAW locally…":"Opening image…");
    const controller=new AbortController();request=controller;replace.disabled=open.disabled=true;
    try{
+    if(!raw){
+     await rasterDimensions(file,16384);
+     if(token!==epoch)return false;
+    }
     if(raw||!owned){
      if(raw){
       const response=await fetch("/api/media/edit?kind=image&op=raw",{method:"POST",body:file,headers:{"Content-Type":"application/octet-stream","X-Local-Media":"1"},signal:controller.signal,cache:"no-store"});
       if(!response.ok){const error=await response.json().catch(()=>({}));throw Error(error.error||"RAW development failed.");}
       const blob=await response.blob();if(token!==epoch)return false;
       if(!blob.size||blob.type!=="image/png")throw Error("Invalid RAW output.");
+      await rasterDimensions(blob,16384);if(token!==epoch)return false;
       file=new File([blob],file.name.replace(/\.[^.]+$/,"")+".png",{type:"image/png"});
      }else{const bytes=await file.arrayBuffer();if(token!==epoch)return false;if(bytes.byteLength!==file.size)throw Error("Incomplete image file.");file=new File([bytes],file.name,{type:file.type});}
     }
@@ -116,6 +124,7 @@ const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={},MediaBack={};
   MediaImports[kind]=importFile;MediaUnsaved[kind]=()=>crop.unsaved()||!!request;
   window.addEventListener("pagehide",()=>release());
  }
+ /** Own image surfaces, reversible operations and crop interaction state. */
  const crop=(()=>{
   const canvas=document.getElementById("crop-preview"),ctx=canvas.getContext("2d");
   const $=id=>document.getElementById(id);
@@ -296,7 +305,18 @@ const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={},MediaBack={};
    if(!corner&&(p.x<b.x||p.x>b.x+b.w||p.y<b.y||p.y>b.y+b.h))return;
    drag={id:e.pointerId,p,b,corner};
   });
-  canvas.addEventListener("pointermove",e=>{
+  /** Clamp a dragged or keyboard-resized corner in source pixels around its fixed opposite corner. */
+  function resizeCrop(b,{sx,sy,x,y},dx,dy){
+   const a=aspect(),maxW=sx>0?width(image)-x:x,maxH=sy>0?height(image)-y:y;
+   let w=clamp(b.w+sx*dx,Math.min(1,maxW),maxW);
+   let h=clamp(b.h+sy*dy,Math.min(1,maxH),maxH);
+   if(a){
+    const limit=Math.min(maxW,maxH*a);
+    w=clamp((w+h*a)/2,Math.min(1,a,limit),limit);h=w/a;
+   }
+   box={x:sx>0?x:x-w,y:sy>0?y:y-h,w,h};
+  }
+  canvas.addEventListener("pointermove",/** Update pinch, pan or crop geometry for tracked pointers only. */ e=>{
    if(!image||!fingers.has(e.pointerId))return;
    const pos=local(e);fingers.set(e.pointerId,pos);
    if(pinch&&fingers.size>=2){
@@ -312,25 +332,22 @@ const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={},MediaBack={};
    if(!corner){
     box={...b,x:clamp(b.x+p.x-drag.p.x,0,W-b.w),y:clamp(b.y+p.y-drag.p.y,0,H-b.h)};
    }else{
-    const {sx,sy,x,y}=corner,a=aspect();
-    const maxW=sx>0?W-x:x,maxH=sy>0?H-y:y;
-    let w=clamp(b.w+sx*(p.x-drag.p.x),Math.min(1,maxW),maxW);
-    let h=clamp(b.h+sy*(p.y-drag.p.y),Math.min(1,maxH),maxH);
-    if(a){
-     const limit=Math.min(maxW,maxH*a);
-     w=clamp((w+h*a)/2,Math.min(1,a,limit),limit);h=w/a;
-    }
-    box={x:sx>0?x:x-w,y:sy>0?y:y-h,w,h};
+    resizeCrop(b,corner,p.x-drag.p.x,p.y-drag.p.y);
    }
    draw();
   });
   function end(e){fingers.delete(e.pointerId);if(fingers.size<2)pinch=null;if(drag?.id===e.pointerId)drag=null;}
   for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,end);
-  canvas.addEventListener("keydown",e=>{
+  canvas.addEventListener("keydown",/** Move with arrows or resize the bottom-right corner with Control and arrows. */ e=>{
    if(mode!=="crop"||!box||!image)return;
    const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
    if(!delta)return;e.preventDefault();
    const step=e.shiftKey?10:1;
+   if(e.ctrlKey){
+    const a=aspect(),dx=delta[0]*step,dy=delta[1]*step;
+    resizeCrop(box,{sx:1,sy:1,x:box.x,y:box.y},a&&dy?dy*a:dx,a&&dx?dx/a:dy);
+    draw();return;
+   }
    box.x=clamp(box.x+delta[0]*step,0,width(image)-box.w);
    box.y=clamp(box.y+delta[1]*step,0,height(image)-box.h);draw();
   });
@@ -518,8 +535,18 @@ const MediaImports={},MediaUnsaved={},MediaPreviewLifecycle={},MediaBack={};
   }
  }
  window.peaAppBack=()=>{const panel=panels.find(p=>!p.hidden);if(MediaBack[panel?.id]?.())return true;if(panel?.id==="settings"){document.getElementById("media-settings-back").click();return true;}if(panel?.id!=="images"){location.hash="images";return true;}document.querySelector('header a[href="/"]')?.click();return true;};
- document.querySelector('header a[href="/"]')?.addEventListener("click",async e=>{
-  if(!Object.values(MediaUnsaved).some(check=>check()))return;
-  e.preventDefault();if(await AppUI.ask("Discard unsaved edits and leave Media?",null,{title:"Leave Media",confirmLabel:"Discard"}))location.href="/";
+ let exitConfirmed=false;
+ /** Include pending imports and changes across all tabs in the exit decision. */
+ function hasChanges(){
+  for(const check of Object.values(MediaUnsaved))if(check())return true;
+  return false;
+ }
+ window.addEventListener("beforeunload",/** Protect reload, browser Back and tab close after user activation. */ e=>{
+  if(!exitConfirmed&&hasChanges()){e.preventDefault();e.returnValue="";}
+ });
+ window.addEventListener("pageshow",/** Restore protection after a history cache return. */ ()=>{exitConfirmed=false;});
+ document.querySelector('header a[href="/"]')?.addEventListener("click",/** Confirm once for navigation through the Media header. */ async e=>{
+  if(!hasChanges())return;
+  e.preventDefault();if(await AppUI.ask("Discard unsaved edits and leave Media?",null,{title:"Leave Media",confirmLabel:"Discard"})){exitConfirmed=true;location.href="/";}
  });
 })();

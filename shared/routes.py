@@ -43,6 +43,7 @@ WEB={
     '/shared/ui-dialogs.js': 'shared/ui-dialogs.js',
     '/shared/ui-controls.js': 'shared/ui-controls.js',
     '/shared/ui-position.js': 'shared/ui-position.js',
+    '/shared/raster.js': 'shared/raster.js',
     '/shared/ui.js': 'shared/ui.js',
     '/shared/view-settings.js': 'shared/view-settings.js',
     '/shared/planner-fields.js': 'shared/planner-fields.js',
@@ -148,6 +149,7 @@ WEB={
     '/planner/history.js': 'apps/planner/history.js',
     '/planner/media.js': 'apps/planner/media.js',
     '/planner/audio.js': 'apps/planner/audio.js',
+    '/planner/writing.js': 'apps/planner/writing.js',
     '/planner/blocks.js': 'apps/planner/blocks.js',
     '/planner/reminder-editor.js': 'apps/planner/reminder-editor.js',
     '/planner/reminders/': 'apps/planner/reminders.html',
@@ -221,7 +223,8 @@ def legacy_pages(android=False):
 
 def offline_aliases():
     """Map supported legacy and slashless routes to their canonical cached assets."""
-    result={}
+    result={path.rstrip("/"):path for path in pages() if path != "/"}
+    result.update({"/apps":"/","/apps/":"/","/apps/index.html":"/","/index.html":"/"})
     for path in WEB:
         for old,new in LEGACY_APP_IDS.items():
             if path.startswith("/"+new+"/"):

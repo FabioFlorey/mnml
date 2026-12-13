@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {spawn} from "node:child_process";
 import assert from "node:assert/strict";
+/** Run the phone and companion against the same isolated database and local assets. */
 export async function auditFixture(nativeSource,output=process.argv[2]){
 const dir=await fs.mkdtemp(path.join(os.tmpdir(),"pea-appearance-"));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -31,7 +32,7 @@ launcher=root/"android-launcher.html"
 from shared.views import render_view
 launcher.write_bytes(render_view(server.ROOT/"apps"/"launcher"/"index.html",android=True))
 server.PUBLIC["/android-launcher/"]=launcher
-for route,file in (("/laptop-fixture/","laptop.html"),("/laptop.css","laptop.css"),("/laptop.js","laptop.js"),("/planner.css","planner.css"),("/notes.css","notes.css"),("/blocks.js","blocks.js"),("/history.js","history.js"),("/media.js","media.js"),("/reminder-editor.js","reminder-editor.js"),("/planner-controls.js","planner-controls.js"),("/planner-editors.js","planner-editors.js"),("/planner-task-view.js","planner-task-view.js"),("/planner-project-view.js","planner-project-view.js"),("/planner-records.js","planner-records.js"),("/planner-calendar.js","planner-calendar.js"),("/planner.js","planner.js"),("/laptop-notes.js","laptop-notes.js")):
+for route,file in (("/laptop-fixture/","laptop.html"),("/laptop.css","laptop.css"),("/laptop.js","laptop.js"),("/planner.css","planner.css"),("/notes.css","notes.css"),("/writing.js","writing.js"),("/blocks.js","blocks.js"),("/history.js","history.js"),("/media.js","media.js"),("/reminder-editor.js","reminder-editor.js"),("/planner-controls.js","planner-controls.js"),("/planner-editors.js","planner-editors.js"),("/planner-task-view.js","planner-task-view.js"),("/planner-project-view.js","planner-project-view.js"),("/planner-records.js","planner-records.js"),("/planner-calendar.js","planner-calendar.js"),("/planner.js","planner.js"),("/laptop-notes.js","laptop-notes.js")):
  server.PUBLIC[route]=server.ROOT/"apps"/"planner"/file
 server.PUBLIC["/planner-fields.js"]=server.ROOT/"shared"/"planner-fields.js"
 for path,name in [("/nfc/","index.html"),("/nfc/nfc.js","nfc.js"),("/nfc/nfc.css","nfc.css")]:

@@ -110,8 +110,8 @@ try{
  await ev("NoteBlocks.restoreCursor({index:1,field:0,offset:2,start:2});document.querySelector('.notes-toolbar-grip').click();document.querySelector('.block-menu [aria-label=Indent]').click()");
  assert.equal(await ev("NoteBlocks.blocks()[1].indent"),1);
  await ev("NoteBlocks.restoreCursor({index:0,field:0,offset:5,start:0})");await until("!document.querySelector('[data-inline-link]').hidden","Link selection");
- await ev("document.querySelector('[data-inline-link]').click()");await until("!!document.querySelector('.app-question[open]')","Link editor");
- await ev("document.querySelector('.app-question input').value='https://example.invalid/link';document.querySelector('.app-question form').requestSubmit()");
+ await ev("document.querySelector('[data-inline-link]').click()");await until("!!document.querySelector('.writing-sheet[open]')","Link editor");
+ await ev("document.querySelector('.writing-sheet input').value='https://example.invalid/link';document.querySelector('.writing-sheet form').requestSubmit()");
  await until("NoteBlocks.blocks()[0].runs[0].href==='https://example.invalid/link'","Inline link retained");
  assert.equal(await ev("getSelection().toString()"),"alpha");
  await ev("NoteBlocks.restoreCursor({index:0,field:0,offset:5,start:5})");
@@ -142,6 +142,7 @@ try{
  await ev("(async()=>{const c=document.createElement('canvas');c.width=48;c.height=24;c.getContext('2d').fillRect(0,0,48,24);const blob=await new Promise(r=>c.toBlob(r,'image/png'));const t=new DataTransfer();t.items.add(new File([blob],'nested.png',{type:'image/png'}));const f=document.querySelector('#image-file');f.files=t.files;f.dispatchEvent(new Event('change'));})()");
  await until("NoteBlocks.blocks().find(b=>b.type==='columns').columns[0][1]?.type==='image'","Nested local image");
  const imageId=await ev("NoteBlocks.blocks().find(b=>b.type==='columns').columns[0][1].asset");
+ await until("document.querySelector('.note-column-media img')?.naturalWidth>0","Nested image decoded");
  assert.equal(await ev("document.querySelector('.note-column-media img').naturalWidth"),48);
  // The active image item is the insertion anchor; table follows it.
  await ev("document.querySelector('#selection-tools [aria-label=\"Insert below\"]').click();document.querySelector('[data-block-choice=table]').click()");
@@ -157,6 +158,7 @@ try{
  await go("/planner/edit/?id="+newId);await until("ready","Reopen nested columns");
  assert.deepEqual(await ev("NoteBlocks.blocks().find(b=>b.type==='columns').columns[0].map(b=>b.type)"),["text","image","table"]);
  assert.equal(await ev("NoteBlocks.blocks().find(b=>b.type==='columns').columns[1][0].text"),"Right column");
+ await until("document.querySelector('.note-column-media img')?.naturalWidth>0","Nested image decoded");
  assert.equal(await ev("document.querySelector('.note-column-media img').naturalWidth"),48);
  await ev("document.querySelector('.note-column-media table td [contenteditable]').focus();document.querySelector('.notes-toolbar-grip').click();document.querySelector('.block-menu [aria-label=\"Remove column item\"]').click()");
  assert.equal(await ev("NoteBlocks.blocks().find(b=>b.type==='columns').columns[0].length"),2);
@@ -235,22 +237,24 @@ try{
  // URL imports go through the app-local endpoint, even for an image
  // URL with no extension. The saved note carries the actual bytes.
  await go("/planner/edit/");await until("ready","Remote image editor");
+ /** Exercise the live paste affordance without opening a blocking chooser. */
  const pasteUrl=async url=>{
   await ev(`(()=>{const n=document.querySelector('#blocks [contenteditable]');n.focus();const data=new DataTransfer();data.setData("text/plain",${JSON.stringify(url)});n.dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true}));})()`);
-  await until("!!document.querySelector('.app-choice-dialog[open]')","URL format chooser");
+  await until("!!document.querySelector('.writing-paste')","URL format chooser");
  };
  await pasteUrl("https://example.invalid/photo?id=123");
- assert.ok(await ev("[...document.querySelectorAll('.app-choice-row')].some(b=>b.textContent==='Image')"),"Extensionless URL offers Image");
- await ev("[...document.querySelectorAll('.app-choice-row')].find(b=>b.textContent==='Image').click()");
+ assert.ok(await ev("[...document.querySelectorAll('.writing-paste button')].some(b=>b.getAttribute('aria-label')==='Image')"),"Extensionless URL offers Image");
+ await ev("[...document.querySelectorAll('.writing-paste button')].find(b=>b.getAttribute('aria-label')==='Image').click()");
  await until("document.querySelector('.block-image img')?.naturalWidth===120","Actual downloaded image");
  assert.ok(await ev("NoteBlocks.blocks().some(b=>b.type==='image'&&b.asset&&!b.url)"));
  assert.equal(await ev("note.revision"),0,"No automatic save");
  // Resizing uses the same contextual commands as an attached file.
- await ev("document.querySelector('[data-type=image]').focus();document.querySelector('.notes-toolbar-grip').click();[...document.querySelectorAll('.block-menu button')].find(b=>b.textContent==='Small image').click()");
+ await ev("document.querySelector('[data-type=image]').focus();document.querySelector('.notes-toolbar-grip').click();[...document.querySelectorAll('.block-menu button')].find(b=>b.getAttribute('aria-label')==='Small image').click()");
  assert.equal(await ev("document.querySelector('.block-image').dataset.size"),"small");
  // Fit/cover/stretch must have a real frame, not just CSS on an
  // unconstrained intrinsic image. The source bytes stay identical.
- const imageChoice=label=>ev("document.querySelector('[data-type=image]').focus();document.querySelector('.notes-toolbar-grip').click();[...document.querySelectorAll('.block-menu button')].find(b=>b.textContent==="+JSON.stringify(label)+").click()");
+ /** Choose an image action by accessible name. */
+ const imageChoice=label=>ev("document.querySelector('[data-type=image]').focus();document.querySelector('.notes-toolbar-grip').click();[...document.querySelectorAll('.block-menu button')].find(b=>b.getAttribute('aria-label')==="+JSON.stringify(label)+").click()");
  const imageMetrics=()=>ev("(()=>{const n=document.querySelector('.block-image img'),r=n.getBoundingClientRect();return {w:r.width,h:r.height,fit:getComputedStyle(n).objectFit,src:n.src}})()");
  const original=await imageMetrics();
  await imageChoice("1:1");await until("document.querySelector('.block-image img')?.naturalWidth===120","Square image");
@@ -275,7 +279,7 @@ try{
 
  // Convert an existing bookmark without changing its original URL until
  // validation succeeds; normal bookmarks retain their existing behavior.
- await ev("NoteBlocks.load([{type:'web',url:'https://example.invalid/picture.png',label:'Example'}]);currentBlocks=NoteBlocks.blocks();changed();document.querySelector('[data-type=web]').focus();document.querySelector('.notes-toolbar-grip').click();[...document.querySelectorAll('.block-menu button')].find(b=>b.textContent==='Convert to image').click()");
+ await ev("NoteBlocks.load([{type:'web',url:'https://example.invalid/picture.png',label:'Example'}]);currentBlocks=NoteBlocks.blocks();changed();document.querySelector('[data-type=web]').focus();document.querySelector('.notes-toolbar-grip').click();[...document.querySelectorAll('.block-menu button')].find(b=>b.getAttribute('aria-label')==='Convert to image').click()");
  await until("document.querySelector('.block-image img')?.naturalWidth===120","Existing bookmark converted");
  // Legacy image URL blocks can be imported with the existing load action,
  // retaining their size, and also work within a column group.
@@ -289,7 +293,8 @@ try{
  // checking that presentation updates retain every sibling DOM node.
  const nestedAsset=await ev("NoteBlocks.blocks()[0].columns[0][0].asset");
  const gridMetrics=()=>ev(`(()=>{const g=document.querySelector('.note-columns'),stacks=[...g.children],target=g.querySelector('[data-column-index="0"][data-column-item="1"]'),frame=target.querySelector('.block-image'),img=frame.querySelector('img'),rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,w:r.width,h:r.height}};return {grid:rect(g),tracks:stacks.map(rect),target:rect(target),frame:rect(frame),img:rect(img),fit:getComputedStyle(img).objectFit,src:img.src,count:g.dataset.count,stable:window.gridIdentity===g&&window.trackIdentity.every((n,i)=>n===stacks[i])&&window.itemIdentity.every((n,i)=>n===g.querySelectorAll('[data-column-item]')[i]),overflow:document.documentElement.scrollWidth>innerWidth};})()`);
- const nestedChoice=label=>ev("document.querySelector('[data-column-index=\"0\"][data-column-item=\"1\"]').focus();document.querySelector('.notes-toolbar-grip').click();[...document.querySelectorAll('.block-menu button')].find(b=>b.textContent==="+JSON.stringify(label)+").click()");
+ /** Address only the selected nested image. */
+ const nestedChoice=label=>ev("document.querySelector('[data-column-index=\"0\"][data-column-item=\"1\"]').focus();document.querySelector('.notes-toolbar-grip').click();[...document.querySelectorAll('.block-menu button')].find(b=>b.getAttribute('aria-label')==="+JSON.stringify(label)+").click()");
  for(const [w,h] of [[320,640],[393,873],[873,393],[1280,900]]){
   await send("Emulation.setDeviceMetricsOverride",{width:w,height:h,deviceScaleFactor:1,mobile:w<900});await sleep(100);
   for(const count of [2,3]){
@@ -322,7 +327,7 @@ try{
   }
  }
  console.log("PASS: 88 nested image presentation transitions, stable two/three-column tracks and sibling nodes, four viewport sizes including stacked narrow layout, relative frame widths and unchanged asset bytes");
- await ev("NoteBlocks.load([{type:'web',url:'https://example.invalid/fake.png',label:'Broken'}]);currentBlocks=NoteBlocks.blocks();changed();document.querySelector('[data-type=web]').focus();document.querySelector('.notes-toolbar-grip').click();[...document.querySelectorAll('.block-menu button')].find(b=>b.textContent==='Convert to image').click()");
+ await ev("NoteBlocks.load([{type:'web',url:'https://example.invalid/fake.png',label:'Broken'}]);currentBlocks=NoteBlocks.blocks();changed();document.querySelector('[data-type=web]').focus();document.querySelector('.notes-toolbar-grip').click();[...document.querySelectorAll('.block-menu button')].find(b=>b.getAttribute('aria-label')==='Convert to image').click()");
  await until("editorMessage.includes('Invalid')","Reject mislabeled non-image payload");
  assert.equal(await ev("NoteBlocks.blocks()[0].type"),"web");
  // Public-host restriction is tested via the actual downloader, not mock.

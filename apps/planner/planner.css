@@ -252,3 +252,6 @@ main>.planner-section-nav>button.icon-only[aria-current=page]{color:var(--select
  color: var(--site-muted);
 }
 .planner-compact-title:focus-visible { outline-offset: -2px; }
+
+/* Component: Planner fingerprint target. A full-width anonymous control in the existing collection flow. */
+button.planner-protected.icon-label{display:flex;align-items:center;justify-content:flex-start;gap:.55rem;width:100%;min-height:44px;background:transparent;color:var(--site-fg);border:0;border-bottom:1px solid var(--site-border);text-align:start;font:inherit;padding:.45rem 0}

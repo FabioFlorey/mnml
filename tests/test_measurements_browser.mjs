@@ -78,9 +78,11 @@ try{
  await ev("peaPointFix(calls.at(-1).token,"+JSON.stringify({...fix,positionEngine:true,precisionSeconds:16,precision:{latitude:fix.latitude,longitude:fix.longitude,accuracy:4,samples:17,seconds:16}})+")");
  assert.equal(await ev("document.querySelector('.point-view button[aria-label=Save]').disabled"),false,"Precision is ready");
  assert.equal(await ev("document.querySelector('.point-result').textContent"),"±4 m");
- await ev("document.querySelector('.point-view input').value='Trailhead';document.querySelector('.point-view button[aria-label=Save]').click()");
+ assert.equal(await ev("document.querySelector('.point-save-form input').type"),"text");
+ await ev("document.querySelector('.point-save-form input').value='Trailhead';document.querySelector('.point-view button[aria-label=Save]').click()");
  await until("document.querySelector('#point-list').textContent.includes('Trailhead')","Saved waypoint");
  const p=(await api("points_list")).points[0];
+ assert.equal(p.name,"Trailhead");
  await ev("document.querySelector('.point-row button').click()");
  await until("calls.at(-1).kind==='guide'","Guidance starts");
  const guideToken=await ev("calls.at(-1).token");
@@ -172,8 +174,8 @@ try{
  const nid=await ev("crypto.randomUUID()");
  await api("save",{id:nid,revision:0,title:"Fixture",blocks:[{type:"point",point_id:p.id}]});
  await go("/planner/edit/?id="+nid);
- await until("document.querySelector('[data-type=point] button.block-page')?.textContent.includes('Renamed')","Current point name");
- await ev("document.querySelector('#title').value='Edited draft';document.querySelector('#title').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-type=point] button.block-page').click()");
+ await until("document.querySelector('[data-type=point] .writing-entry')?.textContent.includes('Renamed')","Current point name");
+ await ev("document.querySelector('#title').value='Edited draft';document.querySelector('#title').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-type=point] button[aria-label=Guide]').click()");
  await until("!!document.querySelector('.point-view')","Guidance from note");
  await ev("peaBack()");
  assert.equal(await ev("document.querySelector('#title').value"),"Edited draft");
@@ -181,7 +183,7 @@ try{
  assert.equal(await ev("!document.querySelector('.point-view')&&!document.querySelector('main').hidden"),true);
  await api("point_delete",{id:p.id});
  await go("/planner/edit/?id="+nid);
- await until("document.querySelector('[data-type=point] button.block-page')?.textContent.includes('Point unavailable')","Deleted point link");
+ await until("document.querySelector('[data-type=point] .writing-stop')?.textContent.includes('Point unavailable')","Deleted point link");
  await go("/tools/");
  await until("document.querySelectorAll('[data-measurement]').length===1","Measurement tools");
  assert.deepEqual(await ev("[...document.querySelectorAll('[data-measurement]')].map(b=>b.dataset.measurement)"),["voice"]);

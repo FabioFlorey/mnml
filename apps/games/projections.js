@@ -1,5 +1,6 @@
 "use strict";
 // Projection formulas and geometry adapted from /data/troie.vip/pages/fun/tetris.html (Unlicense).
+/** Supply the projection catalog and independent renderers for boards and previews. */
 const TetrisProjections=(()=>{
   const solveMollweide = (phi) => {
     const target = Math.PI * Math.sin(phi);
@@ -247,7 +248,17 @@ const TetrisProjections=(()=>{
   PROJECTIONS.cylinder3d={label:"Cylinder 3D",mode:"cylinder3d"};
   PROJECTIONS.hemisphere3d={label:"Hemisphere 3D",mode:"hemisphere3d"};
   PROJECTIONS.flower3d={label:"Flower Tower 3D",mode:"flower3d"};
+  /** Own one canvas and convert CSS wire weights into the selected projection's backing units. */
   function renderer(canvas){
+    let cssWidth=0;
+    /** Remember the displayed width independently of changes in the backing resolution. */
+    function resize(width){cssWidth=width;}
+    /** Scale only line widths and dashes, leaving all occupied cells and coordinates intact. */
+    function wire(front,weight,opacity){
+      const k=cssWidth>0?canvas.width/cssWidth:1;
+      ctx.globalAlpha=opacity;ctx.lineWidth=k*weight;
+      ctx.setLineDash(front?[]:[2.5*k,3.5*k]);
+    }
     const ctx=canvas.getContext("2d");
     const COLS=10,ROWS=40,CELL=30,RECT_W=COLS*CELL,RECT_H=ROWS*CELL,POLAR_SIZE=700,CUSTOM_LONG_EDGE=900;
     const KEYS=Object.keys(PROJECTIONS);let keyIndex=0,boundaries=[],viewCenter=5,viewPitch=0;
@@ -390,15 +401,17 @@ const TetrisProjections=(()=>{
     // Orthographic 3D cylinder: front faces are filled, rear faces are
     // outlined, with the camera following the falling piece's longitude.
     // Split cells at the silhouette, so wraparound remains continuous.
+    /** Clip cylindrical cells at the silhouette and paint the rear grid first. */
     function drawCylinder(cells,palette,grid,center,pitch){
       viewPitch=Number.isFinite(pitch)?Math.max(-24,Math.min(24,pitch)):0;
       viewCenter=Number.isFinite(center)?((center%COLS)+COLS)%COLS:5;
       ctx.fillStyle=palette.bg;ctx.fillRect(0,0,canvas.width,canvas.height);
       function arc(x0,x1,y){return Array.from({length:41},(_,i)=>point(x0+(x1-x0)*i/40,y));}
+      /** Paint a single hemisphere with stable grid and ghost weights. */
       function pass(front){
         const lo=viewCenter+(front?-2.5:2.5),hi=lo+5;
         if(grid){
-          ctx.strokeStyle=palette.fg||palette.muted;ctx.globalAlpha=front?.7:.28;ctx.lineWidth=front?.65:.5;ctx.setLineDash(front?[]:[2.5,3.5]);
+          ctx.strokeStyle=palette.fg||palette.muted;wire(front,front?.65:.55,front?.7:.28);
           for(let y=0;y<=ROWS;y++){path(arc(lo,hi,y));ctx.stroke();}
           for(let x=Math.ceil(lo);x<=hi;x++){path([point(x,0),point(x,ROWS)]);ctx.stroke();}
           ctx.setLineDash([]);ctx.globalAlpha=1;
@@ -413,7 +426,7 @@ const TetrisProjections=(()=>{
             for(let i=8;i>=0;i--)pts.push(point(left+(right-left)*i/8,y+.94));
             path(pts);ctx.closePath();
             if(front&&!ghost){ctx.fillStyle=palette.accent;ctx.fill();}
-            else{ctx.strokeStyle=palette.fg||palette.muted;ctx.globalAlpha=front?.65:.4;ctx.lineWidth=.8;ctx.setLineDash(front?[]:[2.5,3.5]);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}
+            else{ctx.strokeStyle=palette.fg||palette.muted;wire(front,.8,front?.65:.4);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}
           }
         }
       }
@@ -421,6 +434,7 @@ const TetrisProjections=(()=>{
     }
     // Curved 3D surfaces: clip sampled curves/faces where their normals
     // turn away from the viewer. Rear outlines keep hidden cells legible.
+    /** Project a flower or hemisphere with separate visible and hidden edge passes. */
     function drawCurvedSurface(cells,palette,grid,center,pitch){
       const flower=KEYS[keyIndex]==="flower3d";
       viewPitch=Number.isFinite(pitch)?Math.max(-24,Math.min(24,pitch)):0;
@@ -466,19 +480,18 @@ const TetrisProjections=(()=>{
       if(flower)faces.sort((a,b)=>a.distance-b.distance);
       for(const front of [false,true]){
         if(grid){
-          ctx.strokeStyle=palette.fg||palette.muted;ctx.globalAlpha=front?.7:.28;ctx.lineWidth=front?.65:.5;ctx.setLineDash(front?[]:[2.5,3.5]);
+          ctx.strokeStyle=palette.fg||palette.muted;wire(front,front?.65:.55,front?.7:.28);
           ctx.beginPath();for(const curve of curves)line(curve,front);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
         }
         if(flower){
-          ctx.strokeStyle=palette.fg||palette.muted;ctx.lineWidth=front?.8:.55;ctx.globalAlpha=front?.8:.28;
-          ctx.setLineDash(front?[]:[3,5]);ctx.beginPath();
+          ctx.strokeStyle=palette.fg||palette.muted;wire(front,front?.8:.55,front?.8:.28);ctx.beginPath();
           line(sample(0,ROWS,COLS,ROWS,160),front);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
         }
         for(const {ghost,points} of faces){
           const pts=clip(points,front);if(pts.length<3)continue;
           path(pts);ctx.closePath();
           if(front&&!ghost){ctx.fillStyle=palette.accent;ctx.fill();}
-          else{ctx.strokeStyle=palette.fg||palette.muted;ctx.globalAlpha=front?.65:.4;ctx.lineWidth=.8;ctx.setLineDash(front?[]:[2.5,3.5]);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}
+          else{ctx.strokeStyle=palette.fg||palette.muted;wire(front,.8,front?.65:.4);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}
         }
       }
     }
@@ -507,7 +520,7 @@ const TetrisProjections=(()=>{
         path(pts);ctx.closePath();if(ghost){ctx.strokeStyle=palette.fg||palette.muted;ctx.lineWidth=.8;ctx.stroke();}else{ctx.fillStyle=palette.accent;ctx.fill();}
       }
     }
-    select("equirectangular");return {select,draw,point};
+    select("equirectangular");return {select,draw,point,resize};
   }
   return {options:[{key:"classic",label:"Classic"},...Object.entries(PROJECTIONS).filter(([key])=>key!=="classic").map(([key,p])=>({key,label:p.label}))],renderer};
 })();

@@ -17,18 +17,39 @@ try{
  const pages=await(await fetch("http://127.0.0.1:"+port+"/json/list")).json();
  ws=new WebSocket(pages.find(x=>x.type==="page").webSocketDebuggerUrl);
  await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
- let seq=0;const pending=new Map();
- ws.onmessage=e=>{const x=JSON.parse(e.data);if(pending.has(x.id)){pending.get(x.id)(x);pending.delete(x.id);}};
+ let seq=0,loaded=false,completed=null;const pending=new Map();
+ /** Route CDP replies and wait for each fixture document before evaluating its result. */
+ ws.onmessage=e=>{const x=JSON.parse(e.data);if(x.method==="Page.loadEventFired")loaded=true;if(x.method==="Runtime.bindingCalled"&&x.params.name==="reportFixture")completed=JSON.parse(x.params.payload);if(pending.has(x.id)){pending.get(x.id)(x);pending.delete(x.id);}};
  const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error("CDP timeout "+method));},10000);pending.set(id,x=>{clearTimeout(timer);if(x.error)reject(Error(x.error.message));else resolve(x.result);});ws.send(JSON.stringify({id,method,params}));});
  const ev=async expression=>(await send("Runtime.evaluate",{expression,returnByValue:true})).result.value;
  await send("Page.enable");await send("Runtime.enable");
+ // Push completion from the fixture's own document. Polling Runtime.evaluate
+ // while Chromium swaps renderers could leave the command in the old context.
+ await send("Runtime.addBinding",{name:"reportFixture"});
+ await send("Page.addScriptToEvaluateOnNewDocument",{source:`
+  addEventListener("DOMContentLoaded",()=>{
+   const out=document.querySelector("#result");
+   if(!out)return;
+   const watch=new MutationObserver(report);
+   function report(){
+    const result=out.textContent;
+    if(!result||result==="RUNNING")return;
+    watch.disconnect();reportFixture(JSON.stringify({url:location.href,result}));
+   }
+   watch.observe(out,{subtree:true,characterData:true,childList:true});report();
+  },{once:true});
+ `});
  for(const [width,height,file] of [[393,873,"notes_editor.html"],[393,873,"notes_selection.html"],[393,873,"notes_audio.html"],[320,420,"notes_mobile.html"],[320,640,"notes_spacing.html"]].filter(x=>!process.argv[2]||x[2]===process.argv[2])){
   await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:2.75,mobile:true,screenWidth:width,screenHeight:height});
   await send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:5});
   const url=pathToFileURL(path.resolve("tests",file)).href;
+  loaded=false;completed=null;
   await send("Page.navigate",{url});
-  let result;
-  for(let i=0;i<150;i++){result=await ev("document.querySelector('#result')?.textContent");if(result&&result!=="RUNNING")break;await sleep(50);}
+  for(let i=0;i<200&&!loaded;i++)await sleep(30);
+  assert.ok(loaded,"Fixture load "+file);
+  for(let i=0;i<150&&completed?.url!==url;i++)await sleep(50);
+  assert.equal(completed?.url,url,"Fixture completion "+file);
+  const result=completed.result;
   assert.match(result||"",/^PASS/,file+": "+result);
   console.log("PASS",width+"x"+height,file,result);
   if(file==="notes_selection.html"){

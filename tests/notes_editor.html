@@ -71,6 +71,10 @@
   arrow().click();eq("collapse button",body().hidden,true);eq("aria collapsed",arrow().getAttribute("aria-expanded"),"false");arrow().click();eq("reopen",body().hidden,false);eq("aria expanded",arrow().getAttribute("aria-expanded"),"true");
   NoteBlocks.load([toggle()]);arrow().click();place(body(),0);key(body(),"Backspace");eq("empty toggle body deletes sole block",NoteBlocks.blocks(),[text()]);
   NoteBlocks.load([text("/toggle")]);n=blockText();n.dispatchEvent(new Event("input",{bubbles:true}));[...root.querySelectorAll(".block-menu button")].find(b=>b.getAttribute("aria-label")==="Toggle").click();eq("new toggle starts expanded",body().hidden,false);
+  NoteBlocks.load([{type:"table",rows:[["A","B"],["","x"],["C","D"]]}]);n=root.querySelector("table").rows[1].cells[1].firstElementChild;place(n,1);
+  key(n,"Backspace");eq("last character leaves the row",NoteBlocks.blocks()[0].rows[1],["",""]);
+  eq("another delete removes the empty row",before(n,"deleteContentBackward"),true);
+  eq("other rows survive",NoteBlocks.blocks()[0].rows,[["A","B"],["C","D"]]);eq("same column above",document.activeElement.textContent,"B");
   NoteBlocks.load([{type:"table",rows:[[""]]}]);n=blockText();place(n,0);eq("table cell cannot delete table",before(n,"deleteContentBackward"),false);eq("table retained",NoteBlocks.blocks()[0].type,"table");
   output.textContent="PASS: multiline, caret, block merge, formatting, IME, lists, headings, code, toggle, empty-block removal and structured-block protection; "+changes+" updates";
  }catch(e){output.textContent="FAIL: "+e.message;}

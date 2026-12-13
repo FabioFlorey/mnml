@@ -27,6 +27,7 @@
 {% endblock %}
 {% block scripts %}
 {% set youtube = false %}
+{% set rss_modules = "feed" %}
 {% include "apps/rss/components/scripts.html" %}
 {% endblock %}
 {% block body_attributes %} data-rss-view="reader"{% endblock %}

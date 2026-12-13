@@ -31,6 +31,7 @@
 {% block scripts %}
 {% set youtube = false %}
 <script src="/shared/backup.js" defer></script>
+{% set rss_modules = "settings" %}
 {% include "apps/rss/components/scripts.html" %}
 {% endblock %}
 {% block body_attributes %} data-rss-view="settings"{% endblock %}

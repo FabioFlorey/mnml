@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1{% if not ephemeral|default(false) %},viewport-fit=cover{% endif %}">
 {% if not ephemeral|default(false) %}
+{% if not android %}<link rel="icon" href="/shared/icons/icon-192.png">{% endif %}
 <meta name="theme-color" content="#111111">
 {% for font in ["syne-mono", "pixelify-sans", "press-start-2p"] %}
 <link rel="preload" href="/shared/fonts/{{ font }}-400.ttf" as="font" type="font/ttf" crossorigin>

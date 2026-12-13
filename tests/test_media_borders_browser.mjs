@@ -18,11 +18,19 @@ try{
  const pages=await(await fetch("http://127.0.0.1:"+debug+"/json/list")).json();
  ws=new WebSocket(pages.find(x=>x.type==="page").webSocketDebuggerUrl);
  await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+ let unloadPrompts=0;
  let seq=0;const pending=new Map(),errors=[],outside=[];
- ws.onmessage=e=>{const x=JSON.parse(e.data);if(pending.has(x.id)){pending.get(x.id)(x);pending.delete(x.id);}else if(x.method==="Runtime.exceptionThrown")errors.push(x.params.exceptionDetails.exception?.description||x.params.exceptionDetails.text);else if(x.method==="Network.requestWillBeSent"&&/^https?:/.test(x.params.request.url)&&!x.params.request.url.startsWith(origin+"/"))outside.push(x.params.request.url);};
+ /** Resolve CDP replies and explicitly confirm the synthetic edit discard on reload. */
+ ws.onmessage=e=>{const x=JSON.parse(e.data);
+  if(x.method==="Page.javascriptDialogOpening"&&x.params.type==="beforeunload"){
+   unloadPrompts++;
+   void send("Page.handleJavaScriptDialog",{accept:true});
+   return;
+  }
+  if(pending.has(x.id)){pending.get(x.id)(x);pending.delete(x.id);}else if(x.method==="Runtime.exceptionThrown")errors.push(x.params.exceptionDetails.exception?.description||x.params.exceptionDetails.text);else if(x.method==="Network.requestWillBeSent"&&/^https?:/.test(x.params.request.url)&&!x.params.request.url.startsWith(origin+"/"))outside.push(x.params.request.url);};
  const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error("CDP timeout "+method));},20000);pending.set(id,x=>{clearTimeout(timer);if(x.error)reject(Error(x.error.message));else resolve(x.result);});ws.send(JSON.stringify({id,method,params}));});
  const ev=async expression=>{const r=await send("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
- await send("Runtime.enable");await send("Network.enable");await send("Page.bringToFront");await send("Emulation.setFocusEmulationEnabled",{enabled:true});
+ await send("Page.enable");await send("Runtime.enable");await send("Network.enable");await send("Page.bringToFront");await send("Emulation.setFocusEmulationEnabled",{enabled:true});
  for(const [width,height,dpr,mobile] of [[320,480,3,true],[393,740,2.75,true],[412,915,2.625,true],[740,393,2.75,true],[1024,768,1.25,false],[1280,900,1,false]]){
   await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:dpr,mobile});
   await send("Page.navigate",{url:origin+"/media/#links"});
@@ -200,6 +208,7 @@ try{
   return "PASS: inactive image buffers and audio decoder released; pending edit, trim and playhead preserved";
  }).toString()+")()"));
  await send("Page.navigate",{url:origin+"/media/#images"});await send("Page.reload");await sleep(500);
+ assert.equal(unloadPrompts,1,"Reload protects unsaved media edits exactly once");
 
  console.log(await ev("("+ (async function(){
   const $=id=>document.getElementById(id),assert=(ok,message)=>{if(!ok)throw Error(message);};

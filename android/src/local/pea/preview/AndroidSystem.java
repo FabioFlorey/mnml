@@ -16,6 +16,10 @@ public final class AndroidSystem {
     // Process-lifetime Application only; no Activity or service retained.
     private static Application app;
     private static boolean active;
+    // Published only by the active native Planner gate. Never exposed to JavaScript.
+    static volatile String plannerAccess = "[]";
+    /** Snapshot random grant identifiers for a local backend transaction. */
+    public static String plannerGrants() { return plannerAccess; }
     private static volatile long notesEpoch;
     private static long notesGeneration;
     static synchronized void setNotesRecording(boolean value){notesEpoch=value?++notesGeneration:0;}

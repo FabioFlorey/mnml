@@ -1,4 +1,5 @@
 "use strict";
+/** Coordinate ephemeral paired requests and the active laptop editing session. */
 (()=>{
  PeaLanguage.applyStatic();
  const media=matchMedia("(prefers-color-scheme: dark)"),applyTheme=()=>document.documentElement.dataset.theme=media.matches?"dark":"light";
@@ -22,16 +23,20 @@
   active=false;document.getElementById("view-settings").hidden=true;if(ViewSettings.isOpen)document.getElementById("view-settings-screen").close();for(const k of Object.keys(folderScopes))folderScopes[k]="*";epoch++;sessionEpoch++;clearTimeout(timer);clearInterval(clockTimer);rows=[];busy=false;connectedUntil=0;
   resetEditor();$("records").replaceChildren();$("search").value="";$("pairing-code").textContent="";$("pairing-code").hidden=true;$("approval").textContent="";$("remaining").textContent="";$("workspace").hidden=true;$("disconnect").hidden=true;$("pairing").hidden=false;$("claim").hidden=false;
  }
+ /** Bound a paired request and reject responses belonging to a retired session. */
  async function post(path,data={}){
   const session=sessionEpoch;requests++;
   try{
-   const res=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(path==="/api/note_update"||path==="/api/note_create"?60000:15000)});
+   const timeout=path==="/api/note_update"||path==="/api/note_create"?60000:15000;
+   return await AppUI.withDeadline(timeout,null,/** Read and validate session-bound JSON within the deadline. */ async signal=>{
+   const res=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),credentials:"same-origin",cache:"no-store",signal});
    if(session!==sessionEpoch)throw Error("Session ended");
    if(res.status===401){clear();throw Error("Session ended or action unavailable. Pair again on the phone.");}
    if(!res.ok)throw Error(res.status===409?"Record changed or operation unavailable. Preserve your edits before reloading.":"Request unavailable");
    const result=await res.json();
    if(session!==sessionEpoch)throw Error("Session ended");
    return result;
+   });
   }finally{requests--;}
  }
  const api=(name,data)=>post("/api/"+name,data);

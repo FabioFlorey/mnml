@@ -11,7 +11,23 @@ for destructive actions. Preserve the detailed requirements in VISUAL RULES,
 3D WIREFRAME. Historical reviews are evidence only. Display actual
 permission, unavailable, stale and error states.
 
+## Keyboard controls and navigation
+
+On the focused game board, Left and Right move, Up rotates, Down lowers,
+Space drops and C holds. Keyboard Start and Resume focus the playfield.
+On the focused image crop preview, arrows move the selection. Control plus
+arrows resizes from its bottom-right corner, respecting the chosen ratio.
+Shift changes the step from one to ten pixels. Browsers can prompt before
+leaving pending edits after user activation.
+
 ## Notes
+
+A startup error keeps the editor locked until Retry completes the recovery
+checks. If editing continues during Save as copy, later changes stay pending
+on the new copy. Search updates as you type. Enter commits a query for
+offline use. List previews expire after seven days and share a two-MiB
+UTF-8 budget. Note contents and deletion markers remain separate.
+Cached fallback results are labeled when live reads fail.
 
 Notes supports local pages, folders, tags, search, structured blocks,
 attachments, tables, one-level nested columns, revision history, reminders
@@ -25,12 +41,106 @@ and do not prevent an explicitly confirmed backup restoration. No autosave
 or recovery drafts are created. Quick note and text sharing enter the
 editor without silently committing content. Only one accepted unconsumed share is retained in memory across ordinary recreation. A second share cannot replace it. Consumed content cannot replay; unsaved editor state is not restored. Canceling a discard confirmation releases the refused capture. Retry/Home is available after local startup failure; Home abandons the failed navigation.
 
+Use the insert icon or type a slash to search by block name or purpose.
+The Note editor exposes command names to assistive technology. Callouts and
+toggles can each own one ordered stack of compatible blocks. A selected
+continuous range can be wrapped or ungrouped without flattening the contents.
+Dropping at the side of another compatible block creates a pair of columns.
+The middle of a disclosure or callout receives a dropped child. A vertical
+drop keeps the outer reading order. Alt+Shift+Up or Down reorders a sibling.
+
+Select words and paste a destination, or press Ctrl/Cmd+K. An ordinary link
+paste at the caret remains editable while optional icon controls offer a link
+or, on a standalone line, a card. Phone, text message, mail, map and HTTPS
+handoffs require a deliberate action. A call opens the dialer. A message
+opens a composer. Adding an event opens a calendar draft. Point references
+and route stops read saved coordinates without starting location sensors.
+The compass starts guidance. Changing a stop leaves the saved Point alone.
+
+Copying a block link assigns an anchor. Save the source before sharing that
+link. An outline follows document headings. A shared passage shows the
+referenced text on load or refresh. A collection stores the query and view.
+Neither projection saves retrieved results. Opaque files stay attached as
+bytes. Excerpts store a page number and user-editable text. Inline playback
+markers require a local media element. A controlled remote player owns its
+own timeline.
+
+Cross-note copy and move require confirmation, save the source and verify
+both revisions inside one transaction. Transfers preserve selected order
+and assign independent attachment IDs. A recording, reminder or subpage
+requires separate ownership handling. Protected sources cannot be transferred
+to an unprotected note. Undo in the source after a move restores a local
+copy and leaves the destination intact. Creating a Planner task similarly
+requires a deliberate confirmation and leaves the original writing intact.
+
 The shared block picker provides six common previews, searchable additional
 types, color and image source actions. Column items preserve their types,
 references and order on ungroup. Explicit remote image import checks public
 addresses, media type, byte and pixel limits and actual decoded image
 content before adding an attachment. Cancellation leaves content unchanged.
 Image count and total note limits apply to nested attachments as well.
+
+Use **Write after block** or Ctrl/Cmd+Enter to type below a layout.
+Tap the writing icon below the final structured block to continue the
+note. This target adds no content until activated. **Write beside block**
+puts a compatible block in the first column and opens a second for typing.
+Use the column picker or slash command for headings, lists, text, quotes,
+code, dividers, images, galleries, tables and links. **Write in column**
+continues the current stack. Move individual entries between columns
+or into the main flow using block actions.
+
+Short labels distinguish similar commands in Notes pickers and block
+menus. In table actions, the first group changes rows and the second
+changes columns. **Insert row** adds a row below the current one.
+**Append row** always adds it at the bottom.
+
+Select characters inside a table for the usual formatting and links.
+**Select cells** offers Cell, Row, Column and Table around the active
+cell. Copy uses tab-separated text and a formatted HTML table where
+supported. Paste a table into a blank paragraph or at a cell. In an
+existing table the pasted rectangle replaces cells from that position,
+expanding as needed within 200 rows and 30 columns. Enter inserts a row
+below in the same column. Shift+Enter or **Line break in cell** inserts
+a literal newline. Tab and Shift+Tab move between cells. Ctrl/Cmd+A
+selects the cell, then the table, then the note. Existing plain cells
+remain compatible.
+
+Deleting the last character leaves the cell in place. Press Backspace or
+Delete again in an empty cell to remove its row. If another cell in the
+row has content, confirm first. Backspace moves to the row above and Delete
+moves to the row below when available, in the same column. Undo restores
+the row. The last row stays until you delete the table block.
+
+Use an updated client for notes or backups containing
+formatted cells or the new nested block types.
+
+Use **Add block → Image → Photo group** to choose Stack, Masonry,
+Photoset or Carousel and select one or more local images. Each group is an independent
+block. Insert more groups, headings and text in any order. Hold a group or
+use its block actions to change the layout, add photos or separate the
+images. Consecutive individual local images can also be grouped from the
+first image. Photo layout edits take effect on Apply and support undo.
+The note still needs an explicit save. The group retains the original
+attachments and any individual frame preferences for later separation.
+
+Photoset uses one to three photos per row. For example, enter `1 2 3`
+for six photos. The default pairs photos after an optional leading single.
+Widths follow the original aspect ratios so all photos in a row share
+an uncropped height. Narrow containers stack triples. Masonry uses two
+flowing columns and falls back to one in very narrow containers. Choose
+full, text or narrow width independently. Existing two-column blocks also
+offer 3:2 and 2:3 proportions that stack on a small screen.
+
+Swipe or use the carousel arrows to navigate a group. Double-tap a
+local photo or choose **Zoom photo** in block actions to enlarge it.
+
+The collapsible table of contents follows headings and local photographs
+in document order, including those inside columns. Selecting a carousel
+thumbnail also brings its slide into view. Photos before the first heading appear under Introduction.
+While open, it tracks the current section and visible parts of photographs.
+Choosing an entry navigates within the current note without changing the
+route or its saved data. No linked image is downloaded to build this index.
+Use a supporting version of mnml to open backups containing photo groups.
 
 Record and transcribe only on explicit action. Preparing a previously
 unsaved note for native recording and committing an explicit recording use
@@ -49,6 +159,41 @@ notification offset and enable state. Cancel preserves the saved reminder.
 Delivery uses durable state, bounded dispatch and precise alarms when
 permitted, with inexact scheduling otherwise. System sleep and restrictions
 can delay delivery. Duplicates and templates start with reminders disabled.
+
+### Fingerprint protection in Planner
+
+Open a saved note on Android and choose **Protect with fingerprint**
+in its settings. You can also hold the row and choose **Note settings**.
+The phone keeps the saved title in the usual list and title search order,
+without a protection badge. A blank title displays as Untitled. The body,
+tags, previews, media and history require a fingerprint. Opening a protected
+note through a link uses the same check. Leaving the editor retires access.
+Reopening even the same note requires another scan. Remove direct protection
+from the admitted note’s settings with a fresh scan.
+
+For a Notes folder, project or task, hold its row and choose **Protect
+with fingerprint**. Locked folders and Planner records retain numbered
+entries. Opening a folder reveals the index. Each protected note inside
+requires a separate fingerprint, including notes that only inherit the
+folder rule. **Lock now** in the folder or Planner record list closes
+current grants. Leaving Planner closes them too. Switching apps covers
+an admitted document and requires another scan before resuming.
+Closing the app discards unsaved edits.
+
+A folder covers its current notes. A project covers all descendants,
+including shared tasks. Moving a note or removing a member changes the
+protection it inherits. Independent locks still apply. A project with
+unavailable members cannot be opened until those members are unlocked.
+A paired laptop never inherits phone grants. The separate laptop visibility
+setting remains in force when fingerprint protection is removed.
+
+Any enrolled fingerprint can authorize access. No PIN, face or password
+fallback is offered. The feature controls access inside this version of
+mnml. It does not encrypt the SQLite database, protect earlier exports,
+erase independent copies or protect against an older build. Planner export
+and restore are unavailable while any protection remains. The application
+stores no fingerprint samples. A working reader and an enrolled print are
+required to remove protection.
 
 ## Device and Tools
 

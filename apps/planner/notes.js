@@ -30,8 +30,10 @@ const recordingIds=new WeakMap();
 const deletionChannel=typeof BroadcastChannel==="function"?new BroadcastChannel("notes-deletion"):null;
 let attachments=new Map(),persistedAssets=new Set(),editHistory=view==="edit"?NotesHistory.create():null,offline=false,conflict=false;
 const columnItems=column=>column.length&&column[0].type?column:[{type:"text",runs:column}];
-const walkBlocks=blocks=>blocks.flatMap(b=>b.type==="columns"?[b,...b.columns.flatMap(columnItems)]:[b]);
-const plainBlocks=blocks=>blocks.map(b=>b.type==="columns"?b.columns.map(column=>plainBlocks(columnItems(column))).join("\n"):b.type==="table"?b.rows.flat().join(" "):[b.runs?.map(r=>r.text).join(""),b.text,b.content,b.alt,b.label,b.url,b.title,b.description].filter(Boolean).join(" ")).join("\n").trim();
+/** Enumerate structural and attached blocks for drafts, saves and conflict copies. */
+const walkBlocks=blocks=>blocks.flatMap(/** Keep grouped photos reachable during ID substitution. */ b=>b.type==="photos"?[b,...b.images]:b.columns?[b,...walkBlocks(b.columns.flatMap(columnItems))]:[b]);
+/** Flatten text and group descriptions for local note titles and word counts. */
+const plainBlocks=blocks=>blocks.map(/** Visit every photo description in reading order. */ b=>b.type==="photos"?plainBlocks(b.images):b.columns?[b.runs?.map(/** Include the title. */ r=>r.text).join(""),...b.columns.map(/** Walk every track. */ column=>plainBlocks(columnItems(column)))].filter(Boolean).join("\n"):b.type==="table"?b.rows.flat().map(NoteBlocks.cellText).join(" "):[b.runs?.map(r=>r.text).join(""),b.text,b.content,b.alt,b.label,b.url,b.title,b.description,b.phone,b.email,b.place,b.unit,b.caption&&NoteBlocks.cellText(b.caption)].filter(Boolean).join(" ")).join("\n").trim();
 const draftTitle=d=>d.title.trim()||plainBlocks(d.blocks).split("\n").find(x=>x.trim())?.trim().slice(0,100)||"Untitled";
 let currentBlocks=[],editorMessage="";
 let state={folders:[]},offset=0,version=0,note=null,dirty=false,saving=null,timer,ready=false,leaving=false;
@@ -59,6 +61,7 @@ function request(name,body,signal){
 // Preload only read-only responses. Apply their cache/offline effects later,
 // after deletion recovery has completed. Rejections are handled immediately.
 function preloadRead(name,body){return request(name,body).then(value=>({value}),error=>({error}));}
+/** Apply live or preloaded responses. Route denied list actions through the matching editor. */
 async function api(name,body,signal,preloaded=null){
  try{
   let result;
@@ -66,6 +69,10 @@ async function api(name,body,signal,preloaded=null){
   else result=await request(name,body,signal);
   offline=false;return result;
  }catch(e){
+  if(noteListView&&body?.id&&e.message==="Unlock with fingerprint first"&&["pin","planner_note_privacy","delete"].includes(name)){
+   rememberList();location.assign("/planner/edit/?id="+encodeURIComponent(body.id)+(name==="delete"?"":"&settings=1"));
+   throw Error(tr("Open note"));
+  }
   if(e.transport){if(signal?.aborted)throw Error("Transcription cancelled");if(e.name==="TimeoutError")throw Error("Request timed out");offline=true;throw Error("Server unavailable");}
   throw e;
  }
@@ -84,9 +91,10 @@ function applyAudio(item,ack=null){
  if(ready){NoteBlocks.removeAudio(aid);updateCounts();}
  if(ack&&note.revision===ack.previous)note.revision=ack.revision;
 }
+/** Reconcile durable deletion markers before accepting data or committing a draft. */
 async function syncAudio(onRead=null){
  if(audioSync)return audioSync;
- audioSync=(async()=>{
+ audioSync=(/** Share one reconciliation among concurrent foreground callers. */ async()=>{
   const [markers,known]=await Promise.all([NotesLocal.markers(),NotesLocal.noteMarkers()]);
   for(const item of markers)applyAudio(item);
   for(const id of known)deletedHere.add(id);
@@ -95,7 +103,8 @@ async function syncAudio(onRead=null){
   // can overlap the list and state requests.
   if(!markers.some(item=>item.pending))onRead?.();
   const remote=await api("deleted_audio",{include_notes:true});
-  const deleted=new Set(remote.deleted_notes||[]),removed=[...deleted].filter(id=>!known.includes(id));
+  const knownIds=new Set(known),deleted=new Set(remote.deleted_notes||[]);
+  const removed=[...deleted].filter(/** Only scrub newly learned deletions. */ id=>!knownIds.has(id));
   // An explicit server-side backup restore may restore a note (not erased audio).
   const restored=known.filter(id=>!deleted.has(id));
   let changed=!!(removed.length||restored.length);
@@ -140,6 +149,16 @@ async function loadState(preloaded=null){
  catch(e){state=await NotesLocal.get("cache","state").catch(()=>null)||{folders:[],tags:[],active:0,pinned:0,unfiled:0};}
  collections();
 }
+/** Retry a denied editor read only after the native reader has authorized this exact route. */
+async function approveNote(id){
+ if(!window.PeaNative?.plannerFingerprintAvailable?.()||params.get("id")!==id||window.mnmlNoteApproval)return false;
+ return new Promise(/** Keep only the pending continuation here. The server verifies the grant. */ resolve=>{
+  window.mnmlNoteApproval=/** Consume the callback once. */ ok=>{delete window.mnmlNoteApproval;resolve(ok===true);};
+  try{window.PeaNative.plannerFingerprint("unlock","note",id);}
+  catch{window.mnmlNoteApproval(false);}
+ });
+}
+/** Recover public notes offline without treating a denied server read as an outage. */
 async function cachedNote(id){
  if(deletedHere.has(id))throw Error("Note permanently deleted");
  try{const n=cleanAudio(await api("get",{id}));await NotesLocal.put("cache","note:"+id,n).catch(()=>{});return n;}
@@ -199,6 +218,7 @@ function actionMenu(label,buttons){
 document.addEventListener("click",e=>{for(const d of document.querySelectorAll(".nav-menu[open],.row-menu[open]"))if(!d.contains(e.target))d.open=false;});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")for(const d of document.querySelectorAll(".nav-menu[open],.row-menu[open]"))d.open=false;});
 document.addEventListener("toggle",e=>{const d=e.target;if(d.open&&d.matches(".nav-menu,.row-menu"))for(const other of document.querySelectorAll(".nav-menu[open],.row-menu[open]"))if(other!==d)other.open=false;},true);
+/** Present an authorized note and keep fingerprint policy separate from laptop visibility. */
 function row(n){
  const item=el("article",undefined,"note-row app-list-row"),a=el("a",undefined,"app-list-title");highlight(a,n.display_title||n.title||"Untitled");a.href="/planner/edit/?id="+encodeURIComponent(n.id);item.dataset.id=n.id;
  a.onclick=()=>{rememberList();try{sessionStorage.setItem("notes-reading-order",JSON.stringify([...$("note-list").querySelectorAll(".note-row")].map(x=>x.dataset.id)));sessionStorage.setItem("notes-return",location.pathname+location.search);}catch{}};
@@ -217,7 +237,8 @@ function row(n){
  if(first.trim()===(n.display_title||n.title))preview=preview.slice(first.length).trimStart();
  if(preview){const p=el("p");highlight(p,preview+(n.preview.length>=240?"…":""));item.append(p);}
  if(n.tags?.length){const p=el("div",undefined,"note-tags");for(const tag of n.tags){const a=el("a","#"+tag+" ");a.href="/planner/?tag="+encodeURIComponent(tag);p.append(a);}item.append(p);}
- const controls=actionMenu("Note actions",[Planner.pinButton(n.pinned,async pinned=>{await api("pin",{id:n.id,pinned});await loadState();await list(true);}),Planner.secretButton(n.hidden,async hidden=>{await api("planner_note_privacy",{id:n.id,hidden});await list(true);}),button("Delete permanently",async()=>{
+ const settings=window.PeaNative?.plannerFingerprintAvailable?.()?[button("Note settings",/** Open settings through the same admission as the title link. */ ()=>{rememberList();location.assign(a.href+"&settings=1");})]:[];
+ const controls=actionMenu("Note actions",[...settings,Planner.pinButton(n.pinned,async pinned=>{await api("pin",{id:n.id,pinned});await loadState();await list(true);}),Planner.secretButton(n.hidden,async hidden=>{await api("planner_note_privacy",{id:n.id,hidden});await list(true);}),button("Delete permanently",async()=>{
   if(!await AppUI.ask("Delete this note permanently?")||!item.isConnected)return;
   await api("delete",{id:n.id});item.remove();await forgetDeleted(n.id);await loadState();await list(true);
  })]);controls.lastChild.lastChild.classList.add("danger-action");
@@ -241,26 +262,45 @@ function listQuery(reset=true){
  if(scope==="pinned")query.pinned=true;if(params.has("tag")){query.tag=params.get("tag");if(params.has("filter"))query.named_filter=true;}
  return query;
 }
-async function list(reset=true,initial=null){
+/** Read one result window. Persist text searches only on explicit submission. */
+async function list(reset=true,initial=null,commitSearch=false){
  const v=++version,query=listQuery(reset);
  let d;const key="list:"+JSON.stringify(query);
  const preloaded=initial&&initial.key===key?initial.response:null;
- try{d=await api("list",query,undefined,preloaded);await NotesLocal.put("cache",key,d).catch(()=>{});}catch(e){d=await NotesLocal.get("cache",key).catch(()=>null);if(!d)d={notes:[],total:0};}
+ let message="";
+ try{
+  d=await api("list",query,undefined,preloaded);
+  if(v!==version)return;
+  if(!query.q||commitSearch)await NotesLocal.put("cache",key,d).catch(/** Live results remain available on quota failure. */ ()=>{});
+ }catch(e){
+  d=await NotesLocal.readPage(key).catch(/** Propagate absence to the visible failure state. */ ()=>null);
+  if(v!==version)return;
+  message=tr("Unable to load notes.")+" "+tr(e.message||"Server unavailable");
+  if(!d){
+   if(reset){$("note-list").replaceChildren();offset=0;$("more").hidden=true;}
+   status(message);return;
+  }
+  message+=" · "+tr("Cached results");
+ }
  if(v!==version)return;
  if(reset){$("note-list").replaceChildren();offset=0;collections();}
- $("note-list").append(...d.notes.map(row));offset+=d.notes.length;$("more").hidden=offset>=d.total;status(offline?"OFFLINE":"");
- if(!d.total)$("note-list").append(el("p",tr(offline?"No cached notes in this view.":"No notes."),"notes-muted"));
+ $("note-list").append(...d.notes.map(row));offset+=d.notes.length;$("more").hidden=offset>=d.total;status(message);
+ if(!d.total&&!message)$("note-list").append(el("p",tr("No notes."),"notes-muted"));
  listInitialized=true;
 }
+/** Collect reachable assets before publishing a revision. */
 function snapshot(){
- const blocks=structuredClone(currentBlocks.filter(b=>b.type!=="audio"||!erasedAudio.has(b.asset))),refs=new Set(walkBlocks(blocks).filter(b=>["image","audio"].includes(b.type)&&b.asset).map(b=>b.asset));
+ const blocks=structuredClone(currentBlocks.filter(b=>b.type!=="audio"||!erasedAudio.has(b.asset))),refs=new Set(walkBlocks(blocks).filter(/** Include opaque files as well as media. */ b=>b.asset).map(b=>b.asset));
  return {id:note.id,revision:note.revision,title:$("title").value,blocks,folder:$("folder").value,tags:[...new Set($("tags").value.split(",").map(s=>s.trim()).filter(Boolean))],assets:[...attachments.values()].filter(a=>refs.has(a.id))};
 }
 function updateCounts(){
  const text=plainBlocks(currentBlocks);$("counts").textContent=(text?text.split(/\s+/).length:0)+" words · "+[...text].length+" characters";
 }
+let editGeneration=0,copying=false,copyAttempt=null;
+/** Record an edit and invalidate retries which belong to an older snapshot. */
 function changed(group=null,record=true){
  if(!ready)return;
+ editGeneration++;copyAttempt=null;
  if(record)editHistory.record(currentBlocks,group);
  dirty=true;
  updateCounts();status("UNSAVED");clearTimeout(timer);
@@ -282,14 +322,40 @@ async function pasteNoteImage(target){
   if(target.valid())await addImages(files,target);
  }catch(e){status(e.message||"Clipboard access denied");}
 }
-async function insertNoteLink(target){try{
+/** Resolve a chosen note without loading its body. */
+async function findNote(){
   const q=await AppUI.ask("Find a note to link","",{inputMode:"search"});if(!q?.trim())return;
   const r=await api("list",{q:q.trim(),limit:20});
   if(!r.notes.length)throw Error("No matching notes");
-  const chosen=r.notes.length===1?r.notes[0].id:await AppUI.choose(tr("Find a note to link"),r.notes.map(n=>({value:n.id,label:n.display_title})));const n=r.notes.find(n=>n.id===chosen);
+  const chosen=r.notes.length===1?r.notes[0].id:await AppUI.choose(tr("Find a note to link"),r.notes.map(n=>({value:n.id,label:n.display_title})));return r.notes.find(n=>n.id===chosen);
+}
+/** Insert a note reference at the frozen selection. */
+async function insertNoteLink(target){try{
+  const n=await findNote();
   if(n&&target.valid())target.insert([{type:"link",id:n.id,text:n.display_title}]);
  }catch(e){status(e.message);}};
 
+/** Save the confirmed source and commit both note revisions before changing visible rows. */
+async function transferBlocks(indices,move){
+ const generation=editGeneration,n=await findNote();
+ if(!n||n.id===note.id||generation!==editGeneration)return false;
+ const target=await api("get",{id:n.id,compact_assets:true});
+ if(!await AppUI.ask(tr(move?"Save and move to":"Save and copy to")+" "+n.display_title+"?"))return false;
+ if(generation!==editGeneration||!await save()||dirty||!ready||generation!==editGeneration)return false;
+ const root=$("blocks");root.inert=true;copying=true;saveIndicator();
+ try{
+  const result=await api("transfer_blocks",{id:note.id,newid:n.id,indices,revision:note.revision,target_revision:target.revision,move});
+  await NotesLocal.remove("cache","note:"+n.id).catch(/** A successful transfer must survive unavailable browser storage. */ ()=>{});
+  if(move){
+   note.revision=result.revision;const removed=new Set(indices);
+   note.blocks=note.blocks.filter(/** Remove committed siblings by their original positions. */ (_,i)=>!removed.has(i));
+   const wanted=new Set(walkBlocks(note.blocks).map(/** Keep only surviving references in the cache. */ b=>b.asset));
+   note.assets=note.assets.filter(/** Drop transferred files from this saved snapshot. */ a=>wanted.has(a.id));
+   await cacheCommit(note);
+  }
+  return true;
+ }finally{root.inert=false;copying=false;saveIndicator();}
+}
 async function addImages(files,target=NoteBlocks.captureInsertion()){
  if(!ready||!files.length)return;
  status("ADDING IMAGE");let size=[...snapshot().assets].filter(a=>a.mime!=="audio/webm").reduce((n,a)=>n+imageBytes(a),0);
@@ -368,14 +434,32 @@ function setFields(n,persisted=true){
  options($("folder"),false,n.folder||"");$("tags").value=(n.tags||[]).join(", ");updateCounts();
  NoteBlocks.load(currentBlocks);if(persisted&&n.revision)NoteBlocks.markPlannerRows(NoteBlocks.plannerRows());$("pin").checked=!!n.pinned;
 }
+/** Store a committed detail and its lightweight list representation without copying attachments into lists. */
+async function cacheCommit(saved){
+ const {blocks,assets,...summary}=saved;
+ summary.preview=plainBlocks(blocks).slice(0,240);
+ summary.reminderOnly=blocks.some(/** Detect standalone reminders. */ b=>b.type==="reminder")&&
+  blocks.every(/** Ignore empty text padding from the editor. */ b=>b.type==="reminder"||b.type==="text"&&!plainBlocks([b]));
+ try{await NotesLocal.put("cache","note:"+saved.id,saved,summary);}catch{/* Server commit succeeded. */}
+}
+/** A new or moved note can inherit a folder rule on commit. Keep its saved body out of recovery. */
+async function admitSavedNote(){
+ if(!note.needs_approval)return true;
+ await NotesLocal.clear("cache");
+ if(await approveNote(note.id)){delete note.needs_approval;return true;}
+ if(!dirty){leaving=true;location.replace("/planner/");}
+ return false;
+}
+/** Persist a guarded editor snapshot, preserving later changes as unsaved. */
 async function save(){
- if(recordingUpload)return false;
+ if(recordingUpload||copying)return false;
  clearTimeout(timer);
  try{await syncAudio();}catch(e){if(ready&&dirty){status(offline?"Server unavailable":e.message);}return false;}
  if(recordingUpload||!ready||deletedHere.has(note.id)||conflict)return false;
  if(saving)return saving;
+ if(note.needs_approval&&!await admitSavedNote())return false;
  if(!dirty)return true;
- saving=(async()=>{
+ saving=(/** Share a single commit while its response and recovery write are pending. */ async()=>{
   try{
 
    if(!ready||deletedHere.has(note.id))return false;
@@ -383,10 +467,11 @@ async function save(){
    const result=await sendDraft(d,true);
    if(deletedHere.has(d.id))return false;
    note=cleanAudio(result);NoteBlocks.markPlannerRows(plannerRows);for(const a of note.assets||[]){attachments.set(a.id,a);persistedAssets.add(a.id);}
-   await NotesLocal.put("cache","note:"+note.id,note).catch(()=>{});
+   await cacheCommit(note);
    if(!params.has("id")){params.set("id",note.id);history.replaceState(null,"","/planner/edit/?"+params);}
 
 
+   if(!await admitSavedNote())return false;
    status(dirty?"UNSAVED":"SAVED");
    return true;
   }catch(e){
@@ -400,13 +485,54 @@ async function requireSaved(){
  if(saving)await saving;
  if(dirty||!note.revision)throw Error(tr("Save the note first using the circle."));
 }
+/** Map draft-local identities once so retries cannot create another copy after a lost response. */
+function copySnapshot(){
+ const draft=snapshot(),ids=new Map(),originalTitle=draft.title;
+ draft.id=crypto.randomUUID();draft.revision=0;
+ draft.title=(draft.title||draftTitle(draft))+" (copy)";
+ draft.assets=structuredClone(draft.assets);
+ for(const a of draft.assets){
+  const old=a.id;
+  if(a.mime==="audio/webm")a.source_asset=old;
+  a.id=crypto.randomUUID();ids.set(old,a.id);
+ }
+ for(const b of walkBlocks(draft.blocks)){
+  if(b.type==="reminder"){const old=b.id;b.id=crypto.randomUUID();ids.set(old,b.id);b.enabled=false;}
+  if(ids.has(b.asset))b.asset=ids.get(b.asset);
+ }
+ return {draft,ids,originalTitle,generation:editGeneration};
+}
+/** Keep edits typed while saving a conflict copy on the new revision, including unsent attachments. */
+function continueCopy(result,attempt){
+ const latest=snapshot(),{ids,originalTitle}=attempt;
+ for(const b of walkBlocks(latest.blocks)){
+  if(ids.has(b.asset))b.asset=ids.get(b.asset);
+  if(b.type==="reminder"&&ids.has(b.id)){b.id=ids.get(b.id);b.enabled=false;}
+ }
+ const pending=latest.assets.filter(/** Keep attachments added after submission. */ a=>!ids.has(a.id));
+ const title=latest.title===originalTitle?result.title:latest.title;
+ setFields({...result,title,blocks:latest.blocks,folder:latest.folder,tags:latest.tags,assets:[...result.assets,...pending]});
+ note=result;
+ for(const a of pending)persistedAssets.delete(a.id);
+ params.set("id",result.id);history.replaceState(null,"","/planner/edit/?"+params);
+ dirty=true;conflict=false;status("UNSAVED");
+ AppUI.report($("status"),tr("Copy saved. Newer edits are still unsaved."));
+}
+/** Serialize conflict resolution, retry the same snapshot and leave only if no intervening edits occurred. */
 async function copyDraft(){
- await syncAudio();
- if(!ready||deletedHere.has(note.id))return;
- const d=snapshot();
- d.id=crypto.randomUUID();d.revision=0;for(const b of d.blocks)if(b.type==="reminder"){b.id=crypto.randomUUID();b.enabled=false;}d.title=(d.title||draftTitle(d))+" (copy)";
- d.assets=d.assets.map(a=>({...a}));for(const a of d.assets){const old=a.id;if(a.mime==="audio/webm")a.source_asset=old;a.id=crypto.randomUUID();for(const b of walkBlocks(d.blocks))if(b.asset===old)b.asset=a.id;}
- const result=await api("save",d);dirty=false;leaving=true;location.href="/planner/edit/?id="+result.id;
+ if(copying||saving||recordingUpload||!conflict||!ready||leaving)return;
+ copying=true;$("copy-draft").disabled=true;
+ try{
+  await syncAudio();
+  if(!ready||deletedHere.has(note.id)||leaving)return;
+  const attempt=copyAttempt??=copySnapshot();
+  const result=await sendDraft(attempt.draft);
+  await cacheCommit(result);
+  if(!ready||leaving||deletedHere.has(note.id))return;
+  copyAttempt=null;
+  if(attempt.generation!==editGeneration){continueCopy(result,attempt);return;}
+  dirty=false;leaving=true;location.href="/planner/edit/?id="+result.id;
+ }finally{copying=false;$("copy-draft").disabled=false;saveIndicator();}
 }
 async function templates(){
  const out=$("templates");if(!out)return;
@@ -424,12 +550,13 @@ async function templates(){
   row.append(use,remove);out.append(row);
  }
 }
+/** Load prior revisions and reconcile offline rows after an explicit restore. */
 async function revisionList(){
  await requireSaved();const out=$("revisions");out.hidden=!out.hidden;if(out.hidden)return;
  const d=await api("history",{id:note.id});out.replaceChildren();if(!d.revisions.length)out.append(el("p",tr("No previous versions."),"notes-muted"));
  for(const r of d.revisions){
   const row=el("div",undefined,"folder-row");row.append(el("strong","Version "+r.revision+" · "+stamp(r.updated)),el("p",r.preview,"notes-muted"));
-  row.append(button("RESTORE",async()=>{if(!(await AppUI.ask("Restore this version? The current version will be kept in history.")))return;await requireSaved();setFields(await api("revision",{id:note.id,revision:r.revision,current:note.revision,restore:true}));await NotesLocal.put("cache","note:"+note.id,note);status("RESTORED");out.hidden=true;}));out.append(row);
+  row.append(button("RESTORE",/** Confirm restoration against the current saved revision. */ async()=>{if(!(await AppUI.ask("Restore this version? The current version will be kept in history.")))return;await requireSaved();setFields(await api("revision",{id:note.id,revision:r.revision,current:note.revision,restore:true}));await cacheCommit(note);status("RESTORED");out.hidden=true;}));out.append(row);
  }
 }
 function neighbors(){
@@ -461,6 +588,7 @@ function editorPosition(){
  if(cursor)lastEditorCursor=cursor;
  return {id:note.id,y:Math.max(0,scrollY),revision:note.revision,cursor:lastEditorCursor,at:Date.now()};
 }
+/** Initialize the editor while inert. Only enable input after recovery and save handlers are ready. */
 async function editor(){
  const id=params.get("id");
  if(!id&&params.get("new")==="reminder"){location.replace("/planner/reminders/?new=1");return;}
@@ -469,9 +597,28 @@ async function editor(){
  if(legacy)history.replaceState(null,"","/planner/edit/"+(params.size?"?"+params:""));
  if(id&&deletedHere.has(id)){location.replace("/planner/");return;}
  if(id){
-  try{note=await cachedNote(id);}catch(e){if(e.http===404||/not found/i.test(e.message)){location.replace("/planner/");return;}throw e;}
+  try{note=await cachedNote(id);}catch(e){
+   if(e.http===404||/not found/i.test(e.message)){location.replace("/planner/");return;}
+   if(e.message!=="Unlock with fingerprint first")throw e;
+   if(!await approveNote(id)){location.replace("/planner/");return;}
+   note=await api("get",{id});
+   await loadState();
+  }
  }else note={id:crypto.randomUUID(),revision:0,title:"",blocks:[],folder:params.get("folder")||"",pinned:0,tags:[],assets:[]};
  NoteBlocks.init($("blocks"),{
+  transferred:/** Reflect an already persisted move without a redundant save. */ blocks=>{currentBlocks=blocks;editGeneration++;editHistory.record(blocks,null);updateCounts();saveIndicator();},
+  transfer:transferBlocks,request:api,id:/** Identify the owner of an anchor. */ ()=>note.id,
+  chooseNote:/** Resolve a chosen source by ID. */ async()=>(await findNote())?.id,
+  internal:/** Resolve each target using the normal authorization-aware chooser. */ async kind=>{
+   const id=kind==="note"?(await findNote())?.id:kind==="point"?await Writing.pickPoint({request:api}):await Planner.choose(kind);
+   return id?"mnml:"+kind+"/"+id:null;
+  },
+  stageFile:/** Enforce note-wide limits before modifying the editor. */ (a,old)=>{
+   const keep=walkBlocks(currentBlocks).filter(/** Account for other occurrences of a shared asset. */ b=>b.asset===old).length>1;
+   const files=snapshot().assets.filter(/** Exclude recordings and a singly owned replaced file. */ f=>f.mime!=="audio/webm"&&(keep||f.id!==old));
+   if(files.length>=40||files.reduce(/** Count decoded bytes. */ (n,file)=>n+imageBytes(file),imageBytes(a))>24*1024*1024)throw Error(tr("Attachment limit: 8 MiB each, 24 MiB per note, 40 attachments"));
+   attachments.set(a.id,a);
+  },
   update:(blocks,group)=>{currentBlocks=blocks;changed(group);},notice:status,
   openReminder:b=>{if(!note.revision||!note.blocks.some(x=>x.type==="reminder"&&x.id===b.id))return false;leaveEditor(Planner.reminderLink(note.id,b.id,null,"note")).catch(e=>status(e.message));return true;},
   history:{undo:()=>undoRedo(false),redo:()=>undoRedo(true),state:()=>editHistory.stats(),breakGroup:()=>editHistory.breakGroup()},
@@ -479,7 +626,7 @@ async function editor(){
   file:target=>{pendingImageTarget=target||NoteBlocks.captureInsertion();$("image-file").click();},
   pasteImage:pasteNoteImage,noteLink:insertNoteLink,
   recordingOptions:()=>({noteId:note.id,prepare:async()=>{if(!note.revision){dirty=true;if(!await save())throw Error(tr("Save the note first using the circle."));}},hasAsset:async id=>{if(attachments.has(id))return true;const n=await api("get",{id:note.id}).catch(()=>null);return !!n?.assets?.some(a=>a.id===id);}}),
-  audio:async(blob,duration,row,insert,transcript,plan,recordingId)=>{
+  audio:/** Commit native recording metadata and refresh offline state before releasing the upload guard. */ async(blob,duration,row,insert,transcript,plan,recordingId)=>{
    if(!ready||!row.isConnected)throw Error("Note is no longer open");
    if(typeof window.PeaNative?.setNotesAwake==="function"){
     // Freeze the editor, then atomically save metadata and the
@@ -506,8 +653,8 @@ async function editor(){
      if(!ready||deletedHere.has(result.id))return;
      setFields(result);dirty=false;conflict=false;status("SAVED");
      if(!params.has("id")){params.set("id",note.id);history.replaceState(null,"","/planner/edit/?"+params);}
-     await NotesLocal.put("cache","note:"+note.id,note).catch(()=>{});
-
+     await cacheCommit(note);
+     await admitSavedNote();
      return;
     }finally{recordingUpload=false;window.PeaNative.setNotesAwake("recording",false);saveIndicator();}
    }
@@ -538,20 +685,29 @@ async function editor(){
   },
   child:row=>createChild(row).catch(e=>status(e.message))
  });
- setupTitleFit();setFields(note,!offline);ready=true;
+ setupTitleFit();setFields(note,!offline);
  const editRoute="/planner/edit/?id="+encodeURIComponent(note.id);
  const editPosition=id?[AppUI.position.get(editRoute),await NotesLocal.get("cache","position:"+note.id).catch(()=>null)].filter(x=>x&&x.revision===note.revision).sort((a,b)=>(b.at||0)-(a.at||0))[0]:null;
  let positionTimer=0;
+ /** Save only committed cursor positions under the current identity, including conflict copies. */
  const rememberEditor=()=>{if(ready&&!dirty&&note.revision&&!deletedHere.has(note.id)){
   const position=editorPosition();if(!position)return;
-  AppUI.position.put(editRoute,position);NotesLocal.put("cache","position:"+note.id,position).catch(()=>{});
+  AppUI.position.put("/planner/edit/?id="+encodeURIComponent(note.id),position);NotesLocal.put("cache","position:"+note.id,position).catch(()=>{});
  }};
  const rememberSoon=()=>{if(!ready)return;editorPosition();clearTimeout(positionTimer);positionTimer=setTimeout(rememberEditor,500);};
  document.addEventListener("selectionchange",rememberSoon);
  $("title").addEventListener("keyup",rememberSoon);
  window.addEventListener("scroll",rememberSoon,{passive:true});
  window.addEventListener("pagehide",rememberEditor);
+ window.addEventListener("pagehide",/** Conceal a protected editor before it can enter the navigation cache. */ ()=>{
+  if(note?.private_note)document.documentElement.style.visibility="hidden";
+ });
+ window.addEventListener("pageshow",/** Recheck access after history restoration instead of reusing visible pixels. */ e=>{
+  if(e.persisted&&note?.private_note)location.reload();
+ });
  document.addEventListener("visibilitychange",()=>{if(document.hidden)rememberEditor();});
+ /** Restore the cursor after controls become focusable. */
+ async function restoreEditorPosition(){
  if(editPosition&&editPosition.revision===note.revision){
   const c=editPosition.cursor;
   if(c?.title){$("title").focus({preventScroll:true});$("title").setSelectionRange(c.start,c.end);}
@@ -559,10 +715,12 @@ async function editor(){
   lastEditorCursor=c||null;
   await AppUI.position.restore(editPosition,[]);
  }
+ }
 
  const pageMenu=$("page-menu");
  for(const id of ["duplicate","history","save-template","delete","copy-draft","planner-note-date"]){
-  const button=$(id);AppIcons.set(button,button.dataset.fa,button.dataset.faLabel,true);
+  const button=$(id);
+  if(!button.classList.contains("writing-command"))AppIcons.set(button,button.dataset.fa,button.dataset.faLabel,true);
  }
 
  $("view-settings").addEventListener("pointerdown",e=>e.preventDefault());
@@ -589,16 +747,17 @@ try{const back=sessionStorage.getItem("notes-return");if(back&&back.startsWith("
  $("editor").onsubmit=e=>e.preventDefault();
  $("title").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();NoteBlocks.focus();}});
  $("save-note").addEventListener("pointerdown",e=>e.preventDefault());
- $("save-note").onclick=async()=>{
-  if(ready&&dirty&&!saving&&!recordingUpload){conflict=false;const ok=await save().catch(e=>{status(e.message);return false;});if(!ok&&editorMessage)await AppUI.ask(editorMessage,null,{title:"Save failed",confirmLabel:"Close"});}
+ $("save-note").onclick=/** Reject concurrent submissions and explain a failed save. */ async()=>{
+  if(ready&&dirty&&!saving&&!copying&&!recordingUpload){conflict=false;const ok=await save().catch(e=>{status(e.message);return false;});if(!ok&&editorMessage)await AppUI.ask(editorMessage,null,{title:"Save failed",confirmLabel:"Close"});}
   else if(editorMessage)await AppUI.ask(editorMessage,null,{title:"Note status",confirmLabel:"Close"});
  };
  AppUI.explain($("save-note"),"Save note",()=>editorMessage||tr("Tap the circle to save changes without leaving. A filled circle means there are unsaved changes."));
  document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"&&!document.querySelector("dialog[open]")){e.preventDefault();$("save-note").click();}});
  saveIndicator();
  let navigating=false;
+ /** Avoid navigation races and confirm discarding outstanding manual edits. */
  async function leaveEditor(path){
-  if(navigating||leaving||recordingUpload||NotesAudio.busy())return false;
+  if(navigating||leaving||copying||recordingUpload||NotesAudio.busy())return false;
   navigating=true;
   try{
    if(saving)await saving;
@@ -615,8 +774,9 @@ try{const back=sessionStorage.getItem("notes-return");if(back&&back.startsWith("
  };
  // Settings host the actual metadata inputs. Pin/privacy remain explicit
  // saved-record operations; no implicit save or optimistic disclosure.
- let settingsEpoch=0, settingsBusy=false, privacyKnown=false, privacyHidden=false;
+ let settingsEpoch=0, settingsBusy=false, privacyKnown=false, privacyHidden=false, protection=null;
  const settingsStatus=message=>{const out=$("note-settings-status");out.textContent=message||"";out.hidden=!message;};
+ /** Keep saved-note commands disabled while the displayed draft differs from storage. */
  const syncSettings=()=>{
   const locked=settingsBusy||dirty||!note?.revision||!!saving||recordingUpload;
   $("pin").checked=!!note?.pinned;
@@ -624,6 +784,7 @@ try{const back=sessionStorage.getItem("notes-return");if(back&&back.startsWith("
   $("planner-laptop-privacy").checked=privacyHidden;
   $("planner-laptop-privacy").disabled=locked||!privacyKnown;
   $("planner-note-date").disabled=locked;
+  if(protection)protection.disabled=locked;
  };
  const settingsWrite=async(write)=>{
   if(settingsBusy){syncSettings();return;}
@@ -638,12 +799,16 @@ try{const back=sessionStorage.getItem("notes-return");if(back&&back.startsWith("
  $("planner-note-date").onclick=()=>settingsWrite(()=>Planner.dateNote(note.id));
  for(const id of ["folder","tags"])$(id).addEventListener("input",syncSettings);
  let settingsCursor=null;
- ViewSettings.register(()=>({title:tr("Note"),before:()=>{
+ ViewSettings.register(/** Resolve controls for the active note only. */ ()=>({title:tr("Note"),before:()=>{
   settingsCursor=document.activeElement?.id==="title"?{title:true,start:$("title").selectionStart,end:$("title").selectionEnd}:NoteBlocks.cursor();
   if(!settingsBusy){privacyKnown=false;privacyHidden=false;}syncSettings();settingsStatus("");
- },rows:()=>{
+ },rows:/** Create the current note controls after successful editor admission. */ ()=>{
   const epoch=++settingsEpoch;
   const rows=["focus","pin","planner-laptop-privacy","folder","tags","planner-note-date","note-settings-status"].map(id=>ViewSettings.host($(id).closest("label")||$(id)));
+  protection=Planner.fingerprintButtons("note",note)[0];
+  if(protection){
+   protection.classList.add("settings-row");rows.splice(3,0,protection);syncSettings();
+  }
   if(note.revision&&!settingsBusy)api("planner_note_privacy",{id:note.id}).then(result=>{
    if(epoch!==settingsEpoch)return;
    privacyHidden=result.hidden;privacyKnown=true;syncSettings();
@@ -678,6 +843,11 @@ $("image-file").onchange=async e=>{try{await addImages([...e.target.files],pendi
  document.addEventListener("click",e=>{const a=e.target.closest("a");if(!a||a.target==="_blank"||a.origin!==location.origin||!(dirty||saving||recordingUpload||NotesAudio.busy())||leaving)return;e.preventDefault();leaveEditor(a.href).catch(err=>status(err.message));});
  window.addEventListener("online",()=>{syncAudio().catch(()=>{});});
  setInterval(()=>{if(!document.hidden)syncAudio().catch(()=>{});},15000);
+ $("editor").removeAttribute("inert");$("title").disabled=false;
+ ready=true;saveIndicator();await restoreEditorPosition();NoteBlocks.revealAnchor?.(location.hash.slice(1));
+ if(params.has("settings")){
+  params.delete("settings");history.replaceState(null,"",location.pathname+"?"+params);ViewSettings.open();
+ }
  neighbors();templates().catch(()=>{});
  if(!id){
   if(params.get("capture")==="1"){
@@ -746,6 +916,7 @@ function dataActions(){
 let reminderTestPending=false,reminderVersion=0,reminderTools=null;
 const reminderState=PlannerReminderState.classify;
 const reminderStates=PlannerReminderState.labels;
+/** Open the reminder editor and reconcile committed note content without replacing cached assets with metadata. */
 async function reminderPage(){
  const main=document.querySelector("main"),host=el("section",undefined,"reminder-page-host");
  const owner=params.get("owner"),id=params.get("id"),item=params.get("item"),from=params.get("from"),creating=params.get("new")==="1";
@@ -770,7 +941,7 @@ async function reminderPage(){
  const bar=el("div",undefined,"topline reminder-page-heading"),head=el("h1",tr("Reminder"));bar.append(head);
  const exit=el("button");exit.type="button";AppIcons.set(exit,"arrow-left","Back");bar.prepend(exit);main.prepend(bar);
  const leave=()=>location.replace(back);
- const editor=ReminderEditor.open(draft,async value=>{
+ const editor=ReminderEditor.open(draft,/** Commit the edited reminder through its owning note or planner record. */ async value=>{
   if(kind==="note"){
    const blocks=record?record.blocks.map(b=>b.type==="reminder"&&b.id===id?{...value,...(b.color?{color:b.color}:{})}:b):[value];
    const saved=await api("save",{id:record?.id||crypto.randomUUID(),revision:record?.revision||0,title:record?.title||"",folder:record?.folder||"",...(!record&&params.get("folder")?{reminder_folder:params.get("folder")}:{}) ,blocks,assets:[],compact_assets:true});
@@ -780,8 +951,8 @@ async function reminderPage(){
    if(cached&&cached.revision===record?.revision){
     const assets=new Map((cached.assets||[]).map(a=>[a.id,a]));
     const merged=(saved.assets||[]).map(a=>assets.get(a.id)||a);
-    if(merged.every(a=>a.stream||typeof a.data==="string"))await NotesLocal.put("cache","note:"+saved.id,{...saved,assets:merged}).catch(()=>{});
-   }else if(!saved.assets?.length)await NotesLocal.put("cache","note:"+saved.id,saved).catch(()=>{});
+    if(merged.every(a=>a.stream||typeof a.data==="string"))await cacheCommit({...saved,assets:merged});
+   }else if(!saved.assets?.length)await cacheCommit(saved);
   }else{
    await api("planner_save",{...record,reminders:[...record.reminders.filter(b=>b.id!==id),{...value,enabled:!finished&&value.enabled,...(original?.item||item?{item:original?.item||item}:{})}]});
   }
@@ -863,12 +1034,14 @@ async function reminderView(){
  window.peaNotificationPermission=ok=>{if(!ok){reminderTestPending=false;status("Notifications disabled");}capabilities();};
  $("test-notification").onclick=()=>{if(native&&!native.notificationsReady()){reminderTestPending=true;native.requestNotifications();return;}testNotification();};
 }
+/** Show locked folders only as fingerprint targets, never as move destinations. */
 async function folderView(){
  await loadState();
- const out=$("folder-links"),tags=$("tag-links");out.replaceChildren();if(!state.folders.length)out.append(el("p",tr("No folders."),"notes-muted"));
+ const out=$("folder-links"),tags=$("tag-links");out.replaceChildren();Planner.fingerprintRows(out,state.protected_folders);if(!state.folders.length&&!state.protected_folders?.length)out.append(el("p",tr("No folders."),"notes-muted"));
  for(const f of state.folders){
   const row=el("div",undefined,"collection-row"),link=collection(f.name,f.count,"/planner/?folder="+encodeURIComponent(f.id));
-  const menu=actionMenu("Folder actions",[button("RENAME",async()=>{const name=await AppUI.ask("Folder name",f.name,{title:"Rename folder",maxLength:100,confirmLabel:"Save"});if(name?.trim()){await api("folder",{operation:"rename",id:f.id,name});await folderView();}}),button("DELETE",async()=>{if(await AppUI.ask("Its notes will remain in Notes.",null,{title:"Delete folder",confirmLabel:"Delete"})){await api("folder",{operation:"delete",id:f.id});await folderView();}})]);
+  if(f.fingerprint)link.prepend(AppIcons.svg("fingerprint"));
+  const menu=actionMenu("Folder actions",[...Planner.fingerprintButtons("folder",f),button("RENAME",async()=>{const name=await AppUI.ask("Folder name",f.name,{title:"Rename folder",maxLength:100,confirmLabel:"Save"});if(name?.trim()){await api("folder",{operation:"rename",id:f.id,name});await folderView();}}),button("DELETE",async()=>{if(await AppUI.ask("Its notes will remain in Notes.",null,{title:"Delete folder",confirmLabel:"Delete"})){await api("folder",{operation:"delete",id:f.id});await folderView();}})]);
   row.append(link,menu);Planner.holdRow(row,link,menu);out.append(row);
  }
 
@@ -904,6 +1077,7 @@ if($("new-note"))$("new-note").onclick=()=>{
 if($("planner-examples"))$("planner-examples").onclick=async()=>{try{const result=await api("planner_examples",{});status(result.created.length+" "+tr("examples added"));await loadState();}catch(e){status(e.message);}};
 if($("planner-laptop-connect")){const b=$("planner-laptop-connect");b.disabled=!window.PeaNative?.laptopOpen;b.onclick=()=>window.PeaNative.laptopOpen();}
 if($("planner-laptop-settings"))$("planner-laptop-settings").onclick=()=>Planner.laptopSettings().catch(e=>status(e.message));
+/** Start the selected Planner view behind its recovery barrier. */
 (async()=>{try{
  try{document.body.dataset.noteFont=localStorage.getItem("notes-font")||"normal";}catch{}
  collections();
@@ -936,7 +1110,16 @@ if($("planner-laptop-settings"))$("planner-laptop-settings").onclick=()=>Planner
  for(const a of document.querySelectorAll(".notes-nav a")){a.removeAttribute("aria-current");if(a.getAttribute("href")===paths[view])a.setAttribute("aria-current","page");}
  if(view==="list"||view==="search"){
   await loadState(initialReads?.state);if(params.has("folder")){document.querySelector("h1").textContent=state.folders.find(f=>f.id===params.get("folder"))?.name||"Folder";}
-  if($("search")){let debounce;$("search").oninput=()=>{clearTimeout(debounce);debounce=setTimeout(()=>list(true).catch(e=>status(e.message)),200);};}
+  if($("search")){
+   let debounce;
+   $("search").oninput=/** Debounce display updates without retaining partial search keys. */ ()=>{
+    clearTimeout(debounce);debounce=setTimeout(/** Refresh current typed text only. */ ()=>list(true).catch(e=>status(e.message)),200);
+   };
+   $("search").onkeydown=/** Enter explicitly commits the search for offline use. */ e=>{
+    if(e.key!=="Enter"||e.isComposing)return;
+    e.preventDefault();clearTimeout(debounce);list(true,null,true).catch(/** Surface storage or rendering errors. */ err=>status(err.message));
+   };
+  }
   const sort=$("sort"),sortButton=$("note-sort");
   const sortLabel=()=>sortButton.setAttribute("aria-label",tr("Sort notes")+": "+tr(sort.selectedOptions[0]?.textContent||""));
   const syncSort=sortLabel;
@@ -952,7 +1135,7 @@ if($("planner-laptop-settings"))$("planner-laptop-settings").onclick=()=>Planner
    }finally{sorting=false;sortButton.focus({preventScroll:true});}
   };
 $("more").onclick=()=>list(false).catch(e=>status(e.message));
-  await list(true,initialReads?.list);
+  await list(true,initialReads?.list,params.has("q"));
   if(listPosition){
    const wanted=Math.min(240,Math.max(40,Number(listPosition.count)||40));
    while(offset<wanted&&!$("more").hidden){const before=offset;await list(false);if(offset<=before)break;}
@@ -969,4 +1152,12 @@ $("more").onclick=()=>list(false).catch(e=>status(e.message));
    syncAudio().catch(()=>{});
   }else{await loadState();await editor();}
  }else if(view==="folders")await folderView();else if(view==="reminders"&&(params.has("new")||params.has("id"))){await reminderPage();}else if(view==="reminders"){await loadState();await reminderView();setInterval(()=>{if(!document.hidden&&!document.querySelector(".row-menu[open],dialog[open],.planner-context-row[data-holding]"))reminderView().catch(e=>status(e.message));},30000);}else await settings();
-}catch(e){status(e.message);if(noteListView)await revealNoteList();}})();
+}catch(e){
+ if(view==="edit"&&!ready){
+  const message=tr("Unable to open note.")+" "+tr(e.message||"Server unavailable");
+  $("status").hidden=false;$("status").textContent=message;AppUI.report($("status"),message);
+  $("retry-editor").hidden=false;
+  $("retry-editor").onclick=/** Restart the entire recovery sequence before permitting edits. */ ()=>location.reload();
+ }else status(e.message);
+ if(noteListView)await revealNoteList();
+}})();

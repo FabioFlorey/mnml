@@ -1,23 +1,60 @@
 'use strict';
+/** Expose the shared local request and UI primitives to classic app scripts. */
 const AppUI = (() => {
+  /** Run an asynchronous operation under a millisecond deadline and optional caller signal.
+   * Keep cancellation active through body consumption and dispose of fallback resources on exit.
+   */
+  async function withDeadline(timeout, signal, run) {
+    let timer, forward, timedOut = false, combined = signal;
+    try {
+      if (timeout == null) return await run(signal);
+      if (typeof AbortSignal.timeout === 'function' &&
+          (!signal || typeof AbortSignal.any === 'function')) {
+        const deadline = AbortSignal.timeout(timeout);
+        combined = signal ? AbortSignal.any([deadline, signal]) : deadline;
+      } else {
+        const controller = new AbortController();
+        combined = controller.signal;
+        /** Forward caller cancellation without misreporting it as a deadline. */
+        forward = () => controller.abort(signal.reason);
+        if (signal?.aborted) forward();
+        else signal?.addEventListener('abort', forward, { once: true });
+        timer = setTimeout(/** Preserve timeout semantics on older engines. */ () => {
+          if (controller.signal.aborted) return;
+          timedOut = true;
+          controller.abort();
+        }, timeout);
+      }
+      return await run(combined);
+    } catch (error) {
+      if (timedOut) throw new DOMException('Request timed out', 'TimeoutError');
+      throw error;
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+      if (forward) signal?.removeEventListener('abort', forward);
+    }
+  }
+
   // Same-origin JSON request. Domain callers choose deadlines and user-facing errors.
+  /** Read a local JSON response with caller cancellation and optional timeout in milliseconds.
+   * Reject with transport, HTTP or protocol metadata, releasing fallback resources on every exit.
+   */
   async function request(app, action, body, options = {}) {
     const headers = { ['X-Local-' + app]: '1' };
     const init = { headers, cache: 'no-store' };
-    const deadline =
-      options.timeout == null ? null : AbortSignal.timeout(options.timeout);
-    const signal = options.signal;
-    if (deadline && signal) init.signal = AbortSignal.any([deadline, signal]);
-    else if (deadline || signal) init.signal = deadline || signal;
     if (body !== undefined) {
       init.method = 'POST';
       headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(body);
     }
+    const { signal, timeout } = options;
     let response, raw;
     try {
-      response = await fetch('/api/' + app.toLowerCase() + '/' + action, init);
-      raw = await response.text();
+      await withDeadline(timeout, signal, /** Read the complete JSON response under the same deadline. */ async combined => {
+        if (combined) init.signal = combined;
+        response = await fetch('/api/' + app.toLowerCase() + '/' + action, init);
+        raw = await response.text();
+      });
     } catch (cause) {
       const error = Error(cause?.message || 'Request unavailable', { cause });
       error.transport = true;
@@ -56,11 +93,16 @@ const AppUI = (() => {
     if (cls) node.className = cls;
     return node;
   }
+  const numberFormats = new Map();
+  /** Reuse one ungrouped formatter per app locale and maximum fraction precision. */
   function formatNumber(value, precision = 0) {
-    return new Intl.NumberFormat(
-      document.documentElement.lang === 'it' ? 'it-IT' : 'en',
-      { maximumFractionDigits: precision, useGrouping: false }
-    ).format(value);
+    const locale = document.documentElement.lang === 'it' ? 'it-IT' : 'en';
+    const key = locale + ':' + precision;
+    if (!numberFormats.has(key)) {
+      numberFormats.set(key, new Intl.NumberFormat(locale,
+        { maximumFractionDigits: precision, useGrouping: false }));
+    }
+    return numberFormats.get(key).format(value);
   }
   function actionButton(text, fn, onError, icon) {
     const button = document.createElement('button');
@@ -185,6 +227,7 @@ const AppUI = (() => {
   }
   if (typeof window !== 'undefined') window.peaBack = back;
   return {
+    withDeadline,
     request,
     element,
     formatNumber,

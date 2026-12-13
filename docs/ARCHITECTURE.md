@@ -31,6 +31,8 @@ share their historical upgrade-test origin and must not run concurrently.
 | Public HTTP downloads | shared/public_http.py; shared/network_policy.py and generated NetworkPolicy.java for native streams |
 | Bounded native subprocess jobs | shared/native.py |
 | Recording spool schema and transactions | apps/planner/recording-store.js |
+| Planner fingerprint prompts and foreground grants | PlannerFingerprint and AndroidSystem |
+| Planner fingerprint policy, inheritance and filtering | apps/planner/privacy.py and the embedded runtime native callback |
 | APK staging, native inputs, variants, build evidence | android/stage.py, variants.json, build scripts, build.gradle |
 | Active communication room state and volatile identity | MeshRooms; MeshProtocol.SessionIdentity; shared protocol primitives |
 

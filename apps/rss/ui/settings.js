@@ -3,8 +3,6 @@
 const RULE_SCOPES = { general: 'General', folder: 'Folder', feed: 'Feed' };
 let ruleScopeView = 'general',
   ruleEditId = null;
-const ruleLink = (kind, id) =>
-  '/rss/settings/?rule_scope=' + kind + '&rule_target=' + id + '#manage-rules';
 function ruleTargetName(r) {
   if (r.scope === 'folder') {
     const c = data.categories.find((c) => c.id === r.folder_id);

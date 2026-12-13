@@ -25,6 +25,118 @@ class Planner(unittest.TestCase):
         return action("save",id=uid(),kind="project",revision=0,title="Project",members=members,edges=list(edges),**kw)
     def note(self,blocks):
         return notes.action("save",{"id":uid(),"title":"Note","revision":0,"blocks":blocks})
+    def test_fingerprint_scope(self):
+        """Keep nested locks independent across phone, laptop, search, backups and history."""
+        from unittest.mock import patch
+        from apps.planner import privacy, laptop
+        grants = set()
+        def approve(op, kind, key):
+            """Substitute only the post-sensor callback in the temporary SQLite fixture."""
+            with notes.db() as c:
+                c.execute("BEGIN IMMEDIATE")
+                result = privacy.authenticated(c, op, kind, key)
+                if result:
+                    grants.add(result)
+        folder = notes.action("folder", {"operation":"add","name":"Folder marker"})["id"]
+        n = notes.action("save", {"id":uid(),"title":"Private marker","revision":0,"tags":["needle"],
+            "folder":folder,"blocks":[{"type":"text","runs":[{"text":"Body marker"}]},
+            {"type":"reminder","id":uid(),"title":"Private alert","due":2000000000,"repeat":"once","enabled":True}]})
+        n = notes.action("save", {**n, "title":"New marker"})
+        public = self.note([{"type":"link","id":n["id"],"text":"New marker"}])
+        action("note_date",id=n["id"],day="2027-01-03")
+        sibling = notes.action("save", {"id":uid(),"title":"Sibling","revision":0,"folder":folder,
+            "blocks":[{"type":"text","runs":[{"text":"Inside sibling"}]}]})
+        backup = notes.action("backup",{})
+        with patch.object(privacy, "native_grants", grants.copy):
+            approve("protect","note",n["id"])
+            approve("protect","folder",folder)
+            self.assertEqual(notes.state()["folders"], [])
+            self.assertEqual(notes.state()["tags"], [])
+            self.assertEqual(notes.action("list",{"q":"marker"})["total"], 0)
+            self.assertEqual(notes.action("list",{})["notes"][0]["id"], public["id"])
+            masked=notes.action("get",{"id":public["id"]})
+            self.assertEqual(masked["blocks"][0]["text"],"Untitled")
+            notes.action("save",{**masked,"title":"Updated public title"})
+            self.assertEqual(notes.action("reminders",{})["reminders"], [])
+            self.assertNotIn("New marker",str(action("calendar",start="2027-01-02",end="2027-01-04")))
+            for op, data in [("get",{"id":n["id"],"unlock":True}),("history",n),("duplicate",{**n,"newid":uid()}),
+                             ("delete",n),("save",n),("folder",{"id":folder,"operation":"delete"}),
+                             ("backup",{}),("restore_backup",{"confirm":True,"backup":backup})]:
+                with self.assertRaises(ValueError,msg=op):
+                    notes.action(op,data)
+            approve("unlock","folder",folder)
+            with self.assertRaises(ValueError):
+                notes.action("get",n)
+            listed=notes.action("list",{"folder":folder,"q":"New marker"})
+            self.assertEqual(listed["total"],1)
+            self.assertEqual(listed["notes"][0]["display_title"],"New marker")
+            self.assertFalse(listed["notes"][0]["preview"])
+            self.assertNotIn("fingerprint",listed["notes"][0])
+            self.assertEqual(notes.action("list",{"q":"Body"})["total"],0)
+            self.assertEqual(notes.action("list",{"q":"needle"})["total"],0)
+            with self.assertRaises(ValueError):
+                notes.action("get",sibling)
+            approve("unlock","note",n["id"])
+            with self.assertRaises(ValueError):
+                notes.action("get",sibling)
+            self.assertEqual(notes.action("get",n)["title"],"New marker")
+            self.assertTrue(notes.action("history",n)["revisions"])
+            self.assertEqual(notes.action("get",public)["blocks"][0]["text"],"New marker")
+            with notes.db() as c:
+                c.execute("BEGIN IMMEDIATE")
+                self.assertEqual(laptop.api(c,"folders",{"kind":"note"})["folders"], [])
+                self.assertNotIn("marker",str(laptop.api(c,"notes",{})))
+                with self.assertRaises(laptop.Denied):
+                    laptop.api(c,"note",{"id":n["id"]})
+                with self.assertRaises(laptop.Denied):
+                    laptop.mutate(c,"folder_move",{"kind":"note","owner":public["id"],"folder":folder})
+            grants.clear()
+            with self.assertRaises(ValueError):
+                notes.action("get",n)
+            approve("unlock","folder",folder)
+            approve("unlock","note",n["id"])
+            approve("remove","note",n["id"])
+            approve("remove","folder",folder)
+            self.assertTrue(notes.action("backup",{})["tables"])
+            approve("protect","note",n["id"])
+            with self.assertRaises(ValueError):
+                notes.action("get",n)
+
+    def test_fingerprint_graph(self):
+        """Enforce all parents of a shared member and hide forecasts until access is complete."""
+        from apps.planner import privacy, laptop
+        from unittest.mock import patch
+        task=self.task("Sensitive task")
+        project=self.project([task["id"]])
+        root=self.project([project["id"]])
+        sibling=self.task("Independent task")
+        other=self.project([task["id"],sibling["id"]])
+        grants=set()
+        with patch.object(privacy,"native_grants",grants.copy):
+            with notes.db() as c:
+                c.execute("BEGIN IMMEDIATE")
+                privacy.authenticated(c,"protect","task",task["id"])
+                grants.add(privacy.authenticated(c,"unlock","task",task["id"]))
+                privacy.authenticated(c,"protect","project",root["id"])
+            grants.clear()
+            self.assertEqual([r["id"] for r in action("list")["records"]],[sibling["id"]])
+            for item in (task,project,root,other):
+                with self.assertRaises(ValueError):
+                    action("get",id=item["id"].upper())
+            with self.assertRaises(ValueError):
+                action("save",**{**task,"title":"Changed"})
+            with notes.db() as c:
+                c.execute("BEGIN IMMEDIATE")
+                grants.add(privacy.authenticated(c,"unlock","project",root["id"]))
+            with self.assertRaises(ValueError):
+                action("get",id=task["id"])
+            with notes.db() as c:
+                c.execute("BEGIN IMMEDIATE")
+                grants.add(privacy.authenticated(c,"unlock","task",task["id"]))
+                self.assertEqual([r["id"] for r in laptop.api(c,"list",{})["records"]],[sibling["id"]])
+            self.assertEqual(action("get",id=task["id"])["record"]["title"],"Sensitive task")
+            self.assertEqual(len(action("list")["records"]),5)
+
     def test_event_folders_v8_and_named_note_filters(self):
         import json
         # A real v7 CHECK constraint is migrated without replacing IDs.

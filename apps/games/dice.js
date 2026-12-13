@@ -1,4 +1,5 @@
 "use strict";
+/** Own the Chance board, stable throw envelope and localized controls for this page. */
 (()=>{
  const $=id=>document.getElementById(id),canvas=$("dice-board"),ctx=canvas.getContext("2d");
  const TAU=2*Math.PI,MAX=4,KEY="pea-dice-v1",countField=$("dice-count");
@@ -62,9 +63,14 @@
  carousel.addEventListener("pointerup",e=>{if(swipe&&Math.abs(e.clientX-swipe.x)>40&&Math.abs(e.clientY-swipe.y)<30){stepMode(e.clientX>swipe.x?-1:1);suppressClickUntil=performance.now()+350;}swipe=null;});
  carousel.addEventListener("click",e=>{if(performance.now()<suppressClickUntil){e.stopPropagation();e.preventDefault();}},{capture:true});
  function cancelPress(){clearTimeout(pressTimer);pressTimer=0;const p=press;press=null;if(p&&stage.hasPointerCapture(p.id))try{stage.releasePointerCapture(p.id);}catch{}}
+ /** Substitute the one-based die number, side count and optional rolled value after translation. */
+ function dieLabel(pattern,i){
+  return tr(pattern).replace("{number}",i+1).replace("{sides}",dice[i].sides).replace("{value}",dice[i].value);
+ }
+ /** Open the shape chooser only for an idle die in the current set. */
  function choose(i){
   if(mode!=="dice"||motion||i<0||i>=dice.length)return;
-  selected=i;$("dice-shape-title").textContent="Die "+(i+1)+" · D"+dice[i].sides;
+  selected=i;$("dice-shape-title").textContent=dieLabel("Die {number} · D{sides}",i);
   for(const button of $("dice-shape-options").children)button.setAttribute("aria-pressed",String(Number(button.dataset.sides)===dice[i].sides));
   fillPreviewCards($("dice-shape-options"));dialog.showModal();
  }
@@ -323,22 +329,37 @@
   }
   wheelFrame=requestAnimationFrame(animate);
  }
+ /** Adapt the idle arena to a rotated screen without rolling again or changing a live simulation. */
+ function resizeArena(w,h){
+  if(motion){bounds.w=w;bounds.h=h;bounds.r=Math.min(w,h)/7.6;bounds.deferred=true;return;}
+  if(!hasRolled||!bounds.tw||coin()||wheel()){place(w,h);return;}
+  const old=bounds,previous=dice.map(/** Retain the landed ground coordinates before computing a new footprint. */ d=>[d.x,d.z]);
+  place(w,h);
+  const padded=ball()?E.ballRadius:1;
+  /** Preserve fractional travel between the two inner wall limits. */
+  const remap=(x,a,b)=>x*Math.max(0,b-2*padded)/Math.max(.01,a-2*padded);
+  const next=previous.map(/** Map horizontal and depth coordinates independently. */ ([x,z])=>[remap(x,old.tw,bounds.tw),remap(z,old.td,bounds.td)]);
+  // Keep the new evenly spaced layout if a narrower footprint would merge two dice.
+  for(let i=0;i<next.length;i++)for(let j=0;j<i;j++)
+   if(Math.hypot(next[i][0]-next[j][0],next[i][1]-next[j][1])<2)return;
+  for(let i=0;i<dice.length;i++)[dice[i].x,dice[i].z]=next[i];
+ }
+ /** Project the arena and synchronize accessible hit areas with this frame's settled or moving objects. */
  function render(){
   if(document.hidden||!foreground)return;
   const rect=canvas.getBoundingClientRect(),w=rect.width,h=rect.height;if(w<1||h<1)return;
-  if(w!==bounds.w||h!==bounds.h){
-   if(bounds.w&&bounds.h){bounds.w=w;bounds.h=h;bounds.r=Math.min(w,h)/7.6;}else place(w,h);
-  }
+  if(w!==bounds.w||h!==bounds.h||(!motion&&bounds.deferred))resizeArena(w,h);
   const dpr=Math.min(1.5,devicePixelRatio||1,Math.sqrt(600000/(w*h))),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
   if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   if(wheel()){drawWheel(ctx,w,h,theme(),wheelAngle,hasRolled,bottleRoll,bottlePitch);return;}
   fitView();const c=theme(),r=view.scale;
-  dice.forEach((d,i)=>{
+  dice.forEach(/** Position the interactive shape control over its own projected die. */ (d,i)=>{
    const b=targets.children[i];if(!b)return;
    const [px,py]=screen(d.x,d.y,d.z);
-   b.style.left=px+"px";b.style.top=py+"px";b.style.width=b.style.height=2*r+"px";
-   b.disabled=!!motion;b.setAttribute("aria-label","Die "+(i+1)+", D"+d.sides+(hasRolled?", result "+d.value:"")+". Hold or press Enter to change shape");
+   const size=Math.min(w,h,Math.max(44,2*r)),half=size/2;
+   b.style.left=Math.max(half,Math.min(w-half,px))+"px";b.style.top=Math.max(half,Math.min(h-half,py))+"px";b.style.width=b.style.height=size+"px";
+   b.disabled=!!motion;b.setAttribute("aria-label",dieLabel(hasRolled?"Die {number}, D{sides}, result {value}. Hold or press Enter to change shape":"Die {number}, D{sides}. Hold or press Enter to change shape",i));
   });
   const ordered=dice.slice().sort((a,b)=>dot([a.x,a.y,a.z],eye)-dot([b.x,b.y,b.z],eye));
   for(const d of ordered){
@@ -465,11 +486,12 @@
   }
   answerFrame=requestAnimationFrame(animate);
  }
+ /** Announce the same outcome as the footer and localize the pending state. */
  function updateResult(){
   const values=dice.map(d=>d.value);
   $("dice-total").textContent=wheel()?"":hasRolled?(ball()?answer:coin()?(values[0]===1?tr("Heads"):tr("Tails")):values.reduce((a,b)=>a+b,0)):"–";
   $("dice-values").textContent=mode!=="dice"?"":hasRolled?values.join(" + "):dice.map(d=>"D"+d.sides).join(" · ");
-  canvas.setAttribute("aria-label",wheel()?(hasRolled?tr("Bottle"):tr("Bottle")):ball()?(hasRolled?"8 Ball: "+answer:"Ready to ask 8 Ball"):coin()?(hasRolled?"Coin: "+$("dice-total").textContent:"Ready to flip coin"):hasRolled?"Dice: "+values.join(", "):"Ready to roll "+count+" dice");
+  canvas.setAttribute("aria-label",wheel()?(hasRolled?tr("Bottle"):tr("Bottle")):ball()?(hasRolled?"8 Ball: "+answer:tr("Ready to ask 8 Ball")):coin()?(hasRolled?tr("Coin")+": "+$("dice-total").textContent:tr("Ready to flip coin")):hasRolled?tr("Dice")+": "+values.join(", "):count===1?tr("Ready to roll one die"):tr("Ready to roll {count} dice").replace("{count}",count));
  }
  function reset(){
   stopWheel();wheelAngle=0;coinAngle=0;cancelAnimationFrame(frame);frame=0;motion=null;hasRolled=false;answer="";clearAnswerAnimation();cancelPress();

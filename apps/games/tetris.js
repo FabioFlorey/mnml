@@ -1,4 +1,5 @@
 "use strict";
+/** Coordinate playfield input, rendering and foreground state. */
 (()=>{
  const $=id=>document.getElementById(id),{Game,W,matrix}=TetrisEngine;
  const board=$("tetris-board"),next=$("tetris-next"),held=$("tetris-hold"),overlay=$("tetris-overlay"),start=$("tetris-start"),pause=$("tetris-pause"),restart=$("tetris-restart");
@@ -45,10 +46,16 @@
   board.style.height = Math.max(1, board.height * scale) + "px";
  }
  if (!cssBoardSizing) new ResizeObserver(fitFallback).observe(wrap);
+ // Resize callbacks also repaint paused boards without a per-frame layout read.
+ new ResizeObserver(/** Keep curved grid widths in CSS pixels through viewport changes. */ entries=>{
+  const width=entries[0].contentRect.width;
+  if(width>0){projection.resize(width);if(selected.endsWith("3d"))draw();}
+ }).observe(board);
+ /** Synchronize the backing scale before the first frame of a new projection, even before observer delivery. */
  function configureBoard(){
   projection.select(selected);
   const index=options.findIndex(o=>o.key===selected);$("projection-label").textContent=tr(options[index].label);$("projection-count").textContent=(index+1)+" / "+options.length;
-  fitFallback();draw();
+  fitFallback();projection.resize(board.getBoundingClientRect().width);draw();
  }
  function applyPrefs(){game.speed=prefs.speed;syncTilt();fitFallback();draw();}
  function choose(key){
@@ -111,7 +118,17 @@
  function loop(now){if(mode!=="running")return;const previous=game.piece;if(last)game.tick(now-last);last=now;if(game.over){state("over");return;}if(dirty||previous!==game.piece)draw();frame=requestAnimationFrame(loop);}
  function newGame(){game.reset();state("running");}
  function action(name){if(mode!=="running")return;switch(name){case"left":game.move(-1);break;case"right":game.move(1);break;case"rotate":game.rotate();break;case"hold":game.hold();break;case"down":game.down(true);break;case"drop":game.drop();break;}if(game.over)state("over");else dirty=true;}
- start.onclick=()=>{if(mode==="paused")state("running");else newGame();};
+ start.onclick=/** Focus the board for keyboard starts without scrolling the layout. */ e=>{
+  if(mode==="paused")state("running");else newGame();
+  if(e.detail===0)board.focus({preventScroll:true});
+ };
+ const playKeys=new Map([["ArrowLeft","left"],["ArrowRight","right"],["ArrowUp","rotate"],["ArrowDown","down"],[" ","drop"],["c","hold"],["C","hold"]]);
+ board.addEventListener("keydown",/** Dispatch unmodified play keys only while the board owns focus. */ e=>{
+  const command=playKeys.get(e.key);
+  if(!command||mode!=="running"||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+  e.preventDefault();
+  if(!e.repeat||command==="left"||command==="right"||command==="down")action(command);
+ });
  pause.onclick=()=>{if(mode==="running")state("paused");};
  restart.onclick=async()=>{if(mode==="running")state("paused");if(mode==="over"||await AppUI.ask("Start a new game?",null,{title:"Restart",confirmLabel:"Restart"}))newGame();};
  // Gesture-first play: tap to rotate, horizontal drag by cells, down drag

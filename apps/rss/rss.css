@@ -366,10 +366,13 @@ body[data-rss-view=settings] .app-segments button:not([aria-pressed=true]){borde
 #article-detail .rss-detail-title{margin:0 0 .35rem;overflow-wrap:anywhere}
 #article-detail>.rss-empty{margin:.25rem 0}
 @media (min-width:600px) and (max-height:520px) and (orientation:landscape){
- body[data-rss-view=category]>main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+ /* Use two rows in short landscape views. Reserve four and five full tap targets. */
+ body[data-rss-view=category]>main{display:grid;grid-template-columns:minmax(0,1fr) 176px minmax(220px,2fr);align-content:start}
  body[data-rss-view=category]>main>*{grid-column:1/-1;min-width:0}
- body[data-rss-view=category]>main>:is(.rss-view-heading,.rss-category-actions){grid-column:1}
- body[data-rss-view=category]>main>:is(.rss-views,.rss-list-toolbar){grid-column:2;position:static;align-self:end}
+ body[data-rss-view=category]>main>.rss-view-heading{grid-column:1/3}
+ body[data-rss-view=category]>main>:is(.rss-views,.rss-list-toolbar){grid-column:3;position:static;align-self:end}
+ body[data-rss-view=category]>main>.rss-unread-switch{grid-column:1}
+ body[data-rss-view=category]>main>.rss-category-actions{grid-column:2}
  #category-title{font-size:1rem;line-height:1.3}
 }
 

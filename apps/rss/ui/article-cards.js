@@ -86,6 +86,7 @@ async function shareArticle(i, url) {
     await copyArticleLink(url);
   }
 }
+/** Save a single explicit article link to Planner under the shared request deadline. */
 async function articleToNote(i, url) {
   // Use native Notes blocks, not Markdown or a localhost article address.
   const title = [...(i.title || 'Article')].slice(0, 240).join('');
@@ -98,15 +99,7 @@ async function articleToNote(i, url) {
     tags: [],
     assets: [],
   };
-  const response = await fetch('/api/planner/save', {
-    method: 'POST',
-    headers: { 'X-Local-Planner': '1', 'Content-Type': 'application/json' },
-    cache: 'no-store',
-    signal: AbortSignal.timeout(15000),
-    body: JSON.stringify(payload),
-  });
-  const result = await response.json();
-  if (!response.ok) throw Error(result.error || 'Could not save note');
+  await AppUI.request('Planner', 'save', payload, {timeout: 15000, error: 'Could not save note'});
   status('Saved to Notes');
 }
 function shareActions(i) {

@@ -6,7 +6,7 @@
 {% import "shared/templates/switch.html" as S %}
 {% block head %}
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/shared/icons/icon-192.png">
+
 
 
 
@@ -28,6 +28,7 @@
 <title data-app-name="codes">Codes</title>
 {% endblock %}
 {% block scripts %}
+<script src="/shared/raster.js" defer></script>
 <script src="/shared/instrument-geometry.js" defer></script>
 <script src="/codes/engine.js" defer></script>
 <script src="/codes/card-motion.js" defer></script>

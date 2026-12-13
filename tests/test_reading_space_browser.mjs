@@ -35,12 +35,12 @@ try{
    await go("/rss/category/?category=Folder");
    await until("!!document.querySelector('#articles article')","RSS folder");
    const listTop=(await rect("#articles")).top;
-   if(width>height)assert.ok(listTop<=165,listTop);
+   if(width>height)assert.ok(listTop<=165,width+"×"+height+" list top "+listTop+" px exceeds 165 px");
    await go("/rss/article/?id=1");
    await until("!!document.querySelector('h1.rss-detail-title')","Reader headline");
    await ev("detail.title='City to extend weekend train service on three regional lines starting in January'; renderArticle();document.fonts.ready.then(()=>true)");
    const bodyTop=(await rect(".rss-detail-content p")).top;
-   assert.ok(height-bodyTop>=130,bodyTop);
+   assert.ok(height-bodyTop>=130,width+"×"+height+" body space "+(height-bodyTop)+" px below 130 px");
    await click("#reader-actions summary");
    const menu=await rect("#reader-actions .app-menu-panel");
    assert.ok(menu.left>=0&&menu.right<=width&&menu.bottom<=height,JSON.stringify(menu));

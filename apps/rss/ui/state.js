@@ -134,3 +134,7 @@ function updateChrome() {
     if (a.dataset.route === path) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
 }
+
+/** Build a scoped rules link for category and subscription actions. */
+const ruleLink = (kind, id) =>
+  '/rss/settings/?rule_scope=' + kind + '&rule_target=' + id + '#manage-rules';

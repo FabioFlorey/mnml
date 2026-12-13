@@ -685,6 +685,7 @@ function elevationGraphic(change) {
   svg.dataset.elevationView = '';
   svg.dataset.elevationKey = String(change) + '|' + elevationRange;
 }
+/** Plot the sensor dial, marking optional intermediate graduations for compact stages. */
 function meterGraphic(value, low, high, reference, label) {
   const cam = stageCamera,
     nodes = InstrumentGeometry.ring(cam, 160, 105, 91, 12, 85, 0),
@@ -718,6 +719,7 @@ function meterGraphic(value, low, high, reference, label) {
         mNumber(rounded(v, Math.abs(high - low) < 20 ? 1 : 0))
       )
     );
+    if (i % 2) face.lastElementChild.setAttribute('data-minor-tick', '');
   }
   if (finite(reference)) {
     const a = theta(reference);

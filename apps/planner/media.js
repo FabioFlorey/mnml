@@ -1,4 +1,5 @@
 "use strict";
+/** Classify note media locally and defer remote playback until requested. */
 const NotesMedia=(()=>{
  const imageExt=/\.(?:png|jpe?g|webp|gif|avif|bmp|ico)(?:$)/i,videoExt=/\.(?:mp4|webm|ogv|ogg|m4v|mov)(?:$)/i;
  function classify(value,forceImage=false){
@@ -18,7 +19,8 @@ const NotesMedia=(()=>{
  function link(url,label){
   const a=document.createElement("a");a.href=url;a.textContent=label||url;a.target="_blank";a.rel="noopener noreferrer";return a;
  }
- function render(parent,url,label,forceImage=false){
+ /** Mount players only after a gesture and expose local controls once media exists. */
+ function render(parent,url,label,forceImage=false,onPlayer=null){
   const item=classify(url,forceImage);if(!item){parent.append(document.createTextNode(label||url));return;}
   if(item.kind==="link"){parent.append(link(item.url,label));return;}
   const box=document.createElement("span");box.className="note-media";
@@ -33,13 +35,13 @@ const NotesMedia=(()=>{
   }else{
    const title=document.createElement("span");title.className="note-media-title";title.textContent=label|| (item.kind==="youtube"?"YouTube video":"Video");box.append(title);
    const controls=document.createElement("span");controls.className="note-media-controls";
-   const play=document.createElement("button");play.type="button";AppIcons.set(play,"play","Play video");const original=link(item.url,"OPEN ORIGINAL");AppIcons.set(original,"arrow-up-right-from-square","Open original",true);controls.append(play,original);box.append(controls);
-   play.onclick=()=>{
+   const play=document.createElement("button");play.type="button";AppIcons.set(play,"play","Play video");const original=link(item.url,"OPEN ORIGINAL");AppIcons.set(original,"arrow-up-right-from-square","Open original",false);controls.append(play,original);box.append(controls);
+   play.onclick=/** Keep external media idle until requested. */ ()=>{
     if(item.kind==="youtube"){
      const frame=document.createElement("iframe");frame.title=label||"YouTube video";frame.referrerPolicy="strict-origin-when-cross-origin";frame.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";frame.allowFullscreen=true;
      frame.src="https://www.youtube-nocookie.com/embed/"+item.id+"?autoplay=1";box.insertBefore(frame,controls);
     }else{
-     const video=document.createElement("video");video.controls=true;video.playsInline=true;video.preload="none";video.src=item.url;box.insertBefore(video,controls);video.play().catch(()=>{});
+     const video=document.createElement("video");video.controls=true;video.playsInline=true;video.preload="none";video.src=item.url;box.insertBefore(video,controls);onPlayer?.(video);video.play().catch(()=>{});
     }
     play.remove();
    };

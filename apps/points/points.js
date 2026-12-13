@@ -1,4 +1,5 @@
 "use strict";
+/** Bind local waypoint browsing, picking and foreground acquisition. */
 const PointLibrary=(()=>{
  const t=s=>typeof tr==="function"?tr(s):s,el=AppUI.element;
  const MAX_ACCURACY=10,MAX_AGE=3000,finite=Number.isFinite,validFix=f=>f?.state==="Fix"&&finite(f.ageMs)&&f.ageMs>=0&&f.ageMs<=MAX_AGE&&finite(f.latitude)&&finite(f.longitude)&&finite(f.accuracy)&&f.accuracy>0&&finite(f.captured);
@@ -219,8 +220,9 @@ const PointLibrary=(()=>{
   }
   start(s);
  }
+ /** Read only the selected destination, including precise coordinates, when starting guidance. */
  async function guide(id){
-  try{await refresh();const p=data.points.find(p=>p.id===id);if(!p)throw Error(t("Point unavailable"));measure("guide",p);}
+  try{const p=await api("point_get",{id});if(!p)throw Error(t("Point unavailable"));measure("guide",p);}
   catch(e){await AppUI.ask(e.message);}
  }
  async function choose(callback){
@@ -233,16 +235,20 @@ const PointLibrary=(()=>{
   const d=modal("Edit point"),input=el("input");input.value=p.name;input.maxLength=240;input.setAttribute("aria-label",t("Name"));const select=folderSelect(p.folder);
   d.append(input,select,button("Save",async()=>{try{await api("point_update",{id:p.id,name:input.value,folder:select.value});d.close();await render();}catch(e){await AppUI.ask(e.message);}}),button("Delete",async()=>{if(await AppUI.ask("Delete this point?")){await api("point_delete",{id:p.id});d.close();await render();}},"trash-can"));
  }
+ /** Populate the active folder and discard late responses from earlier navigation. */
  async function render(){
   const root=document.getElementById("point-list");if(!root)return;
-  try{const serial=++generation;await refresh();if(serial!==generation)return;if(folder&&!data.folders.some(f=>f.id===folder))folder="";
+  const serial=++generation;
+  try{const result=await api("points_list",{folder});if(serial!==generation)return;
+   data=result;
+   if(folder&&!data.folders.some(f=>f.id===folder)){folder="";return render();}
    root.replaceChildren();const bar=document.getElementById("point-folder");bar.textContent=folder?data.folders.find(f=>f.id===folder).name:t("Points");
    document.getElementById("point-new-folder").hidden=!!folder;
-   if(!folder)for(const f of data.folders){const row=el("div",undefined,"point-row"),open=namedButton(f.name,()=>{folder=f.id;render();},"folder"),menu=button("Edit folder",async()=>{const d=modal("Edit folder");const input=el("input");input.value=f.name;input.maxLength=240;d.append(input,button("Save",async()=>{try{await api("point_folder_rename",{id:f.id,name:input.value});d.close();await render();}catch(e){await AppUI.ask(e.message);}}),button("Delete folder",async()=>{if(await AppUI.ask("Delete folder? Points become unfiled.")){await api("point_folder_delete",{id:f.id});d.close();await render();}},"trash-can"));},"ellipsis");row.append(open,menu);root.append(row);}
+   if(!folder)for(const f of data.folders){const row=el("div",undefined,"point-row"),open=namedButton(f.name,()=>{folder=f.id;render();},"folder"),menu=button("Edit folder",/** Label the editable name for assistive technology. */ async()=>{const d=modal("Edit folder");const input=el("input");input.value=f.name;input.maxLength=240;input.setAttribute("aria-label",t("Folder name"));d.append(input,button("Save",async()=>{try{await api("point_folder_rename",{id:f.id,name:input.value});d.close();await render();}catch(e){await AppUI.ask(e.message);}}),button("Delete folder",async()=>{if(await AppUI.ask("Delete folder? Points become unfiled.")){await api("point_folder_delete",{id:f.id});d.close();await render();}},"trash-can"));},"ellipsis");row.append(open,menu);root.append(row);}
    for(const p of data.points.filter(p=>(p.folder||"")===folder)){const row=el("div",undefined,"point-row"),open=namedButton(display(p),()=>guide(p.id),"location-dot"),meta=el("small","±"+format(p.accuracy,1)+" m");open.append(meta);row.append(open,button("Edit point",()=>edit(p),"ellipsis"));root.append(row);}
    const n=root.childElementCount;document.getElementById("point-count").textContent=n+" "+t(folder?(n===1?"point":"points"):(n===1?"item":"items"));
    if(!n)root.append(el("p",t("No points"),"point-status"));
-  }catch(e){root.textContent=e.message;document.getElementById("point-count").textContent="—";}
+  }catch(e){if(serial!==generation)return;root.textContent=e.message;document.getElementById("point-count").textContent="—";}
  }
  if(document.getElementById("point-list")){
   for(const a of document.querySelectorAll(".point-navigation [data-route]")){a.onclick=()=>{cleanup();location.replace(a.dataset.route);};AppUI.explain(a,()=>a.textContent,"Open this navigation tool.");}

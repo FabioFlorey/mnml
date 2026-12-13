@@ -14,7 +14,23 @@ let instrumentTraces = new Map(),
   altitudePoints = [],
   stepPoints = [],
   soundStamp = null;
+// Observe two rendered boxes per primary trace, never measure text on individual readings.
+const traceSizing = typeof ResizeObserver === 'undefined' ? null :
+  new ResizeObserver(/** Convert minimum screen type sizes into SVG units when the available stage changes. */ entries => {
+    for (const {target, contentRect:{width, height}} of entries) {
+      if (!width || !height) continue;
+      const chart = target.classList.contains('history-chart');
+      const compact = chart && height < 110;
+      if (chart) target.setAttribute('viewBox', compact ? '-70 -6 410 146' : '0 0 320 128');
+      const scale = Math.min(width / (compact ? 410 : 320), height / (chart ? compact ? 146 : 128 : 210));
+      const size = Math.max(chart ? 9 : 10, Math.min(28, 9.5 / scale));
+      target.style.setProperty('--reading-size', size + 'px');
+      target.toggleAttribute('data-small-scale', size > 15);
+    }
+  });
+/** Forget the previous session's samples and stop measuring its detached charts. */
 function resetInstrumentGraphs() {
+  traceSizing?.disconnect();
   instrumentTraces.clear();
   traceDrawTime = -Infinity;
   altitudePoints = [];
@@ -142,6 +158,7 @@ function drawInstrumentTraces(now = performance.now(), force = false) {
     if (g.primary || $('instrument-details').open) plotTrace(g, now);
   }
 }
+/** Append fresh chronological samples, attaching responsive text sizing only to visible primary plots. */
 function traceInstrument(specs) {
   const now = performance.now();
   for (const [name, unit, series, values, options = {}] of specs) {
@@ -174,6 +191,10 @@ function traceInstrument(specs) {
       $(primary ? 'instrument-graphs-primary' : 'instrument-graphs').append(
         wrap
       );
+      if (primary) {
+        traceSizing?.observe(svg);
+        traceSizing?.observe($('instrument-graphic'));
+      }
       g = {
         wrap,
         svg,

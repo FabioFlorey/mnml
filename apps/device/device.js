@@ -151,8 +151,17 @@ rows("overview-details",[["Battery status",translate(b?.status)],["Temperature",
  show("system-empty",groups.every(([,id])=>!$(id).children.length));
 }
 let running=false,last=null,historyGeneration=0,cpuScale=3.5;
+/** Read one complete status or ping sample within its own deadline. */
+function readSample(path,timeout,headers={}){
+ return AppUI.withDeadline(timeout,null,/** Reject failed status codes before decoding device data. */ async signal=>{
+  const response=await fetch(path,{headers,cache:"no-store",signal});
+  if(!response.ok)throw Error();
+  return response.json();
+ });
+}
+/** Update active monitor data only for the current foreground generation. */
 async function refresh(){if(running||document.hidden||!sensorForeground||ViewSettings.isOpen)return;running=true;const generation=historyGeneration;
- try{const r=await fetch("/api/device/status",{cache:"no-store",signal:AbortSignal.timeout(16000)});if(!r.ok)throw Error();const d=await r.json();if(document.hidden||!sensorForeground||generation!==historyGeneration)return;render(d);if(generation===historyGeneration&&!document.hidden)recordSystem(d);last=new Date(d.timestamp);$("state").textContent=readingText("Live")+" "+last.toLocaleTimeString("en-GB");$("state").dataset.live="true";}
+ try{const d=await readSample("/api/device/status",16000);if(document.hidden||!sensorForeground||generation!==historyGeneration)return;render(d);if(generation===historyGeneration&&!document.hidden)recordSystem(d);last=new Date(d.timestamp);$("state").textContent=readingText("Live")+" "+last.toLocaleTimeString("en-GB");$("state").dataset.live="true";}
  catch{if(document.hidden||!sensorForeground||generation!==historyGeneration)return;drawActiveHistory();if(!fastBattery||performance.now()-fastBatteryAt>=2500)batteryScene?.clearCharging();$("state").textContent=last?readingText("Stale")+" "+last.toLocaleTimeString("en-GB"):tr("Offline");$("state").dataset.live="false";}
  finally{running=false;if(generation!==historyGeneration&&!document.hidden&&sensorForeground)refresh();}}
 
@@ -250,10 +259,11 @@ function drawPing(){
 }
 let pingEnabled=false,pinging=false;
 try{pingEnabled=localStorage.getItem("phone-monitor-ping")==="on";}catch{}
+/** Request latency only while enabled, foreground and on the active latency panel. */
 async function pingRefresh(){
  if(!pingEnabled||document.hidden||!sensorForeground||ViewSettings.isOpen||panel!=="network-section"||networkView!=="latency"||pinging)return;pinging=true;const generation=historyGeneration,epoch=pingEpoch;const current=()=>pingEnabled&&!document.hidden&&sensorForeground&&!ViewSettings.isOpen&&panel==="network-section"&&networkView==="latency"&&epoch===pingEpoch&&generation===historyGeneration;
  try{
-  const r=await fetch("/api/device/ping",{headers:{"X-Local-Device":"ping"},cache:"no-store",signal:AbortSignal.timeout(6500)});if(!r.ok)throw Error();const d=await r.json();
+  const d=await readSample("/api/device/ping",6500,{"X-Local-Device":"ping"});
   if(!current())return;
   $("ping-target").textContent=d.target?"Cloudflare · "+d.target:"";
   if(d.state==="error"){$("ping-state").textContent=tr("Probe error");$("ping-live").textContent="—";return;}

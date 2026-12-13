@@ -8,9 +8,11 @@ import assert from "node:assert/strict";
 
 const dir=await fs.mkdtemp(path.join(os.tmpdir(),"pea-notes-live-"));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let browser,ws;
+let browser,ws,closed;
 try{
  browser=spawn(process.env.CHROMIUM||"chromium",["--headless","--disable-gpu","--disable-background-networking","--remote-debugging-port=0","--user-data-dir="+dir+"/profile","about:blank"],{stdio:"ignore"});
+ /** Track Chromium and its streams even if startup fails before CDP connects. */
+ closed=new Promise(/** Resolve when the profile owner closes its stdio. */ resolve=>browser.once("close",resolve));
  let port;
  for(let i=0;i<100;i++){try{port=(await fs.readFile(dir+"/profile/DevToolsActivePort","utf8")).split("\n")[0];break;}catch{await sleep(100);}}
  assert.ok(port,"Chromium startup");
@@ -33,6 +35,12 @@ try{
   console.log("PASS",width+"x"+height,file,result);
  }
 }finally{
- ws?.close();if(browser){browser.kill();await new Promise(r=>{if(browser.exitCode!==null)r();else browser.once("exit",r);});}
- await fs.rm(dir,{recursive:true,force:true});
+ if(browser){
+  if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({id:900000,method:"Browser.close"}));
+  else browser.kill();
+  /** Bound shutdown when a browser stops responding to CDP. */
+  const fallback=setTimeout(/** Terminate only this test process. */ ()=>browser.kill("SIGKILL"),4000);
+  await closed;clearTimeout(fallback);ws?.close();
+ }
+ await fs.rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:120});
 }

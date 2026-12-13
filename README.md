@@ -7,7 +7,7 @@ The browser version serves seven apps (NFC uses native Android facilities).
 
 ## Run and build
 
-Install the pinned host template dependencies with `python3 -m pip install -r requirements.txt` (use a virtual environment where required).
+Install the pinned template and RSS matching dependencies with `python3 -m pip install -r requirements.txt` (use a virtual environment where required).
 The browser development server is `python3 server.py` at
 `http://127.0.0.1:8000`. It uses local databases under `data/`; use a
 disposable checkout for tests. The Android package uses its own private storage.
@@ -29,6 +29,8 @@ A successful production wrapper writes `android/build/mnml.apk` and its build-in
 npm ci --prefix tests/documentation --ignore-scripts
 python3 tests/verify.py --out /tmp/mnml-tests --jobs 3
 ```
+
+The full host suite also requires Pillow, Chromium, Node.js and JDK 21. See [Android verification](android/README.md#verification) for the Java fixture dependencies.
 
 The runner checks documentation contracts, then copies source into disposable storage, runs Python, JavaScript and
 browser suites plus standalone Java fixtures, and writes exit codes and logs to the chosen output directory.

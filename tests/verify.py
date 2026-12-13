@@ -27,7 +27,7 @@ def main():
     if args.tier in ("all","python"):
         from importlib.util import find_spec
         if find_spec("PIL") is None:parser.error("Python Pillow is required")
-        if find_spec("regex") is None:print("Optional regex dependency absent; regex-specific tests may skip",flush=True)
+        if find_spec("regex") is None:parser.error("Install requirements.txt to run RSS regex tests")
     out=args.out.resolve()
     out.mkdir(parents=True,exist_ok=True)
     # Documentation scans source only, including the root Android build tools.

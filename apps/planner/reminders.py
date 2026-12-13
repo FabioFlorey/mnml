@@ -127,6 +127,9 @@ def _occurrence_after(b,now):
 def next_after(b,now):return occurrence_after(b,now)
 
 def entries(c,keys=None):
+    """Build reminder labels without disclosing linked titles in notification fallbacks."""
+    from . import privacy
+    access=privacy.Access(c)
     from .features import decode,display_title
     from . import planner
     if keys is None:
@@ -149,7 +152,7 @@ def entries(c,keys=None):
     for owner in by_owner:
         note=c.execute("SELECT id,title,blocks,revision FROM notes WHERE id=?",(owner,)).fetchone()
         if note is not None:
-            blocks=decode(note["blocks"]);label=display_title(note["title"],blocks)
+            blocks=access.redact(decode(note["blocks"]));label=display_title(note["title"],blocks)
             for b in blocks:
                 if b["type"]=="reminder":append(b,owner,label,note["revision"])
             continue

@@ -56,7 +56,10 @@ try{
  await until("listInitialized&&!listRestoring","Notes list ready");
  await ev("document.querySelector('#search').value='Fixture';document.querySelector('#search').dispatchEvent(new Event('input'))");
  await sleep(350);await until("offset===40","Search results");
- await ev("document.querySelector('#sort').value='title';document.querySelector('#sort').dispatchEvent(new Event('change'))");
+ await ev("document.querySelector('#note-sort').click()");
+ await until("document.querySelectorAll('dialog[open] .app-choice-row').length===2","Sort choices");
+ await ev("document.querySelectorAll('dialog[open] .app-choice-row')[1].click()");
+ await until("document.querySelector('#sort').value==='oldest'","Oldest selected");
  await sleep(200);
  await ev("document.querySelector('#more').click()");
  await until("offset===80","Second page");
@@ -66,7 +69,7 @@ try{
  await ev("peaBack()");
  await until("location.pathname==='/planner/search/'&&typeof listRestoring!=='undefined'&&!listRestoring&&offset>=80","Return to notes search");
  assert.equal(await ev("document.querySelector('#search').value"),"Fixture");
- assert.equal(await ev("document.querySelector('#sort').value"),"title");
+ assert.equal(await ev("document.querySelector('#sort').value"),"oldest");
  const restored=await ev("document.querySelector('[data-id="+JSON.stringify(anchor.id)+"]').getBoundingClientRect().top");
  assert.ok(Math.abs(restored-anchor.y)<4,"Note scroll restored "+restored+" / "+anchor.y);
  console.log("PASS: notes search, sort, 80-row window and anchored scroll restored");

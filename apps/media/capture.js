@@ -1,4 +1,5 @@
 "use strict";
+/** Coordinate picker, camera and microphone sessions with page visibility. */
 (()=>{
  const $=id=>document.getElementById(id);
  const {nearingLimit,offerOriginal}=AppUI;
@@ -19,6 +20,7 @@
    finally{picker.value="";window.PeaNative?.releaseMediaCapture?.(file.name);}
   });
  }
+ /** Release preview and encoder resources when the owning camera session ends. */
  const camera=(()=>{
   const dialog=$("camera-capture-dialog"),view=$("camera-capture-preview"),action=$("camera-capture-action"),cancel=$("camera-capture-cancel"),status=$("camera-capture-status"),timer=$("camera-capture-time");
   let generation=0,stream=null,recorder=null,kind="image",chunks=[],bytes=0,tick=0,finishing=false,failed=false;
@@ -28,6 +30,7 @@
    generation++;const r=recorder;recorder=null;if(r&&r.state!=="inactive")try{r.stop();}catch{}
    release();chunks=[];if(dialog.open)dialog.close();
   }
+  /** Acquire the requested camera stream and report localized errors only to its active dialog. */
   async function open(type){
    if(dialog.open||document.hidden)return;
    kind=type;const token=++generation;action.disabled=true;cancel.disabled=false;timer.hidden=true;status.textContent=tr("Requesting camera…");dialog.showModal();
@@ -38,7 +41,7 @@
     stream=input;view.srcObject=input;await view.play();
     if(token!==generation)return;
     action.disabled=false;status.textContent="";
-   }catch(e){if(token===generation){release();status.textContent=e.name==="NotAllowedError"?"Camera or microphone permission denied.":"Camera unavailable.";}}
+   }catch(e){if(token===generation){release();status.textContent=tr(e.name==="NotAllowedError"?"Camera or microphone permission denied.":"Camera unavailable.");}}
   }
   function finish(){if(recorder?.state==="recording"){finishing=true;action.disabled=cancel.disabled=true;status.textContent=tr("Preparing video locally…");recorder.stop();release();}}
   action.addEventListener("click",async()=>{

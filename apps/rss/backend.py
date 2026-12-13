@@ -565,6 +565,11 @@ def refresh(d,check_active=None):
         with ACTIVE_LOCK:ACTIVE.discard(fid)
 
 def refresh_one(fid,check_active=None):
+    """Refresh a single feed, retaining local article state across publisher edits.
+
+    The caller owns feed admission. Cancel via check_active before committing
+    staged entries. Only inserts increment new counts and queue alerts.
+    """
     attempt=int(time.time())
     def check():
         if check_active:check_active()
@@ -629,12 +634,18 @@ def refresh_one(fid,check_active=None):
             record_attempt(c)
             c.execute("UPDATE feeds SET title=? WHERE id=? AND title=? AND title<>?",(title,fid,urlsplit(r["url"]).hostname,title))
             count=0
+            dedup=features.preferences(c)["dedup"]
             for line in spool:
                 check()
                 guid,t,url,summary,published,image,content,video,blocks=json.loads(line)
                 cur=c.execute("INSERT OR IGNORE INTO items(feed_id,guid,title,url,summary,published,added,image) VALUES(?,?,?,?,?,?,?,?)",(fid,guid,t,url,summary,published,now,image));count+=cur.rowcount
-                if image:c.execute("UPDATE items SET image=? WHERE feed_id=? AND guid=? AND image<>?",(image,fid,guid,image))
-                if cur.rowcount and url and features.preferences(c)["dedup"]:
+                if not cur.rowcount:
+                    fields=(t,url,summary,published,image)
+                    c.execute("""UPDATE items SET title=?,url=?,summary=?,published=?,image=?
+                                 WHERE feed_id=? AND guid=?
+                                 AND (title,url,summary,published,image) IS NOT (?,?,?,?,?)""",
+                              (*fields,fid,guid,*fields))
+                if cur.rowcount and url and dedup:
                     c.execute("UPDATE items SET read=1 WHERE feed_id=? AND guid=? AND EXISTS(SELECT 1 FROM items other WHERE other.url=? AND other.read=1)",(fid,guid,url))
                 inserted=bool(cur.rowcount)
                 item_id=c.execute("SELECT id FROM items WHERE feed_id=? AND guid=?",(fid,guid)).fetchone()[0]

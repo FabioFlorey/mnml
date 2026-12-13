@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import hashlib
+from functools import lru_cache
 import json, pathlib, threading, select, socket, tempfile, shutil, struct, re, os
 from contextlib import ExitStack
 from shared import backup as archive_file
@@ -38,14 +40,69 @@ def rendered_html(file):
 
     return render_view(file, android="/nfc/" in PUBLIC, root=ROOT)
 
+@lru_cache(maxsize=256)
+def file_digest(path: pathlib.Path, identity: tuple) -> str:
+    """Hash a static file once per inode, size and nanosecond metadata change."""
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def asset_digest(path: pathlib.Path) -> str:
+    """Return a content validator for a registered, non-templated resource."""
+    info = path.stat()
+    return file_digest(path, (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+
+
+def worker_script(file: pathlib.Path) -> bytes:
+    """Version the atomic offline cache from the canonical served representations.
+
+    Include rendered template dependencies and aliases. The worker itself is
+    outside the precache and can therefore be included without recursion.
+    """
+    script = file.read_text(encoding="utf-8")
+    assets = routes.cache_assets()
+    aliases = routes.offline_aliases()
+    script = script.replace("/* mnml:assets */[]", json.dumps(assets))
+    script = script.replace("/* mnml:aliases */{}", json.dumps(aliases, sort_keys=True))
+    digest = hashlib.sha256(script.encode())
+    for url in assets:
+        path = PUBLIC.get(url) or ROOT / url.lstrip("/")
+        value = hashlib.sha256(rendered_html(path)).hexdigest() if path.suffix == ".html" else asset_digest(path)
+        digest.update(value.encode("ascii"))
+    return script.replace("/* mnml:revision */", digest.hexdigest()).encode()
+
+
 class Handler(BaseHTTPRequestHandler):
-    def reply(self,status,body,kind="text/plain; charset=utf-8",cache="no-store",filename=None):
+    def shell_asset(self, path: str, file: pathlib.Path, cache: str) -> None:
+        """Revalidate only admitted shell resources, keeping API and media replies separate."""
+        body = None
+        if file.suffix == ".html":
+            body = rendered_html(file)
+        elif path == "/sw.js":
+            body = worker_script(file)
+        digest = hashlib.sha256(body).hexdigest() if body is not None else asset_digest(file)
+        tag = '"' + digest + '"'
+        if any(value.strip().removeprefix("W/") in (tag, "*")
+               for value in self.headers.get("If-None-Match", "").split(",")):
+            self.send_response(304)
+            self.send_header("Cache-Control", cache)
+            self.send_header("ETag", tag)
+            self.end_headers()
+            return
+        if body is not None:
+            return self.reply(200, body, TYPES[file.suffix], cache, etag=tag)
+        with file.open("rb") as source:
+            return self.reply(200, source, TYPES[file.suffix], cache, etag=tag)
+
+    def reply(self,status,body,kind="text/plain; charset=utf-8",cache="no-store",filename=None,etag=None):
+        """Send bytes or a seekable stream with the selected cache, validator and origin policy."""
         self.send_response(status)
         stream=hasattr(body,"read")
         length=body.seek(0,2) if stream else len(body)
         if stream:body.seek(0)
         self.send_header("Content-Type",kind); self.send_header("Content-Length",str(length))
         self.send_header("Cache-Control",cache)
+        if etag is not None:self.send_header("ETag",etag)
         if filename is not None:self.send_header("X-Media-Filename",filename)
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Referrer-Policy","no-referrer")
@@ -120,6 +177,7 @@ class Handler(BaseHTTPRequestHandler):
     def rss_json(self,status,payload):
         return self.reply(status,json.dumps(payload,ensure_ascii=False).encode(),"application/json; charset=utf-8")
     def backup_file(self,app,restore):
+        """Stream portable backups and report fingerprint restrictions without exposing data."""
         self.close_connection=True
         if not self.app_allowed(True,app):return self.rss_json(403,{"error":"Forbidden"})
         if not BACKUP_LOCK.acquire(blocking=False):return self.rss_json(409,{"error":"Another backup operation is running"})
@@ -148,7 +206,9 @@ class Handler(BaseHTTPRequestHandler):
                     with archive_file.read(file,rss.advanced.BACKUP_FORMAT,rss.advanced.TABLES) as data:
                         result=rss.action("restore",data)
                 return self.rss_json(200,result)
-        except (ValueError,TypeError,KeyError,OverflowError,sqlite3.IntegrityError,RecursionError):
+        except (ValueError,TypeError,KeyError,OverflowError,sqlite3.IntegrityError,RecursionError) as error:
+            if app=="Planner" and str(error)==notes.privacy.BACKUP:
+                return self.rss_json(403,{"error":notes.privacy.BACKUP})
             return self.rss_json(400,{"error":"Invalid, incomplete or oversized backup"})
         except (OSError,sqlite3.Error):
             return self.rss_json(503,{"error":"Backup unavailable. Check free space and retry."})
@@ -221,6 +281,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(data);remaining-=len(data)
 
     def recording_audio(self,path):
+        """Authorize the recording owner before reporting sizes or serving byte ranges."""
         self.close_connection=True
         if self.headers.get("Sec-Fetch-Site") not in (None,"same-origin","none") or self.headers.get("Origin") not in (None,"http://"+self.headers.get("Host","")):
             return self.reply(403,b"Forbidden")
@@ -228,8 +289,9 @@ class Handler(BaseHTTPRequestHandler):
             aid=notes.features.uid(path.rsplit("/",1)[-1])
             with notes.db() as c:
                 c.execute("BEGIN")
-                row=c.execute("SELECT rowid,mime,length(data) size FROM note_assets WHERE id=?",(aid,)).fetchone()
+                row=c.execute("SELECT rowid,note_id,mime,length(data) size FROM note_assets WHERE id=?",(aid,)).fetchone()
                 if not row or row["mime"]!="audio/webm":return self.reply(404,b"Recording unavailable")
+                notes.privacy.Access(c,phone=True).require(row["note_id"])
                 streamed=row["size"]==0
                 total=notes.features.audio_size(c,aid) if streamed else row["size"]
                 if not total:return self.reply(404,b"Recording unavailable")
@@ -247,6 +309,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,TypeError,OverflowError):return self.reply(404,b"Recording unavailable")
 
     def note_image(self,path):
+        """Check fingerprint access before opening a note image or revealing its size."""
         self.close_connection=True
         if not self.app_allowed(False,"Planner"):
             return self.reply(403,b"Forbidden")
@@ -254,6 +317,7 @@ class Handler(BaseHTTPRequestHandler):
             nid,aid=(notes.features.uid(v) for v in path.rsplit("/",2)[-2:])
             with notes.db() as c:
                 c.execute("BEGIN")
+                notes.privacy.Access(c,phone=True).require(nid)
                 row=c.execute("SELECT rowid,mime,length(data) size FROM note_assets WHERE note_id=? AND id=?",(nid,aid)).fetchone()
                 if not row or row["mime"] not in ("image/png","image/jpeg","image/webp","image/gif") or not row["size"]:
                     return self.reply(404,b"Attachment unavailable")
@@ -396,6 +460,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return self.rss_json(503,{"error":"Reader error"})
     def do_GET(self):
+        """Serve local reads, canonical redirects and conditional shell responses for allowed hosts."""
         if self.headers.get("Host") not in HOSTS:
             return self.reply(403,b"Forbidden")
         raw_path=urlsplit(self.path).path
@@ -465,13 +530,7 @@ class Handler(BaseHTTPRequestHandler):
         if file is None or not file.is_file() or file.suffix not in TYPES:
             return self.reply(404,b"Not found")
         cache="private, max-age=86400" if os.environ.get("PEA_NATIVE_DIR") and file.suffix in (".css",".js",".ttf",".woff",".woff2") and path!="/sw.js" else "no-cache"
-        if file.suffix==".html":
-            return self.reply(200,rendered_html(file),TYPES[file.suffix],cache)
-        if path=="/sw.js":
-            script=file.read_text(encoding="utf-8").replace("/* mnml:assets */[]",json.dumps(routes.cache_assets())).replace("/* mnml:aliases */{}",json.dumps(routes.offline_aliases()))
-            return self.reply(200,script.encode("utf-8"),TYPES[file.suffix],cache)
-        with file.open("rb") as source:
-            return self.reply(200,source,TYPES[file.suffix],cache)
+        return self.shell_asset(path,file,cache)
     def log_message(self,*args): pass
 if __name__ == "__main__":
     print(f"Local Apps: http://127.0.0.1:{PORT}",flush=True)
