@@ -6,13 +6,14 @@ import os
 import argparse
 import json
 import hashlib
+import kokoro_assets
 import subprocess
 
 root = Path(__file__).resolve().parents[1]
 stage = root / "android/build/generated/pea"
 source_roots = ["apps", "shared", "server.py", "manifest.webmanifest", "sw.js"]
 stamp = stage / "stage-inputs.json"
-model_names = ("small-q5_1.bin", "vad.bin")
+model_names = ("small-q8_0.bin", "vad.bin")
 variants = json.loads((root/"android/variants.json").read_text())
 
 def application_paths():
@@ -43,6 +44,7 @@ def tree_files(directory):
             if (p.is_file() or p.is_symlink()) and "__pycache__" not in p.parts and p.suffix!=".pyc"]
 
 def build_inventory(tracked, variant):
+    """Cover native engines, verified speech assets, application code and build scripts."""
     paths=[root/name for name in tracked]
     paths.append(root / "requirements.txt")
     for name in ("android/src","android/res","android/assets","android/python","android/native-src",
@@ -55,7 +57,11 @@ def build_inventory(tracked, variant):
         "android/build-python-wheels.sh","android/build-android.sh","android/stage.py",
         "android/build-inputs.py","android/tests/apk_native_api_audit.py","android/proguard-mnml.pro","android/variants.json"))
     paths.extend(root/"android/native-models"/name for name in model_names)
-    return file_records(paths)
+    paths.append(root/"android/kokoro_assets.py")
+    paths.extend(tree_files(kokoro_assets.DEST))
+    records = file_records(paths)
+    kokoro_assets.verify(records, root)
+    return records
 
 def generated_inventory():
     return file_records(p for p in tree_files(stage) if p!=stamp)
@@ -134,7 +140,7 @@ def generate(variant):
     shutil.copytree(root / "android/assets/nfc", dest / "apps/nfc")
     models = root / "android/native-models"
     fingerprints = {item["path"]: item["sha256"] for item in before}
-    for name, digest in {"small-q5_1.bin":"ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb","vad.bin":"2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987"}.items():
+    for name, digest in {"small-q8_0.bin":"49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f","vad.bin":"2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987"}.items():
         source = models / name
         if fingerprints[str(source.relative_to(root))] != digest:
             raise ValueError("Invalid model checksum: " + name)

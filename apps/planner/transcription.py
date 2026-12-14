@@ -20,13 +20,14 @@ BATCH_FRAME = 256000
 FINAL = 1 << 31
 
 def model_paths():
+    """Resolve the pinned higher-precision Android model and the existing host model."""
     if os.environ.get("PEA_NATIVE_DIR"):
         # Importing this package extracts its offline assets on first transcription.
         import models
         directory = pathlib.Path(models.__file__).parent
     else:
         directory = HOME / "models"
-    return directory / ("small-q5_1.bin" if os.environ.get("PEA_NATIVE_DIR") else "base-q5_1.bin"), directory / "vad.bin"
+    return directory / ("small-q8_0.bin" if os.environ.get("PEA_NATIVE_DIR") else "base-q5_1.bin"), directory / "vad.bin"
 
 def executable():
     return native.executable("whisper-cli") if os.environ.get("PEA_NATIVE_DIR") else str(CLI) if CLI.is_file() else native.executable("whisper-cli")
@@ -51,10 +52,11 @@ def run(args, timeout, cwd, cancel=None, check_active=None):
         raise ValueError("Local audio processing failed") from None
 
 
-def start_worker(exe, model, vad, batch=False):
+def start_worker(exe, model, vad, batch=False, dictation=False):
     """The same native engine and wire protocol for live and saved audio."""
     args=[exe,"--pea-live",str(model),str(vad)]
     if batch:args.append("--batch")
+    elif dictation:args.append("--dictation")
     proc=native.popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL,bufsize=0)
     try:

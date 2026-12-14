@@ -153,9 +153,19 @@ function countsFor(cat, sub) {
       { unread: 0, total: 0 }
     );
 }
+/** Keep the translated toolbar button and filled/outline glyph in sync with the current filter. */
+function syncUnreadFilter() {
+  const button = $('unread');
+  button.setAttribute('aria-pressed', String(unread));
+  const icon = unread ? 'filter' : 'filter-outline';
+  if (button.dataset.fa !== icon) {
+    button.dataset.fa = icon;
+    AppIcons.set(button, icon, button.dataset.faLabel);
+  }
+}
+
+/** Redraw folder controls and counts, then load the current category's articles when applicable. */
 async function renderReader() {
-  const filter = $('unread');
-  filter.checked = unread;
 
   $('new-folder').hidden = !!currentFolder.subcategory;
   const selected = data.feeds.filter(
@@ -469,10 +479,11 @@ async function refresh(feeds = data.feeds, automatic = false) {
 let filterBusy = false;
 /** Persist the unread filter and reload the first result page once. */
 async function setUnread(value) {
-  if (!reading || !ready || filterBusy) { if ($('unread')) $('unread').checked = unread; return; }
+  if (!reading || !ready || filterBusy) return;
   filterBusy = true;
   offset = listStart = 0;
   unread = value;
+  syncUnreadFilter();
   try {
     localStorage.setItem('rss-unread', String(unread));
   } catch {}

@@ -71,7 +71,8 @@ def watch(s):
     finally:
         close(s)
 
-def start(token, check_active=None):
+def start(token, check_active=None, dictation=False):
+    """Start an exclusive foreground worker, optionally using short dictation phrases."""
     global SESSION
     if not isinstance(token,str) or len(token)!=32 or any(ch not in "0123456789abcdef" for ch in token):
         raise ValueError("Invalid live session")
@@ -97,7 +98,7 @@ def start(token, check_active=None):
             if token in CANCELLED or foreground() != epoch:
                 raise ValueError("Live transcription cancelled")
             if check_active:check_active()
-            proc = transcription.start_worker(exe,model,vad)
+            proc = transcription.start_worker(exe,model,vad,dictation=True) if dictation else transcription.start_worker(exe,model,vad)
             s = Session(token,proc,epoch)
             SESSION = s
             threading.Thread(target=watch,args=(s,),daemon=True,name="pea-live-whisper").start()
@@ -167,8 +168,10 @@ def push(token, encoded, check_active=None, final=False):
         if failed or final:close(s)
 
 def action(name, data, check_active=None):
+    """Validate and route local speech protocol requests, including the dictation mode."""
     token=data.get("token")
     if name=="live_start" and set(data)=={"token"}:return start(token,check_active)
+    if name=="live_start" and set(data)=={"token","dictation"} and data["dictation"] is True:return start(token,check_active,dictation=True)
     if name=="live_cancel" and set(data)=={"token"}:return cancel(token)
     if name=="live_push" and set(data)=={"token","pcm"}:return push(token,data["pcm"],check_active)
     if name=="live_finish" and set(data)=={"token"}:return push(token,"",check_active,final=True)

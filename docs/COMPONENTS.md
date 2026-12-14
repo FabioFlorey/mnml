@@ -23,6 +23,9 @@ implementation conforms.
   exclusive choices were previously treated separately; confirm their
   exact scope with the owner before changing those semantics. Destructive
   confirmation and momentary actions are not persistent binary states.
+  RSS Unread only is a collection filter. Keep it in the first action
+  slot as an icon toggle with `aria-pressed`, even when the choice is
+  remembered between visits. See the [RSS layout](VISUAL%20RULES.md#3-reference-layout-opened-rss-folder).
 - **R2 — View settings:** every functional view must have settings scoped
   to that view. An app-wide settings page alone does not establish
   view-level compliance. Reuse shared app-wide preferences where relevant;
@@ -73,8 +76,10 @@ implementation conforms.
   hosts Focus, Pinned, Hidden from laptop, Folder, Tags and Calendar date
   on the phone. Boolean properties use the shared switch. Keep saved
   property operations guarded and preserve explicit Save for the draft.
-  The lower writing accessory has five equal targets: Block actions,
-  Insert below, Undo, Redo, Dismiss keyboard. For selected text it has
+  The lower writing accessory provides Block actions, Insert below, Undo,
+  Redo and Dismiss keyboard. Android adds Dictate after Insert below when
+  local microphone input is available. During dictation the same control stops
+  capture and flushes the tail; no preview dialog. For selected text it has
   two five-column rows: Bold, Italic, Strikethrough, Highlight, Inline
   link; Underline, Inline code, Clear formatting, Change block type,
   More selection actions. Highlight is a persisted inline mark, not a
@@ -101,7 +106,7 @@ concrete deviations and the next implementation steps.
 | Identify app and return to parent | App header | [header.html](../shared/templates/header.html), [base.css](../shared/base.css), [appearance_contract.py](../shared/appearance_contract.py) | Same header geometry, 44 px targets, 17 px icons. Native launcher consumes generated LayoutContract. Editor/laptop use shell for specialized commands. |
 | Browse Planner objects | Collection toolbar and metadata | [collection-toolbar.html](../apps/planner/components/collection-toolbar.html), [planner-controls.js](../apps/planner/planner-controls.js), [base.css](../shared/base.css) | Five visible R4 commands, equal icon targets, no standalone count or redundant folder label, aligned date. |
 | Configure current view | Full-screen Settings | [settings.html](../shared/templates/settings.html), [view-settings.js](../shared/view-settings.js), [base.css](../shared/base.css) | Shared heading, Back, groups, rows and navigation. Existing controls retain their owner; no duplicate preference storage. |
-| Edit a note | Editor header, page actions and footer | [editor-chrome.html](../apps/planner/components/editor-chrome.html), [blocks.js](../apps/planner/blocks.js), [notes.css](../apps/planner/notes.css) | R6; shared phone/laptop shell, five-slot writing and ten-slot selection accessory, explicit save. |
+| Edit a note | Editor header, page actions and footer | [editor-chrome.html](../apps/planner/components/editor-chrome.html), [blocks.js](../apps/planner/blocks.js), [notes.css](../apps/planner/notes.css) | R6; shared phone/laptop shell, contextual writing and ten-slot selection accessory, explicit save. |
 | Insert, group and edit Notes objects | Searchable icon picker, object buttons, field sheet | [writing.js](../apps/planner/writing.js), [writing.py](../apps/planner/writing.py), [blocks.js](../apps/planner/blocks.js) | The editor owns insertion, anchors, selection and history. Object actions resolve against the captured occurrence. Keep values separate from translated command names. |
 | Configure the open note | Editor settings | [edit-settings.html](../apps/planner/components/edit-settings.html), [notes.js](../apps/planner/notes.js), [view-settings.js](../shared/view-settings.js) | Same full-screen Settings; actual draft inputs, canonical switches, saved-object permission and transaction guards. |
 | Identify current view | Section heading | [heading.html](../shared/templates/heading.html) | One heading scale and row origin; use `section` for contextual actions, `single` for title only. |

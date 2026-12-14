@@ -1,7 +1,8 @@
 // Capture the same microphone stream as the voice-note recorder, at 16 kHz.
 class NotesLivePCM extends AudioWorkletProcessor {
- constructor(){
-  super();this.buffer=new Int16Array(32000);this.count=0;this.closed=false;this.ratio=sampleRate/16000;this.weight=0;this.sum=0;
+ /** Use half-second speech frames only for dictation; retain recording cadence. */
+ constructor(options){
+  super();this.buffer=new Int16Array(options?.processorOptions?.dictation?8000:32000);this.count=0;this.closed=false;this.ratio=sampleRate/16000;this.weight=0;this.sum=0;
   this.port.onmessage=e=>{if(e.data==="finish"&&!this.closed){this.closed=true;if(this.weight>=this.ratio/2)this.emit(this.sum/this.weight);this.flush();this.port.postMessage("finished");}};
  }
  flush(){

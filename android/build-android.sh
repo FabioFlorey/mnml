@@ -14,6 +14,7 @@ for name in pea_ffmpeg pea_ffprobe pea_qjs pea_raw pea_whisper avcodec_pea avfil
         exit 1
     fi
 done
+python3 android/kokoro_assets.py
 android/build-python-wheels.sh
 python3 android/stage.py
 "$GRADLE" -Dorg.gradle.jvmargs=-Xmx2g -p android --no-daemon --console=plain lintDebug assembleDebug

@@ -1,5 +1,5 @@
 "use strict";
-// Translate UI strings only; user content and stored identifiers stay intact.
+/** Translate interface labels and supply bilingual examples without changing document content. */
 const PeaLanguage=(()=>{
  const key="mnml-language";
  let language="en";
@@ -40,7 +40,9 @@ const PeaLanguage=(()=>{
   if(ephemeral)return;
   localStorage.setItem(key,value);location.reload();
  }
- return {add,t,appName,applyStatic,select,current:()=>language,locale:()=>language==="it"?"it-IT":"en-GB"};
+ /** Supply paired local phrases to the optional speech classifier without exposing mutable settings. */
+ function languageExamples(){return Object.entries(dictionary);}
+ return {add,t,appName,applyStatic,select,languageExamples,current:()=>language,locale:()=>language==="it"?"it-IT":"en-GB"};
 })();
 const tr=value=>PeaLanguage.t(value);
 PeaLanguage.add(`
@@ -542,6 +544,18 @@ No recording saved|Nessuna registrazione salvata
 Review or save|Controlla o salva
 Recording…|Registrazione…
 Listening…|Ascolto…
+Dictate|Detta
+Stop dictation|Ferma dettatura
+Dictated text|Testo dettato
+Stop and insert|Termina e inserisci
+Insert text|Inserisci testo
+Cancel dictation|Annulla dettatura
+Dictation interrupted|Dettatura interrotta
+Another transcription is running|È già in corso una trascrizione
+Microphone permission denied|Autorizzazione microfono negata
+Microphone unavailable|Microfono non disponibile
+Text too long for this field|Testo troppo lungo per questo campo
+Speak to insert text on this device. No audio is saved.|Parla per inserire il testo su questo dispositivo. L’audio non viene salvato.
 Recovered unsaved recording|Registrazione non salvata recuperata
 Recording recovery unavailable|Recupero registrazione non disponibile
 RSS views|Viste RSS
@@ -1236,6 +1250,15 @@ Uses the Android satellite location provider. Requires precise location permissi
 Unweighted digital amplitude in dBFS (0 dBFS is full scale). Not calibrated dB SPL or dBA. Optional reference calibration gives an approximate SPL estimate for the same microphone/gain conditions; not suitable for safety or occupational noise assessments.|Ampiezza digitale non ponderata in dBFS (0 dBFS è il fondo scala). Non sono dB SPL o dBA calibrati. La calibrazione opzionale fornisce una stima SPL nelle stesse condizioni di microfono e guadagno; non è adatta a valutazioni di sicurezza o del rumore sul lavoro.
 Waiting…|In attesa…
 Paused|In pausa
+Read aloud|Leggi ad alta voce
+On device|Sul dispositivo
+Preparing voice…|Preparazione voce…
+Preparing audio…|Preparazione audio…
+Audio interrupted|Audio interrotto
+Headphones disconnected|Cuffie scollegate
+No text to read|Nessun testo da leggere
+Text too long to read|Testo troppo lungo da leggere
+Could not read aloud|Lettura ad alta voce non disponibile
 Paused · last reading|In pausa · ultima lettura
 Open to measure|Apri per misurare
 No sensors exposed|Nessun sensore esposto
@@ -3201,6 +3224,20 @@ Remove folder protection before deleting it|Rimuovi la protezione della cartella
 Remove note protection before duplicating it|Rimuovi la protezione della nota prima di duplicarla
 Photo layout|Disposizione foto
 Select cells|Seleziona celle
+Align cells|Allinea celle
+Align|Allinea
+Align left|Allinea a sinistra
+Center horizontally|Centra in orizzontale
+Align right|Allinea a destra
+Align top|Allinea in alto
+Center vertically|Centra in verticale
+Align bottom|Allinea in basso
+Left|Sinistra
+Center|Centro
+Right|Destra
+Top|Alto
+Middle|Metà
+Bottom|Basso
 Cell|Cella
 Row|Riga
 Append row|Riga in fondo

@@ -1,6 +1,6 @@
 const assert=require("node:assert/strict"),{create,writer}=require("../apps/planner/history.js");
 const block=text=>[{type:"text",runs:[{text,marks:[]}]}];
-(async()=>{
+(/** Exercise history grouping, memory limits and asynchronous draft writes. */ async()=>{
  const h=create({budget:4096,groupMs:650});
  h.reset(block("A"));h.record(block("A😀"),"0:insertText",0);h.record(block("A😀B"),"0:insertText",100);
  assert.equal(h.stats().undo,1);assert.deepEqual(h.undo(),block("A"));assert.deepEqual(h.redo(),block("A😀B"));
@@ -9,6 +9,8 @@ const block=text=>[{type:"text",runs:[{text,marks:[]}]}];
  h.record(block("changed"),null,400);assert.equal(h.stats().redo,0);
  h.reset(block("a"));h.record(block("ab"),null,1);h.record(block("abc"),"x",2);h.record(block("ab"),"x",3);h.record(block("abd"),"x",4);
  assert.deepEqual(h.undo(),block("ab"));assert.deepEqual(h.undo(),block("a"));
+ h.reset(block("before"));h.record(block("before one"),"dictation:fixture",1);h.record(block("before one two"),"dictation:fixture",8000);
+ assert.equal(h.stats().undo,1);assert.deepEqual(h.undo(),block("before"));assert.deepEqual(h.redo(),block("before one two"));
  const long="x".repeat(1024*1024);h.reset(block(long));
  for(let i=0;i<100;i++)h.record(block(long+i),null,i);
  assert.ok(h.stats().bytes<=4096);assert.deepEqual(h.undo(),block(long+98));

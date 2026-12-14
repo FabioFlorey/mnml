@@ -142,11 +142,13 @@ class Notes(unittest.TestCase):
         self.assertEqual(notes.features.validate_blocks([legacy]),[legacy])
 
     def test_nested_column_attachments_and_tables(self):
+        """Keep nested images and aligned rich cells searchable and intact through note operations."""
         aid=str(uuid.uuid4())
         buf=io.BytesIO();Image.new("RGB",(4,3),"red").save(buf,format="PNG")
         asset={"id":aid,"mime":"image/png","data":base64.b64encode(buf.getvalue()).decode()}
         image={"type":"image","asset":aid,"alt":"Nested picture","size":"full"}
-        table={"type":"table","rows":[["Header","Count"],["Searchable cell","2"]]}
+        aligned={"align":"center","vertical":"middle","runs":[{"text":"Searchable cell","marks":["bold"],"href":"https://example.invalid/"}]}
+        table={"type":"table","rows":[["Header","Count"],[aligned,"2"]]}
         block={"type":"columns","columns":[[paragraph("Left"),image,table],[{"text":"Legacy right","marks":["bold"]}]]}
         n=self.create(blocks=[block],assets=[asset])
         self.assertEqual(n["blocks"],[block])
@@ -173,12 +175,15 @@ class Notes(unittest.TestCase):
         notes.action("restore_backup",{"confirm":True,"backup":backup})
         self.assertEqual(notes.action("get",{"id":n["id"]})["assets"],[asset])
         self.assertEqual(notes.action("get",{"id":copy["id"]})["blocks"][0]["columns"][0][1]["asset"],newaid)
+        self.assertEqual(notes.action("get",{"id":copy["id"]})["blocks"][0]["columns"][0][2],table)
         for invalid in (
             [paragraph("text"),{"text":"mixed","marks":[]}],
             [{"type":"columns","columns":[[],[]]}],
             [{"type":"audio","asset":aid,"duration":0}],
             [{"type":"image","url":"javascript:alert(1)"}],
             [{"type":"table","rows":[]}],
+            [{"type":"table","rows":[[{**aligned,"vertical":"center"}]]}],
+            [{"type":"table","rows":[[{**aligned,"align":"middle"}]]}],
             [paragraph("x")]*201,
         ):
             with self.assertRaises(ValueError):notes.features.validate_blocks([{"type":"columns","columns":[invalid,[]]}])

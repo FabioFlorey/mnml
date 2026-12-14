@@ -306,7 +306,9 @@ function changed(group=null,record=true){
  updateCounts();status("UNSAVED");clearTimeout(timer);
  NoteBlocks.refresh();
 }
+/** Stop speech before changing document history and restoring the caret. */
 function undoRedo(redo=false){
+ NotesAudio.stopDictation(true);
  const next=redo?editHistory.redo():editHistory.undo();if(!next)return;
  const cursor=NoteBlocks.cursor();currentBlocks=cleanAudio({blocks:next}).blocks;
  NoteBlocks.load(currentBlocks);NoteBlocks.restoreCursor(cursor);changed(null,false);
@@ -453,6 +455,7 @@ async function admitSavedNote(){
 /** Persist a guarded editor snapshot, preserving later changes as unsaved. */
 async function save(){
  if(recordingUpload||copying)return false;
+ await NotesAudio.finishDictation();
  clearTimeout(timer);
  try{await syncAudio();}catch(e){if(ready&&dirty){status(offline?"Server unavailable":e.message);}return false;}
  if(recordingUpload||!ready||deletedHere.has(note.id)||conflict)return false;
@@ -588,6 +591,57 @@ function editorPosition(){
  if(cursor)lastEditorCursor=cursor;
  return {id:note.id,y:Math.max(0,scrollY),revision:note.revision,cursor:lastEditorCursor,at:Date.now()};
 }
+/** Build a speech snapshot from the current draft. Never fetch linked content or read hidden URLs. */
+function spokenNote(title,blocks){
+ const lines=[];
+ /** Keep headings, line breaks and table rows audible as separate phrases. */
+ function say(value){
+  if(typeof value!=="string")return;
+  const text=value.replace(/[\u0000-\u0009\u000b-\u001f]/g," ").trim();
+  if(text)lines.push(text);
+ }
+ /** Descend through each column and caption without including editor labels or asset identifiers. */
+ function visit(items){
+  for(const b of items){
+   if(b.type==="table"){
+    for(const row of b.rows)say(row.map(NoteBlocks.cellText).filter(Boolean).join(", "));
+    continue;
+   }
+   if(b.type==="photos"){visit(b.images);continue;}
+   const runs=NoteBlocks.cellText(b.runs);
+   if(runs)say(runs);
+   else{
+    say(b.title||b.label);
+    say(b.text||b.content||b.alt||b.description);
+    if(b.type==="event")say(b.place);
+    if(b.type==="contact"){say(b.phone);say(b.email);}
+   }
+   if(b.caption)say(NoteBlocks.cellText(b.caption));
+   if(b.columns)for(const column of b.columns)visit(columnItems(column));
+  }
+ }
+ say(title);
+ visit(blocks);
+ return lines.join("\n");
+}
+
+/** Attach offline playback to an authorized note without saving or disturbing the caret. */
+function installNarration(menu,closeMenu){
+ const reader=createNarration(/** Include the latest unsaved edits only when the editor is available. */ ()=>{
+  if(!ready||leaving||$("editor").inert||NotesAudio.busy()||recordingUpload)return null;
+  return spokenNote($("title").value,currentBlocks);
+ },closeMenu);
+ if(!reader)return;
+ const choices=el("details",undefined,"page-menu-section note-voices");
+ const summary=el("summary");
+ Writing.paint(summary,"Speech","Read aloud");Writing.caption(summary);
+ choices.append(summary,reader.fields);menu.querySelector(".editor-command-list").prepend(choices);
+ document.addEventListener("input",/** A real edit ends the snapshot. Tapping or selecting text does not. */ e=>{
+  if(e.target.matches("#title,#blocks [contenteditable=true]"))reader.stop();
+ });
+ return reader.stop;
+}
+
 /** Initialize the editor while inert. Only enable input after recovery and save handlers are ready. */
 async function editor(){
  const id=params.get("id");
@@ -605,7 +659,17 @@ async function editor(){
    await loadState();
   }
  }else note={id:crypto.randomUUID(),revision:0,title:"",blocks:[],folder:params.get("folder")||"",pinned:0,tags:[],assets:[]};
+ let stopReading;
  NoteBlocks.init($("blocks"),{
+  dictate:NotesAudio.canDictate()?/** Keep speech local and bound to this live editor. */ plan=>{
+   if(!ready||leaving||copying||recordingUpload||$("editor").inert||NotesAudio.busy())return;
+   const owner=note.id;
+   stopReading?.();
+   for(const media of $("blocks").querySelectorAll("audio,video"))media.pause();
+   NotesAudio.dictate(/** Reject results after navigation or a note replacement. */ text=>
+    ready&&!leaving&&note.id===owner&&!$("editor").inert?plan(text):"Insertion target changed",status);
+  }:null,
+  stopDictation:NotesAudio.stopDictation,
   transferred:/** Reflect an already persisted move without a redundant save. */ blocks=>{currentBlocks=blocks;editGeneration++;editHistory.record(blocks,null);updateCounts();saveIndicator();},
   transfer:transferBlocks,request:api,id:/** Identify the owner of an anchor. */ ()=>note.id,
   chooseNote:/** Resolve a chosen source by ID. */ async()=>(await findNote())?.id,
@@ -725,6 +789,9 @@ async function editor(){
 
  $("view-settings").addEventListener("pointerdown",e=>e.preventDefault());
  let pageCursor=null,pageBlocks=null;
+ stopReading=installNarration(pageMenu,/** Suppress caret restoration while listening. */ ()=>{
+  pageCursor=null;pageBlocks=null;pageMenu.close();
+ });
  $("page-actions").addEventListener("pointerdown",e=>e.preventDefault());
  $("page-actions").onclick=()=>{
   if(pageMenu.open)return;
@@ -748,6 +815,7 @@ try{const back=sessionStorage.getItem("notes-return");if(back&&back.startsWith("
  $("title").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();NoteBlocks.focus();}});
  $("save-note").addEventListener("pointerdown",e=>e.preventDefault());
  $("save-note").onclick=/** Reject concurrent submissions and explain a failed save. */ async()=>{
+  if(ready&&!copying&&!recordingUpload)await NotesAudio.finishDictation();
   if(ready&&dirty&&!saving&&!copying&&!recordingUpload){conflict=false;const ok=await save().catch(e=>{status(e.message);return false;});if(!ok&&editorMessage)await AppUI.ask(editorMessage,null,{title:"Save failed",confirmLabel:"Close"});}
   else if(editorMessage)await AppUI.ask(editorMessage,null,{title:"Note status",confirmLabel:"Close"});
  };
@@ -757,6 +825,7 @@ try{const back=sessionStorage.getItem("notes-return");if(back&&back.startsWith("
  let navigating=false;
  /** Avoid navigation races and confirm discarding outstanding manual edits. */
  async function leaveEditor(path){
+  NotesAudio.stopDictation(true);
   if(navigating||leaving||copying||recordingUpload||NotesAudio.busy())return false;
   navigating=true;
   try{

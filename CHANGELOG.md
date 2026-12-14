@@ -4,6 +4,38 @@ All subsequent implementation passes must update this file. The published
 v1.0.0 baseline is immutable; unreleased changes do not imply release
 approval.
 
+## [1.0.3] — 2026-12-14
+
+- Update the Android package to version code 113 for in-place upgrades.
+
+- Bundle higher-precision multilingual Whisper Small Q8_0 on Android. Use
+  timestamp-aware, bounded dictation decoding and wider VAD phrase context
+  to reduce word loss and repetition. Keep speech inference local.
+
+- Dictate directly into Android Notes with local Whisper. Tap the microphone
+  to start, see phrases at the caret as they are recognized, and tap again
+  to flush the final words. No preview or confirmation. One history group;
+  audio stays in memory and the note still requires explicit Save.
+
+- Align Notes table cells left, center or right and top, middle or bottom.
+  Apply either axis to a cell, row, column or table. Rich copy preserves
+  both axes alongside links and text formatting.
+
+- Return the RSS unread filter to the first icon beside Refresh in Categories
+  and folders. A filled funnel shows unread posts and an outline shows all.
+
+- Detect English or Italian locally for each reading. Automatic mode uses
+  the last chosen voice for each language. Manual overrides remain available.
+- Prepare speech ahead of the audio player, favor complete sentences and
+  indicate buffering. Tapping the editor and muted previews keep reading.
+  Transient audio focus interruptions preserve the playback position.
+
+- Add on-device Kokoro reading to Android Notes and RSS articles. Choose
+  a shared English or Italian voice and speed, then play, pause, resume
+  or stop. Leaving the document or backgrounding the app stops narration.
+- Bundle verified speech models and a CPU runtime. No note text or
+  generated speech is sent to a service or saved by the reader.
+
 ## [1.0.2] — 2026-12-13
 
 - Update the Android package to version code 112 for in-place upgrades.
@@ -26,6 +58,8 @@ approval.
 - Show saved note titles in the usual phone list and search order without
   protection badges. Require an independent fingerprint on each opening,
   even inside an unlocked folder. Move protection controls into Note settings.
+- Define purpose, interactions and labeled icon controls for 37 block types
+  in BETTER_NOTES.md, including 12 proposals for new types.
 
 - Enable inline formatting and links in Notes tables, plus selection and
   copying of cells, rows, columns or entire tables. Enter inserts a row.

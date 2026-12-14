@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def main():
+    """Verify the bundled speech model and live worker on an authorized device."""
     remote = sp.check_output(["adb", "shell", "mktemp", "-d", "/data/local/tmp/pea-live.XXXXXX"], text=True).strip()
     if not remote.startswith("/data/local/tmp/pea-live."):
         raise RuntimeError("Unexpected device test directory")
@@ -23,7 +24,7 @@ def main():
     try:
         for path in (
             "android/native-libs/arm64-v8a/libpea_whisper.so",
-            "android/native-models/small-q5_1.bin",
+            "android/native-models/small-q8_0.bin",
             "android/native-models/vad.bin",
         ):
             sp.run(["adb", "push", str(ROOT / path), remote + "/" + Path(path).name], check=True)
@@ -33,7 +34,7 @@ def main():
             assert (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) == (16000, 1, 2)
             pcm = wav.readframes(wav.getnframes())
         proc = sp.Popen(
-            ["adb", "shell", "-T", executable, "--pea-live", remote + "/small-q5_1.bin", remote + "/vad.bin"],
+            ["adb", "shell", "-T", executable, "--pea-live", remote + "/small-q8_0.bin", remote + "/vad.bin"],
             stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE,
         )
 

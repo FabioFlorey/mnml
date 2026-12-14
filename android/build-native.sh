@@ -107,6 +107,20 @@ p=Path(sys.argv[1]);s=p.read_text();needle="int main(int argc, char ** argv) {"
 if '#include "pea_whisper_live.h"' not in s:
     assert s.count(needle)==1
     p.write_text(s.replace(needle,'#include "pea_whisper_live.h"\n'+needle+'\n    if (argc > 1 && std::string(argv[1]) == "--pea-live") return pea_live_main(argc, argv);'))
+# Restrict the initial automatic-language encoder only for interactive dictation.
+# The pinned engine normally applies audio_ctx after language detection.
+source=p.parent.parent.parent/"src/whisper.cpp"
+code=source.read_text()
+marker="extern \"C\" void whisper_pea_set_audio_ctx("
+if marker not in code:
+    anchor="int whisper_full_with_state("
+    assert code.count(anchor)==1
+    source.write_text(code.replace(anchor, """// Private mnml hook; called only by the bounded dictation worker.
+extern "C" void whisper_pea_set_audio_ctx(struct whisper_context * ctx, int size) {
+    ctx->state->exp_n_audio_ctx = size;
+}
+
+"""+anchor))
 PY
  cmake_android "$WORK/whisper-1.9.6" "$WORK/whisper-1.9.6-build" -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_SERVER=OFF -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
  cmake --build "$WORK/whisper-1.9.6-build" --target whisper-cli -j "$JOBS"

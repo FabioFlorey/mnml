@@ -108,8 +108,8 @@ Keep a small intentional separation from actual content when needed. The referen
 
 **Open Note editor:** follow R6 in [COMPONENTS.md](COMPONENTS.md).
 The shared upper editor header has Back, Save, Page actions and Settings.
-The lower writing accessory has five equal, directly visible 44 px-minimum
-targets. Selected body text uses two five-column rows of ten formatting
+The writing toolbar has five equal targets and a sixth for on-device
+dictation on Android. Keep each at least 44 px wide and tall. Selected body text uses two five-column rows of ten formatting
 and conversion commands; no lateral scrolling. Android selection handles
 remain native, but the floating system command menu is suppressed for
 the supported note-body selection. Keep the neutral bottom

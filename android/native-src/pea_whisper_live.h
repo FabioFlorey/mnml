@@ -3,6 +3,9 @@
 #include <memory>
 #include <iostream>
 
+// Private hook applied to the pinned source by build-native.sh.
+extern "C" void whisper_pea_set_audio_ctx(whisper_context * ctx, int size);
+
 namespace pea_live {
 constexpr size_t rate=16000, frame=2*rate, limit=8*rate, context=rate;
 constexpr uint32_t final_bit=1u<<31;
@@ -31,9 +34,10 @@ static size_t quiet_cut(const std::vector<float> & audio, size_t start) {
 static int pea_live_main(int argc, char ** argv) {
     using namespace pea_live;
     const bool batch=argc==5&&std::string(argv[4])=="--batch";
-    if(argc!=4&&!batch)return 2;
+    const bool dictation=argc==5&&std::string(argv[4])=="--dictation";
+    if(argc!=4&&!batch&&!dictation)return 2;
     const size_t max_frame=batch?8*rate:frame;
-    const size_t max_phrase=batch?20*rate:limit;
+    const size_t max_phrase=batch?20*rate:dictation?rate*5:limit;
     whisper_log_set([](ggml_log_level,const char *,void *){},nullptr);
     auto cp=whisper_context_default_params();
     cp.use_gpu=false;
@@ -45,8 +49,17 @@ static int pea_live_main(int argc, char ** argv) {
         whisper_vad_init_from_file_with_params(argv[3],vp),whisper_vad_free);
     if(!ctx||!vad)return 3;
     auto params=whisper_full_default_params(batch?WHISPER_SAMPLING_BEAM_SEARCH:WHISPER_SAMPLING_GREEDY);
-    params.n_threads=4;params.language="auto";params.no_context=false;params.n_max_text_ctx=64;
-    params.no_timestamps=true;
+    params.n_threads=dictation?5:4;params.language="auto";params.no_context=false;params.n_max_text_ctx=64;
+    // Use timestamp tokens and independent bounded segments in dictation.
+    // Short, timestamp-free windows can repeat phrases or split syllables.
+    // Saved recordings and recording previews retain their decoding strategy.
+    params.no_timestamps=!dictation;
+    if(dictation){
+        params.single_segment=true;
+        params.no_context=true;
+        params.n_max_text_ctx=0;
+        params.suppress_nst=true;
+    }
     params.print_progress=params.print_realtime=params.print_timestamps=params.print_special=false;
     params.temperature_inc=0.0f;params.greedy.best_of=1;params.beam_search.beam_size=3;
     std::vector<float> pending;
@@ -66,8 +79,8 @@ static int pea_live_main(int argc, char ** argv) {
         if(real_size){
             auto vparams=whisper_vad_default_params();
             vparams.min_speech_duration_ms=160;
-            vparams.min_silence_duration_ms=450;
-            vparams.speech_pad_ms=300;
+            vparams.min_silence_duration_ms=dictation?400:450;
+            vparams.speech_pad_ms=dictation?250:300;
             std::unique_ptr<whisper_vad_segments,decltype(&whisper_vad_free_segments)> segments(
                 whisper_vad_segments_from_samples(vad.get(),vparams,pending.data(),pending.size()),whisper_vad_free_segments);
             if(!segments)return 5;
@@ -83,21 +96,26 @@ static int pea_live_main(int argc, char ** argv) {
                 while(i+1<count){
                     const size_t next=static_cast<size_t>(whisper_vad_segments_get_segment_t0(segments.get(),i+1)*160);
                     const size_t end=std::min(pending.size(),static_cast<size_t>(whisper_vad_segments_get_segment_t1(segments.get(),i+1)*160));
-                    if(next>b+rate||end-a>max_phrase)break;
+                    if(next>b+(dictation?rate/2:rate)||end-a>max_phrase)break;
                     ++i;b=end;
                 }
                 if(b<=a)continue;
-                const bool open=!final&&b+rate*3/4>=real_size;
+                const bool open=!final&&b+(dictation?rate/2:rate*3/4)>=real_size;
                 if(open&&real_size-a<max_phrase){keep_from=a;break;}
                 const size_t end=open?std::min(b,quiet_cut(pending,a)):b;
                 if(end<=a)continue;
                 const size_t n=end-a;
-                params.audio_ctx=std::min(whisper_n_audio_ctx(ctx.get()),std::max(batch?768:512,static_cast<int>((n+319)/320)+128));
+                params.audio_ctx=std::min(whisper_n_audio_ctx(ctx.get()),std::max(batch?768:dictation?384:512,static_cast<int>((n+319)/320)+(dictation?64:128)));
+                if(dictation){
+                    // Bound decoding work without clipping normal speech rates.
+                    params.max_tokens=std::max(16,static_cast<int>(n*8/rate)+12);
+                    whisper_pea_set_audio_ctx(ctx.get(),params.audio_ctx);
+                }
                 if(whisper_full(ctx.get(),params,pending.data()+a,n)!=0)return 6;
                 std::string part;
                 for(int j=0;j<whisper_full_n_segments(ctx.get());++j)part+=whisper_full_get_segment_text(ctx.get(),j);
                 text+=part;
-                if(!part.empty()&&n>=rate*3&&std::string(params.language)=="auto"){
+                if(!part.empty()&&n>=(dictation?rate*3/2:rate*3)&&std::string(params.language)=="auto"){
                     const char * lang=whisper_lang_str(whisper_full_lang_id(ctx.get()));
                     if(lang)params.language=lang;
                 }

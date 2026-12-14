@@ -41,6 +41,41 @@ and do not prevent an explicitly confirmed backup restoration. No autosave
 or recovery drafts are created. Quick note and text sharing enter the
 editor without silently committing content. Only one accepted unconsumed share is retained in memory across ordinary recreation. A second share cannot replace it. Consumed content cannot replay; unsaved editor state is not restored. Canceling a discard confirmation releases the refused capture. Retry/Home is available after local startup failure; Home abandons the failed navigation.
 
+In Android Notes, tap **Dictate** beside the add button on a new note,
+or place the caret and tap the microphone on the writing toolbar. For a
+selected passage, choose **More selection actions → Dictate** to replace it.
+Speak immediately after microphone access is granted. Recognized phrases
+appear at the caret while listening; tap the same control again to finish
+and flush the final words. The title stays separate. Undo reverses the
+session and Save keeps the draft.
+
+Whisper processes speech on the phone. Dictation stops narration, keeps
+microphone samples in memory and creates no recording or attachment.
+Leaving the foreground or starting a manual edit releases the microphone
+and retains text already inserted. Recording an audio block remains separate.
+
+In Android Notes, open **Page actions → Read aloud**. Pick a voice and
+speed, then tap **Play**. The default **Automatic** option compares a sample
+of the current text with English and Italian words and spelling patterns
+on the device. It chooses one language for the whole reading. Short, mixed
+or ambiguous passages can be misclassified. Weak evidence defaults to
+the interface language. A named voice overrides detection until you pick
+**Automatic** again. The reader remembers the most recently selected
+voice for each language and shares these settings with RSS.
+
+The reader prepares audio before starting. It reads a snapshot
+of the title and draft, including unsaved edits, table rows, columns and photo
+descriptions. It does not open links, fetch other pages or save a recording.
+Notes over 500,000 characters of spoken text are declined without truncation.
+
+Scroll, tap or select text while listening. A brief notification can lower
+the volume. A temporary loss of audio focus pauses playback until focus
+returns, provided the same page remains active. A manual pause, headphone
+disconnection or permanent focus loss requires an explicit **Resume**.
+Stop, two minutes on pause, actual text edits, leaving the editor and
+backgrounding the app end playback. Protected notes still require their
+normal unlock.
+
 Use the insert icon or type a slash to search by block name or purpose.
 The Note editor exposes command names to assistive technology. Callouts and
 toggles can each own one ordered stack of compatible blocks. A selected
@@ -225,6 +260,15 @@ library fixtures remain separate from application routes.
 RSS supports local subscriptions, categories, rules, saved items, search,
 history, sharing and saving articles to Notes. Refresh uses bounded public
 downloads, saved preferences and Android background scheduling.
+In an open Android RSS article, use **Article actions → Read aloud**.
+Use **Automatic** or a named voice, then tap **Play**. The player reads the headline
+and the paragraphs currently available on this device. When RSS has only
+a summary, use **Fetch article** first to read the full text if available.
+Speech itself never requests publisher content, opens a link or starts media.
+If extraction finishes during playback, press Play again for the updated
+text. Article audio, video and narration take turns. Leaving the article
+or backgrounding the app stops speech. Voice and speed are shared with Notes.
+
 Article content is rendered as typed sanitized blocks. Media
 uses explicit file/camera/URL imports and local editing, playback and export.
 Audio/video work is bounded and disk-backed where appropriate. Original

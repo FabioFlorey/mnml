@@ -16,17 +16,18 @@ sys.path.insert(0,str(ROOT))
 from apps.planner import transcription as t
 
 def main():
+    """Verify bounded streaming transcription of short and long recordings on a device."""
     remote=sp.check_output(["adb","shell","mktemp","-d","/data/local/tmp/pea-lesson.XXXXXX"],text=True).strip()
     assert remote.startswith("/data/local/tmp/pea-lesson.")
     try:
         lib=ROOT/"android/native-libs/arm64-v8a"
         models=ROOT/"android/native-models"
-        for p in [lib/"libpea_whisper.so",lib/"libpea_ffmpeg.so",*lib.glob("libav*_pea.so"),*lib.glob("libsw*_pea.so"),models/"small-q5_1.bin",models/"vad.bin"]:
+        for p in [lib/"libpea_whisper.so",lib/"libpea_ffmpeg.so",*lib.glob("libav*_pea.so"),*lib.glob("libsw*_pea.so"),models/"small-q8_0.bin",models/"vad.bin"]:
             sp.run(["adb","push",str(p),remote+"/"+p.name],check=True,stdout=sp.DEVNULL)
         sp.run(["adb","shell","chmod","700",remote+"/libpea_ffmpeg.so",remote+"/libpea_whisper.so"],check=True)
         ffmpeg=remote+"/libpea_ffmpeg.so"
         exe=remote+"/libpea_whisper.so"
-        model=remote+"/small-q5_1.bin"
+        model=remote+"/small-q8_0.bin"
         vad=remote+"/vad.bin"
         sample=ROOT/"android/build/native/whisper-1.9.6/samples/jfk.wav"
         def command(args):

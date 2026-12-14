@@ -1,0 +1,14 @@
+/* Shared on-device narration. Keep voice choices local to each menu and playback above scrolling text. */
+.narration-fields,.narration-fields label{display:grid;min-width:0;gap:.45rem;grid-template-columns:minmax(0,1fr)}
+.narration-fields{padding:.5rem 0;border-bottom:1px solid var(--site-border)}
+.narration-fields label,.narration-controls{font:.875rem var(--ui-font);color:var(--site-muted)}
+.narration-fields select{width:100%;min-height:44px;background:var(--site-bg);color:var(--site-fg);font:inherit}
+.narration-controls{display:flex;align-items:center;gap:.5rem}
+.narration-controls output{flex:1;min-width:0;overflow-wrap:anywhere}
+.narration-controls button{display:inline-flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:44px;min-width:44px;padding:5px 7px;background:transparent;color:var(--site-fg);border:0;font:normal .75rem/1.2 var(--ui-font)}
+.narration-controls button:disabled{opacity:.45}
+.narration-player{position:fixed;z-index:46;inset:auto 0 0;background:var(--site-bg);border-top:1px solid var(--site-border);padding:.25rem 1rem calc(.25rem + env(safe-area-inset-bottom))}
+body:has(.narration-player:not([hidden])) main{padding-bottom:calc(6rem + env(safe-area-inset-bottom))}
+.narration-dialog{width:min(92vw,24rem);max-height:85dvh;overflow:auto;padding:.75rem;background:var(--site-bg);color:var(--site-fg);border:1px solid var(--site-border)}
+.narration-dialog .narration-fields{border-bottom:0}
+#reader-actions .app-menu-panel .narration-open{justify-content:flex-start;gap:.5rem;min-height:44px;padding-inline:.5rem}

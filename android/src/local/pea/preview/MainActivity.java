@@ -487,6 +487,7 @@ public final class MainActivity extends Activity {
 
   private boolean meshPrivacy;
   private final PlannerFingerprint fingerprint = new PlannerFingerprint(this);
+  private final OfflineNarration speech = new OfflineNarration();
 
   /** Apply both foreground privacy owners so one cannot clear the other's protection. */
   private void setMeshPrivacy(boolean enabled) {
@@ -599,6 +600,7 @@ public final class MainActivity extends Activity {
     if (rendererRecovering || isDestroyed() || nativeHome) return;
     releasePlannerEntryCover();
     nativeHome = true;
+    speech.stop();
     fingerprint.leave(web);
     updateCapturePolicy();
     currentPath = "/";
@@ -1630,6 +1632,7 @@ public final class MainActivity extends Activity {
 
   /** All foreground-only acquisition ends at a document or lifecycle boundary. */
   private void stopForegroundAcquisition() {
+    speech.stop();
     mediaAccess.disarm();
     stopRssStream();
     stopMorse();
@@ -1753,6 +1756,20 @@ public final class MainActivity extends Activity {
             if (plannerEntryCover && onPage("/planner/") && owner.getUrl().equals(url))
               revealPlannerEntry(owner, webGeneration);
           });
+    }
+
+    /** Restrict local speech to the visible Notes editor or RSS article in this bridge generation. */
+    @JavascriptInterface
+    public void readAloud(String action, int token, String text, int voice, double speed) {
+      if (action == null || action.length() > 8 || text == null || text.length() > 500000) return;
+      dispatch(/** Recheck access after switching from the Javascript thread. */ () -> {
+        if (!resumed || nativeHome) return;
+        boolean note = onPage("/planner/edit/") && !fingerprint.suspended();
+        boolean article = onPage("/rss/article/");
+        if (!note && !article) return;
+        if (article && "play".equals(action)) stopRssStream();
+        speech.command(owner, action, token, text, voice, (float) speed);
+      });
     }
 
     /** Offer an explicit, constrained handoff from the editor. Only the system dialer places calls. */
@@ -1910,14 +1927,22 @@ public final class MainActivity extends Activity {
           });
     }
 
+    /** Route an explicit video request after silencing the article player. */
     @JavascriptInterface
     public void rssPlayYoutube(long id, String videoId) {
-      dispatch(() -> rssPlayback.youtube(id, videoId));
+      dispatch(/** Prevent overlapping article narration and video sound. */ () -> {
+        if (onPage("/rss/article/")) speech.stop();
+        rssPlayback.youtube(id, videoId);
+      });
     }
 
+    /** Hand a stream to native playback without overlapping article narration. */
     @JavascriptInterface
     public void rssPlayStream(long id, String key, String license, int token) {
-      dispatch(() -> rssPlayback.stream(id, key, license, token));
+      dispatch(/** Stop article speech when switching to native streaming. */ () -> {
+        if (onPage("/rss/article/")) speech.stop();
+        rssPlayback.stream(id, key, license, token);
+      });
     }
 
     @JavascriptInterface
@@ -3358,6 +3383,7 @@ public final class MainActivity extends Activity {
   /** Release activity-scoped capabilities before dismantling the runtime and WebView. */
   @Override
   protected void onDestroy() {
+    speech.stop();
     fingerprint.leave(null);
     if (laptopAccess != null) laptopAccess.destroy();
     currentPath = "";

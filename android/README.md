@@ -1,6 +1,6 @@
 # Android build and verification
 
-The production application ID is `app.mnml` (formerly `local.pea.preview`), version 1.0.2 (code 112).
+The production application ID is `app.mnml` (formerly `local.pea.preview`), version 1.0.3 (code 113).
 Gradle defines the authoritative version, minSdk 29, target/compileSdk 36
 and ARM64 packaging. The app embeds CPython 3.13 (Chaquopy 17.2), SQLite,
 native media engines and the shared local web UI. The existing signing
@@ -15,7 +15,9 @@ Native archives and the x264 checkout live in the SDK downloads directory.
 Versions, archive hashes and compiler settings are in `build-native.sh`.
 Supply the following offline speech models in `native-models/`:
 
-- small-q5_1.bin: ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb
+- small-q8_0.bin: 49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f
+  (multilingual Whisper Small Q8_0, from ggerganov/whisper.cpp on Hugging Face,
+  revision 5359861c739e955e79d9a303bcbc70fb988958b1)
 - vad.bin: 2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987
 
 ```sh
@@ -47,6 +49,30 @@ A normal local build can reuse Gradle caches and built native libraries.
 For a clean-build check, use a separate source checkout and supplied pinned
 native inputs. A full native-from-source rebuild and dependency provenance
 audit are additional distribution gates.
+
+## Offline narration for Notes and RSS
+
+The build wrapper runs `python3 android/kokoro_assets.py` before staging.
+For a first direct staging or Gradle build, run that command manually.
+It fetches Kokoro v1.0 multilingual FP32, sherpa-onnx 1.13.4 for Android
+and the associated notices. The build host needs network access on first
+use. Subsequent builds reuse matching files in the ignored
+`android/native-models/kokoro/` directory. SHA-256 pins cover the source
+archive, AAR and each extracted input. Stage verification rejects extra
+or mismatched files. The APK embeds model weights and voices and includes
+English and Italian phonemizer data. There is no runtime download.
+
+KokoroVoice uses CPU inference, reading model assets directly from the
+package. Only the eSpeak dictionaries and phoneme data need filesystem
+paths. OfflineNarration synthesizes bounded phrases on one worker and
+streams 24 kHz mono samples to AudioTrack on another. It starts with a
+short reserve and limits queued speech by sample and phrase count.
+The shared web reader scores words and character trigrams from bundled
+translations before choosing one voice per document. No network request
+or additional model is needed for language selection. The bundled engine increases the APK by about 345 MiB.
+Review the Kokoro, sherpa-onnx, ONNX Runtime and eSpeak NG licensing,
+including applicable source distribution obligations, before publication.
+The packaged notices are under `assets/kokoro/`.
 
 ## Verification
 

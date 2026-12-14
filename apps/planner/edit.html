@@ -5,6 +5,7 @@
 {% import "shared/templates/switch.html" as S %}
 {% import "apps/planner/components/editor-chrome.html" as EC %}
 {% block head %}
+<link rel="stylesheet" href="/shared/narration.css">
 
 
 
@@ -35,6 +36,7 @@
 <title data-app-name="planner">Planner</title>
 {% endblock %}
 {% block scripts %}
+<script src="/shared/narration.js" defer></script>
 <script src="/planner/recording-store.js" defer></script>
 <script src="/planner/offline.js" defer></script>
 <script src="/planner/history.js" defer></script>

@@ -1,6 +1,7 @@
 "use strict";
 // Compact reversible patches over the canonical block JSON. Store only the
 // changed UTF-16 code units (not sliced strings retaining a large parent).
+/** Maintain compact reversible note edits and serialized draft writes. */
 const NotesHistory=(()=>{
  const pack=s=>{const a=new Uint16Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a;};
  const unpack=a=>{let s="";for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return s;};
@@ -15,14 +16,16 @@ const NotesHistory=(()=>{
   const from=reverse?p.next:p.old,to=reverse?p.old:p.next;
   return s.slice(0,p.start)+unpack(to)+s.slice(p.start+from.length);
  }
+ /** Create the bounded history for one note. */
  function create({budget=4*1024*1024,limit=100,groupMs=650}={}){
   let current="[]",undo=[],redo=[],bytes=0,last=null;
   function reset(value){current=JSON.stringify(value);undo=[];redo=[];bytes=0;last=null;}
+  /** Coalesce ordinary typing by time, and one uniquely keyed dictation until another edit. */
   function record(value,key=null,now=Date.now()){
    const next=JSON.stringify(value);if(next===current)return false;
    for(const p of redo)bytes-=size(p);redo=[];
    let base=current;
-   if(key&&last?.key===key&&now>=last.time&&now-last.time<=groupMs&&undo.length){
+   if(key&&last?.key===key&&now>=last.time&&(now-last.time<=groupMs||typeof key==="string"&&key.startsWith("dictation:"))&&undo.length){
     const p=undo.pop();bytes-=size(p);base=apply(current,p,true);
    }
    const p=patch(base,next);current=next;

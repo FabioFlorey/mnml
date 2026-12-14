@@ -42,13 +42,14 @@ if (reading) {
     shakeForeground = false;
     syncRssShake();
   });
-  addEventListener('pageshow', (e) => {
+  addEventListener('pageshow', /** Resume shake detection and restore the saved filter after history navigation. */ (e) => {
     shakeForeground = true;
     syncRssShake();
     if (e.persisted) {
       try {
         unread = localStorage.getItem('rss-unread') !== 'false';
       } catch {}
+      syncUnreadFilter();
       load().catch((e) => status(e.message));
     }
   });
@@ -68,7 +69,9 @@ if (reading) {
       return true;
     };
   }
-  $('unread').onchange = () => setUnread($('unread').checked);
+  syncUnreadFilter();
+  /** Toggle the collection filter on tap or keyboard activation. */
+  $('unread').onclick = () => setUnread(!unread);
   $('refresh-feeds').onclick = () =>
     refresh(
       data.feeds.filter(

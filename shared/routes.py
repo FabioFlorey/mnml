@@ -43,6 +43,8 @@ WEB={
     '/shared/ui-dialogs.js': 'shared/ui-dialogs.js',
     '/shared/ui-controls.js': 'shared/ui-controls.js',
     '/shared/ui-position.js': 'shared/ui-position.js',
+    '/shared/narration.js': 'shared/narration.js',
+    '/shared/narration.css': 'shared/narration.css',
     '/shared/raster.js': 'shared/raster.js',
     '/shared/ui.js': 'shared/ui.js',
     '/shared/view-settings.js': 'shared/view-settings.js',

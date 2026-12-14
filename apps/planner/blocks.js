@@ -167,7 +167,7 @@ const NoteBlocks=(()=>{
     const shortcut={"# ":"h1","## ":"h2","### ":"h3","- ":"bullet","* ":"bullet","[] ":"task","[ ] ":"task","1. ":"number","> ":"quote"}[plain(row.block).replace(/\u00a0/g," ")];
     if(shortcut){const b=make(shortcut,"",row.block.color?{color:row.block.color}:{}),fresh=render(b);row.replaceWith(fresh);sync();focus(fresh);return;}
    }
-   const group=["insertText","insertCompositionText","deleteContentBackward","deleteContentForward"].includes(type)?[...root.children].indexOf(row)+":"+[...row.querySelectorAll("[contenteditable]")].indexOf(n)+":"+type:null;
+   const group=event?.dictationGroup||(["insertText","insertCompositionText","deleteContentBackward","deleteContentForward"].includes(type)?[...root.children].indexOf(row)+":"+[...row.querySelectorAll("[contenteditable]")].indexOf(n)+":"+type:null);
    sync(group);const t=save?"":plain(row.block);
    if(save&&!plainMode&&row.block.columns&&n.classList.contains("note-column")&&/^\/[^/\n]*$/.test(value.map(r=>r.text).join(""))){
     openBlockPicker(row,"nested-slash",value.map(r=>r.text).join("").slice(1),columnLocation(row,n));
@@ -1083,7 +1083,8 @@ const NoteBlocks=(()=>{
     insertRow.disabled=sheet.rows.length>=200;insertColumn.disabled=sheet.rows[0].length>=30;
     axes.append(insertRow,moveAxis("Move row up",-1,0),moveAxis("Move row down",1,0),removeRow,
      insertColumn,moveAxis("Move column left",0,-1),moveAxis("Move column right",0,1),removeColumn);
-    menu.prepend(axes,button("Select cells",/** Start selection at the last focused cell. */ ()=>pickGrid(cell)));
+    menu.prepend(axes,button("Select cells",/** Start selection at the last focused cell. */ ()=>pickGrid(cell)),
+     button("Align cells",/** Open alignment directly for the active cell. */ ()=>{pickGrid(cell);alignmentPanel(true);}));
    }
   }
   if(nestedTypes.has(b.type)&&allowed("columns"))menu.append(button("Write beside block",/** Pair the existing block with a blank track. */ ()=>beside(row)));
@@ -1449,12 +1450,20 @@ const NoteBlocks=(()=>{
    }else image.append(element("span","Image unavailable"));
   content.append(image);
  }
- /** Normalize legacy strings at the editor boundary, retaining href and marks on rich cells. */
- function cellRuns(value){return Array.isArray(value)?value:value?[{text:value,marks:[]}]:[];}
- /** Extract just the displayed text for previews and clipboard formats. */
- function cellText(value){return Array.isArray(value)?value.map(r=>r.text).join(""):value;}
- /** Store unformatted cells exactly as older documents did. */
- function cellValue(runs){return runs.some(r=>r.marks.length||r.href)?runs:cellText(runs);}
+ /** Expose the same rich-text interface for plain, marked and aligned values. */
+ function cellRuns(value){return value?.runs??(Array.isArray(value)?value:value?[{text:value,marks:[]}]:[]);}
+ /** Read visible text for search, narration and plain clipboard formats. */
+ function cellText(value){return typeof value==="string"?value:cellRuns(value).map(/** Exclude marks and layout. */ r=>r.text).join("");}
+ /** Attach layout to the cell itself so moving a row or column carries both axes with it. */
+ function cellValue(runs,{align="left",vertical="top"}={}){
+  if(align!=="left"||vertical!=="top")return {runs,align,vertical};
+  return runs.some(/** Keep links and styled runs intact. */ r=>r.marks.length||r.href)?runs:cellText(runs);
+ }
+ /** Apply alignment to the native table cell, including when exporting rich HTML. */
+ function paintCell(td,value){
+  td.style.textAlign=value.align||"left";
+  td.style.verticalAlign=value.vertical||"top";
+ }
  /** Quote multiline spreadsheet fields without adding quotes to a single copied cell. */
  function tableText(rows){
   if(rows.length===1&&rows[0].length===1)return cellText(rows[0][0]);
@@ -1499,12 +1508,48 @@ const NoteBlocks=(()=>{
   for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++)table.rows[y].cells[x].classList.add("cell-picked");
   refreshTools();
  }
+ /** Switch toolbar pages without changing the rectangular selection or its caret. */
+ function alignmentPanel(open){
+  if(!gridPick)return;
+  gridPick.aligning=open;
+  const tools=document.getElementById("selection-tools"),keyboard=tools.contains(document.activeElement);
+  refreshTools();
+  if(keyboard)tools.querySelector(open?"[data-axis]":"[data-align-cells]").focus({preventScroll:true});
+  requestAnimationFrame(revealCaret);
+ }
+ /** Report a shared axis value only when all selected cells agree. */
+ function alignmentState(tools,pick){
+  let align,vertical;
+  for(let y=pick.top;y<=pick.bottom;y++)for(let x=pick.left;x<=pick.right;x++){
+   const value=pick.b.rows[y][x],h=value.align||"left",v=value.vertical||"top";
+   align=align===undefined||align===h?h:null;
+   vertical=vertical===undefined||vertical===v?v:null;
+  }
+  for(const control of tools.querySelectorAll("[data-axis]")){
+   const state=control.dataset.axis==="align"?align:vertical;
+   control.setAttribute("aria-pressed",String(control.dataset.value===state));
+  }
+ }
+ /** Change one axis of the selected cells as a single undo step, retaining text, links and the other axis. */
+ function alignGrid(axis,value){
+  const pick=gridPick;
+  if(!pick?.table.isConnected||root.inert)return;
+  let changed=false;
+  for(let y=pick.top;y<=pick.bottom;y++)for(let x=pick.left;x<=pick.right;x++){
+   const line=pick.b.rows[y],old=line[x],layout={align:old.align||"left",vertical:old.vertical||"top"};
+   if(layout[axis]===value)continue;
+   layout[axis]=value;
+   line[x]=cellValue(cellRuns(old),layout);
+   paintCell(pick.table.rows[y].cells[x],line[x]);changed=true;
+  }
+  if(changed){context.history?.breakGroup();sync();refreshTools();requestAnimationFrame(revealCaret);}
+ }
  /** Replace selected runs in one history step, keeping the rest of the block live. */
  function changeGrid(transform){
   const pick=gridPick;if(!pick?.table.isConnected)return;
   for(let y=pick.top;y<=pick.bottom;y++)for(let x=pick.left;x<=pick.right;x++){
    const runs=transform(cellRuns(pick.b.rows[y][x]));
-   pick.b.rows[y][x]=cellValue(runs);
+   pick.b.rows[y][x]=cellValue(runs,pick.b.rows[y][x]);
    const target=pick.table.rows[y].cells[x].firstElementChild;
    target.replaceChildren();richFill(target,runs);
   }
@@ -1527,7 +1572,10 @@ const NoteBlocks=(()=>{
   for(const line of rows){
    const tr=table.insertRow();
    for(const value of line){
-    const td=tr.insertCell();td.style.whiteSpace="pre-wrap";richFill(td,cellRuns(value));
+    const td=tr.insertCell();td.style.whiteSpace="pre-wrap";paintCell(td,value);
+    // Clipboard readers may strip inline CSS. Carry the same choices as HTML table attributes.
+    td.setAttribute("align",td.style.textAlign);td.setAttribute("valign",td.style.verticalAlign);
+    richFill(td,cellRuns(value));
     if(td.lastChild?.nodeValue==="\n"&&td.childNodes.length>1)td.lastChild.remove();
    }
   }
@@ -1556,7 +1604,10 @@ const NoteBlocks=(()=>{
    const table=template.content.querySelector("table");
    if(table&&!table.querySelector("table,td[colspan],th[colspan],td[rowspan],th[rowspan]")){
     for(const n of table.querySelectorAll("style,script,iframe,object,embed,img,video,audio,link,meta"))n.remove();
-    return Array.from(table.rows,/** Read each HTML row. */ line=>Array.from(line.cells,/** Discard unsupported markup. */ td=>cellValue(richRuns(td,false))));
+    return Array.from(table.rows,/** Read each HTML row. */ line=>Array.from(line.cells,/** Import only supported alignment values and rich runs. */ td=>{
+     const h=td.style.textAlign||td.getAttribute("align"),v=td.style.verticalAlign||td.getAttribute("valign");
+     return cellValue(richRuns(td,false),{align:["center","right"].includes(h)?h:"left",vertical:["middle","bottom"].includes(v)?v:"top"});
+    }));
    }
   }
   if(!text.includes("\t")||text.length>1024*1024)return null;
@@ -1601,7 +1652,14 @@ const NoteBlocks=(()=>{
   const rows=cell.b.rows,width=Math.max(rows[0].length,x+data[0].length);
   while(rows.length<y+data.length)rows.push([]);
   for(const line of rows)while(line.length<width)line.push("");
-  for(const [offset,line] of data.entries())rows[y+offset].splice(x,line.length,...line);
+  const rich=/<table[\s>]/i.test(e.clipboardData.getData("text/html"));
+  for(const [offset,line] of data.entries()){
+   const dest=rows[y+offset];
+   for(const [index,value] of line.entries()){
+    const current=dest[x+index];
+    dest[x+index]=!rich&&current?.runs?cellValue(cellRuns(value),current):value;
+   }
+  }
   rebuildTable(cell,y,x);return true;
  }
  /** Render a row with an independent rich editor per cell. Keep data coordinates live after splices. */
@@ -1609,7 +1667,12 @@ const NoteBlocks=(()=>{
   const tr=element("tr");
   for(const value of line){
    const td=element(header?"th":"td");
-   const field=edit(row,cellRuns(value),false,/** Store the value at its live column index. */ runs=>{line[td.cellIndex]=cellValue(runs);});
+   paintCell(td,value);
+   td.addEventListener("click",/** Tapping blank space in a tall cell should still enter its editor. */ e=>{
+    if(e.target!==td||batchMode||wholeSelection||root.inert)return;
+    e.stopPropagation();focusCell(cellAt(field),tr.rowIndex,td.cellIndex,true);
+   });
+   const field=edit(row,cellRuns(value),false,/** Store the value at its live column index. */ runs=>{line[td.cellIndex]=cellValue(runs,line[td.cellIndex]);});
    field.dataset.placeholder="";field.setAttribute("role","textbox");field.setAttribute("aria-multiline","true");
    field.addEventListener("focus",/** Remember the last cell and update its accessible coordinates. */ ()=>{field.closest("table").lastCell=field;field.setAttribute("aria-label",trLabel(tr.rowIndex,td.cellIndex));});
    td.append(field);tr.append(td);
@@ -2032,14 +2095,18 @@ const NoteBlocks=(()=>{
   tools.toggleAttribute("data-can-exit",!!after);
   reportBodySelection(root.isConnected&&!document.hidden&&!document.querySelector("dialog[open]")&&(selecting||wholeSelection||batchMode));
 
-  tools.dataset.mode=gridPick?"cells":wholeSelection?"document":batchMode?"blocks":selecting?"selection":"editing";
+  tools.dataset.mode=gridPick?.aligning?"alignment":gridPick?"cells":wholeSelection?"document":batchMode?"blocks":selecting?"selection":"editing";
   document.body.classList.toggle("notes-writing",!!field&&root.contains(field)||document.activeElement?.id==="title");
   tools.hidden=!(gridPick||row||selecting||wholeSelection||batchMode)||!menu?.hidden||!!document.querySelector("dialog[open]");
-  tools.setAttribute("aria-label",tr(selecting?"Selection actions":"Writing actions"));
+  tools.setAttribute("aria-label",tr(gridPick?.aligning?"Align cells":selecting?"Selection actions":"Writing actions"));
   const count=tools.querySelector(".notes-selected-count");if(count){count.hidden=!(wholeSelection||batchMode);count.textContent=pickedRows().length+" "+tr("selected");}
   for(const b of tools.querySelectorAll("[data-tools-mode]")){
-   const m=b.dataset.toolsMode,now=tools.dataset.mode;b.hidden=!(now==="cells"?(m==="cells"||["bold","italic"].includes(b.dataset.command)||b.hasAttribute("data-inline-link")||b.hasAttribute("data-clear-format")):now==="editing"&&((m==="after"&&after)||(m==="cell"&&cell))||m==="both"||m===now||m==="row"&&["editing","selection"].includes(now)||m==="text"&&["selection","document"].includes(now)||m==="batch"&&["document","blocks"].includes(now));
+   const m=b.dataset.toolsMode,now=tools.dataset.mode;b.hidden=!(now==="alignment"?m==="alignment":now==="cells"?(m==="cells"||["bold","italic"].includes(b.dataset.command)||b.hasAttribute("data-inline-link")||b.hasAttribute("data-clear-format")):now==="editing"&&((m==="after"&&after)||(m==="cell"&&cell))||m==="both"||m===now||m==="row"&&["editing","selection"].includes(now)||m==="text"&&["selection","document"].includes(now)||m==="batch"&&["document","blocks"].includes(now));
   }
+  if(selecting&&document.body.dataset.dictationState&&document.body.dataset.dictationState!=="idle"){
+   const mic=tools.querySelector("[data-dictate-control]"),more=tools.querySelector("[data-selection-more]");if(mic)mic.hidden=false;if(more)more.hidden=true;
+  }
+  if(gridPick?.aligning)alignmentState(tools,gridPick);
   if(gridPick)for(const button of tools.querySelectorAll("[data-scope]"))button.setAttribute("aria-pressed",String(button.dataset.scope===gridPick.scope));
   const target=selecting?selectedField:field;
   const clear=tools.querySelector("[data-clear-format]");if(clear)clear.disabled=target?.contentEditable==="plaintext-only";
@@ -2116,15 +2183,56 @@ const NoteBlocks=(()=>{
   n.replaceChildren();richFill(n,[...sliceRuns(runs,0,a),...middle,...sliceRuns(runs,b)]);
   n.dispatchEvent(new Event("input",{bubbles:true}));selectOffsets(n,a,b);
  }
+ /** Bind cumulative local speech to one field and one history group. Never overwrite later manual edits. */
+ function startDictation(field,range,after){
+  if(!context.dictate||root.inert||wholeSelection||batchMode||gridPick)return;
+  let row=field?.closest(".note-block")||after;
+  if(!row||row.parentElement!==root)return;
+  let block=row.block;
+  const source=field?richRuns(field):[];
+  let expected=JSON.stringify(source);
+  const a=range?offsetIn(field,range.startContainer,range.startOffset):lengthOf(source);
+  const z=range?offsetIn(field,range.endContainer,range.endOffset):a;
+  const left=sliceRuns(source,0,a),right=sliceRuns(source,z);
+  const before=left.at(-1),next=right[0],group="dictation:"+crypto.randomUUID();
+  const middle=sliceRuns(source,a,z);
+  const marks=middle.length?middle[0].marks.filter(/** Keep marks shared by the replaced text. */ mark=>middle.every(/** Check every selected run. */ r=>r.marks.includes(mark))):before?.marks.filter(/** Keep only styles spanning the insertion point. */ mark=>!next||next.marks.includes(mark))||[];
+  const href=middle.length?middle[0].href&&middle.every(/** Retain a uniform selected link. */ r=>r.href===middle[0].href)?middle[0].href:null:before?.href&&before.href===next?.href?before.href:null;
+  let first=true;
+  closeMenu();
+  context.dictate(/** Replace only the speech-owned span, preserving all other runs and cell coordinates. */ text=>{
+   if(root.inert||row.parentElement!==root||row.block!==block||
+      field&&(!row.contains(field)||JSON.stringify(richRuns(field))!==expected))return "Insertion target changed";
+   if(!text)return true;
+   const lead=before&&/[\p{L}\p{N}.,!?:;]$/u.test(before.text)&&/^[\p{L}\p{N}]/u.test(text)?" ":"";
+   const tail=next&&/^[\p{L}\p{N}]/u.test(next.text)&&/[\p{L}\p{N}.,!?:;]$/u.test(text)?" ":"";
+   const added=lead+text+tail;
+   const limit=field&&cellAt(field)?16384:512*1024;
+   if(new TextEncoder().encode(cellText(left)+added+cellText(right)).length>limit)return "Text too long for this field";
+   if(first){context.history?.breakGroup();clearSelection();first=false;}
+   if(!field){
+    if(root.children.length>=5000)return "Note block limit reached";
+    row=add(make("text",added),row);block=row.block;field=editableAt(row);
+    caretAt(row,field,added.length);renumber();sync(group);kit?.update(root);
+   }else{
+    field.replaceChildren();richFill(field,[...left,{text:added,marks,...(href?{href}:{})},...right]);
+    caretAt(row,field,a+added.length);
+    const event=new Event("input",{bubbles:true});event.dictationGroup=group;field.dispatchEvent(event);
+   }
+   expected=JSON.stringify(richRuns(field));refreshTools();requestAnimationFrame(revealCaret);
+   return true;
+  });
+ }
  /** Install one adaptive accessory for ordinary edits, table scopes and block selection. */
  function setupSelection(){
   const tools=document.getElementById("selection-tools");
   if(!tools)return;
   tools.replaceChildren();
+  /** Add a labeled writing command for its toolbar mode and preserve the caret on press. */
   const action=(icon,label,fn,mode="both",command="")=>{
    const b=button(label,fn);AppIcons.set(b,icon,label);b.dataset.command=command;b.dataset.toolsMode=mode;
    b.onpointerdown=e=>e.preventDefault();tools.append(b);
-   const descriptions={Undo:"Undo the last document edit.",Redo:"Redo an undone document edit.","Insert below":"Insert a new block below the active block.","Change block type":"Choose a different type for this block.","Column layout":"Choose one, two or three columns without losing content.","Inline link":"Set or remove the web link on the selected text.","More selection actions":"Open the remaining actions for the current text selection.",Bold:"Toggle bold on the selected text.",Italic:"Toggle italic on the selected text.",Strikethrough:"Toggle strikethrough on the selected text.","Block background":"Choose a background color for this block.","Block actions":"Open actions for the active block.","Delete block":"Delete the active block after confirmation.","Find and replace":"Find text in this note and optionally replace it."};
+   const descriptions={Dictate:"Speak to insert text on this device. No audio is saved.",Undo:"Undo the last document edit.",Redo:"Redo an undone document edit.","Insert below":"Insert a new block below the active block.","Change block type":"Choose a different type for this block.","Column layout":"Choose one, two or three columns without losing content.","Inline link":"Set or remove the web link on the selected text.","More selection actions":"Open the remaining actions for the current text selection.",Bold:"Toggle bold on the selected text.",Italic:"Toggle italic on the selected text.",Strikethrough:"Toggle strikethrough on the selected text.","Block background":"Choose a background color for this block.","Block actions":"Open actions for the active block.","Delete block":"Delete the active block after confirmation.","Find and replace":"Find text in this note and optionally replace it."};
    let heldRange=null,heldField=null,heldRow=null;
    if(typeof AppUI!=="undefined"&&label!=="Block actions")AppUI.explain(b,label,()=>{
     heldRange=selection?.cloneRange()||null;heldField=selectedField;heldRow=current();
@@ -2190,11 +2298,55 @@ const NoteBlocks=(()=>{
    choose.dataset.scope=scope;choose.dataset.toolsMode="cells";
    choose.onpointerdown=/** Keep the cell focused while picking a scope. */ e=>e.preventDefault();tools.append(choose);
   }
+  /** Keep selection while moving between the scope and alignment tools. */
+  function layoutButton(label,fn,mode="alignment"){
+   const control=button(label,fn);
+   control.dataset.toolsMode=mode;
+   control.onpointerdown=/** Keep the editor focused for touch and mouse commands. */ e=>e.preventDefault();
+   kit?.caption(control);tools.append(control);return control;
+  }
+  layoutButton("Align cells",/** Keep the chosen scope. */ ()=>alignmentPanel(true),"cells").dataset.alignCells="";
+  for(const [axis,options] of [
+   ["align",[["left","Align left"],["center","Center horizontally"],["right","Align right"]]],
+   ["vertical",[["top","Align top"],["middle","Center vertically"],["bottom","Align bottom"]]]
+  ]){
+   for(const [value,name] of options){
+    const option=layoutButton(name,/** Apply only this direction to the selected rectangle. */ ()=>alignGrid(axis,value));
+    option.dataset.axis=axis;option.dataset.value=value;
+   }
+   if(axis==="align")layoutButton("Back",/** Return to the same selection scope. */ ()=>alignmentPanel(false));
+  }
+  layoutButton("Done",resumeCell);
   action("copy","Copy selection",copyGrid,"cells");
   action("table","Select cells",/** Select the active cell. */ ()=>{const cell=cellAt(document.activeElement);if(cell)pickGrid(cell);},"cell");
   action("line-break","Line break in cell",/** Insert a break at the current caret. */ ()=>{const cell=cellAt(document.activeElement);if(cell)cellBreak(cell);},"cell");
   action("write-after","Write after block",/** Continue below the current layout. */ ()=>withRow(/** Create or reuse its next paragraph. */ row=>writeAfter(row)),"after");
   action("plus","Insert below",()=>withRow(openInsertPicker),"editing");
+  if(context.dictate){
+   tools.dataset.dictation="";
+   document.addEventListener("mnml-dictation-state",refreshTools);
+   let remembered=null;
+   root.addEventListener("focusout",/** Keyboard activation moves focus into the toolbar before the click. */ e=>{
+    const field=e.target.closest("[contenteditable]");
+    remembered=field&&tools.contains(e.relatedTarget)?{field,range:selectionIn(field)?.cloneRange()}:null;
+   });
+   /** Use the current writing position, or append prose from the title or a non-text block. */
+   function dictateHere(){
+    if(context.stopDictation?.())return;
+    const focused=document.activeElement,prior=tools.contains(focused)?remembered:null;
+    const target=prior?.field||focused?.closest("[contenteditable]");
+    const field=target&&root.contains(target)?target:null;
+    const row=field?.closest(".note-block")||focused?.closest(".note-block")||(tools.contains(focused)&&active?.parentElement===root?active:root.lastElementChild);
+    const empty=!field&&row?.block.type==="text"&&!plain(row.block);
+    startDictation(field||(empty?editableAt(row):null),field?prior?.range||selectionIn(field):null,row);
+   }
+   action("microphone","Dictate",dictateHere,"editing").dataset.dictateControl="toolbar";
+   const idle=button("Dictate",dictateHere);
+   AppIcons.set(idle,"microphone","Dictate",true);idle.dataset.dictateControl="footer";
+   idle.onpointerdown=/** Keep the title or current document focused until the tap. */ e=>e.preventDefault();
+   const footer=document.getElementById("add-block").parentElement;
+   footer.classList.add("dictation-footer");footer.append(idle);
+  }
   action("rotate-left","Undo",()=>context.history?.undo(),"editing").dataset.history="undo";
   action("rotate-right","Redo",()=>context.history?.redo(),"editing").dataset.history="redo";
   action("chevron-down","Dismiss keyboard",()=>{document.activeElement?.blur();window.PeaNative?.notesKeyboard?.(false);},"editing");
@@ -2247,10 +2399,15 @@ const NoteBlocks=(()=>{
    if(window.PeaNative?.notesSelectionClipboard)window.PeaNative.notesSelectionClipboard(command);
    else clipboardFallback(command);
   }
-  action("ellipsis","More selection actions",()=>withRow(row=>{
+  action("ellipsis","More selection actions",/** Offer replacement at the selected range, even after the menu takes focus. */ ()=>withRow(/** Bind the original row and text range to this menu. */ row=>{
+   const original=selectedField,range=selection?.cloneRange();
    closeMenu();menu.hidden=false;menu.dataset.mode="actions";row.append(menu);
+   if(context.dictate&&original&&range){
+    const mic=button("Dictate",/** Replace only the explicitly selected characters. */ ()=>startDictation(original,range,row));
+    AppIcons.set(mic,"microphone","Dictate");menu.append(mic);
+   }
    menu.append(button("Copy selection",()=>selectionClipboard("copy")),button("Cut selection",()=>selectionClipboard("cut")),button("Paste text",()=>selectionClipboard("paste")),button("Select all",selectDocument),button("Block actions",()=>blockActions(row)),button("Block background",()=>openColors(row)),button("Find and replace",()=>{const text=selection?.toString()||"";closeMenu();findReplace(text);}),button("Close",closeMenu));placeMenu(row);refreshTools();
-  }),"selection");
+  }),"selection").dataset.selectionMore="";
 
 
   async function copyDocument(cut=false){
@@ -2317,7 +2474,7 @@ const NoteBlocks=(()=>{
    /** Preserve string representation when a replacement clears the last mark. */
    function sheetFields(host,table){
     const cells=host.querySelectorAll("td>.block-text,th>.block-text");let k=0;
-    for(const line of table.rows)for(const j of line.keys())addField(cells[k++],/** Normalize the stored cell for searching. */ ()=>cellRuns(line[j]),/** Compact unformatted replacements. */ v=>{line[j]=cellValue(v);},true);
+    for(const line of table.rows)for(const j of line.keys())addField(cells[k++],/** Normalize the stored cell for searching. */ ()=>cellRuns(line[j]),/** Compact unformatted replacements. */ v=>{line[j]=cellValue(v,line[j]);},true);
    }
    if(b.columns&&b.runs)addField(nodes[0],/** Group title. */ ()=>b.runs,/** Replace title only. */ runs=>{b.runs=runs;},true);
    if(b.columns)b.columns.forEach(/** Traverse each track. */ (column,i)=>columnItems(column).forEach(/** Map each nested item to its rendered field. */ (item,j)=>{
@@ -2494,6 +2651,7 @@ const NoteBlocks=(()=>{
    }
   },true);
   root.addEventListener("paste",/** Prioritize structured table data over ordinary rich text and URL choices. */ e=>{if(!e.clipboardData||e.target.closest(".block-menu"))return;
+   if(!wholeSelection&&!batchMode&&pasteGrid(e,e.target.closest("[contenteditable]")))return;
    if(kit&&!wholeSelection&&!batchMode&&!gridPick){
     const href=safeHref(e.clipboardData.getData("text/plain")),field=e.target.closest("[contenteditable]"),range=field&&selectionIn(field);
     if(href&&range?.collapsed&&field.contentEditable!=="plaintext-only"){
@@ -2507,7 +2665,6 @@ const NoteBlocks=(()=>{
      field.dispatchEvent(new Event("input",{bubbles:true}));selectOffsets(field,a,b);return;
     }
    }
-   if(!wholeSelection&&!batchMode&&pasteGrid(e,e.target.closest("[contenteditable]")))return;
    if(gridPick){const text=e.clipboardData.getData("text/plain");if(text){e.preventDefault();changeGrid(/** Fill the selected area with plain text. */ ()=>[{text,marks:[]}]);return;}}
    const files=[...e.clipboardData.items].filter(i=>i.kind==="file"&&i.type.startsWith("image/")).map(i=>i.getAsFile()).filter(Boolean);if(files.length){e.preventDefault();context.images(files,captureInsertion(e.target.closest(".note-block")||active,columnLocation(e.target.closest(".note-block")||active,e.target)));return;}
    const text=e.clipboardData.getData("text/plain"),item=!/\s/.test(text.trim())&&(NotesMedia.classify(text.trim())||kit&&safeHref(text)&&{url:safeHref(text),kind:"action"});if(item&&typeof AppUI!=="undefined"){
@@ -2583,6 +2740,8 @@ const NoteBlocks=(()=>{
     e.preventDefault();pickGrid(cell,gridPick?"table":"cell");return;
    }
    if(gridPick){
+    if(e.key==="Escape"&&gridPick.aligning){e.preventDefault();alignmentPanel(false);return;}
+    if(e.target.closest("#selection-tools")&&!mod&&e.key!=="Escape")return;
     if(e.key==="Escape"){e.preventDefault();const p=gridPick;clearGrid();focusCell(p,p.i,p.j,true);return;}
     if(["Backspace","Delete"].includes(e.key)){e.preventDefault();erasePickedCells();return;}
     if(mod&&["b","i","u","k"].includes(key)){e.preventDefault();if(key==="k")linkGrid();else formatSelection({b:"bold",i:"italic",u:"underline"}[key]);return;}
@@ -2614,7 +2773,7 @@ const NoteBlocks=(()=>{
    if(e.inputType==="insertText"&&e.data!=null&&deletePicked())document.execCommand("insertText",false,e.data);
   },true);
   const priorBack=window.peaAppBack;
-  window.peaAppBack=/** Dismiss local controls before allowing navigation away from the editor. */ ()=>{if(gridPick&&!document.querySelector("dialog[open]")){const p=gridPick;clearGrid();focusCell(p,p.i,p.j,true);return true;}if(contents?.panel.open&&menu.hidden&&!document.querySelector("dialog[open]")){contents.panel.open=false;return true;}if(!menu.hidden){closeMenu();return true;}if(wholeSelection||batchMode){clearBatch();getSelection()?.removeAllRanges();return true;}if(selection){getSelection()?.removeAllRanges();clearSelection();return true;}return priorBack?.()||false;};
+  window.peaAppBack=/** Dismiss local controls before allowing navigation away from the editor. */ ()=>{if(context.stopDictation?.(true))return true;if(gridPick&&!document.querySelector("dialog[open]")){if(gridPick.aligning){alignmentPanel(false);return true;}const p=gridPick;clearGrid();focusCell(p,p.i,p.j,true);return true;}if(contents?.panel.open&&menu.hidden&&!document.querySelector("dialog[open]")){contents.panel.open=false;return true;}if(!menu.hidden){closeMenu();return true;}if(wholeSelection||batchMode){clearBatch();getSelection()?.removeAllRanges();return true;}if(selection){getSelection()?.removeAllRanges();clearSelection();return true;}return priorBack?.()||false;};
   document.getElementById("find-replace")?.addEventListener("click",()=>{document.getElementById("page-menu")?.close();findReplace();});
   // The tail is a typing target, never a serialized blank block.
   const tail=button("Start writing…",/** Enter a paragraph after the last block. */ ()=>writeAfter(root.lastElementChild),"Write after block");

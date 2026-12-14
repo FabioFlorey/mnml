@@ -90,7 +90,8 @@ construction; additional entry points expose contextual settings without
 destroying an editor draft or copying preference storage. A view without
 genuine preferences has an explicit empty state.
 
-RSS unread, Notes focus and match-case, code-only, Media pan and video fit,
+The RSS unread filter uses the collection toolbar's first icon slot.
+Notes focus and match-case, code-only, Media pan and video fit,
 Tools precision and path closure, and Points precision use canonical switches.
 NFC read and Chance dice settings reuse the existing controls.
 

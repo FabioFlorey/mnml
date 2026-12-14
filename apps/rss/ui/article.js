@@ -77,8 +77,10 @@ async function updateArticleNeighbors() {
     anchor: i.id,
   });
 }
+/** Stop narration before transferring the reading context to the adjacent article. */
 function navigateArticle(id) {
   if (!id || !readingContext) return;
+  articleNarration?.stop();
   rememberReading(id, readingContext);
   location.replace('/rss/article/?id=' + id);
 }
@@ -460,9 +462,54 @@ document.addEventListener('visibilitychange', () => {
       m.pause();
   }
 });
+/** Speak the visible article paragraphs, without navigating to the publisher or loading media. */
+function spokenArticle() {
+  if (!detail || !articleBody?.isConnected) return null;
+  const title = (detail.title || '').trim();
+  const lines = [];
+  if (title) lines.push(title);
+  for (const p of articleBody.querySelectorAll(':scope > p')) {
+    const text = p.textContent.trim();
+    if (text && !(lines.length === 1 && text === title)) lines.push(text);
+  }
+  return lines.join('\n');
+}
+
+let articleNarration;
+/** Reuse one voice chooser and player across bookmark, extraction and read-state redraws. */
+function articleSpeechButton() {
+  if (typeof window.PeaNative?.readAloud !== 'function') return null;
+  if (!articleNarration) {
+    const dialog = el('dialog', undefined, 'narration-dialog');
+    const reader = createNarration(spokenArticle, /** Stop competing article media on explicit Play. */ () => {
+      dialog.close();
+      stopRssYoutubeFrames(articleBody);
+      for (const player of articleBody.querySelectorAll('audio,video')) player.pause();
+    });
+    if (!reader) return null;
+    const label = tr('Read aloud');
+    dialog.setAttribute('aria-label', label);
+    const head = el('div', undefined, 'app-dialog-head');
+    const close = btn('', /** Dismiss without requesting speech. */ () => dialog.close(), 'xmark', 'Close');
+    head.append(el('strong', label), close);
+    dialog.append(head, reader.fields);
+    AppUI.lightDismiss(dialog);
+    document.body.append(dialog);
+    const open = el('button', undefined, 'narration-open');
+    open.type = 'button';
+    open.append(AppIcons.svg('file-audio'), el('span', label));
+    open.onclick = /** Resolve article content on Play, including any newly extracted body. */ () => dialog.showModal();
+    articleNarration = {open, dialog, stop: reader.stop};
+  }
+  return articleNarration.open;
+}
+
+/** Refresh the article header without restarting media or duplicating the speech controls. */
 function renderArticle() {
   const p = $('article-detail');
   if (!detail) {
+    articleNarration?.stop();
+    articleNarration?.dialog.close();
     disposeMedia();
     p.replaceChildren();
     return;
@@ -493,6 +540,8 @@ function renderArticle() {
   const panel = menu.lastElementChild,
     links =
       primaryRssVideo(i)?.kind === 'external' ? null : translationActions(i);
+  const listen = articleSpeechButton();
+  if (listen) panel.append(listen);
   if (links) panel.append(links);
   panel.append(nav);
   panel.addEventListener('click', (e) => {

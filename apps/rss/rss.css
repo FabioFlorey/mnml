@@ -79,7 +79,7 @@ button[aria-pressed=true],.rss-selected{color:var(--selection-fg,var(--site-fg))
 .rss-item-controls button[aria-pressed=true],.rss-item-controls button:hover{color:var(--selection-fg,var(--site-fg))}
 
 /* Category actions follow the compact, borderless navigation style. */
-.rss-category-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:.35rem 0}
+.rss-category-actions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0}
 .rss-category-actions button,.rss-category-actions a{display:inline-flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:0;border:0;background:transparent;color:var(--site-muted)}
 
 .rss-category-actions button[aria-pressed=true],.rss-category-actions button:not(:disabled):hover,.rss-category-actions button:focus-visible,.rss-category-actions a:hover,.rss-category-actions a:focus-visible{color:var(--selection-fg,var(--site-fg))}
@@ -89,7 +89,6 @@ button[aria-pressed=true],.rss-selected{color:var(--selection-fg,var(--site-fg))
 .rss-detail-nav a{min-width:0;overflow-wrap:anywhere}
 .rss-group>summary>span{min-width:0;overflow-wrap:anywhere}
 
-body[data-rss-view=reader] .rss-category-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
 .rss-category-actions a{text-decoration:none}
 
 .rss-item-controls .app-menu-panel button{min-width:0;width:100%;text-align:left}
@@ -110,7 +109,6 @@ body[data-rss-view=reader] .rss-category-actions{grid-template-columns:repeat(4,
 .rss-folder-options :is(button,a):hover,.rss-folder-options :is(button,a):focus-visible{color:var(--site-accent)}
 .rss-folder-options button:disabled{opacity:.4}
 .rss-manage-folder{border:0;padding:0}
-body[data-rss-view=category] .rss-category-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
 
 .rss-translation-actions{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;margin:.35rem 0}
 .rss-translation-actions .rss-empty{margin:0}
@@ -138,7 +136,6 @@ body[data-rss-view=category] .rss-category-actions{grid-template-columns:repeat(
 .rss-hold-folder{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:pan-y}
 .rss-category-row .rss-folder-name{text-decoration:none}
 .rss-folder-name>.rss-folder-open{margin-left:auto;flex:none}
-body[data-rss-view=category] .rss-category-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
 .rss-translation-actions .rss-original{padding:0}
 
 /* Keep identity and data, remove repeated chrome. */
@@ -156,8 +153,6 @@ body[data-rss-view=category] .rss-category-actions{grid-template-columns:repeat(
 #rule-dialog #rule-status:empty{display:none}
 #rule-dialog #rss-alert-status{overflow-wrap:anywhere}
 
-body[data-rss-view=reader] .rss-category-actions,body[data-rss-view=category] .rss-category-actions{display:flex;justify-content:space-between;align-items:center}
-.rss-category-actions button{flex:1}
 .rss-subscriptions-dialog h2{overflow-wrap:anywhere;min-width:0}
 #article-detail{touch-action:pan-y}
 .rss-detail-nav a{min-width:44px;min-height:44px;justify-content:center}
@@ -233,11 +228,8 @@ body[data-rss-view=reader] .rss-category-actions,body[data-rss-view=category] .r
 /* Stack the menu rows with no ornamental rules or inter-row gutters.
    The 44px touch targets, not extra margins, determine the row height. */
 main>.rss-view-heading+.rss-views{margin:0;border:0}
-body[data-rss-view=reader] .rss-category-actions,body[data-rss-view=category] .rss-category-actions{
- display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0;
-}
 .rss-category-actions #new-folder[hidden]{display:none!important}
-.rss-category-actions:has(#new-folder[hidden]) #add{grid-column:4}
+.rss-category-actions #add{grid-column:5}
 .rss-category-actions .rss-disabled-help{min-width:0;width:100%}
 .rss-category-actions button{width:100%;min-width:0}
 
@@ -366,13 +358,11 @@ body[data-rss-view=settings] .app-segments button:not([aria-pressed=true]){borde
 #article-detail .rss-detail-title{margin:0 0 .35rem;overflow-wrap:anywhere}
 #article-detail>.rss-empty{margin:.25rem 0}
 @media (min-width:600px) and (max-height:520px) and (orientation:landscape){
- /* Use two rows in short landscape views. Reserve four and five full tap targets. */
- body[data-rss-view=category]>main{display:grid;grid-template-columns:minmax(0,1fr) 176px minmax(220px,2fr);align-content:start}
+ /* Pair the title and actions with navigation and sorting in short landscape. */
+ body[data-rss-view=category]>main{display:grid;grid-template-columns:repeat(2,minmax(220px,1fr));align-content:start}
  body[data-rss-view=category]>main>*{grid-column:1/-1;min-width:0}
- body[data-rss-view=category]>main>.rss-view-heading{grid-column:1/3}
- body[data-rss-view=category]>main>:is(.rss-views,.rss-list-toolbar){grid-column:3;position:static;align-self:end}
- body[data-rss-view=category]>main>.rss-unread-switch{grid-column:1}
- body[data-rss-view=category]>main>.rss-category-actions{grid-column:2}
+ body[data-rss-view=category]>main>:is(.rss-view-heading,.rss-category-actions){grid-column:1}
+ body[data-rss-view=category]>main>:is(.rss-views,.rss-list-toolbar){grid-column:2;position:static;align-self:end}
  #category-title{font-size:1rem;line-height:1.3}
 }
 
@@ -396,5 +386,3 @@ body[data-rss-view=settings] .app-segments button:not([aria-pressed=true]){borde
 .rss-youtube-poster{width:100%;height:100%;object-fit:contain;display:block}
 .rss-youtube-start>.fa-icon{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:44px;height:44px;padding:12px;background:var(--site-bg);color:var(--site-fg)}
 .rss-youtube-original{display:block;min-height:44px;align-content:center;color:var(--site-muted);font-size:.8rem;text-align:right}
-
-.rss-unread-switch{font:.85rem/1.35 var(--ui-font)}

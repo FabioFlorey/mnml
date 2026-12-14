@@ -16,9 +16,10 @@ const rssNavHelp = {
   ],
 };
 const rssActionHelp = {
+  /** Explain the funnel states without changing the active filter. */
   unread: () => [
     'All posts / Unread only',
-    'On shows unread articles only. Off shows all articles, including read ones.',
+    'The filled funnel shows unread articles only. The outlined funnel shows all articles, including read ones. Tap to switch.',
   ],
   'refresh-feeds': () => [
     'Refresh feeds',

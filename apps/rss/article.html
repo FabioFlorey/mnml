@@ -3,6 +3,7 @@
 {% import "shared/templates/heading.html" as T %}
 {% import "shared/templates/switch.html" as S %}
 {% block head %}
+<link rel="stylesheet" href="/shared/narration.css">
 <link rel="stylesheet" href="/rss/rss.css">
 
 
@@ -27,6 +28,7 @@
 <title data-app-name="rss" data-app-section="Article">RSS · Article</title>
 {% endblock %}
 {% block scripts %}
+<script src="/shared/narration.js" defer></script>
 {% set youtube = true %}
 {% include "apps/rss/components/scripts.html" %}
 {% endblock %}

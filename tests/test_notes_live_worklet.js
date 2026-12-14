@@ -22,3 +22,11 @@ for(let i=0;i<750;i++)resampled.process([[channel]]);
 assert.equal(messages.length,1);assert.equal(messages[0].byteLength,64000);
 assert.equal(new Int16Array(messages[0])[31999],16384);
 console.log("PASS: 48kHz fallback resampling");
+
+messages.length=0;
+const dictation=new Processor({processorOptions:{dictation:true}});
+for(let i=0;i<188;i++)dictation.process([[channel]]);
+assert.equal(messages.length,1);assert.equal(messages[0].byteLength,16000);
+dictation.port.onmessage({data:"finish"});
+assert.equal(messages[1].byteLength,42);assert.equal(messages[2],"finished");
+console.log("PASS: half-second dictation frame and final resampled tail");

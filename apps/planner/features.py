@@ -33,16 +33,27 @@ def validate_runs(runs):
     return out
 COLUMN_TYPES=(writing.TYPES-{"callout"}) | {"point","video","task_link","project_link","text","transcript","h1","h2","h3","quote","bullet","number","task","divider","code","image","photos","table","link","web"}
 
-def table_cell(value: str | list) -> str | list:
-    """Keep legacy cells compact and apply paragraph mark and URL rules to rich cells."""
+def table_cell(value: str | list | dict) -> str | list | dict:
+    """Validate rich cell content and both alignment axes, keeping default cells compact."""
     if isinstance(value,str):
         return text(value,16384)
+    align,vertical="left","top"
+    if isinstance(value,dict):
+        align=value.get("align","left")
+        vertical=value.get("vertical","top")
+        if align not in ("left","center","right") or vertical not in ("top","middle","bottom"):
+            raise ValueError("Invalid cell alignment")
+        value=value.get("runs")
     runs=validate_runs(value)
     content=text("".join(r["text"] for r in runs),16384)
+    if align!="left" or vertical!="top":
+        return {"runs":runs,"align":align,"vertical":vertical}
     return runs if any(r["marks"] or r.get("href") for r in runs) else content
 
-def cell_text(value: str | list) -> str:
-    """Extract visible text for indexing without including link destinations."""
+def cell_text(value: str | list | dict) -> str:
+    """Index visible text from plain, marked and aligned cells without layout or link metadata."""
+    if isinstance(value,dict):
+        value=value["runs"]
     return value if isinstance(value,str) else "".join(r["text"] for r in value)
 
 def column_items(column):

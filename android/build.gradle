@@ -4,6 +4,8 @@ plugins {
 }
 
 dependencies {
+    implementation files('native-models/kokoro/sherpa.aar')
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.1.20'
     implementation 'androidx.media3:media3-exoplayer:1.8.0'
     implementation 'androidx.media3:media3-exoplayer-hls:1.8.0'
     implementation 'androidx.media3:media3-exoplayer-dash:1.8.0'
@@ -72,17 +74,19 @@ android {
         buildConfigField 'boolean', 'RUNTIME_PILOT', runtimePilot.toString()
         buildConfigField 'boolean', 'RUNTIME_RETIRE', runtimeRetire.toString()
         buildConfigField 'int', 'RUNTIME_PORT', variant.port.toString()
-        versionCode 112
-        versionName '1.0.2'
+        versionCode 113
+        versionName '1.0.3'
         testInstrumentationRunner 'local.pea.preview.StreamSmokeInstrumentation'
         ndk { abiFilters 'arm64-v8a' }
     }
+    androidResources { noCompress += ['onnx'] }
     sourceSets {
         androidTest { java.srcDirs = ['tests/instrumentation']; assets.srcDirs += ['build/generated/media-stress-fixtures'] }
         main {
             manifest.srcFile 'AndroidManifest.xml'
             java.srcDirs = ['src', 'build/generated/pea/java']
             res.srcDirs = ['res', 'build/generated/pea/res']
+            assets.srcDirs += ['native-models/kokoro/assets']
             jniLibs.srcDirs = ['native-libs']
             if (variant.manifest) manifest.srcFile 'build/generated/pea/manifests/'+variant.manifest+'.xml'
             if (profileShell) {

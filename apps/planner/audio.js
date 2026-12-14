@@ -1,6 +1,6 @@
 "use strict";
 // Local voice-note editor. Microphone access is requested only when the
-// user presses Record. Never starts on load, open, or in the background.
+// user presses Record or Dictate. Never starts on load or in the background.
 /** Manage local voice recordings and optional transcription jobs with explicit release. */
 const NotesAudio=(()=>{
  const MIME="audio/webm;codecs=opus";
@@ -108,7 +108,17 @@ const NotesAudio=(()=>{
   }else box.append(el("small",tr("Audio unavailable"),"notes-muted"));
   parent.append(box);
  }
- // Prepare the audio graph on the explicit Record gesture. A permission
+ /** Prefer raw capture on Android, falling back only for recoverable device errors. */
+ async function microphone(current){
+  const audio=window.PeaNative?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:
+   {channelCount:1,noiseSuppression:true,echoCancellation:true,autoGainControl:true};
+  try{return await navigator.mediaDevices.getUserMedia({audio,video:false});}
+  catch(e){
+   if(!current()||document.hidden||!["NotReadableError","OverconstrainedError","AbortError"].includes(e.name))throw e;
+   return navigator.mediaDevices.getUserMedia({audio:true,video:false});
+  }
+ }
+ // Prepare the audio graph on the explicit Record or Dictate gesture. A permission
  // dialog can outlast browser user activation; recording must not wait for it.
  function prepareLiveCapture(){
   let context;
@@ -121,7 +131,7 @@ const NotesAudio=(()=>{
  }
  // A single optional live session. Capture starts independently of model loading.
  /** Own worklet and request cancellation for one optional live transcript. */
- function liveSession(input,prepared,prior,onText,onError,onDone){
+ function liveSession(input,prepared,prior,onText,onError,onDone,onCapture,dictation=false){
   const token=crypto.randomUUID().replaceAll("-",""),abort=new AbortController();
   let context=prepared.context,node,source,initTimer,cancelRequest,started=false,closed=false,queued=0,chain=Promise.resolve(),flushResolve,transcript="",finishPromise;
   function release(){clearTimeout(initTimer);try{source?.disconnect();}catch{}try{node?.disconnect();node?.port.close();}catch{}if(context)context.close().catch(()=>{});context=null;node=source=null;}
@@ -139,37 +149,39 @@ const NotesAudio=(()=>{
    return cancelRequest;
   }
   function fail(e){if(closed)return;stop();onError(e.message||"Live transcription unavailable");}
+  /** Publish the cumulative committed transcript without deduplicating spoken words. */
   function append(text){
    if(!text)return;
    // The worker commits non-overlapping PCM intervals. Never remove repeated
    // words here. Preserve whitespace supplied by Whisper.
-   const next=transcript+(/[A-Za-z0-9]$/.test(transcript)&&/^[A-Za-z0-9]/.test(text)?" ":"")+text;
+   const next=transcript+(/[\p{L}\p{N}]$/u.test(transcript)&&/^[\p{L}\p{N}]/u.test(text)?" ":"")+text;
    transcript=next;onText(transcript.trimStart());
   }
-  const ready=Promise.resolve(prior).then(()=>closed?null:request("start")).catch(e=>{fail(e);return null;});
+  const ready=Promise.resolve(prior).then(/** Start after the prior worker has released its resources. */ ()=>closed?null:request("start",dictation?{dictation:true}:{})).catch(e=>{fail(e);return null;});
+  /** Bound pending PCM and send frames in capture order. */
   function enqueue(buffer){
    if(closed)return;
    const bytes=new Uint8Array(buffer);
    // Allow the larger model to absorb short processing bursts. At most
    // 30 seconds (~960 KiB) of PCM may be waiting in memory.
-   if(++queued>15){fail(Error("Live transcription fell behind; recording continues. Transcribe the saved audio afterward."));return;}
+   if(++queued>(dictation?60:15)){fail(Error("Live transcription fell behind; recording continues. Transcribe the saved audio afterward."));return;}
    chain=chain.then(async()=>{
     await ready;if(closed)return;
     let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
     const result=await request("push",{pcm:btoa(binary)});if(!closed)append(result.text||"");
    }).catch(fail).finally(()=>{queued--;});
   }
-  Promise.resolve().then(async()=>{
+  Promise.resolve().then(/** Attach the worklet to the current stream before enabling Finish. */ async()=>{
    if(closed)return;
    try{
     initTimer=setTimeout(()=>fail(Error("Live capture could not start; recording continues")),5000);
     const error=await prepared.ready;if(closed)return;if(error)throw error;
     if(!context||context.state!=="running")throw Error("Live PCM capture unavailable");
-    node=new AudioWorkletNode(context,"notes-live-pcm",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
+    node=new AudioWorkletNode(context,"notes-live-pcm",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],processorOptions:{dictation}});
     node.onprocessorerror=()=>fail(Error("Live PCM capture failed; recording continues"));
     source=context.createMediaStreamSource(input);
     node.port.onmessage=e=>{if(e.data==="finished")flushResolve?.(true);else if(e.data instanceof ArrayBuffer)enqueue(e.data);};
-    source.connect(node);node.connect(context.destination);started=true;clearTimeout(initTimer);
+    source.connect(node);node.connect(context.destination);started=true;clearTimeout(initTimer);onCapture?.();
     context.onstatechange=()=>{if(!closed&&context&&context.state!=="running")fail(Error("Live capture interrupted; recording continues"));};
    }catch(e){fail(e);}
   });
@@ -191,6 +203,112 @@ const NotesAudio=(()=>{
    return finishPromise;
   }
   return {finish,stop};
+ }
+ /** Offer speech input only inside the native Notes runtime with the local PCM path. */
+ function canDictate(){
+  return streamed()&&!!(navigator.mediaDevices?.getUserMedia&&window.AudioContext&&window.AudioWorkletNode);
+ }
+ let dictationCleanup=Promise.resolve(),dictationControl=null,dictationCompletion=null;
+ /** End active dictation, keeping text already inserted. Returns whether a session existed. */
+ function stopDictation(cancel=false){
+  if(!dictationControl)return false;
+  dictationControl(cancel);return true;
+ }
+ /** Drain a dictation before saving, including its final recognized words. */
+ function finishDictation(){
+  const pending=dictationCompletion;
+  stopDictation();
+  return pending||Promise.resolve();
+ }
+ /** Own a foreground-only microphone session; publish text directly into its bound editor. */
+ function dictate(apply,notice){
+  if(active||document.hidden||!canDictate())return false;
+  let stream=null,prepared=null,session=null,closed=false,phase="request",stopRequested=false;
+  const token={};
+  let complete;
+  dictationCompletion=new Promise(/** Resolve when this session releases its editor ownership. */ resolve=>{complete=resolve;});
+  /** Paint both existing microphone controls, without creating an overlay or shifting focus. */
+  function paint(state){
+   document.body.dataset.dictationState=state;
+   for(const button of document.querySelectorAll("[data-dictate-control]")){
+    const label=state==="idle"?"Dictate":state==="finishing"?"Finishing transcript…":"Stop dictation";
+    AppIcons.set(button,state==="idle"?"microphone":"stop",label,button.dataset.dictateControl==="footer");
+    button.setAttribute("aria-pressed",String(state!=="idle"));
+    button.disabled=state==="finishing";
+   }
+   document.dispatchEvent(new Event("mnml-dictation-state"));
+  }
+  /** Release capture, worker, wake lock and event ownership on every terminal path. */
+  function dispose(message){
+   if(closed)return;
+   closed=true;
+   for(const track of stream?.getTracks()||[])track.stop();
+   stream=null;prepared?.close();prepared=null;
+   if(session){dictationCleanup=session.stop();session=null;}
+   transcriptionAwake(token,false);
+   document.removeEventListener("visibilitychange",interrupt);
+   window.removeEventListener("pagehide",disposeOnExit);
+   document.removeEventListener("pointerdown",outside,true);
+   document.removeEventListener("beforeinput",disposeOnExit,true);
+   document.removeEventListener("keydown",key,true);
+   if(active===dispose)active=null;
+   dictationControl=null;dictationCompletion=null;complete();paint("idle");
+   if(typeof message==="string")notice?.(message);
+  }
+  /** Abort pending inference on exit or direct edits; preserve committed editor content. */
+  function disposeOnExit(){dispose();}
+  /** Do not continue capturing in the background. */
+  function interrupt(){if(document.hidden)dispose("Dictation interrupted");}
+  /** Manual interaction with another editor control takes ownership of the document. */
+  function outside(e){if(!e.target.closest("[data-dictate-control],#save-note"))dispose();}
+  /** Hardware keyboard editing ends dictation before it can modify the anchored range. */
+  function key(e){if(e.target.closest?.("[data-dictate-control],#save-note")&&["Enter"," "].includes(e.key)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"))return;if(!["Tab","Shift","Control","Alt","Meta"].includes(e.key))dispose();}
+  /** Flush the final partial frame; a second tap before permission cancels the request. */
+  function finish(cancel){
+   if(closed)return;
+   if(cancel||phase==="request"){dispose();return;}
+   if(phase==="finishing")return;
+   stopRequested=true;
+   if(phase!=="listening")return;
+   phase="finishing";paint(phase);session.finish();
+   for(const track of stream?.getTracks()||[])track.stop();
+   stream=null;
+  }
+  /** Start immediately on the tap and discard late permission results after cancellation. */
+  async function begin(){
+   prepared=prepareLiveCapture();
+   try{
+    const input=await microphone(/** Retry only while this session owns the request. */ ()=>!closed);
+    if(closed||document.hidden){
+     for(const track of input.getTracks())track.stop();
+     dispose();return;
+    }
+    stream=input;phase="starting";
+    for(const track of input.getTracks())track.addEventListener?.("ended",/** Keep committed text after hardware interruption. */ ()=>{
+     if(phase!=="finishing")dispose("Dictation interrupted");
+    },{once:true});
+    transcriptionAwake(token,true);
+    session=liveSession(input,prepared,dictationCleanup,
+     /** Reject stale ranges and never apply results after cancellation. */ text=>{
+      if(closed)return;
+      const result=apply(text);
+      if(result!==true)dispose(result||"Insertion target changed");
+     },
+     /** The recording recovery instructions do not apply to dictation. */ message=>dispose(message==="Another transcription is running"?message:"Transcription failed"),
+     /** Final words have already been applied. */ ()=>dispose(),
+     /** Flush even if Stop was tapped during worklet startup. */ ()=>{
+      phase="listening";paint(phase);if(stopRequested)finish(false);
+     },true);
+    prepared=null;
+   }catch(error){dispose(error.name==="NotAllowedError"?"Microphone permission denied":"Microphone unavailable");}
+  }
+  active=dispose;dictationControl=finish;paint("request");
+  document.addEventListener("visibilitychange",interrupt);
+  window.addEventListener("pagehide",disposeOnExit);
+  document.addEventListener("pointerdown",outside,true);
+  document.addEventListener("beforeinput",disposeOnExit,true);
+  document.addEventListener("keydown",key,true);
+  begin();return true;
  }
  // Each encoded chunk is committed to disk before the next batch; a
  // process interruption leaves recoverable audio, not an hours-long RAM Blob.
@@ -233,6 +351,7 @@ const NotesAudio=(()=>{
   }
   return null;
  }
+ /** Open a voice recording editor. Only Record starts the microphone and the optional live transcript. */
  function open(save,options={}){
   if(active)return;
   const long=streamed(),LIMIT=long?Infinity:AppUI.number("notes-record-seconds",600,1,86400)*1000,byteLimit=long?Infinity:AppUI.number("notes-record-mib",8,1,8)*1024*1024;
@@ -258,7 +377,7 @@ const NotesAudio=(()=>{
    if(recorder?.state==="recording"){endLive();finalizing=true;duration=Math.round(performance.now()-started);recorder.stop();}
    release();
   }
-  const record=button("● Record",async()=>{
+  const record=button("● Record",/** Request permission on demand and open the voice note recorder. */ async()=>{
    if(requesting||finalizing||recorder?.state==="recording"||saving||document.hidden)return;
    if(blob&&!(await AppUI.ask("Replace unsaved recording?")))return;
    if(closed||requesting||finalizing||saving||document.hidden)return;
@@ -267,13 +386,7 @@ const NotesAudio=(()=>{
    window.PeaNative?.setNotesAwake?.("recording",true);
    if(liveToggle.checked)preparation=prepareLiveCapture();
    try{
-    // Android WebView communication-mode routing may fail on some devices.
-    // Use the ordinary capture path first, without requesting voice processing.
-    const plain={audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false};
-    const processed={audio:{channelCount:1,noiseSuppression:true,echoCancellation:true,autoGainControl:true},video:false};
-    let input;
-    try{input=await navigator.mediaDevices.getUserMedia(window.PeaNative?plain:processed);}
-    catch(e){if(closed||interrupted||document.hidden||!["NotReadableError","OverconstrainedError","AbortError"].includes(e.name))throw e;input=await navigator.mediaDevices.getUserMedia({audio:true,video:false});}
+    const input=await microphone(/** Do not retry after cancellation. */ ()=>!closed&&!interrupted);
     if(closed||interrupted||document.hidden){input.getTracks().forEach(t=>t.stop());release();if(!closed){record.disabled=false;liveToggle.disabled=false;status.textContent=tr("Recording cancelled");store.disabled=!blob||(!long&&failed)||blob.size>byteLimit;}return;}
     stream=input;
     if(long){
@@ -359,5 +472,5 @@ const NotesAudio=(()=>{
   }
  }
  window.addEventListener("pagehide",()=>active?.(true));
- return {open,render,cancelWithin,busy:()=>!!active};
+ return {open,render,dictate,stopDictation,finishDictation,canDictate,cancelWithin,busy:()=>!!active};
 })();

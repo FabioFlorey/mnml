@@ -91,6 +91,8 @@ const Writing=(()=>{
   "Insert below":"Plus","Delete block":"Trash2","Move up":"ArrowUp","Move down":"ArrowDown",
   "Select blocks":"SquareDashed","Select all":"Expand","Duplicate block":"Layers","Find and replace":"Search",
   "Block background":"Palette","Select cells":"Grid3X3","Cell":"SquareDashed","Row":"Rows3",
+  "Align cells":"CellLayout","Align left":"CellLeft","Center horizontally":"CellCenter","Align right":"CellRight",
+  "Align top":"CellTop","Center vertically":"CellMiddle","Align bottom":"CellBottom",
   "Column":"Columns3","Table":"Table","Column right":"ColumnInsert","Row below":"RowInsert",
   "Delete row":"RowRemove","Delete column":"ColumnRemove","Column layout":"Columns2","Add table column":"ColumnAppend",
   "More block types":"ChevronDown","Fewer block types":"ChevronUp","Choose image file":"Folder","Paste image URL":"Link",
@@ -110,6 +112,13 @@ const Writing=(()=>{
  };
  // Preserve the silhouette of the affected axis. The adjacent glyph identifies the operation.
  const sheetPaths={
+  CellLayout:"M3 3h18v18H3z M7 10h10 M9 14h6",
+  CellLeft:"M3 5h18 M3 10h11 M3 15h18 M3 20h11",
+  CellCenter:"M3 5h18 M7 10h10 M3 15h18 M7 20h10",
+  CellRight:"M3 5h18 M10 10h11 M3 15h18 M10 20h11",
+  CellTop:"M3 4h18 M12 20V8m-4 4 4-4 4 4",
+  CellMiddle:"M3 12h18 M12 2v6m-3-3 3 3 3-3 M12 22v-6m-3 3 3-3 3 3",
+  CellBottom:"M3 20h18 M12 4v12m-4-4 4 4 4-4",
   RowRemove:"M3 5h18v6H3z M9 15l6 6m0-6-6 6",
   ColumnRemove:"M5 3h6v18H5z M15 9l6 6m0-6-6 6",
   RowInsert:"M3 4h18v5H3z M12 13v8m-4-4h8",
@@ -134,6 +143,8 @@ const Writing=(()=>{
  }
  // The full accessible name remains on the control. Compact captions give the action and its scope.
  const shortNames={
+  "Align cells":"Align","Align left":"Left","Center horizontally":"Center","Align right":"Right",
+  "Align top":"Top","Center vertically":"Middle","Align bottom":"Bottom",
   "More block types":"More","Fewer block types":"Less","Change block type":"Change type","Find and replace":"Find / replace",
   "Write before block":"Write above","Write after block":"Write below","Write beside block":"Write beside",
   "Copy block link":"Copy link","Group in toggle":"Wrap in toggle","Move below columns":"Move outside",

@@ -291,7 +291,8 @@ def action(name,d,check_active=None):
                     if block["type"]=="table":
                         for line in block["rows"]:
                             for cell in line:
-                                if isinstance(cell,list):runs.extend(cell)
+                                if isinstance(cell,dict):runs.extend(cell["runs"])
+                                elif isinstance(cell,list):runs.extend(cell)
                     values = [block.get("url",""),block.get("destination","")] + [r.get("href","") for r in runs]
                     if any(value.partition("#")[0]=="mnml:note/"+nid for value in values):return True
                 return False
